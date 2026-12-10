@@ -1,0 +1,110 @@
+# Development Process
+
+Photopher is built in **layered steps**. Each layer is written by a dedicated agent that sees
+**only the layer(s) above it**: the *clean-room* approach. If a downstream agent can't do
+its job from its inputs, that is a defect in the upstream document. The fix goes upstream, not
+into a guess.
+
+```
+Brief ──▶ Requirements ──▶ UX ──▶ HLD (+ test strategy) ──▶ Feature slices
+                                                              │
+                              ┌───────────────────────────────┘
+                              ▼   (per feature)
+                         HLD additions ──▶ LLD ──▶ Code + unit tests ──▶ Other automated tests
+                                                                            │
+                                                                            ▼
+                                                              Developer docs, User docs
+```
+
+---
+
+## 1. Steps, agents and inputs
+
+The "Reads" column is the clean-room contract. An agent reads **only** those documents, plus
+`CLAUDE.md`, which every agent gets automatically.
+
+| Step | What | Agent (`.claude/agents/`) | Reads | Writes |
+|---|---|---|---|---|
+| 0 | Clarify the brief and process | *(owner + main session)* | n/a | `docs/00-brief.md`, this file, `CLAUDE.md`, agents, ADRs |
+| 1 | Requirements | `requirements-analyst` | `00-brief.md` | `docs/01-requirements.md` |
+| 2 | UX design | `ux-designer` | `01-requirements.md` | `docs/02-ux/` (flows + HTML mockups) |
+| 3a | High-level design | `architect` | `01`, `02-ux/`, `docs/adr/` | `docs/03-hld.md`, new ADRs |
+| 3b | Test strategy | `architect` | as 3a | section of `03-hld.md` |
+| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `03-hld.md` | `docs/04-features.md` |
+| 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, existing code | `03-hld.md` |
+| 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, existing code | `docs/lld/Fnn-<name>.md` |
+| 4c | Code + unit tests | `implementer` (+ `test-author`, see §4) | `docs/lld/Fnn-*.md`, `03-hld.md`, existing code | `src/…`, unit tests |
+| 4d | Other automated tests | `test-author` | `docs/lld/Fnn-*.md`, test strategy in `03-hld.md`, code | integration / UI / perf tests |
+| 5 | Developer docs | `tech-writer` | `03-hld.md`, code | `README.md`, `CONTRIBUTING.md`, `docs/dev/` |
+| 6 | User docs | `tech-writer` | `02-ux/`, the running app | `docs/user/` |
+| any | Pre-review check | `reviewer` | the step's inputs + output + `CLAUDE.md` | findings (in chat) |
+
+**Existing code is always readable** by downstream agents. Once written, the code is the source
+of truth for what exists. Upstream *documents* outside an agent's "Reads" column are off limits.
+
+> **Honest caveat:** the clean room is enforced by the agents' instructions, not by tooling.
+> An agent with a `Read` tool *could* open any file. The `reviewer` agent checks that an
+> output doesn't contain knowledge its inputs didn't provide.
+
+---
+
+## 2. How a step runs
+
+1. **Fresh session.** Start each step in a new Claude Code session in this folder, so its
+   context is clean. `CLAUDE.md` loads automatically.
+2. **Branch.** The main session creates a branch: `step-<n>-<name>` (e.g. `step-1-requirements`)
+   or `feature/Fnn-<name>` for steps 4a–4d.
+3. **Delegate.** The main session hands the step to the named agent, giving it only the
+   inputs listed above.
+4. **Questions go back to the owner.** Agents can't talk to the owner directly. If an input is
+   insufficient, the agent stops and returns its **open questions**, and the main session asks
+   the owner. Agents never invent answers.
+5. **Pre-review.** The `reviewer` agent checks the output against its inputs and `CLAUDE.md`.
+   The main session fixes what it finds.
+6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
+   diff. The owner comments in chat, the agent addresses the comments, and the cycle repeats
+   until the owner approves.
+7. **Merge.** On approval, the main session commits and merges into `main` (`--no-ff`, so each
+   step stays visible as one unit in history). **Only the owner pushes** to GitHub.
+
+---
+
+## 3. Conventions for documents
+
+- **IDs live in documents only.** Requirements (`REQ-SCAN-01`), UX flows (`UX-03`), features
+  (`F07`) and HLD components reference each other by ID, so we can check coverage:
+  - every requirement lands in at least one feature;
+  - nothing appears downstream without an upstream reason.
+- **Code and tests never mention these IDs.** Code describes behaviour, not where the
+  behaviour came from.
+- **Write for a competent reader.** LLDs assume the developer already knows Kotlin, Gradle,
+  Compose and the chosen libraries. Explanations for the owner happen in conversation, not in
+  the docs.
+- **Record decisions as ADRs.** Any significant or hard-to-reverse choice (framework, library,
+  storage format) gets a short ADR in `docs/adr/NNNN-title.md`: context, decision,
+  alternatives, consequences.
+- **Developer docs grow per feature** (KDoc + HLD updates). Step 5 stitches them into
+  README/CONTRIBUTING.
+
+---
+
+## 4. Trial: test author before implementer
+
+For the **first real feature** (after the walking skeleton), step 4c is split:
+
+1. `test-author` writes the unit tests from the LLD alone (they will fail to compile or fail).
+2. `implementer` writes code to make them pass, from the LLD and the tests.
+3. When tests and code disagree, the LLD is usually ambiguous. Fix the LLD first, then the
+   test or code.
+
+Expected cost: roughly 1.3–1.5× the tokens and time of a single implementer. After the
+feature, the owner decides whether to keep this for later features.
+
+---
+
+## 5. Feature 0: walking skeleton
+
+The first feature slice is a **walking skeleton**: the smallest end-to-end app that proves
+the toolchain on all three operating systems. It includes a window, the database, reading one
+photo's metadata, showing one thumbnail (including a HEIC), building installers (both
+editions), and CI green on Windows, macOS and Linux. Real features build on it.

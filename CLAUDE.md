@@ -1,0 +1,82 @@
+# Photopher: instructions for every agent
+
+Photopher is an offline desktop app for finding, browsing and sorting the photos already on
+a user's computer. It tracks photos where they are. It never moves or reorganises them.
+
+**Read `docs/process.md` before doing anything.** It defines the steps, which agent does
+what, and the clean-room rule about which documents you may read.
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `docs/00-brief.md` | Owner's brief + Step 0 decisions |
+| `docs/01-requirements.md` | Requirements (Step 1) |
+| `docs/02-ux/` | UX flows and HTML mockups (Step 2) |
+| `docs/03-hld.md` | High-level design + test strategy (Step 3) |
+| `docs/04-features.md` | Feature slice definitions (Step 4) |
+| `docs/lld/` | One low-level design per feature |
+| `docs/adr/` | Architecture decision records |
+| `.claude/agents/` | Agent role definitions |
+
+## Process rules
+
+- Respect the clean room: read only the inputs your step lists in `docs/process.md`.
+- Never invent an answer to a gap in your inputs. Return it as an open question.
+- Stop at review gates. The owner reviews every step before it merges.
+- Branches: `step-<n>-<name>` or `feature/Fnn-<name>`. Never commit to `main` directly;
+  merge only after owner approval. **Never push.**
+- Requirement/feature IDs (`REQ-…`, `UX-…`, `Fnn`) appear in documents only, **never in code,
+  comments or test names**.
+
+## Product principles
+
+- **The user is non-technical** (think: the owner's mum). Plain words, big obvious controls,
+  no jargon, no surprises.
+- **Clarity first, polish second.** When you trade polish for clarity, say so explicitly in
+  your output so the owner can decide.
+- **Offline, always.** No network calls of any kind at runtime: no telemetry, update checks or
+  downloads.
+- **Originals are sacred.** Never move, rename, modify or delete a user's original file except
+  through an explicit user action that the user confirms (e.g. "apply edit in place").
+  Copies go to the app-managed folder, never next to the original.
+
+## Tech stack
+
+Kotlin · Compose Multiplatform (Desktop) · Gradle (Kotlin DSL) · kotlinx.coroutines ·
+SQLite via SQLDelight · metadata-extractor · JUnit 5 / kotlin.test · MockK.
+AI edition only: ONNX Runtime + CLIP.
+
+Adding any other library needs an ADR, and must be a well-known library used in the way its
+documentation shows. Allowed licences: MIT, Apache-2.0, BSD, EPL, LGPL. No GPL/AGPL without
+the owner's explicit approval (ADR 0003).
+
+## Coding rules
+
+1. **Readable first.** Name things so the code explains *what*. Comment the *why* wherever it
+   isn't obvious to a human reader.
+2. **KDoc at boundaries.** Every public class, interface and important function gets KDoc
+   saying what it is for, its contract and any threading or side-effect behaviour.
+3. **One role per class.** Small classes with a clear single responsibility. If a class name
+   needs "And" or "Manager" to describe it, split it.
+4. **Data classes for data.** Use `data class` for values, `value class` for typed IDs/wrappers,
+   and `sealed interface` for closed sets of states or results.
+5. **Let codegen/annotations remove boilerplate.** E.g. SQLDelight for queries,
+   `@Serializable` for serialised settings. Don't hand-write what a standard tool generates.
+6. **Composition over inheritance.** Prefer interfaces plus constructor-injected collaborators.
+   No abstract base-class hierarchies. Subclass only when a framework requires it.
+7. **No hidden global state.** Pass dependencies through constructors. Wire them in one place
+   (the composition root at app startup).
+8. **Unsurprising library use.** Use libraries idiomatically. No clever wrappers around them
+   unless they isolate a boundary we need to test or swap.
+9. **Errors are explicit.** Expected failures (unreadable file, missing folder) are modelled as
+   results or states, not swallowed exceptions.
+
+## Testing rules
+
+- Every class containing logic has unit tests.
+- Test names describe behaviour, using backtick names:
+  `` `skips folders it has no permission to read` ``.
+- Tests never touch real user folders. Use temp directories and fixture images under
+  `src/test/resources`.
+- UI composables keep logic in testable state holders. Composables themselves stay thin.
