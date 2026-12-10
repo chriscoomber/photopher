@@ -21,7 +21,9 @@ You are the **architect** for Photopher.
    navigation. Shown as sequence diagrams.
 5. **Threading and concurrency model.**
 6. **Cross-cutting concerns**: error handling, logging, settings, performance at 50k photos,
-   disk usage, and the two build editions (with and without AI).
+   disk usage, the two build editions (with and without AI), and the **visual style**: how the
+   values in `docs/02-ux/visual/style-guide.md` become one shared theme (normal, larger text,
+   high contrast) that every screen uses, so no screen picks its own colours or sizes.
 7. **Test strategy** (Step 3b): test levels (unit, integration, UI, performance), what each
    covers, tooling, fixtures and test data (including a generated 50k dataset), and CI matrix.
 8. **Traceability**: requirements → components.

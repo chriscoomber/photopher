@@ -20,7 +20,8 @@ You are the **UX designer** for Photopher.
   - **Requirement coverage**: a table mapping every user-facing `REQ-…` to the flows that
     satisfy it.
 - `mockups/*.html`: low-fidelity, clickable wireframes. Self-contained HTML/CSS, no external
-  resources, using grey boxes for photos. They show layout and flow, not visual polish.
+  resources, using grey boxes for photos. They show layout and flow, not visual polish: the
+  look is decided in Step 2b by the visual designer, who must not need to change the UX.
   Organise them like this:
   - one file per screen, named `NN-screen-name.html`; a screen's states and dialogs may live
     in the same file, reached by `#anchor` links;

@@ -6,9 +6,9 @@ its job from its inputs, that is a defect in the upstream document. The fix goes
 into a guess.
 
 ```
-Brief ──▶ Requirements ──▶ UX ──▶ HLD (+ test strategy) ──▶ Feature slices
-                                                              │
-                              ┌───────────────────────────────┘
+Brief ──▶ Requirements ──▶ UX ──▶ Visual ──▶ HLD (+ test strategy) ──▶ Feature slices
+                                                                          │
+                              ┌───────────────────────────────────────────┘
                               ▼   (per feature)
                          HLD additions ──▶ LLD ──▶ Code + unit tests ──▶ Other automated tests
                                                                             │
@@ -28,6 +28,7 @@ The "Reads" column is the clean-room contract. An agent reads **only** those doc
 | 0 | Clarify the brief and process | *(owner + main session)* | n/a | `docs/00-brief.md`, this file, `CLAUDE.md`, agents, ADRs |
 | 1 | Requirements | `requirements-analyst` | `00-brief.md` | `docs/01-requirements.md` |
 | 2 | UX design | `ux-designer` | `01-requirements.md` | `docs/02-ux/` (flows + HTML mockups) |
+| 2b | Visual design | `visual-designer` | `01-requirements.md`, `02-ux/` | `docs/02-ux/visual/` (style guide + polished mockups) |
 | 3a | High-level design | `architect` | `01`, `02-ux/`, `docs/adr/` | `docs/03-hld.md`, new ADRs |
 | 3b | Test strategy | `architect` | as 3a | section of `03-hld.md` |
 | 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `03-hld.md` | `docs/04-features.md` |
