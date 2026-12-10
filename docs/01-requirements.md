@@ -366,13 +366,16 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-SCAN-21: Stop tracking a folder
 - **Statement.** The app shall let the user stop tracking a folder.
 - **Priority.** Must (priority follows REQ-SCAN-01) · **Source.** Owner decision (OQ-07,
-  OQ-34)
+  OQ-34; tracking again later: Owner decision, Step 2 review)
 - **Acceptance criteria.**
   - After the user stops tracking a folder, its photos disappear from the app, unless they are
     still inside another tracked folder.
   - If any of the photos that would disappear are in albums, the app warns the user in plain
     words before going ahead. If the user cancels, nothing changes.
-  - If the user goes ahead, those photos also leave their albums.
+  - If the user goes ahead, those photos also leave their albums. If the folder is tracked again
+    later, they do **not** go back into those albums; the warning says so.
+  - If the folder is tracked again later, the user's earlier choices about which of its images
+    are photos and which are not (REQ-SCAN-25, REQ-SCAN-28) are remembered.
   - If both `foo` and `foo\bar` are tracked and the user stops tracking `foo`, `foo\bar` stays
     tracked and its photos stay in the app.
   - No original file is moved, changed or deleted (REQ-NFR-SAFE-01).

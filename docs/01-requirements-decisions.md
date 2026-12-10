@@ -530,3 +530,12 @@ round on the same day.
 - **Answer.** (a): "The video file itself, labelled "Copy video"", so that pasting into an
   email or chat sends the video.
 - **Now affects.** REQ-SHARE-01.
+
+### Tracking a folder again after stopping — **Owner decision (Step 2 review)**
+- **Why it mattered.** REQ-SCAN-21 said photos leave their albums when a folder stops being
+  tracked, but not what happens if the folder is tracked again. The UX step asked whether the
+  user's photo / not-a-photo choices are remembered (its Q-06), and its "Stop using" dialog
+  promised that photos would not go back into their albums.
+- **Answer.** Photo / not-a-photo choices are remembered (first round). Photos do not go back
+  into their albums, as the dialog says (final round: "Yes, both").
+- **Now affects.** REQ-SCAN-21.
