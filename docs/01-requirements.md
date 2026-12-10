@@ -937,11 +937,14 @@ REQ-SHARE-02 and REQ-SHARE-04 are withdrawn.
 - **Statement.** The app shall let the user copy a photo to the clipboard as a picture, so they
   can paste it into another program.
 - **Priority.** Must · **Source.** Brief §1 item 4, §2.7; Owner decision (OQ-18, OQ-20: this
-  is the only way to share)
+  is the only way to share; videos: Owner decision, Step 2 review)
 - **Acceptance criteria.**
   - After copying a photo, the user can paste it as a picture into a common everyday program
     on the same computer (for example an email or a document), and the photo appears.
   - The original file is not changed.
+  - **Videos (stretch, with REQ-SCAN-15):** copying a video puts the video file itself on the
+    clipboard, not a picture, so that pasting it into an email or chat sends the video. The
+    control says it copies a video.
   - **Tested manually by the owner**, not by automated tests (section 1.7).
 
 #### REQ-SHARE-02: Make a copy of a photo *(Withdrawn)*

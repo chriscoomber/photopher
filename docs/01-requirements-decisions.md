@@ -522,3 +522,11 @@ round on the same day.
   the screen, plus any greying out of interactive elements … After that first second, the
   spinner is replaced by the progress panel."
 - **Now affects.** REQ-NFR-USE-06, REQ-SCAN-26.
+
+### Copying a video — **Owner decision (Step 2 review)**
+- **Why it mattered.** REQ-SHARE-01 said a photo is copied "as a picture", and "photo" also
+  covers videos. The UX step asked what copying a video should put on the clipboard: (a) the
+  video file itself, labelled "Copy video", or (b) a still picture from the video.
+- **Answer.** (a): "The video file itself, labelled "Copy video"", so that pasting into an
+  email or chat sends the video.
+- **Now affects.** REQ-SHARE-01.
