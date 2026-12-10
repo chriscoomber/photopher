@@ -59,6 +59,9 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
 4. **Questions go back to the owner.** Agents can't talk to the owner directly. If an input is
    insufficient, the agent stops and returns its **open questions**, and the main session asks
    the owner. Agents never invent answers.
+   Decisions inside an agent's own remit (e.g. UX details the requirements leave open) are not
+   gaps: the agent makes them and lists them in its output. At the gate the main session uses
+   its judgement on which of those, and which open questions, the owner needs to see.
    Agents may also return **process suggestions** (see §6).
 5. **Pre-review.** The `reviewer` agent checks the output against its inputs and `CLAUDE.md`.
    The main session has the step's agent fix what it finds.
