@@ -510,3 +510,15 @@ round on the same day.
 - **Answer (fourth round).** 1: **(a)** the same as month groups. 2: **(a)** by full file path,
   A to Z. The photo order is now the same everywhere (REQ-GROUP-09).
 - **Now affects.** REQ-GROUP-09, REQ-GROUP-07.
+
+## Step 2 review changes
+
+### Short scan locks — **Owner decision (Step 2 review)**
+- **Why it mattered.** The UX step proposed not showing the progress panel for locks shorter
+  than about a second, to avoid a flash. That broke REQ-NFR-USE-06, which required a progress
+  bar during every lock.
+- **Answer.** "If a pause is very short, we will still be taking away control from the user, so
+  we need some visual cue. … for the first second we just show a small spinner in the middle of
+  the screen, plus any greying out of interactive elements … After that first second, the
+  spinner is replaced by the progress panel."
+- **Now affects.** REQ-NFR-USE-06, REQ-SCAN-26.

@@ -412,7 +412,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
       Photopher makes itself**: applying an edit in place (REQ-EDIT-05) and saving an edited
       copy (REQ-EDIT-06);
     - remaking all thumbnails after a thumbnail quality change (REQ-SETTINGS-01).
-  - During a scan lock, photos appear on screen as they are found, and a progress bar shows how
+  - During a scan lock, photos appear on screen as they are found, and the app shows that it is
+    busy: at once with a busy sign, then after about a second with a progress bar showing how
     far the work has got (REQ-NFR-USE-06).
   - During a scan lock, **nothing else is allowed**. The user cannot:
     - go into groups, open photos, change the grouping, select photos or use albums;
@@ -1410,14 +1411,19 @@ assess and report back to the owner.
   - Cancelling the confirmation leaves the original unchanged.
 
 #### REQ-NFR-USE-06: The user can tell when the app is busy
-- **Statement.** During every scan lock (section 1.5, REQ-SCAN-26), the app shall show a
-  progress bar saying how far the work has got.
+- **Statement.** During every scan lock (section 1.5, REQ-SCAN-26), the app shall show that it
+  is busy straight away, and, once the lock has lasted about a second, a progress bar saying how
+  far the work has got.
 - **Priority.** Must · **Source.** Brief §2.1 (non-technical user); CLAUDE.md "no surprises";
-  Owner decision (OQ-05, OQ-27)
+  Owner decision (OQ-05, OQ-27; short locks: Owner decision, Step 2 review)
 - **Acceptance criteria.**
+  - As soon as any scan lock starts, a small busy sign (a spinner) appears in the middle of the
+    screen, and the controls that are locked look unavailable.
+  - Once the lock has lasted about a second, the busy sign is replaced by the progress bar. A
+    lock that ends sooner shows only the busy sign, so very short locks do not flash a panel.
   - During each kind of scan lock (first scan, startup rescan, a folder added later, changes
-    noticed while running, remaking thumbnails), a progress bar is visible and moves forward as
-    the work goes on.
+    noticed while running, remaking thumbnails) that lasts longer than about a second, a
+    progress bar is visible and moves forward as the work goes on.
   - Next to it, plain words say that browsing will be available when the work finishes.
   - When the work finishes, the progress bar goes away.
 
