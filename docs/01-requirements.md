@@ -14,6 +14,29 @@
 >
 > IDs are stable. Withdrawn or merged requirements keep their ID and say so.
 
+## Contents
+
+| Section | Requirement IDs |
+|---|---|
+| 1. Purpose and users (1.1–1.7, including 1.5 Terms) | none |
+| 2.1 SCAN: choosing folders, finding photos, keeping up to date | REQ-SCAN-01 to 28 |
+| 2.2 BROWSE: seeing and choosing how to sort | REQ-BROWSE-01 to 09 |
+| 2.3 GROUP: groups and moving through them | REQ-GROUP-01 to 13 |
+| 2.4 ALBUM: user-made collections | REQ-ALBUM-01 to 11 |
+| 2.5 SHARE: the clipboard and the copies folder | REQ-SHARE-01 to 06 |
+| 2.6 EDIT: rotate and crop (stretch) | REQ-EDIT-01 to 06 |
+| 2.7 AI: offline tagging and search (stretch) | REQ-AI-01 to 05 |
+| 2.8 SETTINGS | REQ-SETTINGS-01 to 03 |
+| 3.1 Performance and scale | REQ-NFR-PERF-01 to 05 |
+| 3.2 Disk use | REQ-NFR-DISK-01 to 02 |
+| 3.3 Offline | REQ-NFR-OFF-01 to 02 |
+| 3.4 Platforms and distribution | REQ-NFR-PLAT-01 to 10 |
+| 3.5 Ease of use for a non-technical user | REQ-NFR-USE-01 to 10 |
+| 3.6 Safety of originals | REQ-NFR-SAFE-01 to 03 |
+| 4. Out of scope | none |
+| 5. Traceability summary (5.1 owner overrides of the brief) | none |
+| 6. Open questions | none |
+
 ---
 
 ## 1. Purpose and users

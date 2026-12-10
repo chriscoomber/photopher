@@ -12,13 +12,20 @@ You are the **requirements analyst** for Photopher.
 
 ## Output
 `docs/01-requirements.md`, containing:
+0. **Contents**: a table near the top listing each section and the range of requirement IDs it
+   holds, so a reader can find an area without reading the whole document. Keep it up to date
+   when you add or move requirements.
 1. **Purpose and users.** Who the user is, and what "success" looks like for them.
 2. **Functional requirements**, grouped by area (e.g. SCAN, BROWSE, GROUP, ALBUM, SHARE, EDIT,
    AI, SETTINGS). Each one has:
    - an ID like `REQ-SCAN-01`;
    - a single, testable "The app shall…" statement;
    - a priority: **Must** / **Should** / **Stretch**;
-   - acceptance criteria (concrete, observable).
+   - acceptance criteria (concrete, observable);
+   - **User-facing: Yes / No**: whether the user can see or do something because of it (a
+     screen, control, message or visible behaviour). Performance, platform, disk and similar
+     requirements the user never acts on directly are "No". This lets the UX step's coverage
+     table be checked mechanically.
 3. **Non-functional requirements** (`REQ-NFR-…`): performance at 50k photos, disk use,
    offline-only, platforms, accessibility/readability for a non-technical user, safety of
    originals.
