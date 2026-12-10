@@ -1,0 +1,512 @@
+# Requirements decision log
+
+> **What this document is.** A record of how the requirements in `docs/01-requirements.md`
+> were decided during Step 1: the open questions asked, the options offered, the owner's
+> answers in each review round (all on 2026-12-10), and readings that were later replaced.
+>
+> **This is not an input to later steps.** `docs/01-requirements.md` stands on its own and
+> states every decision. Where the two differ, the requirements document is correct. This log
+> is kept only so the owner can see why a requirement says what it says.
+>
+> Short tags such as "Owner decision (OQ-16)" in the requirements point to the entries below.
+
+---
+
+## 1. Assumptions about the user
+
+These were stated as assumptions in the first draft and confirmed by the owner. The
+requirements document now states them as plain facts in §1.2.
+
+- **A-1 (Confirmed, owner's Step 1 review answers, 2026-12-10 (second round)).** The user can
+  do everyday computer tasks: open an app, click, scroll, type a short name, and paste a picture
+  into an email or document.
+- **A-2 (Confirmed, with details, owner's Step 1 review answers, 2026-12-10).** The user does
+  not know most technical terms, such as metadata. However, they **do** understand basic folder
+  navigation (a folder's name, going "up" a level). They know that different files come in
+  different formats, and they recognise **PNG** and **JPEG**.
+
+---
+
+## 2. What each review round changed
+
+| Source | Requirements |
+|---|---|
+| Owner's Step 1 review decision, 2026-12-10 (platforms) | REQ-NFR-PLAT-02, 06 to 10 |
+| Owner's Step 1 review answers, 2026-12-10 | Every requirement whose source line cites them. New: REQ-SCAN-20 to 27, REQ-BROWSE-06 to 09, REQ-GROUP-11, 12, REQ-ALBUM-07 to 10, REQ-SHARE-05, 06, REQ-AI-04, 05, REQ-NFR-PERF-05, REQ-NFR-USE-07 to 10. |
+| Owner's Step 1 review answers, 2026-12-10 (second round) | New: REQ-GROUP-13, REQ-SETTINGS-03. Withdrawn: REQ-SHARE-04. Changed: REQ-SCAN-01, 03, 07, 08, 09, 10, 14 (OQ-31 a), 20, 25, 26, 27; REQ-BROWSE-03, 04, 06; REQ-GROUP-02, 04, 05, 06, 07, 09, 11; REQ-ALBUM-06, 07; REQ-EDIT-05; REQ-AI-02, 04, 05; REQ-SETTINGS-01; REQ-NFR-PERF-01, 02, 03, 05; REQ-NFR-DISK-01; REQ-NFR-USE-06. |
+| Owner's Step 1 review answers, 2026-12-10 (third round) | New: REQ-SCAN-28 (OQ-40 b, Stretch), REQ-ALBUM-11 (OQ-42 b, Should). Changed: REQ-SCAN-09, 20, 26; REQ-BROWSE-02, 03; REQ-GROUP-02, 03, 07, 09; REQ-ALBUM-07; REQ-EDIT-03, 05, 06; REQ-SETTINGS-03; REQ-NFR-PERF-01, 02; REQ-NFR-USE-02; glossary ("Group", "Scan lock"); section 4. |
+| Owner's Step 1 review answers, 2026-12-10 (fourth round) | OQ-43 (1a, 2a); REQ-ALBUM-11 raised to Must; right-click no longer required; reviewer proposals 1 to 5 accepted (section 3 below). Changed: REQ-SCAN-07, 26, 28; REQ-BROWSE-02, 03; REQ-GROUP-04, 05, 06, 07, 09, 11; REQ-ALBUM-07, 11; REQ-SHARE-05; REQ-EDIT-03; REQ-SETTINGS-02; REQ-NFR-USE-02. |
+
+---
+
+## 3. Fourth-round decisions outside the open questions
+
+The owner's words, verbatim: "Select button vs "no hidden gestures": (a) make the Select button
+a Must. Select button: Right click is no longer required at all. The Select button replaces the
+need for it it. New points from the reviewer: I agree with your proposals."
+
+The reviewer proposals the owner accepted:
+
+1. **Ignored images stay reachable.** Once REQ-SCAN-28 exists, a folder that directly holds
+   ignored images stays visible as a group (REQ-GROUP-04, 05, 11; REQ-SCAN-28).
+2. **The open photo is removed.** If a change removes the photo that is open large, the user is
+   returned to its group, the photo leaves the selection, any pending edit on it is dropped, and
+   the app explains this in plain words (REQ-SCAN-26, REQ-BROWSE-02, REQ-ALBUM-07,
+   REQ-EDIT-03). In the requirements this was widened, without changing behaviour, so that any
+   removed photo leaves the selection.
+3. **Copies are never filtered** (REQ-SHARE-05, REQ-SCAN-07; Stretch with EDIT).
+4. **Make but no model.** Such a photo sits loose inside its make group (REQ-GROUP-06, 07).
+5. **Grouping remembered** between uses (REQ-SETTINGS-02, REQ-BROWSE-03).
+
+Long-click to start selecting was confirmed by the owner in the second round. The fourth round
+removed only right-click, so long-click remains in REQ-ALBUM-07.
+
+---
+
+## 4. Open questions and answers
+
+Questions OQ-01 to OQ-05 came from the brief (§3). The rest were found while writing the
+requirements. The owner answered them in the Step 1 review on 2026-12-10. OQ-35 to OQ-43 were
+added later. They came from conflicts between answers, or from gaps found in review. OQ-36 was
+merged into OQ-16. The owner answered the remaining questions in a second, third and fourth
+round on the same day.
+
+**Still open:** none. **Proposals waiting for the owner to confirm:** none.
+
+### OQ-01: Can a photo be in one album or in many? — **Answered**
+- **Answer.** Many albums (b).
+- **Now affects.** REQ-ALBUM-03, REQ-ALBUM-04, REQ-SHARE-06. *(Brief §3 Q1.)*
+- *Was:* (a) one album per photo, (b) many albums per photo.
+
+### OQ-02: Is the copies folder in a fixed place, or can the user choose it? — **Answered**
+- **Answer.** Fixed place (a). The copies folder is always tracked, separately from the user's
+  tracked folders, even if it sits inside one. When grouping by folder it is a special group,
+  never a sub-group of another group.
+- **Now affects.** REQ-SHARE-03, REQ-SHARE-05, REQ-GROUP-12, REQ-NFR-SAFE-02,
+  REQ-NFR-DISK-02. *(Brief §3 Q2.)*
+- *Was:* (a) fixed, (b) fixed by default but changeable, (c) ask the first time; and whether
+  it may sit inside a tracked folder.
+
+### OQ-03: Do screenshots count as photos? What else counts as a non-photo image? How accurate must the filter be? — **Answered**
+- **Answer.** Screenshots are not photos. Accuracy is best effort for now (for example,
+  using recorded details that show a camera took the photo), to be refined after user testing.
+- **Second round: (b) Hidden.** Screenshots are left out like icons, and listed for review with
+  the other left-out images. (The other option was (c): shown in a separate "Screenshots"
+  group.)
+- **Now affects.** Section 1.1, section 1.3 (item 2), REQ-SCAN-07, REQ-SCAN-20. *(Brief §3 Q3.)*
+
+### OQ-04: Is losing a little quality acceptable when a crop is applied in place to a JPEG? — **Answered**
+- **Answer.** Acceptable, with no special warning (b).
+- **Now affects.** REQ-EDIT-05. *(Brief §3 Q4.)*
+
+### OQ-05: How should the app behave while the first (long) scan is still running? — **Answered**
+- **Answer.** Photos appear as they are found, and a progress bar shows the scan is working
+  (a). Browsing is locked until the scan is complete. The same applies to the rescan at startup.
+  Thumbnails and AI tagging are part of the same scan (OQ-25 d).
+- **Second round** (options as offered, chosen one in bold):
+  1. Folder added later, does browsing lock while it is scanned? **(a) Yes, with the progress
+     bar.** (b) No, its photos appear while the user keeps browsing.
+  2. Changes noticed while running, does browsing lock while they are processed? **(a) Yes,
+     with the progress bar.** (b) No, they are taken in without interrupting the user.
+  3. What stays allowed during the lock? For each of these, allowed or not allowed: changing
+     thumbnail quality; turning larger text on or off; turning high contrast on or off; adding
+     a folder. Answer: **all not allowed**.
+  4. Meaning of "first scan" (the scan of the first tracked folders the first time the app is
+     used, or of the first folder added later if every suggestion is declined): **(a) Agree.**
+     (b) Different meaning.
+- See OQ-41 for what a lock does to the user's work in progress.
+- **Owner's double-check answer.** The startup lockout is acceptable: "I can't see a better
+  solution, and I don't expect it to take this long typically."
+- **Now affects.** Section 1.5 ("First scan", "Scan lock"), REQ-SCAN-01, REQ-SCAN-03,
+  REQ-SCAN-08, REQ-SCAN-09, REQ-SCAN-26, REQ-NFR-USE-06. *(Brief §3 Q5.)*
+
+### OQ-06: Can the user correct the photo filter? — **Answered**
+- **Answer.** No thumbnails for non-photos. When grouping by folder, each folder shows how
+  many images were left out, with a way to review them. The review lists file names. Each entry
+  can be previewed, ignored, or marked as a photo.
+- **Second round** (options as offered, chosen one in bold):
+  1. What does "Ignore" do? **(a) It confirms the image is not a photo. The image is no longer
+     counted or listed for review, and this is remembered across scans.** (b) It only hides the
+     image from the list until the next scan. (c) Something else.
+  2. Is "Mark as photo" remembered across scans? **(a) Yes, later scans never filter that image
+     out again.** (b) No.
+- **Now affects.** REQ-SCAN-20, REQ-SCAN-25, REQ-BROWSE-01. See also OQ-40.
+
+### OQ-07: Can the user stop tracking a folder? — **Answered**
+- **Answer.** Yes, with a warning if any of its photos are in albums (b).
+- **Now affects.** REQ-SCAN-21, REQ-ALBUM-06.
+
+### OQ-08: What happens if the user picks the top of a whole drive? — **Answered**
+- **Answer.** Allow it after a warning (c). This overrides brief §2.3 and §2.10 for this case.
+- **Now affects.** REQ-SCAN-04, REQ-SCAN-24.
+
+### OQ-09: What happens when a tracked folder is only temporarily unavailable? — **Answered**
+- **Answer.** Keep showing the photos, marked as unavailable (c).
+- **Now affects.** REQ-SCAN-23, REQ-SCAN-10, REQ-ALBUM-06.
+
+### OQ-10: Does a photo keep its albums when it moves within the tracked folders, or when it is changed by another program? — **Answered**
+- **Answer.** A photo moved within the tracked folders is treated as a new photo (a). It does
+  not keep its albums. (Pending edits are no longer kept, so they are no longer part of this
+  question.)
+- **Second round: (b).** A photo **changed in place** (not moved), whether by another program
+  or by Photopher's own apply in place, keeps its albums. (The other option was (a): changed
+  photos lose their albums.)
+- **Now affects.** REQ-SCAN-08, REQ-SCAN-09, REQ-SCAN-10, REQ-EDIT-05, REQ-ALBUM-06.
+
+### OQ-11: How should "online-only" cloud files be treated? — **Answered**
+- **Answer.** Skip them (a).
+- **Now affects.** REQ-SCAN-22, REQ-SCAN-02, REQ-NFR-OFF-01.
+
+### OQ-12: Which other photo details can the user group by, and how do they group? — **Answered**
+- **Answer.** For now, only camera: make, then model as a sub-group, in alphabetical order.
+  Dates come only from the photo's own recorded details. File creation and modification dates
+  are never used to date a photo. (Second round: they may be used for other purposes, such as
+  spotting changed files during a rescan.)
+- **Now affects.** REQ-BROWSE-03, REQ-BROWSE-04, REQ-GROUP-06, REQ-GROUP-07, REQ-GROUP-09.
+  See also OQ-35.
+
+### OQ-13: What date is used when a photo has no recorded "date taken"? — **Answered**
+- **Answer.** "OQ-13: b", that is, put them in an "unknown date" group. (In the answer to
+  OQ-12, the owner also wrote: "If there's no photo metadata saying date taken, then the photo
+  has an unknown date.")
+- **Third round.** The "unknown date" group is replaced: photos with no date taken are not in a
+  named group. When grouping by date, they sit loose at the top level, after all the year groups
+  (OQ-16, third round). They still have an unknown date, never a file date.
+- **Now affects.** REQ-BROWSE-04, REQ-GROUP-03, REQ-GROUP-07. See also OQ-16.
+- *Was:* (a) Use the file's date. (b) Put them in an "unknown date" group. (c) Use the file's
+  date but mark it as a guess.
+
+### OQ-14: Which levels come below month when grouping by date? — **Answered**
+- **Answer.** None. A month shows its photos directly (a).
+- **Now affects.** REQ-GROUP-03.
+
+### OQ-15: What makes a subfolder "interesting" for automatic skipping? — **Answered**
+- **Answer.** (a) If a folder has exactly one child, and that child is a sub-group (not photos),
+  the two are treated as a single group, "foo/bar". This can repeat down a chain.
+- **Now affects.** REQ-GROUP-05, REQ-GROUP-11.
+
+### OQ-16: Order of groups and photos, sort direction, the "unknown" group, and an ungrouped list — **Answered (third round)**
+- **Answered.**
+  - The direction is fixed (a). The user cannot reverse it.
+  - Folder, camera and country groups are in alphabetical order (a).
+  - The unknown group comes last (a). *Superseded in the third round: there is no named unknown
+    group. Photos with no group sit loose at the top level, after all the top-level groups.*
+  - Photos in a group are ordered by the chosen detail, then by date (b).
+- *Superseded in the third round:* photos missing the detail are collected in a **named group**
+  (for example "Date unknown"), placed **last**. This replaced OQ-36. Now they sit loose at the
+  top level instead (see the third round below).
+- **Second round** (options as offered, chosen one in bold):
+  1. Date direction: **(a) Newest first.** (b) Oldest first.
+  2. What does "Ungrouped: b, and positioned same as unknown group" add, on top of the named
+     unknown group placed last? (a) A separate "No grouping" choice, alongside date, folder and
+     camera, that shows every photo in one long list. **(b) Nothing more. It describes the same
+     named unknown group, placed last.** (c) Something else.
+  3. Inside a group that is not a date group, where do photos with no date taken go? **(a)
+     After all the dated photos** ("treat them as oldest"). (b) Before all the dated photos.
+  4. How are photos with the same date taken (or no date taken) ordered among themselves?
+     **(a) By file name, A to Z.** (b) Any order, as long as it is the same every time. (c)
+     Something else. *Superseded in the third and fourth rounds (OQ-43).*
+- **Point 5, as asked in the second round:**
+  - **The ungrouped list was dropped.** In the first round you chose "Ungrouped list: (b) also
+    offered". In the second round, answer 2b means there is **no** separate "no grouping"
+    choice. So the ungrouped list you first asked for is gone (section 4 now lists it as out of
+    scope). Did you mean to drop it?
+    - (a) Yes, drop it. There is no "no grouping" list.
+    - (b) No, keep it: a separate "No grouping" choice that shows every photo in one long list,
+      newest first. *If (b), please give a priority (Must, Should or Stretch).*
+  - **Folder tie-break (proposal in REQ-GROUP-09).** When grouping by date, two photos can have
+    the same date and the same file name but be in different folders. Proposal: order them by
+    folder, A to Z. (a) Agree. (b) Something else (please say).
+- **Third round: (a), with clarifications.** The owner's words: "there must be no choice to not
+  group by any column. (The default grouping is by folder location, if you need a default.)
+  Secondly, when grouping by a particular column (e.g. date), any photos which aren't part of
+  any group (date unknown) are effectively at the top level, shown after all the top-level
+  groups. When tie-breaking by date, use the exact time stamp to order within the "month"
+  group. If time-stamps are equal, order by full file path, alphabetically."
+  - There is no "no grouping" choice. The default grouping is folder location (REQ-BROWSE-03).
+  - Photos with no group are **loose at the top level**, after all the top-level groups. There
+    is **no** named "unknown" group. This replaces the second-round reading of point 2 and the
+    working reading above (REQ-GROUP-07).
+  - Inside a month: exact date and time taken, then full file path A to Z. This replaces the
+    file-name tie-break (point 4) and the folder tie-break proposal (REQ-GROUP-09).
+  - Whether the same tie-break applies in other groups, and how undated photos are ordered, was
+    asked in OQ-43.
+- **Now affects.** REQ-BROWSE-03, REQ-GROUP-02, REQ-GROUP-03, REQ-GROUP-07, REQ-GROUP-09,
+  REQ-AI-05, section 1.5 ("Group"), section 4.
+- *Was:* direction (a) fixed, for example newest first, or (b) the user can reverse it. Order of
+  folder, camera and country groups: (a) alphabetical, (b) by number of photos, (c) by most
+  recent photo. Unknown group: (a) last, (b) first, (c) in its sorted place. Photos inside a
+  group: (a) by date taken, (b) by the chosen detail then date, (c) by file name. Ungrouped
+  list: (a) none, (b) also offered.
+
+### OQ-17: Country grouping: priority and details — **Answered**
+- **Answer.** Should. Country names in English. A location outside every country goes to the
+  closest country.
+- **Now affects.** REQ-GROUP-08, REQ-BROWSE-03, REQ-NFR-USE-09.
+
+### OQ-18: What exactly goes on the clipboard? — **Answered**
+- **Answer.** The picture (a). Tested manually by the owner, not by automated tests.
+- **Now affects.** REQ-SHARE-01.
+
+### OQ-19: Can the user act on several photos at once? — **Answered**
+- **Answer.** Yes, for adding to albums (b). The selection carries across navigation. The owner
+  suggests a long-click to start selecting, and a bar showing the count with one action, "Add to
+  album…".
+- **Owner's double-check answer.** Long-click is confirmed. The UX step must also provide a more
+  accessible way, for example right-click. *Fourth round: the more accessible way is the visible
+  "Select" button (REQ-ALBUM-11, Must). Right-click is no longer required (OQ-42).*
+- **Now affects.** REQ-ALBUM-07, REQ-ALBUM-08, REQ-NFR-USE-02.
+
+### OQ-20: Do copies include pending edits, and are copies shown in the app? — **Answered**
+- **Answer.** Copies are completely separate photos, shown in the app. They start in the same
+  albums as the original. A copy made from an edit has the edit applied. Sharing by making a
+  copy is removed. The only way to share is the clipboard.
+- **Now affects.** REQ-SHARE-01, REQ-SHARE-02 (withdrawn), REQ-SHARE-03, REQ-SHARE-05,
+  REQ-SHARE-06, REQ-EDIT-06.
+
+### OQ-21: Can albums be renamed and deleted? — **Answered**
+- **Answer.** Both (a). Deleting an album never deletes photos.
+- **Now affects.** REQ-ALBUM-09, REQ-ALBUM-10.
+
+### OQ-22: When a photo is open large, can the user step to the next or previous one, and see its details? — **Answered**
+- **Answer.** Both (c). Stepping stays inside the group. Next and previous are greyed out when
+  there is no next or previous photo.
+- **Second round** (options as offered, chosen one in bold): inside a group that has both
+  sub-groups and photos of its own, which photos does stepping cover? **(a) Only the photos
+  directly in the group.** (b) Also the photos in all its sub-groups.
+- **Now affects.** REQ-BROWSE-06, REQ-BROWSE-07.
+
+### OQ-23: Is there a search? — **Answered**
+- **Answer.** Search by tag only.
+- **Now affects.** REQ-AI-04, REQ-AI-01.
+
+### OQ-24: Which formats can edits be applied in place to? — **Answered**
+- **Answer.** Only formats where it can be done safely. Saving an edited copy is offered for the
+  rest (b).
+- **Now affects.** REQ-EDIT-05, REQ-EDIT-06.
+
+### OQ-25: How do AI tags work for the user? — **Answered**
+- **Answered.**
+  - (b) Tags are used for search only, for now. Results are ordered by relevance. If the design
+    finds relevance can't be provided, they are ordered by date taken instead (REQ-AI-05). The
+    user can then select results and add them to an album.
+  - (c) The user cannot change tags.
+  - (d) Tagging happens as part of the scan.
+- **Second round, (a) which tags exist: option (b).** The user can search for **any word or
+  short phrase**, with no fixed list. (The other option was (a): a fixed built-in list of a few
+  hundred everyday words.)
+- **Now affects.** REQ-AI-02, REQ-AI-04, REQ-AI-05, REQ-SCAN-26.
+
+### OQ-26: What are the performance targets, and on what computer? — **Answered (third round)**
+- **Answered.**
+  - Tests are manual only.
+  - Reference computer: a mid-range laptop about 10 years old, with an SSD.
+  - Limits:
+    - first scan of 50,000 photos under 1 hour, **changed to under 2 hours in the second round**
+      ("Happy to bump up to 2 hours");
+    - startup rescan with few changes under 5 minutes;
+    - no noticeable lag when navigating;
+    - thumbnails within 5 seconds;
+    - opening a photo large within 10 seconds.
+
+  These are targets to aim for and check by hand. Whether they are achievable is for the
+  high-level design to assess.
+- **Second round.**
+  1. Live changes: shown within **10 seconds**.
+  2. First scan at 10,000 photos: **(b)**, written as "Under 12 minutes (the same rate as 50,000
+     in 1 hour)".
+  The full options were: (a) also under 1 hour; **(b) under 12 minutes (the same rate as 50,000
+  in 1 hour)**; (c) no limit, just aim for it; (d) another number.
+- **Asked in the second round: please confirm 24 minutes.** You also raised the 50,000-photo
+  limit to 2 hours. At the same rate, the 10,000-photo limit becomes **24 minutes**. (a) Confirm
+  24 minutes. (b) Keep 12 minutes.
+- **Third round: (a).** 24 minutes is confirmed (REQ-NFR-PERF-01).
+- **Now affects.** REQ-NFR-PERF-01 to 05, REQ-SCAN-09.
+
+### OQ-27: Thumbnail quality: how many choices, which default, and how much disk space? — **Answered (third round)**
+- **Answered.** Three choices: low, default and high. Default should use under 1 GB for 50,000
+  photos. This is written as about 20 KB per photo on average, so it can be checked with
+  10,000 photos too (REQ-NFR-DISK-01).
+- **Second round** (options as offered, chosen one in bold):
+  1. Limits for low and high: **(a) low about 10 KB per photo (0.5 GB for 50,000) and high
+     about 60 KB per photo (3 GB for 50,000).** (b) Other numbers. (c) No limits, just "less
+     than default" and "more than default". (Written as exact maximums of 10.5 KB and 63 KB per
+     photo in REQ-NFR-DISK-01, from the totals.)
+  2. Does a change apply to all photos? **(a) Yes. After a change, every thumbnail is remade at
+     the new quality.** (b) No. Only thumbnails made from then on use the new quality. Added by
+     the owner: warn the user that this will take a while (Must, REQ-SETTINGS-03).
+  3. While every thumbnail is remade: **(a) lock browsing with the progress bar, like a
+     scan.** (b) Keep browsing, and show the old thumbnails until the new ones are ready.
+     (c) Remake thumbnails only at the next startup rescan.
+- **Point 4, asked in the second round.** The warning in REQ-SETTINGS-03 is proposed to let
+  the user cancel. (a) Yes, the user can go ahead or cancel. (b) No, the warning is information
+  only and the change always goes ahead.
+- **Third round: (a).** The user can go ahead or cancel (REQ-SETTINGS-03).
+- **Now affects.** REQ-SETTINGS-01, REQ-SETTINGS-03, REQ-NFR-DISK-01, REQ-SCAN-26,
+  REQ-NFR-USE-06.
+
+### OQ-28: Which operating system versions are supported? — **Answered**
+- **Answer.** Windows 11 only. Windows 10 is not needed. No particular macOS or Linux versions
+  for now. (The platform priorities were set by the owner's Step 1 review decision on the same
+  date.)
+- **Now affects.** REQ-NFR-PLAT-01, REQ-NFR-PLAT-02, REQ-NFR-PLAT-06, REQ-NFR-PLAT-08,
+  REQ-NFR-PLAT-09, REQ-NFR-PLAT-10.
+
+### OQ-29: Accessibility beyond plain words and clear controls — **Answered**
+- **Answer.** Also a larger-text option and high contrast (b).
+- **Now affects.** REQ-NFR-USE-07, REQ-NFR-USE-08.
+
+### OQ-30: Which language(s) is the app in? — **Answered**
+- **Answer.** English first, built so other languages can be added (b).
+- **Now affects.** REQ-NFR-USE-09, REQ-NFR-USE-10, REQ-GROUP-08, REQ-AI-02.
+
+### OQ-31: Which RAW and video types, and what can be done with videos? — **Answered**
+- **Answer.** The three most common RAW types. Videos: MP4 only for now. They play when opened
+  large. Their thumbnail looks like a photo's, with a video symbol on top.
+- **Second round: (a).** The three RAW types are Canon CR2, Nikon NEF and Sony ARW.
+- **Now affects.** REQ-SCAN-14, REQ-SCAN-15, REQ-BROWSE-08, REQ-BROWSE-09.
+
+### OQ-32: Which phone-backup locations should be suggested? — **Answered**
+- **Answer.** None beyond the other suggested folders (b). This overrides brief §2.3.
+- **Now affects.** REQ-SCAN-02.
+
+### OQ-33: How firm is the 50,000-photo target compared with the 10,000 minimum? — **Answered**
+- **Answer.** 50,000 is a stretch goal (c).
+- **Now affects.** REQ-NFR-PERF-01, REQ-NFR-PERF-04, REQ-NFR-PERF-05.
+
+### OQ-34: How is a tracked folder inside another tracked folder shown when grouping by folder? — **Answered**
+- **Answer.** Tracking only controls which folders are scanned, not how photos are grouped.
+  Groups always follow the real folders on disk. If `foo` is tracked, tracking `foo\bar` as well
+  is allowed but changes nothing. If `foo` is later untracked, `foo\bar` stays tracked.
+- **Now affects.** REQ-SCAN-12, REQ-SCAN-21, REQ-SCAN-27, REQ-GROUP-04. See also OQ-38 (the
+  top level of the folder grouping).
+
+### OQ-35: Does camera grouping have sub-groups? — **Answered**
+- **Why it was asked.** The owner's comment on REQ-GROUP-02 gave "camera model" as an example
+  of a grouping with no sub-groups, but the answer to OQ-12 said make, then model.
+- **Answer (second round): (a).** Make, then model. The top level shows makes, and each make
+  holds its models. (The other option was (b): one level of models only.)
+- **Now affects.** REQ-GROUP-06, REQ-GROUP-02.
+
+### OQ-36: Are photos with an unknown detail in a named group, or loose at the top level? — **Merged into OQ-16**
+- **Status.** Merged into OQ-16 (working reading, and point 2). In the third round of OQ-16 the
+  answer became **loose at the top level**, after all the top-level groups (REQ-GROUP-07).
+
+### OQ-37: Where do counts of left-out images appear for folders that are not shown as groups? — **Answered**
+- **Why it was asked.** Some folders are never shown as a group of their own: a folder whose
+  images were all left out, and a level that is skipped or combined into a chain. Their
+  left-out images could otherwise never be reviewed.
+- **Answer (second round): (a).** Show the folder as a group anyway if it holds any left-out
+  images, even with no photos in it. Such a folder is never skipped or combined. No priority
+  was given, so it follows REQ-SCAN-20 (Must). (The other option was (b): add the count to the
+  nearest shown group.)
+- **Now affects.** REQ-SCAN-20, REQ-GROUP-01, REQ-GROUP-04, REQ-GROUP-05, section 1.3 (item 2).
+
+### OQ-38: What are the top-level tiles when grouping by folder? — **Answered**
+- **Why it was asked.** With tracked folders far apart on disk (for example
+  `C:\Users\Mum\Pictures` and `D:\Photos`), the top level of the folder grouping was not
+  obvious.
+- **Answer (second round): (c).** The top level shows each tracked folder by its own name
+  ("Pictures", "Photos"), with the real folder structure below. If one tracked folder is inside
+  another, only the outer one is a top-level group. Hovering over a folder group shows its full
+  path (new requirement REQ-GROUP-13, Should). (The other options were drive tiles, or combined
+  chains starting from the drive.)
+- **Owner's double-check answer.** Long combined folder names are accepted for now: "We can
+  live with this for now" (REQ-GROUP-11).
+- **Now affects.** REQ-GROUP-04, REQ-GROUP-11, REQ-GROUP-13, REQ-SCAN-27, section 1.5
+  ("Tracked folder").
+
+### OQ-39: Should the user be able to open the copies folder from the app? — **Answered**
+- **Answer (second round): (b).** No. REQ-SHARE-04 is withdrawn: "REQ-SHARE-05 is sufficient."
+- **Now affects.** REQ-SHARE-04 (withdrawn).
+
+### OQ-40: Can an ignored image be brought back for review? — **Answered (third round)**
+- **Why it matters.** "Ignore" confirms an image is not a photo, and it is no longer counted or
+  listed, even after later scans (OQ-06 1a). If the user ignores a real photo by mistake, there
+  would be no way to get it back into the app. The non-technical user would see it as a lost
+  photo.
+- **Options** (more than one could be chosen):
+  - (a) **No way back.** An ignored image stays ignored.
+  - (b) **A way to see ignored images again** for a folder, and mark any of them as a photo.
+  - (c) **Confirm before ignoring.** The app asks the user, in plain words, to confirm before an
+    image is ignored.
+- **Answer (third round): (b), Stretch.** "A way to see ignored images again for a folder, and
+  mark any of them as a photo. Stretch." New requirement REQ-SCAN-28. Options (a) and (c) were
+  not chosen, so there is no extra confirmation before ignoring.
+- **Fourth round.** Folders that directly hold ignored images stay visible as groups once
+  REQ-SCAN-28 exists (section 3, proposal 1).
+- **Now affects.** REQ-SCAN-20, REQ-SCAN-25, REQ-SCAN-28, REQ-GROUP-04, 05, 11.
+
+### OQ-41: What does a scan lock do to the user's work in progress? — **Answered (third round)**
+- **Why it matters.** A scan lock (REQ-SCAN-26) can start at any time, not only at startup.
+  Triggers include changes noticed while running, remaking thumbnails, and possibly Photopher's
+  own apply in place and saved copies. The user may be in the middle of something when it
+  starts.
+- **Points asked.**
+  1. **Work in progress.** When a lock starts, what happens to (i) a photo open large, (ii) a
+     selection being built (REQ-ALBUM-07), and (iii) a pending edit (REQ-EDIT-03)?
+     - (a) **All three survive.** After the lock, the user is back where they were, with the
+       same photo open, the same selection, and the same pending edit. A pending edit is never
+       lost because of a lock. *(Proposed.)*
+     - (b) The photo and the selection survive, but a pending edit may be lost, after a warning.
+     - (c) Something else (please say).
+  2. **Photopher's own changes.** Should Photopher's own file changes (applying an edit in
+     place, REQ-EDIT-05; saving an edited copy, REQ-EDIT-06) start a lock?
+     - (a) Yes, like any other change.
+     - (b) No. The app takes in its own changes without locking.
+  3. **The 10-second limit** (REQ-SCAN-09, REQ-NFR-PERF-02). Does it apply only to a single new
+     or changed photo? And what applies to a large batch, such as 500 photos copied from a
+     phone?
+     - (a) 10 seconds per photo, so a batch may take longer, with the progress bar showing how
+       far it has got.
+     - (b) 10 seconds for the whole batch, whatever its size.
+     - (c) 10 seconds for one photo, and another limit for batches (please give it).
+- **Answer (third round).**
+  1. **(a)** All three survive (REQ-SCAN-26, REQ-BROWSE-02, REQ-ALBUM-07, REQ-EDIT-03).
+  2. **(a)** Yes, like any other change. The owner added: "I expect the lockout duration to be
+     tiny." (REQ-SCAN-26, REQ-EDIT-05, REQ-EDIT-06, section 1.5 "Scan lock".)
+  3. **(a)** 10 seconds per photo, so a batch may take longer, with the progress bar showing how
+     far it has got (REQ-SCAN-09, REQ-NFR-PERF-02).
+- **Fourth round.** Exception added for a photo removed by the change (section 3, proposal 2).
+- **Now affects.** REQ-SCAN-09, REQ-SCAN-26, REQ-BROWSE-02, REQ-ALBUM-07, REQ-EDIT-03,
+  REQ-EDIT-05, REQ-EDIT-06, REQ-NFR-PERF-02, section 1.5.
+
+### OQ-42: Is long-click plus right-click enough to start selecting? — **Answered (fourth round)**
+- **Why it mattered.** The owner confirmed long-click to start selecting, with a more accessible
+  way such as right-click (REQ-ALBUM-07). REQ-NFR-USE-02 says the main tasks must not depend on
+  hidden gestures, right-click menus or keyboard shortcuts alone. That wording is the
+  requirements' reading of CLAUDE.md ("big obvious controls"). Both long-click and right-click
+  are hidden, so the two could conflict.
+- **Options.**
+  - (a) **Long-click plus right-click is enough.** REQ-NFR-USE-02 is relaxed for selecting.
+  - (b) **There must also be a visible "Select" button.**
+- **Answer (third round): (b), Should.** New requirement REQ-ALBUM-11. Long-click and
+  right-click still start selecting as well (REQ-ALBUM-07).
+- **Fourth round.** Asked whether a Should button could satisfy the Must REQ-NFR-USE-02, the
+  owner chose "(a) make the Select button a Must", and added: "Right click is no longer
+  required at all. The Select button replaces the need for it." REQ-ALBUM-11 is now Must, and
+  right-click is no longer required anywhere. Long-click, confirmed in the second round, still
+  starts selecting.
+- **Now affects.** REQ-ALBUM-07, REQ-ALBUM-11, REQ-NFR-USE-02.
+
+### OQ-43: How are photos ordered where the "exact time, then full path" rule does not obviously apply? — **Answered (fourth round)**
+- **Why it mattered.** In the third round the owner said: "When tie-breaking by date, use the
+  exact time stamp to order within the "month" group. If time-stamps are equal, order by full
+  file path, alphabetically." That settled month groups. It did not say whether the same rule
+  applies elsewhere, and photos with no date taken have no time stamp to order by. The second
+  round's answer (OQ-16 point 4) was "by file name, A to Z", for photos with the same date or
+  no date.
+- **Points asked.**
+  1. **Inside folder, camera and country groups**, photos are ordered by date taken, newest
+     first. How are ties broken?
+     - (a) The same as month groups: exact date and time taken, then full file path, A to Z.
+     - (b) Exact date and time taken, then file name, A to Z (the second-round answer).
+     - (c) Something else (please say).
+  2. **Photos with no date taken**, among themselves. This covers loose photos at the top level
+     when grouping by date, and undated photos after the dated ones in other groups.
+     - (a) By full file path, A to Z.
+     - (b) By file name, A to Z (the second-round answer).
+     - (c) Something else (please say).
+- **Answer (fourth round).** 1: **(a)** the same as month groups. 2: **(a)** by full file path,
+  A to Z. The photo order is now the same everywhere (REQ-GROUP-09).
+- **Now affects.** REQ-GROUP-09, REQ-GROUP-07.
