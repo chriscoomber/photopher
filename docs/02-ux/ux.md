@@ -17,6 +17,29 @@
 > amended during the review (REQ-SCAN-26, REQ-NFR-USE-06, REQ-SHARE-01, REQ-SCAN-21). UX choices
 > made in round 3 are listed in section 3.6 with their reasons.
 
+## Contents
+
+1. Design principles used
+2. Screen inventory: 2.1 Screens (S-01 to S-10) · 2.2 Dialogs (D-01 to D-13) · 2.3 Messages
+   and banners (M-01 to M-22)
+3. The main window in detail: 3.1 Top bar and what each view shows · 3.2 Content area in My
+   photos · 3.3 Selecting · 3.4 Busy sign and progress panel (scan lock) · 3.5 Several messages
+   at once · 3.6 UX decisions made in round 3
+4. Navigation model: 4.1 "Up" and "Back" · 4.2 Other rules
+5. User flows (UX-01 to UX-28)
+   - First run, scanning and folders: UX-01 to UX-05
+   - Browsing and looking at photos: UX-06 to UX-11
+   - Albums: UX-12 to UX-17
+   - Changes and problems: UX-18 to UX-21
+   - Settings: UX-22, UX-23
+   - Search and editing (Stretch): UX-24 to UX-27
+   - Empty states: UX-28
+6. Progress panel headings (scan lock kinds)
+7. Wording guide
+8. Trade-offs (clarity over polish; T-01 to T-13)
+9. Requirement coverage
+10. Open questions (Q-01 to Q-17): 10.1 Closed in the Step 2 review · 10.2 Still open
+
 ---
 
 ## 1. Design principles used
