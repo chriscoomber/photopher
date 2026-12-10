@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>S-09 Edit photo (Stretch)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
+.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
+.app{display:flex;min-height:calc(100vh - 30px)}
+.side{width:210px;background:#eee;border-right:2px solid #999;padding:12px;display:flex;flex-direction:column;gap:6px}
+.side h4{margin:12px 0 2px;font-size:13px;color:#555;text-transform:uppercase}
+.side a{display:block;padding:10px;border:2px solid #aaa;background:#fff;color:#111;text-decoration:none}
+.side a.on{background:#333;color:#fff;border-color:#333}.side .grow{flex:1}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.pri{background:#333;color:#fff}.btn.off{opacity:.35;pointer-events:none}
+.bar{display:flex;gap:10px;align-items:center;padding:10px 12px;background:#222;color:#fff;flex-wrap:wrap}.bar .btn{border-color:#fff}.bar b{font-size:20px}
+.tools{display:flex;gap:10px;padding:10px 12px;flex-wrap:wrap;align-items:center;border-bottom:2px solid #999}.tools .sp{flex:1}
+.stage{flex:1;padding:16px;display:flex;justify-content:center}
+.pic{background:#bbb;width:600px;height:400px;position:relative}
+.crop{position:absolute;left:12%;top:14%;right:18%;bottom:10%;border:3px dashed #000;background:rgba(255,255,255,.15)}
+.crop i{position:absolute;width:18px;height:18px;background:#000}
+.crop i:nth-child(1){left:-10px;top:-10px}.crop i:nth-child(2){right:-10px;top:-10px}.crop i:nth-child(3){left:-10px;bottom:-10px}.crop i:nth-child(4){right:-10px;bottom:-10px}
+.info{padding:0 16px;color:#333}
+.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 16px;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:9}.modal:target{display:flex}
+.box{background:#fff;border:3px solid #222;padding:20px;max-width:580px;width:92%}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.msg{position:fixed;left:232px;right:20px;bottom:12px;background:#333;color:#fff;padding:12px;display:none;gap:10px;align-items:center}
+.msg:target{display:flex}.msg span{flex:1}.msg .btn{padding:6px 10px}
+</style></head><body>
+<div class="mk">Photopher mockup · S-09 Edit photo (Stretch) · <a href="#leave">D-11 Leave</a> · <a href="#close">D-11 Close</a> ·<a href="#apply">D-12 Change original</a> · <a href="#saved">M-12</a> · <a href="#failed">M-14</a> · <a href="15-empty-states.html#interrupted">M-20 (closed while changing)</a> ·<a href="index.html">All screens</a></div>
+<div class="app">
+  <nav class="side">
+    <div style="opacity:.35;pointer-events:none;display:flex;flex-direction:column;gap:6px;flex:1">
+    <a class="on">My photos</a>
+    <h4>Albums</h4><a>Family</a><a>Holiday</a><a>+ New album</a>
+    <div class="grow"></div><a>Folders</a><a>Settings</a>
+    </div>
+    <small style="color:#333;font-weight:bold">Finish editing first</small>
+  </nav>
+  <div class="main">
+    <div class="bar"><a class="btn" href="#leave">‹ Back to photo</a><b>Editing IMG_1234.JPG</b></div>
+    <div class="tools">
+      <a class="btn" href="#">↶ Turn left</a><a class="btn" href="#">Turn right ↷</a><a class="btn" href="#">Crop</a><a class="btn" href="#">Undo changes</a>
+      <span class="sp"></span>
+      <a class="btn pri" href="#saved">Save as a copy</a><a class="btn" href="#apply">Change the original…</a>
+    </div>
+    <p class="info">Your original photo is not changed unless you press <b>Change the original</b>.</p>
+    <div class="stage"><div class="pic"><div class="crop"><i></i><i></i><i></i><i></i></div></div></div>
+    <p class="info" style="text-align:center">Drag the corners to choose what to keep. <a class="btn pri" href="#">Use this crop</a> <a class="btn" href="#">Cancel crop</a></p>
+    <div class="mn">The crop frame and its two buttons appear only after pressing Crop. Turns happen straight away. Undo changes puts the photo back exactly as it is on the computer. For kinds of file that can't be changed safely, "Change the original…" is not shown at all; only "Save as a copy" is offered (REQ-EDIT-05). The side bar is greyed out while editing. The only ways out are "‹ Back to photo", Escape and the mouse's back button; with unsaved changes each shows <a href="#leave">Leave without saving?</a>. Closing the window with unsaved changes shows <a href="#close">Close Photopher without saving?</a>. With no changes, they go straight back. Edit is not offered for videos. Saving starts a short lock ("Please wait: Photopher is saving your changes."). An unsaved edit survives a lock unless the photo was removed (M-06).</div>
+  </div>
+</div>
+
+<div id="leave" class="modal"><div class="box">
+  <h2>Leave without saving?</h2>
+  <p>Your changes to this photo will be lost. Your original photo has not been changed.</p>
+  <div class="acts"><a class="btn pri" href="#">Keep editing</a><a class="btn" href="06-photo-view.html">Leave and lose changes</a></div>
+</div></div>
+
+<div id="close" class="modal"><div class="box">
+  <h2>Close Photopher without saving?</h2>
+  <p>Your changes to this photo will be lost. Your original photo has not been changed.</p>
+  <div class="acts"><a class="btn pri" href="#">Keep editing</a><a class="btn" href="15-empty-states.html">Close and lose changes</a></div>
+  <div class="mn">Shown when the window is closed with unsaved changes. It also appears if the window is closed during a scan lock: it is the only dialog allowed during a lock. Keep editing lets the lock carry on.</div>
+</div></div>
+
+<div id="apply" class="modal"><div class="box">
+  <h2>Change your original photo?</h2>
+  <p>This will change the photo file <b>IMG_1234.JPG</b> on your computer, in <i>Pictures › Christmas 2019</i>.</p>
+  <p><b>This can't be undone in Photopher.</b> If you'd rather keep the original as it is, press Cancel and choose <b>Save as a copy</b>.</p>
+  <div class="acts"><a class="btn pri" href="#">Cancel</a><a class="btn" href="#changed">Change my original</a></div>
+</div></div>
+
+<div id="saved" class="msg"><span>A copy with your changes has been saved. You'll find it in <i>Photopher copies</i> when showing by Folder. It is in the same albums as the original.</span><a class="btn" href="06-photo-view.html">OK</a></div>
+<div id="changed" class="msg"><span>Your original photo has been changed.</span><a class="btn" href="06-photo-view.html">OK</a></div>
+<div id="failed" class="msg"><span>Your original photo could not be changed, so it has been left exactly as it was. There isn't enough space on the disk. Your changes are still here, so you can try again or Save as a copy.</span><a class="btn" href="#">OK</a></div>
+</body></html>

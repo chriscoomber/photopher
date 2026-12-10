@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>D-05 Images left out, D-06 Images you said are not photos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#ddd}
+.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
+.btn{display:inline-block;padding:8px 12px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.pri{background:#333;color:#fff}
+.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.box{background:#fff;border:3px solid #222;padding:20px;max-width:1000px;width:95%;margin:24px auto}.box h2{margin:0 0 4px}
+.split{display:flex;gap:16px;margin-top:12px}
+.list{flex:1.3}.prev{flex:1;border:2px solid #999;padding:10px;min-height:300px}
+.prev .img{background:#bbb;height:240px;display:flex;align-items:center;justify-content:center}
+.row{display:flex;gap:8px;align-items:center;border-bottom:1px solid #ccc;padding:8px 0}
+.row .fn{flex:1;font-family:inherit}.row.done .fn{color:#555}
+.row.sel{background:#f2f2f2}
+.status{flex:1;color:#333}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.state{display:none}.state:target{display:block}.default{display:block}.state:target ~ .default{display:none}
+</style></head><body>
+<div class="mk">Photopher mockup · <a href="#">D-05 Images left out</a> · <a href="#ignored">D-06 Images you said are not photos (Stretch)</a> · <a href="index.html">All screens</a></div>
+
+<div id="ignored" class="state"><div class="box">
+  <h2>Images you said are not photos, in "Pictures"</h2>
+  <p>You can change your mind about any of these.</p>
+  <div class="split">
+    <div class="list">
+      <div class="row sel"><span class="fn">logo-small.png</span><a class="btn" href="#ignored">Show</a><a class="btn" href="#ignored">It's a photo</a></div>
+      <div class="row"><span class="fn">button.png</span><a class="btn" href="#ignored">Show</a><a class="btn" href="#ignored">It's a photo</a></div>
+      <div class="row done"><span class="fn">IMG_0099.PNG</span><span class="status">Marked as a photo</span><a class="btn" href="#ignored">Undo</a></div>
+      <div class="row"><span class="fn">spacer.png</span><a class="btn" href="#ignored">Show</a><a class="btn" href="#ignored">It's a photo</a></div>
+      <div class="row"><span class="fn">banner.webp</span><a class="btn" href="#ignored">Show</a><a class="btn" href="#ignored">It's a photo</a></div>
+    </div>
+    <div class="prev"><b>logo-small.png</b><div class="img">(image)</div></div>
+  </div>
+  <div class="acts"><a class="btn pri" href="04-browse-inside-folder.html">Close</a></div>
+  <div class="mn">Stretch (REQ-SCAN-28). Same as the left-out list but only "It's a photo" is offered. Rows left alone stay as they are.</div>
+</div></div>
+
+<div class="state default"><div class="box">
+  <h2>Images left out of "Pictures"</h2>
+  <p>Photopher left these out because they don't look like photos (for example icons or screenshots). If any of them is a photo, press <b>It's a photo</b>. If you're sure it isn't, press <b>Not a photo</b> and it won't be counted again.</p>
+  <div class="split">
+    <div class="list">
+      <div class="row sel"><span class="fn">Screenshot 2024-03-02.png</span><a class="btn" href="#">Show</a><a class="btn" href="#">It's a photo</a><a class="btn" href="#">Not a photo</a></div>
+      <div class="row"><span class="fn">icon_32.png</span><a class="btn" href="#">Show</a><a class="btn" href="#">It's a photo</a><a class="btn" href="#">Not a photo</a></div>
+      <div class="row done"><span class="fn">grandma-scan.png</span><span class="status">Marked as a photo</span><a class="btn" href="#">Undo</a></div>
+      <div class="row done"><span class="fn">favicon.png</span><span class="status">Marked as not a photo</span><a class="btn" href="#">Undo</a></div>
+      <div class="row"><span class="fn">header-bg.webp</span><a class="btn" href="#">Show</a><a class="btn" href="#">It's a photo</a><a class="btn" href="#">Not a photo</a></div>
+      <div class="row"><span class="fn">… 7 more</span></div>
+    </div>
+    <div class="prev"><b>Screenshot 2024-03-02.png</b><div class="img">(image shown only after pressing Show)</div></div>
+  </div>
+  <div class="acts"><a class="btn pri" href="04-browse-inside-folder.html">Close</a></div>
+  <div class="mn">Listed by file name. An image is shown only when the user presses Show (no previews are kept for left-out images). There is no "are you sure?" for Not a photo (REQ-SCAN-20), but each row offers Undo until the dialog is closed. On Close, photos marked as photos appear in all their groups with a preview, and the "N images left out" note counts down or disappears. If an image can't be shown, the preview area says "This image can't be shown. The file may be damaged." Lists may be long; the list scrolls inside the dialog.</div>
+</div></div>
+</body></html>

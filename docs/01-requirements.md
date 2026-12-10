@@ -14,6 +14,29 @@
 >
 > IDs are stable. Withdrawn or merged requirements keep their ID and say so.
 
+## Contents
+
+| Section | Requirement IDs |
+|---|---|
+| 1. Purpose and users (1.1–1.7, including 1.5 Terms) | none |
+| 2.1 SCAN: choosing folders, finding photos, keeping up to date | REQ-SCAN-01 to 28 |
+| 2.2 BROWSE: seeing and choosing how to sort | REQ-BROWSE-01 to 09 |
+| 2.3 GROUP: groups and moving through them | REQ-GROUP-01 to 13 |
+| 2.4 ALBUM: user-made collections | REQ-ALBUM-01 to 11 |
+| 2.5 SHARE: the clipboard and the copies folder | REQ-SHARE-01 to 06 |
+| 2.6 EDIT: rotate and crop (stretch) | REQ-EDIT-01 to 06 |
+| 2.7 AI: offline tagging and search (stretch) | REQ-AI-01 to 05 |
+| 2.8 SETTINGS | REQ-SETTINGS-01 to 03 |
+| 3.1 Performance and scale | REQ-NFR-PERF-01 to 05 |
+| 3.2 Disk use | REQ-NFR-DISK-01 to 02 |
+| 3.3 Offline | REQ-NFR-OFF-01 to 02 |
+| 3.4 Platforms and distribution | REQ-NFR-PLAT-01 to 10 |
+| 3.5 Ease of use for a non-technical user | REQ-NFR-USE-01 to 10 |
+| 3.6 Safety of originals | REQ-NFR-SAFE-01 to 03 |
+| 4. Out of scope | none |
+| 5. Traceability summary (5.1 owner overrides of the brief) | none |
+| 6. Open questions | none |
+
 ---
 
 ## 1. Purpose and users
@@ -343,13 +366,16 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-SCAN-21: Stop tracking a folder
 - **Statement.** The app shall let the user stop tracking a folder.
 - **Priority.** Must (priority follows REQ-SCAN-01) · **Source.** Owner decision (OQ-07,
-  OQ-34)
+  OQ-34; tracking again later: Owner decision, Step 2 review)
 - **Acceptance criteria.**
   - After the user stops tracking a folder, its photos disappear from the app, unless they are
     still inside another tracked folder.
   - If any of the photos that would disappear are in albums, the app warns the user in plain
     words before going ahead. If the user cancels, nothing changes.
-  - If the user goes ahead, those photos also leave their albums.
+  - If the user goes ahead, those photos also leave their albums. If the folder is tracked again
+    later, they do **not** go back into those albums; the warning says so.
+  - If the folder is tracked again later, the user's earlier choices about which of its images
+    are photos and which are not (REQ-SCAN-25, REQ-SCAN-28) are remembered.
   - If both `foo` and `foo\bar` are tracked and the user stops tracking `foo`, `foo\bar` stays
     tracked and its photos stay in the app.
   - No original file is moved, changed or deleted (REQ-NFR-SAFE-01).
@@ -412,7 +438,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
       Photopher makes itself**: applying an edit in place (REQ-EDIT-05) and saving an edited
       copy (REQ-EDIT-06);
     - remaking all thumbnails after a thumbnail quality change (REQ-SETTINGS-01).
-  - During a scan lock, photos appear on screen as they are found, and a progress bar shows how
+  - During a scan lock, photos appear on screen as they are found, and the app shows that it is
+    busy: at once with a busy sign, then after about a second with a progress bar showing how
     far the work has got (REQ-NFR-USE-06).
   - During a scan lock, **nothing else is allowed**. The user cannot:
     - go into groups, open photos, change the grouping, select photos or use albums;
@@ -913,11 +940,14 @@ REQ-SHARE-02 and REQ-SHARE-04 are withdrawn.
 - **Statement.** The app shall let the user copy a photo to the clipboard as a picture, so they
   can paste it into another program.
 - **Priority.** Must · **Source.** Brief §1 item 4, §2.7; Owner decision (OQ-18, OQ-20: this
-  is the only way to share)
+  is the only way to share; videos: Owner decision, Step 2 review)
 - **Acceptance criteria.**
   - After copying a photo, the user can paste it as a picture into a common everyday program
     on the same computer (for example an email or a document), and the photo appears.
   - The original file is not changed.
+  - **Videos (stretch, with REQ-SCAN-15):** copying a video puts the video file itself on the
+    clipboard, not a picture, so that pasting it into an email or chat sends the video. The
+    control says it copies a video.
   - **Tested manually by the owner**, not by automated tests (section 1.7).
 
 #### REQ-SHARE-02: Make a copy of a photo *(Withdrawn)*
@@ -1410,14 +1440,19 @@ assess and report back to the owner.
   - Cancelling the confirmation leaves the original unchanged.
 
 #### REQ-NFR-USE-06: The user can tell when the app is busy
-- **Statement.** During every scan lock (section 1.5, REQ-SCAN-26), the app shall show a
-  progress bar saying how far the work has got.
+- **Statement.** During every scan lock (section 1.5, REQ-SCAN-26), the app shall show that it
+  is busy straight away, and, once the lock has lasted about a second, a progress bar saying how
+  far the work has got.
 - **Priority.** Must · **Source.** Brief §2.1 (non-technical user); CLAUDE.md "no surprises";
-  Owner decision (OQ-05, OQ-27)
+  Owner decision (OQ-05, OQ-27; short locks: Owner decision, Step 2 review)
 - **Acceptance criteria.**
+  - As soon as any scan lock starts, a small busy sign (a spinner) appears in the middle of the
+    screen, and the controls that are locked look unavailable.
+  - Once the lock has lasted about a second, the busy sign is replaced by the progress bar. A
+    lock that ends sooner shows only the busy sign, so very short locks do not flash a panel.
   - During each kind of scan lock (first scan, startup rescan, a folder added later, changes
-    noticed while running, remaking thumbnails), a progress bar is visible and moves forward as
-    the work goes on.
+    noticed while running, remaking thumbnails) that lasts longer than about a second, a
+    progress bar is visible and moves forward as the work goes on.
   - Next to it, plain words say that browsing will be available when the work finishes.
   - When the work finishes, the progress bar goes away.
 

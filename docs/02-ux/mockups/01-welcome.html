@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>S-01 Welcome</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
+.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
+.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.pri{background:#333;color:#fff}.btn.off{opacity:.35;pointer-events:none}.btn.big{font-size:20px;padding:14px 22px}
+.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:9}.modal:target{display:flex}
+.box{background:#fff;border:3px solid #222;padding:20px;max-width:560px;width:92%}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.wel{max-width:720px;margin:30px auto;padding:0 20px}
+.wel h1{font-size:32px;margin-bottom:6px}.lead{font-size:19px}
+.row{display:flex;gap:14px;align-items:center;border:2px solid #999;padding:12px;margin:8px 0;cursor:pointer}
+.row input{width:28px;height:28px}.row b{font-size:20px;display:block}.row small{color:#666}
+.foot{display:flex;gap:12px;align-items:center;margin-top:20px;flex-wrap:wrap}
+</style></head><body>
+<div class="mk">Photopher mockup · S-01 Welcome (first run only) · <a href="index.html">All screens</a></div>
+<div class="wel">
+  <h1>Welcome to Photopher</h1>
+  <p class="lead">Photopher shows you the photos that are already on your computer.<br>
+  <b>It never moves, changes or deletes them.</b></p>
+
+  <h2>Where are your photos?</h2>
+  <p>We found these folders on your computer. Tick the ones you'd like Photopher to look in.</p>
+
+  <label class="row"><input type="checkbox"><span><b>Pictures</b><small>C:\Users\Mum\Pictures</small></span></label>
+  <label class="row"><input type="checkbox"><span><b>Desktop</b><small>C:\Users\Mum\Desktop</small></span></label>
+  <label class="row"><input type="checkbox"><span><b>Downloads</b><small>C:\Users\Mum\Downloads</small></span></label>
+  <label class="row"><input type="checkbox"><span><b>OneDrive</b><small>C:\Users\Mum\OneDrive</small></span></label>
+
+  <p><a class="btn" href="07b-add-folder.html#drive">Choose a different folder…</a></p>
+  <div class="mn">"Choose a different folder…" opens the computer's own folder picker. The picked folder is added to the list above as a ticked row. The link here shows the whole-drive warning (D-07) as an example. Only folders that exist on this computer are listed. If none exist, the list is replaced by "Choose a folder where your photos are" and a large "Choose a folder…" button.</div>
+  <div class="mn">No box is ticked to begin with: the user says yes to each suggestion by ticking it (owner decision). If the user closes the window here, nothing is tracked and this screen shows again next time. The main button counts the ticked folders and is greyed out while none are ticked.</div>
+
+  <div class="foot">
+    <a class="btn pri big" href="02-scanning.html">Look for photos in 2 folders</a>
+    <a class="btn" href="15-empty-states.html#nofolders">Not now</a>
+  </div>
+</div>
+</body></html>

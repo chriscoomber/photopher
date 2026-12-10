@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>S-02 My photos: Show by Camera</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
+.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
+.app{display:flex;min-height:calc(100vh - 30px)}
+.side{width:210px;background:#eee;border-right:2px solid #999;padding:12px;display:flex;flex-direction:column;gap:6px}
+.side h4{margin:12px 0 2px;font-size:13px;color:#555;text-transform:uppercase}
+.side a{display:block;padding:10px;border:2px solid #aaa;background:#fff;color:#111;text-decoration:none}
+.side a.on{background:#333;color:#fff;border-color:#333}.side .grow{flex:1}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:2px solid #999;flex-wrap:wrap}.top .sp{flex:1}
+.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.pri,.btn.on{background:#333;color:#fff}
+.seg{display:inline-flex;align-items:center}.seg .btn{margin-left:-2px}.lbl{margin-right:8px;font-weight:bold}
+.search{display:inline-flex;gap:4px}.search input{font-size:16px;padding:9px;border:2px solid #333;width:260px}
+.path{padding:10px 0;font-size:22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.path a{color:#111}
+.content{padding:6px 12px 90px}
+.tiles{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0 16px}
+.tile{width:180px;border:2px solid #999;padding:6px;color:#111;text-decoration:none;display:block;background:#fff}
+.tile b{display:block;font-size:18px;margin-top:4px}.tile span{font-size:14px;color:#555}
+.col{display:grid;grid-template-columns:1fr 1fr;gap:3px;height:130px}.col i{background:#bbb}
+h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
+.grid{display:flex;flex-wrap:wrap;gap:8px}
+.ph{width:120px;height:120px;background:#bbb;display:block;border:3px solid transparent}
+.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.state{display:none}.state:target{display:block}.default{display:block}.state:target ~ .default{display:none}
+</style></head><body>
+<div class="mk">Photopher mockup · S-02 My photos, Show by Camera · <a href="index.html">All screens</a></div>
+<div class="app">
+  <nav class="side">
+    <a class="on" href="05b-browse-camera.html">My photos</a>
+    <h4>Albums</h4><a href="09-album.html">Family</a><a href="09-album.html">Holiday</a><a href="08-add-to-album.html#new">+ New album</a>
+    <div class="grow"></div><a href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
+  </nav>
+  <div class="main">
+    <div class="top">
+      <span class="seg"><span class="lbl">Show by:</span><a class="btn" href="03-browse-folders.html">Folder</a><a class="btn" href="05-browse-date.html">Date taken</a><a class="btn on" href="05b-browse-camera.html">Camera</a><a class="btn" href="15-empty-states.html#country">Country</a></span>
+      <span class="sp"></span>
+      <span class="search"><input placeholder="Search, for example: cat, beach"><a class="btn" href="13-search.html">Search</a></span>
+      <a class="btn" href="07-selecting.html">Select</a>
+      <a class="btn pri" href="07b-add-folder.html">+ Add a folder</a>
+    </div>
+    <div class="content">
+      <div id="model" class="state">
+        <div class="path"><a class="btn" href="#canon">‹ Up to Canon</a><span><a href="05b-browse-camera.html">My photos</a> › <a href="#canon">Canon</a> › <b>Canon EOS 450D</b></span></div>
+        <h3>Photos taken with a Canon EOS 450D</h3>
+        <div class="grid"><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a></div>
+        <div class="mn">A model has photos only, newest taken first. Both model tiles open this example.</div>
+      </div>
+      <div id="canon" class="state">
+        <div class="path"><a class="btn" href="05b-browse-camera.html">‹ Up to My photos</a><span><a href="05b-browse-camera.html">My photos</a> › <b>Canon</b></span></div>
+        <div class="tiles">
+          <a class="tile" href="#model"><div class="col"><i></i><i></i><i></i><i></i></div><b>Canon EOS 450D</b><span>2,210 photos</span></a>
+          <a class="tile" href="#model"><div class="col"><i></i><i></i><i></i><i></i></div><b>Canon IXUS 70</b><span>640 photos</span></a>
+        </div>
+        <h3>Model not known</h3>
+        <p class="why">These photos were taken with a Canon, but the camera model isn't saved in them.</p>
+        <div class="grid"><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a></div>
+        <div class="mn">Models A to Z, named as saved in the photos. Clicking a model shows its photos only. Opening a "Model not known" photo, Previous / Next step through the "Model not known" photos of this make only.</div>
+      </div>
+      <div class="state default">
+        <div class="path"><b>My photos</b></div>
+        <div class="tiles">
+          <a class="tile" href="#canon"><div class="col"><i></i><i></i><i></i><i></i></div><b>Apple</b><span>3,050 photos</span></a>
+          <a class="tile" href="#canon"><div class="col"><i></i><i></i><i></i><i></i></div><b>Canon</b><span>2,852 photos</span></a>
+          <a class="tile" href="#canon"><div class="col"><i></i><i></i><i></i><i></i></div><b>samsung</b><span>1,400 photos</span></a>
+        </div>
+        <h3>Camera not known</h3>
+        <p class="why">These photos don't have the camera saved in them.</p>
+        <div class="grid"><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a></div>
+        <div class="mn">Camera brands A to Z, named exactly as saved in the photos (so "samsung" may be lower-case). Click Canon (every make tile opens the Canon example). Country (Should) works the same way, with "Place not known", but has no sub-groups.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

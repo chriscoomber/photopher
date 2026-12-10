@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>D-01 Add to album, D-02 New album</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#ddd}
+.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
+.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.pri{background:#333;color:#fff}.btn.off{opacity:.35;pointer-events:none}
+.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.box{background:#fff;border:3px solid #222;padding:20px;max-width:560px;width:92%;margin:30px auto}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.alb{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin:6px 0;font-size:18px;padding:14px}
+.alb small{font-size:14px;color:#555}
+input.name{font-size:20px;padding:10px;border:2px solid #333;width:100%}
+.state{display:none}.state:target{display:block}.default{display:block}.state:target ~ .default{display:none}
+.msg{position:fixed;left:20px;right:20px;bottom:12px;background:#333;color:#fff;padding:12px;display:flex;gap:10px;align-items:center}
+.msg span{flex:1}.msg .btn{padding:6px 10px}
+</style></head><body>
+<div class="mk">Photopher mockup · D-01 Add to album · <a href="#">from a selection</a> · <a href="#one">one photo</a> · <a href="#none">no albums yet</a> · <a href="#new">D-02 New album</a> · <a href="#dup">name already used</a> · <a href="#done">after adding</a> ·<a href="index.html">All screens</a></div>
+
+<div id="done" class="state">
+  <div class="box"><p>(Back on the screen the user was on, no longer selecting.)</p><div class="mn">Selecting stops after adding (owner decision). <b>Undo</b> takes out of the album only the photos this action added (in the example, the 9; the 3 that were already in it stay) and brings the selection back exactly as it was, so the user is selecting again. For one photo from the photo view, the message is "Added to <i>Holiday</i>." and Undo just takes it out again.</div></div>
+  <div class="msg"><span>Added 9 photos to <i>Holiday</i>. 3 were already in it.</span><a class="btn" href="07-selecting.html">Undo</a><a class="btn" href="09-album.html">OK</a></div>
+</div>
+
+<div id="dup" class="state"><div class="box">
+  <h2>New album</h2>
+  <p>What would you like to call it?</p>
+  <input class="name" value="Holiday">
+  <p style="color:#a33;font-weight:bold">You can't make two albums with the same name. You already have an album called "Holiday".</p>
+  <div class="acts"><a class="btn" href="javascript:history.back()">Cancel</a><a class="btn pri off">Make album</a></div>
+  <div class="mn">Same rule in Rename album. "Make album" stays greyed out until the name is different (owner decision).</div>
+</div></div>
+
+<div id="new" class="state"><div class="box">
+  <h2>New album</h2>
+  <p>What would you like to call it?</p>
+  <input class="name" value="Garden">
+  <p style="color:#555">You can change the name later.</p>
+  <div class="acts"><a class="btn" href="javascript:history.back()">Cancel</a><a class="btn pri" href="09-album.html#empty">Make album</a></div>
+  <div class="mn">"Make album" is greyed out while the box is empty. If opened from "Add to album…", making the album also adds the photo(s) to it and closes both dialogs. A name that already exists: <a href="#dup">see it</a>. From the side bar, the new album opens straight away, empty.</div>
+</div></div>
+
+<div id="none" class="state"><div class="box">
+  <h2>Add to which album?</h2>
+  <p>You don't have any albums yet.</p>
+  <a class="btn pri alb" href="#new">+ New album…</a>
+  <div class="acts"><a class="btn" href="#">Cancel</a></div>
+</div></div>
+
+<div id="one" class="state"><div class="box">
+  <h2>Add this photo to which album?</h2>
+  <a class="btn alb" href="#new">+ New album…</a>
+  <a class="btn alb" href="#done">Birthdays <small>8 photos</small></a>
+  <a class="btn alb off">Family <small>✓ Already in this album</small></a>
+  <a class="btn alb" href="#done">Holiday <small>24 photos</small></a>
+  <div class="acts"><a class="btn" href="06-photo-view.html">Cancel</a></div>
+</div></div>
+
+<div class="state default"><div class="box">
+  <h2>Add 12 photos to which album?</h2>
+  <a class="btn alb" href="#new">+ New album…</a>
+  <a class="btn alb" href="#done">Birthdays <small>8 photos</small></a>
+  <a class="btn alb" href="#done">Family <small>120 photos</small></a>
+  <a class="btn alb" href="#done">Holiday <small>24 photos</small></a>
+  <div class="acts"><a class="btn" href="07-selecting.html">Cancel</a></div>
+  <div class="mn">One click on an album adds the photos and closes the dialog. Albums are listed A to Z, as in the side bar. The originals are not moved or copied, so no reassurance text is needed here; the message afterwards confirms it.</div>
+</div></div>
+</body></html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>S-03 Photo view</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
+.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
+.app{display:flex;min-height:calc(100vh - 30px)}
+.side{width:210px;background:#eee;border-right:2px solid #999;padding:12px;display:flex;flex-direction:column;gap:6px}
+.side h4{margin:12px 0 2px;font-size:13px;color:#555;text-transform:uppercase}
+.side a{display:block;padding:10px;border:2px solid #aaa;background:#fff;color:#111;text-decoration:none}
+.side a.on{background:#333;color:#fff;border-color:#333}.side .grow{flex:1}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.pri{background:#333;color:#fff}.btn.off{opacity:.35;pointer-events:none}
+.path{padding:10px 12px;font-size:20px;display:flex;gap:10px;align-items:center;border-bottom:2px solid #999}.path a{color:#111}
+.view{display:flex;gap:12px;padding:12px;flex:1}
+.stage{flex:1;display:flex;align-items:stretch;gap:8px}
+.nav{width:90px;display:flex;align-items:center;justify-content:center;font-size:18px;text-align:center}
+.nav .btn{height:100%;display:flex;align-items:center;width:100%;justify-content:center}
+.pic{flex:1;background:#bbb;min-height:420px;display:flex;align-items:center;justify-content:center;color:#333;font-size:20px;text-align:center;padding:30px}
+.pic.msgbox{background:#eee;border:3px dashed #888}
+.details{width:260px;border:2px solid #999;padding:12px}
+.details dt{font-weight:bold;margin-top:10px}.details dd{margin:0}.details small{color:#666}
+.acts{display:flex;gap:10px;padding:0 12px 12px 110px;flex-wrap:wrap;align-items:center}
+.acts .why{color:#555}
+.msg{position:fixed;left:232px;right:20px;bottom:12px;background:#333;color:#fff;padding:12px;display:none;gap:10px;align-items:center}
+.msg:target{display:flex}.msg span{flex:1}.msg .btn{padding:6px 10px}
+.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 12px;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.state{display:none}.state:target{display:block}.default{display:block}.state:target ~ .default{display:none}
+</style></head><body>
+<div class="mk">Photopher mockup · S-03 Photo view · variants: <a href="#">normal</a> · <a href="#album">opened from an album</a> · <a href="#unreach">can't reach</a> · <a href="#damaged">damaged</a> · <a href="#video">video (Stretch)</a> · <a href="index.html">All screens</a></div>
+<div class="app">
+  <nav class="side">
+    <a class="on" href="05-browse-date.html">My photos</a>
+    <h4>Albums</h4><a href="09-album.html">Family</a><a href="09-album.html">Holiday</a><a href="08-add-to-album.html#new">+ New album</a>
+    <div class="grow"></div><a href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
+  </nav>
+  <div class="main">
+
+    <!-- Opened from an album -->
+    <div id="album" class="state">
+      <div class="path"><a class="btn" href="09-album.html">‹ Back to Holiday</a><span>Albums › Holiday · photo 3 of 24</span></div>
+      <div class="view">
+        <div class="stage"><div class="nav"><a class="btn" href="#album">‹<br>Previous</a></div><div class="pic">(photo)</div><div class="nav"><a class="btn" href="#album">Next<br>›</a></div></div>
+        <dl class="details"><dt>Date taken</dt><dd>Saturday 13 July 2019, 15:02</dd><dt>Folder</dt><dd>Pictures › Holidays<br><small>C:\Users\Mum\Pictures\Holidays</small></dd><dt>Camera</dt><dd>Apple iPhone 8</dd><dt>File name</dt><dd>IMG_3301.JPG</dd></dl>
+      </div>
+      <div class="acts"><a class="btn pri" href="#copied">Copy picture</a><a class="btn" href="08-add-to-album.html">Add to album…</a><a class="btn" href="#takenout">Take out of this album</a><a class="btn" href="14-edit.html">Edit</a></div>
+      <div class="mn">Opened from an album: Previous / Next step through the album only. "Take out of this album" appears only here. It moves on to the next photo in the album and shows message M-03 with Undo (<a href="#takenout">see it</a>).</div>
+    </div>
+
+    <!-- Video (Stretch) -->
+    <div id="video" class="state">
+      <div class="path"><a class="btn" href="04-browse-inside-folder.html">‹ Back to Pictures</a><span>My photos › Pictures · photo 6 of 8</span></div>
+      <div class="view">
+        <div class="stage"><div class="nav"><a class="btn" href="#video">‹<br>Previous</a></div><div class="pic"><div>(video)<br><br><a class="btn pri" href="#video">▶ Play</a></div></div><div class="nav"><a class="btn" href="#video">Next<br>›</a></div></div>
+        <dl class="details"><dt>Date taken</dt><dd>Sunday 4 August 2019, 18:20</dd><dt>Folder</dt><dd>Pictures<br><small>C:\Users\Mum\Pictures</small></dd><dt>Camera</dt><dd>Apple iPhone 8</dd><dt>File name</dt><dd>IMG_4410.MP4</dd></dl>
+      </div>
+      <div class="acts"><a class="btn pri" href="#copied">Copy video</a><a class="btn" href="08-add-to-album.html#one">Add to album…</a></div>
+      <div class="mn">Stretch. The Play button becomes Pause while playing. "Copy video" puts the video file itself on the clipboard, so pasting it into an email or chat sends the video; the message then reads "Copied. You can now paste the video into an email or a chat." Edit is not shown for videos.</div>
+    </div>
+
+    <!-- Can't reach -->
+    <div id="unreach" class="state">
+      <div class="path"><a class="btn" href="04-browse-inside-folder.html">‹ Back to Photos</a><span>My photos › Photos · photo 1 of 880</span></div>
+      <div class="view">
+        <div class="stage"><div class="nav"><a class="btn off">‹<br>Previous</a></div><div class="pic msgbox"><div><b>This photo can't be reached right now.</b><br>It is in D:\Photos, which isn't connected.<br>Plug the drive back in to see it.</div></div><div class="nav"><a class="btn" href="#unreach">Next<br>›</a></div></div>
+        <dl class="details"><dt>Date taken</dt><dd>Not known</dd><dt>Folder</dt><dd>Photos<br><small>D:\Photos</small></dd><dt>Camera</dt><dd>Canon IXUS 70</dd><dt>File name</dt><dd>scan_0001.jpg</dd></dl>
+      </div>
+      <div class="acts"><a class="btn pri off">Copy picture</a><a class="btn" href="08-add-to-album.html">Add to album…</a><a class="btn off">Edit</a><span class="why">Can't reach this photo right now.</span></div>
+      <div class="mn">First photo of the group, so Previous is greyed out (REQ-BROWSE-06). Details and Add to album still work because they don't need the file. Copy picture is greyed out with the reason beside it; pressing Ctrl+C here shows "This photo can't be copied right now…" in the message bar.</div>
+    </div>
+
+    <!-- Damaged -->
+    <div id="damaged" class="state">
+      <div class="path"><a class="btn" href="04-browse-inside-folder.html">‹ Back to Pictures</a><span>My photos › Pictures · photo 8 of 8</span></div>
+      <div class="view">
+        <div class="stage"><div class="nav"><a class="btn" href="#damaged">‹<br>Previous</a></div><div class="pic msgbox"><div><b>This photo can't be shown.</b><br>The file may be damaged.</div></div><div class="nav"><a class="btn off">Next<br>›</a></div></div>
+        <dl class="details"><dt>Date taken</dt><dd>Not known</dd><dt>Folder</dt><dd>Pictures<br><small>C:\Users\Mum\Pictures</small></dd><dt>Camera</dt><dd>Not known</dd><dt>File name</dt><dd>old-scan.jpg</dd></dl>
+      </div>
+      <div class="acts"><a class="btn pri off">Copy picture</a><a class="btn" href="08-add-to-album.html">Add to album…</a><a class="btn off">Edit</a><span class="why">This photo can't be shown.</span></div>
+      <div class="mn">Last photo of the group, so Next is greyed out. This view appears only when the photo's preview was made during the scan but the full photo can't be read now. A file that can't be read at all during a scan is never shown as a photo: it is listed under <a href="11-folders.html#skipped">skipped items</a> instead.</div>
+    </div>
+
+    <!-- Normal (default) -->
+    <div class="state default">
+      <div class="path"><a class="btn" href="05-browse-date.html#dec">‹ Back to December</a><span>My photos › 2019 › December · photo 2 of 212</span></div>
+      <div class="view">
+        <div class="stage"><div class="nav"><a class="btn" href="06-photo-view.html">‹<br>Previous</a></div><div class="pic">(photo, as large as fits, whole photo, right way up)</div><div class="nav"><a class="btn" href="06-photo-view.html">Next<br>›</a></div></div>
+        <dl class="details"><dt>Date taken</dt><dd>Wednesday 25 December 2019, 10:41</dd><dt>Folder</dt><dd>Pictures › Christmas 2019<br><small>C:\Users\Mum\Pictures\Christmas 2019</small></dd><dt>Camera</dt><dd>Canon EOS 450D</dd><dt>File name</dt><dd>IMG_1234.JPG</dd></dl>
+      </div>
+      <div class="acts"><a class="btn pri" href="#copied">Copy picture</a><a class="btn" href="08-add-to-album.html#one">Add to album…</a><a class="btn" href="14-edit.html">Edit</a></div>
+      <div class="mn">Details are always shown (trade-off T-02). "photo 2 of 212" tells the user where they are in the group. Previous / Next stay in this month's photos only. "Edit" is Stretch. For a video (Stretch) see the <a href="#video">video variant</a>. Keyboard extras: Left/Right arrows, Escape or the mouse's back button = Back, Ctrl+C = Copy picture. "Back" returns to wherever the photo was opened from (a group, an album or search results). Press Copy picture to see M-01.</div>
+    </div>
+
+  </div>
+</div>
+<div id="copied" class="msg"><span>Copied. You can now paste it into an email or a document.</span><a class="btn" href="#">OK</a></div>
+<div id="takenout" class="msg"><span>Taken out of <i>Holiday</i>. The photo is still on your computer and in My photos.</span><a class="btn" href="#album">Undo</a><a class="btn" href="#album">OK</a></div>
+</body></html>

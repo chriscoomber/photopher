@@ -510,3 +510,32 @@ round on the same day.
 - **Answer (fourth round).** 1: **(a)** the same as month groups. 2: **(a)** by full file path,
   A to Z. The photo order is now the same everywhere (REQ-GROUP-09).
 - **Now affects.** REQ-GROUP-09, REQ-GROUP-07.
+
+## Step 2 review changes
+
+### Short scan locks — **Owner decision (Step 2 review)**
+- **Why it mattered.** The UX step proposed not showing the progress panel for locks shorter
+  than about a second, to avoid a flash. That broke REQ-NFR-USE-06, which required a progress
+  bar during every lock.
+- **Answer.** "If a pause is very short, we will still be taking away control from the user, so
+  we need some visual cue. … for the first second we just show a small spinner in the middle of
+  the screen, plus any greying out of interactive elements … After that first second, the
+  spinner is replaced by the progress panel."
+- **Now affects.** REQ-NFR-USE-06, REQ-SCAN-26.
+
+### Copying a video — **Owner decision (Step 2 review)**
+- **Why it mattered.** REQ-SHARE-01 said a photo is copied "as a picture", and "photo" also
+  covers videos. The UX step asked what copying a video should put on the clipboard: (a) the
+  video file itself, labelled "Copy video", or (b) a still picture from the video.
+- **Answer.** (a): "The video file itself, labelled "Copy video"", so that pasting into an
+  email or chat sends the video.
+- **Now affects.** REQ-SHARE-01.
+
+### Tracking a folder again after stopping — **Owner decision (Step 2 review)**
+- **Why it mattered.** REQ-SCAN-21 said photos leave their albums when a folder stops being
+  tracked, but not what happens if the folder is tracked again. The UX step asked whether the
+  user's photo / not-a-photo choices are remembered (its Q-06), and its "Stop using" dialog
+  promised that photos would not go back into their albums.
+- **Answer.** Photo / not-a-photo choices are remembered (first round). Photos do not go back
+  into their albums, as the dialog says (final round: "Yes, both").
+- **Now affects.** REQ-SCAN-21.

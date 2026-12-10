@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Add a folder (UX-04)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
+.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
+.wrap{padding:20px;max-width:900px}
+.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.pri{background:#333;color:#fff}
+.picker{border:3px solid #777;background:#f4f4f4;padding:14px;max-width:620px}
+.picker .fake{background:#fff;border:1px solid #999;height:160px;margin:8px 0;padding:8px;color:#666}
+.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:9}.modal:target{display:flex}
+.box{background:#fff;border:3px solid #222;padding:20px;max-width:600px;width:92%}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.msg{position:fixed;left:20px;right:20px;bottom:12px;background:#333;color:#fff;padding:12px;display:none;gap:10px;align-items:center}
+.msg:target{display:flex}.msg span{flex:1}.msg .btn{padding:6px 10px}
+</style></head><body>
+<div class="mk">Photopher mockup · Add a folder (UX-04): D-07, D-13 · <a href="index.html">All screens</a></div>
+<div class="wrap">
+  <h2>After pressing "+ Add a folder"</h2>
+  <div class="picker">
+    <b>The computer's own folder picker</b> (not designed by Photopher)
+    <div class="fake">Pictures<br>&nbsp;&nbsp;Holidays<br>&nbsp;&nbsp;Christmas 2019<br>This PC<br>&nbsp;&nbsp;Local Disk (C:)<br>&nbsp;&nbsp;USB Drive (E:)</div>
+    Pick an outcome:
+    <p>
+      <a class="btn pri" href="02-scanning.html">A normal folder → please wait</a>
+      <a class="btn" href="#drive">The top of a drive (E:\)</a>
+      <a class="btn" href="#already">A folder already added</a>
+      <a class="btn" href="#inside">A folder inside one already added</a>
+      <a class="btn" href="03-browse-folders.html">Cancel</a>
+    </p>
+  </div>
+  <div class="mn">The user never types a folder path. "+ Add a folder" is greyed out during a scan lock; it stays available while selecting (the selection survives the lock). After a folder is picked (including one inside a folder already added), a scan lock runs on the same screen the user is on; the view does not switch. The heading reads "Please wait: Photopher is looking for photos in <i>Holidays</i>." Afterwards the user is still on the same screen, and the message bar says "Finished looking in <i>Holidays</i>. 340 photos found." with <b>Show them</b> (goes to that folder's group in My photos) and OK (<a href="#found">see it</a>). On the Folders screen, the new row appears and its count goes up during the lock. Other endings: <a href="#leftonly">only left-out images</a>, <a href="#nothing">nothing found</a>. "Show them" / "Show the folder" switch Show by to Folder on purpose (the folder is only a group there), and that choice is remembered. If the picker is still open when an unrelated lock starts, the chosen folder is added once the lock ends.</div>
+</div>
+
+<div id="drive" class="modal"><div class="box">
+  <h2>This is a whole drive</h2>
+  <p>You picked <b>E:\</b>, which is a whole drive. Looking through a whole drive can take a long time, sometimes hours, and may find a lot of images.</p>
+  <p>Do you want Photopher to look through all of <b>E:\</b>?</p>
+  <p style="color:#555">Nothing on the drive will be moved, changed or deleted.</p>
+  <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri" href="02-scanning.html">Yes, look through the whole drive</a></div>
+</div></div>
+
+<div id="already" class="modal"><div class="box">
+  <h2>Already in Photopher</h2>
+  <p><b>Holidays</b> is already one of the folders Photopher looks in. There is nothing more to do.</p>
+  <div class="acts"><a class="btn pri" href="#">OK</a></div>
+</div></div>
+
+<div id="inside" class="msg"><span>(After a short lock, usually just the busy sign.) <i>Holidays</i> has been added. Its photos were already in Photopher, inside <i>Pictures</i>.</span><a class="btn" href="#">OK</a></div>
+<div id="leftonly" class="msg"><span>Finished looking in <i>Downloads</i>. No photos were found, but 31 images were left out because they don't look like photos.</span><a class="btn" href="15-empty-states.html#onlyleftout">Show the folder</a><a class="btn" href="#">OK</a></div>
+<div id="nothing" class="msg"><span>Finished looking in <i>Empty folder</i>. No photos or images were found in it.</span><a class="btn" href="#">OK</a></div>
+<div id="found" class="msg"><span>Finished looking in <i>Holidays</i>. 340 photos found.</span><a class="btn" href="04-browse-inside-folder.html">Show them</a><a class="btn" href="#">OK</a></div>
+</body></html>
