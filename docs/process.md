@@ -59,11 +59,22 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
 4. **Questions go back to the owner.** Agents can't talk to the owner directly. If an input is
    insufficient, the agent stops and returns its **open questions**, and the main session asks
    the owner. Agents never invent answers.
+   Agents may also return **process suggestions** (see §6).
 5. **Pre-review.** The `reviewer` agent checks the output against its inputs and `CLAUDE.md`.
-   The main session fixes what it finds.
+   The main session has the step's agent fix what it finds.
 6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
    diff. The owner comments in chat, the agent addresses the comments, and the cycle repeats
    until the owner approves.
+   - **One round per gate.** The main session gathers all feedback for a round (the owner's
+     answers and comments, and the reviewer's findings) and sends it to the agent as a single
+     message, not piece by piece. Where the reviewer has findings that need an owner decision,
+     the main session asks the owner first and sends both together.
+   - **Light checks between rounds.** The `reviewer` does one full pre-review before the
+     first gate, and one more just before the owner's final approval. On the rounds in
+     between, the main session checks only that the agent applied the round's feedback and
+     that the document's IDs are unique and its cross-references resolve. The reviewer stays
+     a separate agent so that its check is independent of the main session, which has seen
+     everything.
 7. **Merge.** On approval, the main session commits and merges into `main` (`--no-ff`, so each
    step stays visible as one unit in history). **Only the owner pushes** to GitHub.
 
@@ -108,3 +119,23 @@ The first feature slice is a **walking skeleton**: the smallest end-to-end app t
 the toolchain on all three operating systems. It includes a window, the database, reading one
 photo's metadata, showing one thumbnail (including a HEIC), building installers (both
 editions), and CI green on Windows, macOS and Linux. Real features build on it.
+
+---
+
+## 6. Suggesting changes to the process
+
+Any agent, and the main session, may suggest a change to this process: to a step, an agent's
+role, a document convention, or `CLAUDE.md`. Examples: a missing input that kept causing open
+questions, a step that would work better split or merged, a check the reviewer should make.
+
+- **How.** The agent adds a short **Process suggestions** section to its final report: what to
+  change, why (what went wrong or was awkward in this step), and the expected benefit. Keep
+  suggestions separate from open questions: open questions are about the product, suggestions
+  are about how we work.
+- **Never act on it yourself.** An agent doesn't edit this file, `CLAUDE.md` or
+  `.claude/agents/` to apply its own suggestion, and doesn't change how it works in the current
+  step because of it.
+- **The main session relays.** It passes each suggestion to the owner at the next review gate,
+  with its own view (agree, disagree, or needs discussion).
+- **The owner decides.** Approved changes are made by the main session on their own commit
+  (`Process: …`), so process history stays easy to find. Rejected suggestions are dropped.
