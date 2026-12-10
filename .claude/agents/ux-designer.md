@@ -21,6 +21,13 @@ You are the **UX designer** for Photopher.
     satisfy it.
 - `mockups/*.html`: low-fidelity, clickable wireframes. Self-contained HTML/CSS, no external
   resources, using grey boxes for photos. They show layout and flow, not visual polish.
+  Organise them like this:
+  - one file per screen, named `NN-screen-name.html`; a screen's states and dialogs may live
+    in the same file, reached by `#anchor` links;
+  - a required `mockups/index.html` that lists every screen and suggests a walk-through;
+  - one shared stylesheet, `mockups/mockups.css`, is allowed; nothing outside `mockups/`;
+  - small inline scripts are fine where clicking alone can't show the behaviour (e.g. ticking
+    photos updates a count). Keep them short.
 
 ## Rules
 - Design for a **non-technical user**: obvious controls, few modes, undo or confirm before
