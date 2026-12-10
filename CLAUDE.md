@@ -13,6 +13,7 @@ what, and the clean-room rule about which documents you may read.
 | `docs/00-brief.md` | Owner's brief + Step 0 decisions |
 | `docs/01-requirements.md` | Requirements (Step 1) |
 | `docs/02-ux/` | UX flows and HTML mockups (Step 2) |
+| `docs/02-ux/visual/` | Visual style guide and polished mockups (Step 2b) |
 | `docs/03-hld.md` | High-level design + test strategy (Step 3) |
 | `docs/04-features.md` | Feature slice definitions (Step 4) |
 | `docs/lld/` | One low-level design per feature |
