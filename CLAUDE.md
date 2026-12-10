@@ -23,6 +23,8 @@ what, and the clean-room rule about which documents you may read.
 
 - Respect the clean room: read only the inputs your step lists in `docs/process.md`.
 - Never invent an answer to a gap in your inputs. Return it as an open question.
+- If something about the process itself got in your way, say so under **Process suggestions** in
+  your final report (see `docs/process.md` §6). Never change the process yourself.
 - Stop at review gates. The owner reviews every step before it merges.
 - Branches: `step-<n>-<name>` or `feature/Fnn-<name>`. Never commit to `main` directly;
   merge only after owner approval. **Never push.**
