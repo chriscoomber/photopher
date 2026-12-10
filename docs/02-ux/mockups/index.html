@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Photopher mockups: index</title>
+<style>
+body{margin:0;font:16px/1.5 Arial,sans-serif;color:#111;padding:20px 30px;max-width:900px}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#eee}a{color:#036}.mn{border:2px dashed #36c;background:#eef4ff;padding:8px 10px;font-size:14px}
+</style></head><body>
+<h1>Photopher: low-fidelity mockups</h1>
+<p class="mn"><b>How to read these.</b> Grey boxes are photos. Blue dashed boxes are notes for the reviewer, not part of the app.
+Buttons are clickable and go to the screen or dialog they open. Dialogs open over the screen; their buttons close them or move on.
+Screen (S-), dialog (D-), message (M-) and flow (UX-) IDs match <code>../ux.md</code>.
+Screens marked <b>Stretch</b> or <b>Should</b> are lower-priority features.</p>
+
+<h2>Suggested walk-through</h2>
+<ol>
+<li><a href="01-welcome.html">Welcome</a> → <a href="02-scanning.html">first scan</a> → <a href="03-browse-folders.html">My photos</a> (UX-01, UX-02)</li>
+<li>Go into <a href="04-browse-inside-folder.html">a folder</a>, check the <a href="10-review-left-out.html">left-out images</a> (UX-06, UX-10)</li>
+<li>Show by <a href="05-browse-date.html">Date taken</a>, open <a href="06-photo-view.html">a photo</a>, copy it (UX-07, UX-08, UX-09)</li>
+<li><a href="07-selecting.html">Select photos</a> and <a href="08-add-to-album.html">add them to an album</a> (UX-14)</li>
+<li>Look at the <a href="09-album.html">album</a>, rename or delete it (UX-15 to UX-17)</li>
+</ol>
+
+<h2>All screens</h2>
+<table>
+<tr><th>File</th><th>What it shows</th><th>IDs</th></tr>
+<tr><td><a href="01-welcome.html">01-welcome</a></td><td>First run: suggested folders</td><td>S-01, UX-01</td></tr>
+<tr><td><a href="02-scanning.html">02-scanning</a></td><td>Please wait (scan lock): stage 1 busy sign, stage 2 progress panel; other lock headings</td><td>S-10, UX-02, UX-03, UX-18</td></tr>
+<tr><td><a href="03-browse-folders.html">03-browse-folders</a></td><td>My photos, top level, Show by Folder; unreachable-folder banner; left-out-only tile</td><td>S-02, UX-06, UX-19</td></tr>
+<tr><td><a href="04-browse-inside-folder.html">04-browse-inside-folder</a></td><td>Inside a folder: sub-folders, combined chain, left-out note, photos</td><td>S-02, UX-06, UX-10</td></tr>
+<tr><td><a href="05-browse-date.html">05-browse-date</a></td><td>Show by Date taken, with "Date not known"</td><td>S-02, UX-07</td></tr>
+<tr><td><a href="05b-browse-camera.html">05b-browse-camera</a></td><td>Show by Camera, inside a make and a model, with "Model not known"</td><td>S-02, UX-07</td></tr>
+<tr><td><a href="06-photo-view.html">06-photo-view</a></td><td>One photo large, details, Previous/Next, Copy picture; album, unreachable, damaged and video variants</td><td>S-03, UX-08, UX-09</td></tr>
+<tr><td><a href="07-selecting.html">07-selecting</a></td><td>Selecting photos (selection bar; Folders and Settings greyed out)</td><td>UX-14</td></tr>
+<tr><td><a href="07b-add-folder.html">07b-add-folder</a></td><td>Add a folder: whole-drive warning, already-added message, nested folder, "Finished looking in…"</td><td>D-07, D-13, UX-04</td></tr>
+<tr><td><a href="08-add-to-album.html">08-add-to-album</a></td><td>Add to album dialog; New album dialog (including a name already used); after adding</td><td>D-01, D-02, UX-12 to UX-14</td></tr>
+<tr><td><a href="09-album.html">09-album</a></td><td>An album (with photos, empty, while selecting); Rename and Delete dialogs</td><td>S-04, D-03, D-04, UX-15 to UX-17</td></tr>
+<tr><td><a href="10-review-left-out.html">10-review-left-out</a></td><td>Review left-out images; images marked not a photo (Stretch)</td><td>D-05, D-06, UX-10, UX-11</td></tr>
+<tr><td><a href="11-folders.html">11-folders</a></td><td>Folders list; Stop using dialog (normal and nested folder); skipped items</td><td>S-06, D-08, D-10, UX-05, UX-19, UX-20</td></tr>
+<tr><td><a href="12-settings.html">12-settings</a></td><td>Preview quality, Larger text, High contrast; quality warning; Settings during the lock</td><td>S-07, D-09, UX-22, UX-23</td></tr>
+<tr><td><a href="13-search.html">13-search</a></td><td>Search results (AI edition, Stretch)</td><td>S-08, UX-24</td></tr>
+<tr><td><a href="14-edit.html">14-edit</a></td><td>Edit photo (Stretch); leave, close and change-original dialogs</td><td>S-09, D-11, D-12, UX-25 to UX-27</td></tr>
+<tr><td><a href="15-empty-states.html">15-empty-states</a></td><td>Empty states, inside "Photopher copies", after-lock messages, interrupted change of an original</td><td>UX-28, UX-18</td></tr>
+</table>
+</body></html>
