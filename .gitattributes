@@ -1,0 +1,17 @@
+# Store text files with LF line endings on every platform, so diffs stay clean
+# when the project is worked on from Windows, macOS and Linux.
+* text=auto eol=lf
+
+# Windows scripts (e.g. gradlew.bat) must keep CRLF to run correctly.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files: never touch.
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.heic binary
+*.webp binary
+*.onnx binary
+*.jar binary
+*.ico binary

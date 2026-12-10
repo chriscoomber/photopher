@@ -52,6 +52,8 @@ A desktop app which lets you quickly find and sort the photos on your device.
 - Distributed as native installers with the Java runtime bundled.
 - **No network access at runtime, ever.**
 - Open source: a public GitHub repository, MIT licence.
+- LGPL dependencies are acceptable if they give us better libraries (ADR 0003). The owner
+  isn't planning to monetise the app.
 
 ### 2.3 Scanning and tracking
 - The user **picks folders** to track. The app **suggests likely ones** (e.g. Pictures,

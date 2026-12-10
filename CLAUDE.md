@@ -48,7 +48,8 @@ SQLite via SQLDelight · metadata-extractor · JUnit 5 / kotlin.test · MockK.
 AI edition only: ONNX Runtime + CLIP.
 
 Adding any other library needs an ADR, and must be a well-known library used in the way its
-documentation shows.
+documentation shows. Allowed licences: MIT, Apache-2.0, BSD, EPL, LGPL. No GPL/AGPL without
+the owner's explicit approval (ADR 0003).
 
 ## Coding rules
 
