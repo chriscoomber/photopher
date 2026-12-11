@@ -16,6 +16,10 @@
 > decisions on the open questions (section 10), the reviewer's findings, and the requirements
 > amended during the review (REQ-SCAN-26, REQ-NFR-USE-06, REQ-SHARE-01, REQ-SCAN-21). UX choices
 > made in round 3 are listed in section 3.6 with their reasons.
+>
+> **Revision (Step 2b review).** Adds REQ-NFR-USE-11 (follow the computer's own text size and
+> contrast settings) to S-07 and UX-23, and the owner's decision on button emphasis in the risky
+> confirmation dialogs (section 2.2). The UX choices this needed are in section 3.7.
 
 ## Contents
 
@@ -24,7 +28,7 @@
    and banners (M-01 to M-22)
 3. The main window in detail: 3.1 Top bar and what each view shows · 3.2 Content area in My
    photos · 3.3 Selecting · 3.4 Busy sign and progress panel (scan lock) · 3.5 Several messages
-   at once · 3.6 UX decisions made in round 3
+   at once · 3.6 UX decisions made in round 3 · 3.7 UX decisions made in the Step 2b review
 4. Navigation model: 4.1 "Up" and "Back" · 4.2 Other rules
 5. User flows (UX-01 to UX-28)
    - First run, scanning and folders: UX-01 to UX-05
@@ -89,7 +93,7 @@ The main window has a fixed frame:
 | S-04 | **Album** | The photos in one album, newest taken first, with **Select**, **Rename album**, **Delete album**. | REQ-ALBUM-04, 05, 09, 10, 11 | `09-album.html` |
 | S-05 | **Albums list** (part of the side bar) | Every album by name, A to Z. With no albums, a short line "No albums yet." under **New album**. | REQ-ALBUM-01, 05 | `09-album.html`, `15-empty-states.html#noalbums` |
 | S-06 | **Folders** | The folders Photopher looks in, A to Z, each with its full place on the computer, its photo count, and whether it can be reached. **+ Add a folder**, **Stop using this folder**, a note about files stored only online, and a note about anything skipped in the last check. | REQ-SCAN-01, 03, 12, 19, 21, 22, 23, REQ-SHARE-05 | `11-folders.html` |
-| S-07 | **Settings** | Preview quality (three choices), Text size (Normal / Larger), High contrast, and a short "About" that says the app never uses the internet. | REQ-SETTINGS-01, 02, 03, REQ-NFR-USE-07, 08, REQ-NFR-OFF-01 | `12-settings.html` |
+| S-07 | **Settings** | Preview quality (three choices), Text size (Normal / Larger), High contrast (Off / On), and a short "About" that says the app never uses the internet. Text size and High contrast start from, and follow, the computer's own settings until the user changes them here (UX-23). | REQ-SETTINGS-01, 02, 03, REQ-NFR-USE-07, 08, 11, REQ-NFR-OFF-01 | `12-settings.html` |
 | S-08 | **Search results** (AI edition, Stretch) | Photos that are a good match for what the user typed, best first, with **Select** and **Back**. | REQ-AI-04, 05, REQ-ALBUM-07, 11 | `13-search.html` |
 | S-09 | **Edit photo** (Stretch) | Turn left/right, crop, **Undo changes**, **Save as a copy**, **Change the original…** (only for kinds of file where that is safe), **Back to photo**. | REQ-EDIT-01 to 06, REQ-SHARE-03, 06, REQ-NFR-USE-05 | `14-edit.html` |
 | S-10 | **Please wait** (scan lock state of any screen) | Not a separate screen: whatever screen is showing stays visible with its controls greyed out. A busy sign appears at once in the middle; after about a second it is replaced by the progress panel. New photos appear as they are found. | REQ-SCAN-08, 09, 26, REQ-NFR-USE-06, REQ-SETTINGS-01, REQ-EDIT-05, 06 | `02-scanning.html` (both stages), `12-settings.html#locked` |
@@ -99,6 +103,17 @@ The main window has a fixed frame:
 All dialogs sit in the middle of the window over a dimmed background. Each has at most two or
 three buttons. The safe choice is always on the left and named in words ("Cancel", "Keep
 editing"), never just "No". Every button says what it does.
+
+**Emphasis in the risky confirmation dialogs (owner decision, Step 2b review).** In the four
+dialogs that confirm something that can't be undone or loses the user's work, **D-04 Delete
+album?**, **D-08 Stop using this folder?** (all variants), **D-11 Leave without saving?** (and
+its "Close Photopher without saving?" variant) and **D-12 Change your original photo?**, the
+**safe choice** (**Cancel**, or **Keep editing** in D-11) is the **emphasised** button, and the
+action button (**Delete album**, **Stop using this folder**, **Leave and lose changes** /
+**Close and lose changes**, **Change my original**) is shown **as a caution**, not as the main
+choice. *Reason:* the dialog should steer towards the choice that loses nothing. Button wording,
+order and placement are as given in each flow. How "emphasised" and "caution" look is for the
+visual design. In every other dialog, emphasis in the wireframes is a placeholder.
 
 | ID | Dialog | Opens from | Requirements served | Mockup |
 |---|---|---|---|---|
@@ -371,6 +386,17 @@ Each is described in place; listed here so they are easy to review.
 | M-19 variants for a folder with only left-out images or nothing; Show them switches Show by to Folder | UX-04 | The folder is only a group under Folder; the switch is visible and remembered like any user choice. |
 | Escape order: dialog, then selecting, then Up/Back; mouse back button never stops selecting | 4.2 rule 9 | Escape backs out of the innermost thing; stopping selecting can be undone. |
 | Long-click selects the long-clicked photo | 3.3, UX-14 | The user long-clicked it because they wanted it. |
+
+### 3.7 UX decisions made in the Step 2b review (for the owner to check)
+
+| Decision | Where | Reason (one line) |
+|---|---|---|
+| Settings shows one short line under Text size and under High contrast: "This starts the same as your computer's own setting. If you change it here, Photopher keeps your choice." | S-07, UX-23 | Explains why a choice may already be on, and why later changes on the computer stop affecting it once the user has chosen. |
+| That line is shown only where the computer has the matching setting | UX-23 | Otherwise it would describe something that doesn't happen. |
+| No "follow my computer again" button | UX-23 | REQ-NFR-USE-11 says the user's own choice stays; a reset would add to the requirement and add a control. |
+| Following the computer happens even during a scan lock, though the Settings controls are greyed out | UX-23 | It is not a user action, and REQ-NFR-USE-11 asks for it to follow while running; it changes only how things look. |
+| Following the computer shows no message | UX-23 | The user made the change themselves on the computer, so it is expected, not a surprise. |
+| In the four risky confirmation dialogs the safe choice is emphasised and the action shown as a caution | 2.2 | Owner decision; recorded here so it is easy to find. |
 
 ---
 
@@ -914,6 +940,29 @@ does not crash and the rest of the app keeps working
 2. **High contrast** is an **Off** / **On** choice, also immediate.
 3. Both are remembered. Both are greyed out during a scan lock.
 
+**Following the computer's own settings** (REQ-NFR-USE-11). Text size and High contrast are
+handled separately; nothing that happens to one changes the other.
+
+- **First start.** If the computer's high-contrast setting is on, Photopher opens (including
+  the Welcome screen) in high contrast, and Settings shows **High contrast: On**. If the
+  computer is set to show text larger than its standard size, Photopher opens with larger text
+  and Settings shows **Text size: Larger**. Otherwise each starts **Off** / **Normal**.
+- **While Photopher is open.** If the user changes the matching setting on the computer, the
+  app changes to follow it straight away, wherever the user is, with no restart and no
+  message. If Settings is open, the chosen button changes with it. This also happens during a
+  scan lock.
+- **Between runs.** If the computer's setting changed while Photopher was closed, the app
+  follows the new setting when it next opens.
+- **The user's own choice wins.** Once the user has pressed a different choice for Text size
+  (or for High contrast) in Settings, that choice stays as set, including after closing and
+  reopening Photopher, and later changes on the computer no longer affect it. The other choice
+  carries on following the computer until the user changes that one too.
+- **What Settings says.** Under each heading, one short line: "This starts the same as your
+  computer's own setting. If you change it here, Photopher keeps your choice." It is shown
+  only where the computer has the matching setting. Where it has none, the choice starts
+  **Off** / **Normal** and only the user's choice applies.
+- There is no button to go back to following the computer (section 3.7).
+
 ### UX-24: Search for photos by what is in them (AI edition, Stretch)
 
 1. The user types "cat" in the search box and presses **Search** (or Enter).
@@ -1051,6 +1100,7 @@ Approved by the owner in the Step 2 review (Q-13).
 | isn't allowed to open | permission denied, access denied | |
 | Please wait: Photopher is looking for … | scanning, indexing, processing | "Look" and "check" are used instead of "scan". |
 | Larger text / High contrast | accessibility, scaling, theme | |
+| your computer's own setting | system setting, OS setting, accessibility setting | Settings line under Text size and High contrast. |
 | Normal | Default | The middle preview quality and the normal text size. |
 | Turn left / Turn right | rotate 90°, CCW/CW | Stretch. |
 | Crop | trim, cut | Stretch. |
@@ -1186,14 +1236,15 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-NFR-PLAT-01 to 10 | Not user-facing | — |
 | REQ-NFR-USE-01 | All flows; section 7 | All |
 | REQ-NFR-USE-02 | UX-01, UX-04, UX-07, UX-08, UX-09, UX-12, UX-13, UX-14 | All |
-| REQ-NFR-USE-03 | UX-05, UX-17, UX-27 | D-04, D-08, D-12 |
+| REQ-NFR-USE-03 | UX-05, UX-17, UX-27; section 2.2 (safe choice emphasised) | D-04, D-08, D-12 |
 | REQ-NFR-USE-04 | Section 8 | — |
 | REQ-NFR-USE-05 (Stretch) | UX-27 | D-12 |
 | REQ-NFR-USE-06 | UX-02, UX-03, UX-18, UX-22; section 3.4 | S-10 |
-| REQ-NFR-USE-07 | UX-23 | S-07 |
-| REQ-NFR-USE-08 | UX-23 | S-07 |
+| REQ-NFR-USE-07 (amended: starts and follows per REQ-NFR-USE-11) | UX-23 | S-07 |
+| REQ-NFR-USE-08 (amended: starts and follows per REQ-NFR-USE-11) | UX-23 | S-07 |
 | REQ-NFR-USE-09 | Section 7 | All |
 | REQ-NFR-USE-10 | Not user-facing | — |
+| REQ-NFR-USE-11 | UX-23 (following the computer's own settings); section 3.7 | S-07, and every screen's appearance |
 | REQ-NFR-SAFE-01 | UX-05, UX-17, UX-27 (wording reassures) | — |
 | REQ-NFR-SAFE-02 | Not user-facing | — |
 | REQ-NFR-SAFE-03 (Stretch) | UX-27 | M-14, M-20 |

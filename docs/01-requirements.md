@@ -2,9 +2,10 @@
 
 > **What this document is.** The requirements for Photopher, taken from the owner's brief
 > (`docs/00-brief.md`), the product principles in `CLAUDE.md`, and the owner's Step 1 review
-> decisions (2026-12-10). It says **what** the app must do. It does not say **how**. Every
-> requirement gives its source. "Owner decision (OQ-nn)" means a decision the owner made in the
-> Step 1 review.
+> decisions (2026-12-10), with later owner decisions added since. It says **what** the app must
+> do. It does not say **how**. Every requirement gives its source. "Owner decision (OQ-nn)"
+> means a decision the owner made in the Step 1 review. A later decision names its review
+> instead, for example "Owner decision, Step 2b review" (2026-12-11).
 >
 > Where an owner decision differs from the brief, **the owner decision wins**. Each such
 > requirement says so in its source line, and section 5.1 lists every override.
@@ -31,7 +32,7 @@
 | 3.2 Disk use | REQ-NFR-DISK-01 to 02 |
 | 3.3 Offline | REQ-NFR-OFF-01 to 02 |
 | 3.4 Platforms and distribution | REQ-NFR-PLAT-01 to 10 |
-| 3.5 Ease of use for a non-technical user | REQ-NFR-USE-01 to 10 |
+| 3.5 Ease of use for a non-technical user | REQ-NFR-USE-01 to 11 |
 | 3.6 Safety of originals | REQ-NFR-SAFE-01 to 03 |
 | 4. Out of scope | none |
 | 5. Traceability summary (5.1 owner overrides of the brief) | none |
@@ -1463,6 +1464,8 @@ assess and report back to the owner.
   - The user can choose a larger text size, and all text in the app gets larger.
   - With larger text, no text is cut off or overlaps, and every task in REQ-NFR-USE-02 can
     still be done.
+  - Where the computer has its own text size setting, larger text also starts and follows as
+    REQ-NFR-USE-11 says.
 
 #### REQ-NFR-USE-08: High contrast
 - **Statement.** The app shall offer a high-contrast appearance.
@@ -1471,6 +1474,8 @@ assess and report back to the owner.
   - The user can switch to a high-contrast appearance, in which text and controls stand out
     clearly from their background.
   - Every task in REQ-NFR-USE-02 can still be done in high contrast.
+  - Where the computer has its own high-contrast setting, the high-contrast appearance also
+    starts and follows as REQ-NFR-USE-11 says.
 
 #### REQ-NFR-USE-09: English
 - **Statement.** The app shall be in English.
@@ -1485,6 +1490,29 @@ assess and report back to the owner.
 - **Acceptance criteria.**
   - Adding a test language only needs translated text to be supplied. After that, all
     user-facing text appears in the test language, and the app behaves the same.
+
+#### REQ-NFR-USE-11: Follow the computer's own text size and contrast settings
+- **Statement.** For larger text (REQ-NFR-USE-07) and high contrast (REQ-NFR-USE-08), the app
+  shall follow the computer's own matching accessibility setting, unless the user has changed
+  that same choice inside the app.
+- **Priority.** Must (priority follows REQ-NFR-USE-07 and 08) · **Source.** Owner decision
+  (following the computer's settings, Step 2b review)
+- **Acceptance criteria.**
+  - The two choices are handled separately: what happens to one never changes the other.
+  - **At first start.** If the computer's high-contrast setting is on, the app starts in high
+    contrast. If the computer is set to show text larger than its standard size, the app starts
+    with larger text. Otherwise each starts off.
+  - **While the app is running.** When the computer's setting changes, the app's matching
+    choice changes to follow it, without the app being restarted.
+  - **Between runs.** If the computer's setting changed while the app was closed, the app
+    follows the new setting when it next starts.
+  - **The user's own choice wins.** Once the user has changed a choice inside the app, that
+    choice stays as the user set it: later changes to the computer's setting do not change it,
+    whether the app is running or closed at the time. This holds after closing and reopening
+    the app (REQ-SETTINGS-02).
+  - Changing one choice inside the app does not stop the other from following the computer.
+  - **Where the computer has no such setting.** On a supported platform that has no matching
+    setting, that choice starts off and only the user's own choice in the app applies.
 
 ### 3.6 Safety of originals
 
@@ -1581,7 +1609,7 @@ elsewhere:
 | Brief §1 item 8: Mac and Linux (stretch) | REQ-NFR-PLAT-06 (installers, Stretch), REQ-NFR-PLAT-07 (nothing rules them out, Must), REQ-NFR-PLAT-08 (build, Stretch), REQ-NFR-PLAT-10 (tests, Stretch) |
 | Brief §1 item 9: Offline, download once | REQ-NFR-OFF-01, 02, REQ-SCAN-22 |
 | Brief §1 "Conditions on the code" | Covered by CLAUDE.md (coding and testing rules). These are rules for how the code is written, not product requirements, so there are no REQ IDs for them. |
-| Brief §2.1 Non-technical user, clarity | REQ-NFR-USE-01 to 10, REQ-SCAN-19 |
+| Brief §2.1 Non-technical user, clarity | REQ-NFR-USE-01 to 11, REQ-SCAN-19 |
 | Brief §2.2 Platform, distribution, licence | REQ-NFR-PLAT-01 to 10, REQ-NFR-OFF-01. CI build and test on Windows still stands (REQ-NFR-PLAT-02, 09). **Override:** CI for macOS and Linux (see 5.1). |
 | Brief §2.3 Scanning and tracking | REQ-SCAN-01 to 28. **Overrides:** phone-backup suggestions (REQ-SCAN-02), whole drives (REQ-SCAN-24). |
 | Brief §2.4 Missing files | REQ-SCAN-10, 18, 23 |
@@ -1593,6 +1621,7 @@ elsewhere:
 | Brief §2.10 Out of scope | Section 4. **Override:** whole-drive scanning when the user picks a drive (REQ-SCAN-24). |
 | Brief §3 Open questions 1 to 5 | All decided: REQ-ALBUM-03 (Q1), REQ-SHARE-03 (Q2), REQ-SCAN-07 (Q3), REQ-EDIT-05 (Q4), REQ-SCAN-26 (Q5). |
 | Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision". |
+| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Step 2b review (2026-12-11): follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11). |
 
 ### 5.1 Where owner decisions override the brief
 
