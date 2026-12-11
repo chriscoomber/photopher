@@ -27,7 +27,12 @@ spend their time on design judgment rather than mechanical issues. You do not ed
    `docs/02-ux/visual/checks/` (see its `README.md`) rather than computing contrast or measuring
    by hand, and base contrast findings on their output. If a script looks wrong, say so as a
    finding. Write any outputs to `build/visual-checks/` only.
-7. **Product principles:** offline only, originals never touched without confirmation, plain
+7. **For LLDs and feature code (Steps 4b–4d):** the LLD covers every state and variation of
+   every `UX-…`, `S-…`, `D-…`, `M-…` and `V-…` item its feature cites, with exact wording that
+   matches `docs/02-ux/`. Code and tests match that wording and don't build screens or flows
+   the feature doesn't cite. Flag anything filled in from `docs/02-ux/` that the LLD doesn't
+   say.
+8. **Product principles:** offline only, originals never touched without confirmation, plain
    language for a non-technical user.
 
 ## Output

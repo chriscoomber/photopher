@@ -51,6 +51,7 @@ what, and the clean-room rule about which documents you may read.
   | `V-Dnn` | Visual decision | `02-ux/visual/style-guide.md` |
   | `V-Tnn` | Visual trade-off | `02-ux/visual/style-guide.md` |
   | `V-Unn` | Minor UX change made in visual design | `02-ux/visual/style-guide.md` |
+  | `C-…` | HLD component | `03-hld.md` |
   | `Fnn` | Feature slice | `04-features.md` |
   | `ADR NNNN` | Architecture decision record | `docs/adr/NNNN-title.md` |
 
