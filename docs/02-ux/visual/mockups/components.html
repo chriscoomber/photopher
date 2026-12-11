@@ -255,6 +255,41 @@
   <div class="msgbox" style="margin-top:12px"><span class="muted">Loading…</span></div>
 </div></div>
 
+
+<h2 class="sec">15. Welcome and empty states (colour polish D)</h2>
+<div class="pair"><div class="theme">
+  <div class="empty glow"><h3 class="title">No photos yet.</h3><p>Tell Photopher which folder your photos are in.</p><button class="btn primary"><span class="i i-plus"></span>Add a folder</button></div>
+  <div class="cap">empty state (UX-28): the glow is the block's own fill; high contrast stays flat black with a white edge</div>
+  <div class="glow" style="padding:24px;border-radius:12px;margin-top:12px;display:flex;flex-direction:column;gap:8px;max-width:560px">
+    <label class="wrow"><span class="tbox"><span class="i i-check"></span></span><span><b>Pictures</b><small>C:\Users\Mum\Pictures</small></span></label>
+    <label class="wrow on"><span class="tbox"><span class="i i-check"></span></span><span><b>Desktop</b><small>C:\Users\Mum\Desktop</small></span></label>
+    <div><button class="btn">Choose a different folder…</button></div>
+  </div>
+  <div class="cap">a piece of the Welcome screen (S-01): the glow fills the whole window behind the column; edges on it use Border on tint</div>
+</div></div>
+
+<h2 class="sec">16. Full window mode controls (S-11)</h2>
+<div class="pair"><div class="theme">
+  <div class="fw" style="container-type:normal;height:auto;padding:24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;border-radius:8px">
+    <button class="btn">Leave full window</button>
+    <button class="btn is-hover">Leave full window</button>
+    <button class="btn is-focus">Leave full window</button>
+    <span class="btn off">Leave full window</span>
+    <button class="btn" style="width:var(--navw);min-height:var(--fw-navh);flex-direction:column;gap:4px"><span class="i i-left"></span>Previous</button>
+    <span class="btn off" style="width:var(--navw);min-height:var(--fw-navh);flex-direction:column;gap:4px"><span class="i i-right"></span>Next</span>
+  </div>
+  <div class="cap">Leave full window: normal · hovered · focused · greyed out (scan lock) · Previous · Next greyed out at the last photo</div>
+  <div class="setsec" style="margin-top:16px">
+    <h3 class="heading">Full window</h3>
+    <p class="muted">You chose not to see the explanation when you use full window.</p>
+    <div style="margin-top:12px"><button class="btn">Show the explanation again</button></div>
+  </div>
+  <div class="setsec">
+    <h3 class="heading">Full window</h3>
+    <p class="muted">Done. The explanation will be shown the next time you use full window.</p>
+  </div>
+  <div class="cap">Settings, Full window section: after "Don't show this again" · after pressing the button</div>
+</div></div>
 </div>
 <script>
 // Mockup only: build each high-contrast pane from the normal pane's markup.

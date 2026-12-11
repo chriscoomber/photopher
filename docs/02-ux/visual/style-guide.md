@@ -37,6 +37,14 @@
 > at the bottom of its area so the button row is always directly under it (V-D31); the accepted
 > jump in photo size at the layout switch (V-T19); the search box rule corrected (7.4); the
 > smallest window recorded as a design target (V-D29); a note on the photo view path (13).
+>
+> **Revision (round 5).** Adds **full window mode** (owner decision; ux.md S-11, D-14, M-23,
+> UX-29, UX-30): the new section 7.15, the **Show in full window** button in the photo view
+> (7.14), the Full window section of Settings (7.12), the edge controls' slide (9), decisions
+> V-D32 to V-D41 and trade-offs V-T21 to V-T23. Adds the two pieces of **colour polish** the
+> owner chose from the round 4 ideas, A and D, both made stronger: a lavender side bar and a
+> blue-to-lavender glow behind the Welcome screen and empty states (2.3, 6.4; V-D42 to V-D44).
+> The ideas page is removed; ideas B, C and E were not chosen.
 
 ## Contents
 
@@ -65,7 +73,9 @@ and words on it. Nothing relies on colour alone, a hover, or a faint shade to sh
 what state it is in. Colour is kept for meaning: **blue** for chosen and selected, **yellow** for
 "have a look at this" (images left out), **red** for "something is wrong or can't be undone",
 and **dark** bars for the two things the user must never miss (the selection bar and messages).
-The photos themselves bring the colour. This suits a non-technical, possibly older user: it is
+The photos themselves bring the colour; the only other colour is a soft blue-to-lavender
+tint in two quiet places, the side bar and the Welcome and empty screens, which makes the app
+feel gentle without touching anything the user reads or clicks. This suits a non-technical, possibly older user: it is
 quiet enough not to distract from the photos, high-contrast enough to read without effort, and
 predictable, so the same look always means the same thing.
 
@@ -107,6 +117,10 @@ predictable, so the same look always means the same thing.
 | "Can't reach" chip | fill `#FFFFFF`, words and 1 px edge Text `#1A1D21` | The chip on a faded photo. Fixed colours, because it sits on a photo, not on the interface. |
 | Veil | Background at 60% | Laid over the window during a scan lock, under the busy sign and progress panel. |
 | Scrim | Text at 50% | Dims the window behind a dialog. |
+| **Border on tint** | `#6E7480` | The 2 px edge of controls that sit on one of the two tints (2.3): side bar items, and the buttons, Welcome rows and text boxes on the Welcome screen and in empty states. Border would fall to 2.96:1 at the side bar's lavender end and 2.78:1 at the glow's; this keeps 3:1 everywhere. |
+| **Stage** | `#16191D` | The plain background around the photo in full window mode (7.15). |
+| Side bar tint | gradient, see 2.3 | The side bar's fill (colour polish A). |
+| Glow | gradient, see 2.3 | Behind the Welcome screen and inside empty-state blocks (colour polish D). |
 
 Photo placeholders in the mockups are flat blocks of muted colours (`#9DB4C0`, `#C9B79C`,
 `#8FA98F`, `#D4A5A5`, `#7E8C9E`, `#B8A1C9`, `#A3B18A`, `#E0C097`). They stand in for real photos
@@ -162,6 +176,56 @@ outlines cards whose content (a collage, a name) already identifies them. Every 
 Border. Disabled edge is not required to reach 3:1 (WCAG exempts greyed-out controls); the
 Disabled fill and Regular-weight words are what show "greyed out".
 
+Full window mode (7.15): the controls over the photo are white with a 2 px Text edge, so one of
+the two always stands out, whatever the photo:
+
+| Edge | Against | Ratio |
+|---|---|---|
+| Control fill (Surface) | Stage `#16191D` / a dark photo | 17.63:1 against Stage |
+| Control edge (Text) | a white photo | 16.91:1 |
+| Greyed-out control fill (Disabled fill) | Stage | 15.17:1 |
+| Focus ring (white, with a Text halo, 7.15) | Stage / a white photo | 17.63:1 / 16.91:1 (halo) |
+
+### 2.3 Colour polish: the side bar tint and the glow (owner's choice)
+
+The owner asked for "some colourful polish … subtle gradients, using relaxing blues and
+purples" that doesn't get in the way of clarity. Of the five ideas shown in round 4 the owner
+chose **A** and **D**, both stronger than first shown, and not B, C or E. They are the only
+gradients in the app (6.4).
+
+| Name | Value | Used on | Not used on |
+|---|---|---|---|
+| **Side bar tint** (A) | A straight top-to-bottom blend from `#ECEFFC` (light blue-lavender) at the top to `#E4DDF7` (lavender) at the bottom, spread over the side bar's full height. It does not move when the side bar's album list scrolls. | The side bar's fill, on every screen that has the side bar (My photos, albums, photo view, Folders, Settings, search, Edit). | The top bar, path row, content area, tiles, items in the side bar (they keep their Background fill), dialogs. |
+| **Glow** (D) | A diagonal blend, top left to bottom right, from `#D3E1FB` (soft blue) to `#E1D5F7` (soft lavender): twice the tint of the round 4 sample. | The **whole window** of the Welcome screen (S-01), behind its centred column; and each **empty-state block** in the content area (UX-28: My photos with no folders or nothing found, "There are no photos in this folder.", an empty album, no search matches, Folders with no folders), as the block's own fill, radius 12, 32 / 40 padding, no edge. | The side bar's "No albums yet." (it is already on the side bar tint); the Add to album dialog's "You don't have any albums yet." (dialogs stay plain Surface); anything that is not an empty state. |
+
+Rules for both:
+
+- **Nothing on them changes except control edges.** Text, Muted text, buttons and their states
+  look exactly as elsewhere. The 2 px edge of a control on a tint uses **Border on tint**
+  (`#6E7480`) instead of Border, so it keeps 3:1 against every point of the blend.
+- **High contrast: flat.** Both become plain black (the side bar keeps its 2 px white edge; an
+  empty-state block gets a 2 px white edge so it still reads as one block).
+- **Larger text** changes nothing about them.
+- They never move, fade or shift, and never mark a state: a tint is never hover, chosen or
+  greyed out.
+
+Contrast, at the **worst end** of each blend (every pair checked at both ends by
+`checks/contrast.py`):
+
+| Pair | Side bar tint (A) | Glow (D) |
+|---|---|---|
+| Text on it | 12.87:1 | 12.13:1 |
+| Muted on it ("Albums", "No albums yet.", "Not available while selecting"; empty-state hints) | 5.64:1 | 5.31:1 |
+| Border on tint (control edges) | 3.57:1 | 3.36:1 |
+| Accent (current item's edge and bar; Primary button fill) | 5.21:1 | 4.91:1 |
+| Focus ring (Text) | 12.87:1 | 12.13:1 |
+| Disabled edge (greyed-out items; exempt, as everywhere) | 1.26:1 | (no greyed-out controls on the glow) |
+
+Side bar items keep their Background fill (1.20:1 against the tint): their **Border on tint**
+edge (3.57:1, and 4.30:1 against their own fill) is what outlines them, as Border does
+elsewhere. A greyed-out side bar item keeps the Disabled look; its words stay at 4.64:1 on their
+own fill (trade-off V-T23).
+
 ---
 
 ## 3. High-contrast palette
@@ -211,6 +275,10 @@ value in `mockups/style.css`.
 | Photo whose preview isn't ready | Black with a 2 px dashed `#A6A6A6` edge | Otherwise it would vanish into the black background. |
 | Hover text | White box, black words, 2 px black outline | Follows the inverted Ink. |
 | "Can't reach" chip | fill `#FFFFFF`, words and 1 px edge `#000000` | |
+| Side bar tint, Glow | `#000000` (flat) | No gradients in high contrast (2.3). Empty-state blocks get a 2 px white edge. |
+| Border on tint | `#FFFFFF` | Same as Border. |
+| Stage (full window) | `#000000` | |
+| Controls over the photo (full window) | fill `#000000`, 2 px `#FFFFFF` edge, words `#FFFFFF`, with a 2 px `#000000` outline outside the edge | The black outline keeps the white edge clear on a white photo; the white edge keeps it clear on a dark one (7.15). |
 
 Photos, collages and the video chip keep their own colours: they are content, not interface.
 
@@ -333,6 +401,13 @@ Spacing does **not** change with Larger text; controls and text grow instead.
 | Busy sign | spinner 40 × 40 with a 5 px ring, "Please wait" under it, in a card with 20 / 32 padding | same spinner, larger words |
 | Settings choice card | at least 200 wide (at most 280) and 64 tall | grows with text |
 | Scroll bars | 12 wide, always shown while something can scroll | 14 wide |
+| Photo view: **Show in full window** | Secondary, last in the button row, **24** from the button before it (other buttons are 12 apart) | same |
+| **Full window**: Leave full window | Secondary over the photo, 16 from the top and right of the app's window | same, larger words |
+| Full window: edge strips (where Previous / Next slide in) | **120** wide, full height of the window below the top **76** (so the strips never overlap Leave full window) | **136** wide, below the top **84** |
+| Full window: Previous / Next | **88 × 160** (as the photo view's big steps), vertically centred, 16 from the window's edge when in | **104 × 184** |
+| Full window: explanation (D-14) | 560 wide, never wider than the window less both edge strips; at most the window's height less 2 × 76, then its text scrolls | 680 wide; less 2 × 84 |
+| Full window: first / last notice (M-23) | up to 560 wide, 24 above the window's bottom edge; 12 / 16 padding | grows with text |
+| Full window: progress panel during a lock | 16 from the top and left, up to 720 wide, always ending 16 left of Leave full window | same |
 | Smallest window the layout is designed for (a **design target**, not a size the app enforces; V-D29) | 1024 × 640 (at that size the top bar wraps, and the photo view uses its narrow layout, 7.14). Below it nothing is cut off or hidden: rows keep wrapping, the content area scrolls, and the photo view's photo area stops at 160 tall, after which the area under the path row scrolls; but the layout is not designed or checked there. | same |
 
 ---
@@ -358,7 +433,8 @@ read as tags.
 |---|---|
 | 2 px Border, solid | Every control: buttons, text boxes, Welcome rows, Settings choice cards, progress bar track. |
 | 2 px Text, solid | Empty tick boxes. |
-| 2 px Edge | Group tiles, details panel, Folders rows, side bar items at rest, busy sign card. |
+| 2 px Edge | Group tiles, details panel, Folders rows, busy sign card. |
+| 2 px Border on tint, solid | Side bar items at rest; controls on the Welcome screen and in empty states (2.3). |
 | 1 px Edge (2 px in high contrast) | Dividers: side bar's right edge, top bar's bottom edge, lines between review rows and D-10 items. |
 | 1 px coloured edge **plus a 6 px left bar** in the same colour | Notes (Warning), grey notes (Border), banners (Error), the "can't be reached" Folders row (Error, left bar only), the current side bar item (Accent, left bar inside the chosen fill). The thick left bar is how the eye finds them. |
 | 2 px **dashed** Border | The "No photos here" box on tiles; the photo view's message box ("This photo can't be reached right now", "Loading…"). Dashed means "there is no picture here", never "you can click this". |
@@ -376,8 +452,11 @@ High contrast: **no shadows at all**. Edges do the job.
 
 ### 6.4 Gradients
 
-**None, anywhere.** *Reason:* a gradient on a button or bar can look like a pressed or hover
-state, and makes text contrast vary across the control.
+**Only the two colour-polish tints** (2.3): the side bar tint and the glow. *Reason:* a gradient
+on a button or bar can look like a pressed or hover state, and makes text contrast vary across
+the control, so gradients are kept to two large, quiet areas that are never controls and never
+change. No gradient on any button, tile, bar (top bar, selection bar, message bar), dialog,
+panel, photo view or full window mode. None in high contrast.
 
 ---
 
@@ -403,8 +482,11 @@ Label type, an optional icon 20 px (24) left of the words with 8 between. Words 
 
 | Kind | Normal | Hovered | Pressed | Where |
 |---|---|---|---|---|
-| **Primary** | Accent fill, Accent edge, white words | Accent hover fill and edge | Accent pressed fill and edge | The single main action of a screen part: **+ Add a folder** (top bar, Folders screen, empty states), **Look for photos in N folders**, **Copy picture / Copy video**, **Save as a copy** (Stretch), the main button in ordinary dialogs (**Make album**, **Rename**, **Change quality**, **Yes, look through the whole drive**, **Close** in D-05/D-06, **OK** in D-10/D-13), and the **safe** button in risky dialogs (see Caution). At most one primary per bar, panel or dialog. |
-| **Secondary** | Surface fill, Border edge, Text words | Hover fill, Text edge | Pressed fill, Text edge | Everything else: **Select**, **Search**, Show by choices, **‹ Up to …**, **‹ Back to …**, path parts, **Previous** / **Next**, **Add to album…** (photo view), **Take out of this album**, **Edit**, **Rename album**, **Delete album** (album screen), **Check them**, **See them**, **Go to Folders**, **Stop using this folder** on the Folders screen, **Show** / **It's a photo** / **Not a photo** / **Undo** in review rows, **Cancel** in ordinary dialogs, **Not now**, **Choose a different folder…**. |
+| **Primary** | Accent fill, Accent edge, white words | Accent hover fill and edge | Accent pressed fill and edge | The single main action of a screen part: **+ Add a folder** (top bar, Folders screen, empty states), **Look for photos in N folders**, **Copy picture / Copy video**, **Save as a copy** (Stretch), the main button in ordinary dialogs (**Make album**, **Rename**, **Change quality**, **Yes, look through the whole drive**, **Close** in D-05/D-06, **OK** in D-10/D-13/D-14 and on the first / last notice M-23,
+**Play** / **Pause**), and the **safe** button in risky dialogs (see Caution). At most one primary per bar, panel or dialog. |
+| **Secondary** | Surface fill, Border edge, Text words | Hover fill, Text edge | Pressed fill, Text edge | Everything else: **Select**, **Search**, Show by choices, **‹ Up to …**, **‹ Back to …**, path parts, **Previous** / **Next**, **Add to album…** (photo view), **Take out of this album**, **Edit**, **Show in full window**, **Leave full window** and the
+full-window **Previous** / **Next** (with the over-the-photo treatment, 7.15), **Don't show this
+again** (D-14), **Show the explanation again** (Settings), **Rename album**, **Delete album** (album screen), **Check them**, **See them**, **Go to Folders**, **Stop using this folder** on the Folders screen, **Show** / **It's a photo** / **Not a photo** / **Undo** in review rows, **Cancel** in ordinary dialogs, **Not now**, **Choose a different folder…**. |
 | **Caution** | Surface fill, 2 px Error edge, Error words | Error fill, 3 px Error edge, Error words | Error pressed fill, 3 px Error edge, Error words | Only for the action button in the four risky confirmation dialogs, as ux.md §2.2 says (owner decision): **Delete album** (D-04), **Stop using this folder** (D-08), **Leave and lose changes** / **Close and lose changes** (D-11, Stretch), **Change my original** (D-12, Stretch). In these dialogs the safe button (**Cancel** / **Keep editing**) is the **Primary** one. Order stays as in the UX: safe on the left. |
 | **On Ink** (selection bar, message bar) | Transparent fill, 2 px white edge, white words | Ink hover fill | Ink hover fill | **Stop selecting**, **+ Add a folder** and **Search** on the selection bar; **Undo**, **See which**, **Show them**, **Show the folder** on messages. |
 | **On Ink, main** | White fill and edge, Ink words | Ink hover fill, white edge and words | same as hovered | **Add to album…** on the selection bar; **OK** on messages. |
@@ -454,9 +536,11 @@ black edge in high contrast).
 
 ### 7.5 Side bar
 
-- Surface fill, 1 px Edge on its right (2 px white in high contrast), 16 / 12 padding.
-- Items: full width, at least 44 tall, Background fill, 2 px Edge, radius 6, Body Semibold
-  words, 16 left padding. **+ New album** has a plus icon.
+- **Side bar tint** fill (2.3; flat black in high contrast), 1 px Edge on its right (2 px white
+  in high contrast), 16 / 12 padding.
+- Items: full width, at least 44 tall, Background fill, **2 px Border on tint** edge, radius 6,
+  Body Semibold words, 16 left padding. **+ New album** has a plus icon. (Before round 5 the
+  resting edge was Edge; on the tint it would vanish, 1.28:1, so it is now a control edge.)
 - **Current item** ("filled in", UX 4.2): Chosen fill, 2 px Accent edge, and a 6 px Accent bar
   on its inside left.
 - Hover / pressed / focus: as 7.1.
@@ -623,7 +707,8 @@ items 12 apart.
 
 Use the same parts:
 
-- **Welcome (S-01):** centred column 720 wide on Background, 48 from the top. Title in
+- **Welcome (S-01):** the whole window has the **Glow** (2.3); a centred column 720 wide, 48
+  from the top, with no card behind it; control edges in Border on tint. Title in
   Display; the reassurance line in Body Semibold; "Where are your photos?" in Title; Welcome
   rows (7.3), 8 apart; **Choose a different folder…** Secondary; then **Look for photos in 2
   folders** Primary at 56 tall (64 larger) with **Not now** Secondary beside it.
@@ -647,7 +732,15 @@ Use the same parts:
   "About Photopher" is plain Body. During a scan lock every choice is greyed out (the chosen
   one keeps its tick). When the computer's setting changes while Settings is open, the chosen
   card simply changes, with no animation (section 9).
-- **Search results (S-08, Stretch):** as an album: Title heading, count in Muted, photo grid.
+- **Settings, Full window section** (REQ-SETTINGS-04, UX-30): like the other sections, "Full
+  window" in Heading, then one line in Body Muted, 4 below: normally "Photopher shows a short
+  explanation each time you use full window." with nothing under it. After the user chose
+  **Don't show this again**: "You chose not to see the explanation when you use full window."
+  and, 12 below, **Show the explanation again** as a Secondary button (not a choice card: it is
+  a one-off action, not a setting with options). Pressing it replaces the button, in the same
+  frame, with the line "Done. The explanation will be shown the next time you use full
+  window." in Body Muted (no tick, no message bar, no animation). During a scan lock the button
+  takes the greyed-out look like everything else.- **Search results (S-08, Stretch):** as an album: Title heading, count in Muted, photo grid.
   "No photos found…" is an empty state.
 - **Edit (S-09, Stretch):** bar with **‹ Back to photo** and "Editing IMG_1234.JPG" in Heading
   (all Semibold, so the file name needs no extra mark); a tools row of Secondary buttons with
@@ -657,10 +750,13 @@ Use the same parts:
   (white fill, 2 px Ink edge; cyan fill and black edge in high contrast), the area outside the
   crop dimmed with black at 50%. **Use this crop** Primary, **Cancel crop** Secondary.
 - **Video player (S-03, Stretch):** **Play** / **Pause** as a Primary button with the play icon,
-  centred under the video.
-- **Empty states (UX-28):** a block centred in the content area, max 560 wide, 48 from the top:
-  heading in Title, text in Body, then the button (Primary for **+ Add a folder** /
-  **+ Add another folder**, Secondary otherwise). The side bar's "No albums yet." is Small Muted.
+  centred under the video. In full window mode, see 7.15.
+- **Empty states (UX-28):** a block centred in the content area, max 560 wide, 48 from the top,
+  filled with the **Glow** (2.3), radius 12, 32 / 40 padding, no edge (high contrast: black with
+  a 2 px white edge): heading in Title, text in Body, then the button 24 below (Primary for
+  **+ Add a folder** / **+ Add another folder**, Secondary otherwise, with a Border on tint
+  edge). The side bar's "No albums yet." is Small Muted on the side bar tint. Sample:
+  `components.html`, section 15.
 
 ### 7.13 Hover text, scroll bars
 
@@ -749,6 +845,19 @@ or shadow; the Background shows around it. So the button row is always directly 
 moves. The message box (can't reach, damaged, "Loading…", 7.10) sits the same way, at the bottom
 of the area.
 
+**Show in full window** (ux.md UX-08, UX-29; decision V-D32). The last button in the row, in
+every variant (ordinary, from an album, can't reach, damaged, video) and in both layouts. It is
+an ordinary **Secondary** button with no icon, set **24** from the button before it where the
+others are 12 apart, because it changes the view rather than acting on the photo. It is never
+greyed out for an unreachable or damaged photo (the full window shows the same message box);
+it is greyed out only during a scan lock, like everything else. If the row wraps, it wraps as
+a unit and starts the new line at the row's left edge; the reason line stays under the whole
+row, 8 below its last line. The extra button doesn't change any photo size in the table above:
+in the ordinary, unreachable, damaged and video rows it still fits on one line down to 1024
+wide. The album row (with **Take out of this album**) wraps to two lines at some widths
+(measured: normal text at 1024 and at 1280 to 1366; Larger text at 1024 to 1100 and at 1464);
+the photo height already allows for the row's real height, so the buttons stay in view.
+
 **Normal layout.** Under the path row, 12 / 16 / 0 padding: **Previous** (big step, 7.2) |
 photo area | **Next** | details panel (280 / 320 wide, top-aligned), all 12 apart. The photo area
 takes all the height left by the rule above. The button row sits 12 under the photo area,
@@ -798,6 +907,121 @@ never covers a button:
 **Every other state** (greyed out, focus, scan lock under the veil, high contrast, Larger text)
 looks exactly as in sections 3 and 7.1 to 7.13.
 
+### 7.15 Full window mode (S-11)
+
+Full window mode (ux.md S-11, UX-29) shows one photo as large as the **app's window** allows,
+with nothing else but **Leave full window**, and Previous / Next when the pointer is near an
+edge. The window keeps its own frame; the computer's taskbar stays. Mockup:
+`mockups/full-window.html` (states, plus `?hc` and `?large`); component samples in
+`components.html`, section 16.
+
+**The background (Stage).** The whole of the app's window is **Stage `#16191D`**, a near-black
+with a hint of blue (black `#000000` in high contrast). *Reason (V-D33):* a photo is judged
+best on a dark, plain surround; the light Background would glare around a dark photo and make a
+pale one look washed out; near-black rather than pure black avoids the photo looking cut out of
+a hole. This is the one dark screen in the app, and it is only ever entered on purpose.
+
+**The photo.** The whole photo, the right way up, as large as the window allows while keeping
+its shape, centred both ways, **edge to edge with no margin**: it touches the window's edge on
+two sides and has Stage on the other two. No rounding, edge or shadow. Controls sit over it.
+The photo never moves or resizes except when the window does, or when stepping to another
+photo (which replaces it at once, with no animation).
+
+**Leave full window** (always visible). A Secondary button with the words "Leave full window"
+and no icon, **16 from the top and right** of the window. Over the photo it has a white
+Surface fill, a 2 px **Text** edge (not Border) and **shadow 2**: the white fill stands out on
+a dark photo or the Stage, the near-black edge stands out on a white photo, and the shadow lifts
+it off a busy one (V-D34). Hover: Hover fill, Text edge. Pressed: Pressed fill. Focused: a
+**3 px white ring 2 px outside, with a 2 px Text halo outside the ring**, so focus shows on
+both dark and light photos. It is the top of everything on the screen: nothing (explanation,
+notice, panel, busy sign) ever covers it. During a scan lock it takes the greyed-out look
+(Disabled fill, Disabled edge, Disabled words) but **keeps its shadow**, so it stays visible
+on a light photo. High contrast: black fill, 2 px white edge, white words, with a 2 px black
+outline outside the edge; hover cyan edge and words; focus magenta ring with a black halo;
+greyed out: dashed `#A6A6A6` edge and words.
+
+**Edge strips and Previous / Next.** The left and right **edge strips** are **120** wide
+(**136** with Larger text) and run from **76** below the top of the window (84 Larger) to the
+bottom, so a strip never overlaps Leave full window. They are invisible: no tint, line or
+arrow is drawn for them. When the pointer enters a strip, the control for **that side only**
+slides in:
+
+- **Previous** / **Next** look like the photo view's big step buttons (7.2): **88 × 160**
+  (104 × 184 Larger), chevron above the word, but with the full-window treatment above (white
+  fill, 2 px Text edge, shadow 2). Vertically centred in the window; **16 from the window's
+  edge** when in.
+- **Slide in:** from just outside the window's edge to its place, **200 ms, easing out**
+  (fast start, gentle stop; for example a cubic curve 0, 0, 0.2, 1). **Slide out:** back past
+  the edge, **150 ms, easing in** (0.4, 0, 1, 1), starting **300 ms** after the pointer leaves
+  the strip (and the control itself), so a pointer that wobbles across the strip's inner edge
+  doesn't make it flicker. A control already moving reverses from where it is. The control is
+  clickable from the moment it starts to move in. Only position moves: no fade, scale or bounce.
+- **Keyboard focus** on Previous or Next (by Tab) brings it in and keeps it in while it has
+  focus; it then shows the focus ring as above.
+- **Greyed out at the ends:** at the first photo Previous, at the last Next, still slides in
+  when the pointer is near, with the greyed-out look (Disabled fill and edge, Disabled words,
+  Regular weight; dashed in high contrast) **and its shadow**. It does nothing when clicked and
+  shows no notice (UX-29). With only one photo, both are greyed out.
+- High contrast: as Leave full window.
+- If the computer is set to show fewer animations, they appear and go **at once** (no slide), with
+  the same 300 ms wait before going.
+
+**The explanation (D-14).** A dialog-shaped box in the middle of the window, **over the photo
+with no scrim** (the photo stays at full strength, and nothing is blocked: Leave full window
+still works): Surface fill, 2 px Border edge (so its edge shows on a white photo), radius 12,
+shadow 3, 24 padding, 560 wide (680 Larger), never wider than the window less both edge strips,
+so it never covers Previous / Next. Title "Full window" in Title, 12 below; text in Body; the two
+bullets as a list with 24 indent and 8 between, their opening words Semibold (as the UX bolds
+them); buttons right-aligned 24 below, 12 apart: **Don't show this again** Secondary, then **OK**
+Primary (V-D35). If the window is too short, the box's text scrolls inside it; it never covers
+the top 76. High contrast: black, 3 px white edge, no shadow. **During a scan lock** it freezes
+exactly like a frozen dialog (7.9): the Ink "Please wait…" band across its top, both buttons
+greyed out; the progress panel is drawn above it, so on a short window or with Larger text it
+can cover the box's top and band until the lock ends, exactly as for any frozen dialog (V-T16,
+V-U02).
+
+**The first / last notice (M-23).** A small card **centred near the bottom**, 24 above the
+window's bottom edge: Surface fill, **2 px Text edge**, radius 8, shadow 2, 12 / 16 padding,
+up to 560 wide; the words ("This is the first photo." / "This is the last photo." / "This is
+the only photo here.") in Body, then **OK** Primary 16 to their right (wrapping under them only
+if needed). Text edge rather than Border so it stands out on a white photo. No icon (it is
+information, not a warning), no timer, no animation: it appears and goes at once (V-D36). With a
+video, it sits 16 above the Play / Pause button. High contrast: black card, 3 px white edge with
+a 3 px black outline (as the message bar), white words, white Primary.
+
+**In place of the photo (M-09, M-10).** The photo view's message box (7.10) in the middle of the
+window: Surface fill, 2 px dashed Border edge, radius 8, 32 padding, up to 560 wide (never
+wider than the window less both strips), the first sentence in Heading and the rest in Body.
+The wording is the full-window one from ux.md (for example "This photo can't be reached right
+now." / "It is in **D:\Photos**, which isn't connected. Plug the drive back in to see it."). Leave
+full window and the edge controls work as usual.
+
+**Video (Stretch).** One **Play** / **Pause** button, **Primary** with the play (or pause) icon,
+centred, 24 above the window's bottom edge, over the video, with a **2 px white ring** outside
+its edge and shadow 2 so the blue shows on a dark video. It is always shown (not on hover), and
+greys out during a lock like every other control (ux.md 3.4; allowed on screen by the owner's
+Q-18 decision).
+
+**During a scan lock** (ux.md UX-29; REQ-BROWSE-10 as amended by the owner's Q-18 decision):
+
+- The **Veil** for this screen is **Stage at 60%** over the photo (black at 60% in high
+  contrast), so the photo dims but stays recognisable, as content does under the Veil elsewhere.
+- The **busy sign** (7.11) sits centred in the window, above the Veil; after about a second the
+  **progress panel** replaces it at the **top left**: 16 from the top and left, up to 720 wide,
+  always ending at least 16 short of Leave full window, which it never covers. Same look and
+  lines as 7.11 (Surface, 2 px Accent edge, radius 8, shadow 2).
+- **Leave full window** stays visible on top, greyed out (above). Previous / Next don't slide in
+  (if one was in, it slides out). The arrow keys and the strips do nothing.
+- An open explanation freezes (above); a first / last notice goes away at once.
+
+**What is not shown here:** the side bar, top bar, path row, details panel, the photo view's
+buttons, the **message bar** (notices wait until the user leaves, ux.md §3.5), hover text, and
+any scroll bar.
+
+**Larger text.** Leave full window, the edge controls, the explanation, the notice and the
+progress panel take their Larger sizes (5.2); the edge strips widen to 136 and start 84 down.
+The photo is not enlarged or shrunk by text size.
+
 ---
 
 ## 8. Icons
@@ -812,13 +1036,14 @@ looks exactly as in sections 3 and 7.1 to 7.13.
 | Icon | Where |
 |---|---|
 | Plus | **+ Add a folder**, **+ New album**, **+ New album…** |
-| Chevron left | **‹ Up to …**, **‹ Back to …**, **Previous** |
+| Chevron left | **‹ Up to …**, **‹ Back to …**, **Previous** (also in full window mode) |
 | Chevron right | **Next** |
 | Tick | Chosen choices, ticked tick boxes, selected photos, "Already in this album", marked review rows |
 | Warning triangle | Yellow notes and the left-out strip |
 | Info circle | Grey notes |
 | Alert circle | Red banner, M-21 error line |
 | Play triangle | "Video" chip, **Play** (Stretch) |
+| Pause (two upright bars) | **Pause** (Stretch), in the photo view and in full window mode |
 | Turn left / Turn right, Crop | Edit tools (Stretch) |
 | Spinner | Busy sign and frozen dialogs only |
 
@@ -840,6 +1065,8 @@ Motion is used only to say "something is happening", never for decoration.
 | Message bar row appearing | Fades in; no slide | 150 ms |
 | Busy sign → progress panel | The sign disappears and the panel appears in the same frame | instant |
 | Hover and pressed colour changes | Cross-fade | 80 ms |
+| Full window: Previous / Next **sliding in** from the window's edge (the owner asked for it, so the user sees where the control came from) | Moves in, easing out (0, 0, 0.2, 1); only position changes | 200 ms |
+| Full window: Previous / Next **sliding out** | Moves out past the edge, easing in (0.4, 0, 1, 1), 300 ms after the pointer leaves | 150 ms |
 
 **Never animated:** going into or out of a group, changing Show by, Previous / Next in the photo
 view, opening or leaving the photo view, ticking or unticking a photo, the selection bar
@@ -849,12 +1076,15 @@ replace the grey block), the progress panel going away at the end of a lock, scr
 or between Normal and Larger text** (whether the user chose it or Photopher is following the
 computer's own setting: the whole window changes in one frame, with no message, as UX-23 says),
 **switching the photo view between its normal and narrow layouts** (7.14), scrolling with the
-wheel or to a focused button,
+wheel or to a focused button, **going into or out of full window mode**, stepping photos in
+full window mode, the explanation (D-14) and the first / last notice (M-23) appearing or going
+(they appear at once: they are not dialogs with a scrim), Leave full window (it never moves or
+fades),
 and anything in high contrast other than the spinner and progress bar. Messages never fade away
 on their own (UX T-04).
 
-If the computer is set to show fewer animations, every fade and the progress bar's glide become
-instant; the spinner keeps turning, because it is the busy sign itself.
+If the computer is set to show fewer animations, every fade, the progress bar's glide and the
+full-window slide become instant; the spinner keeps turning, because it is the busy sign itself.
 
 ---
 
@@ -884,6 +1114,9 @@ them.
 | V-T17 | To keep the button row in view, the photo always leaves room for a one-row message bar, even when none is showing; a taller bar (two stacked notices, wrapped text) makes the photo shrink while it shows | Up to 96 more height for the photo when no message shows (104 with Larger text), and a photo that never changes size | Owner decision: the main actions must never be out of view or behind the bar. Reserving one row always means the common case (one message, such as "Copied…") moves nothing; reserving for the rare tall bar would make every photo smaller all the time. |
 | V-T18 | The photo area is one fixed size for every photo (in the narrow layout: full width, and as tall as the window allows after the buttons) | Each photo using all the space it could, and no empty band beside or above it | Previous, Next and the buttons stay in the same place from photo to photo, as ux.md asks. A photo of a shape other than the area's has Background beside or above it. |
 | V-T19 | Widening the window past the switch point (1280, or 1464 with Larger text) gives a smaller photo: 1279 × 800 → 803 × 535, 1280 × 800 → 524 × 349 | A photo that only ever grows as the window grows | Owner decision (option a): one simple switch rule; Previous, Next and the details panel beside the photo are worth it in a wide window. |
+| V-T21 | Previous / Next in full window mode slide in only near an edge (as the UX designs it); nothing marks the strips | Always-visible arrows on top of the photo | Owner decision: the photo fills the window. The explanation tells the user about the edges, and the arrow keys always work; Leave full window, the way out, never hides. |
+| V-T22 | Leave full window and the edge controls are bright white buttons with a dark edge and a shadow, over the photo | A dimmer, "see-through" control that disturbs the photo less | It must be found at once on any photo, light or dark (REQ-BROWSE-10); a see-through control vanishes on a busy photo. |
+| V-T23 | On the lavender side bar, side bar items use a darker edge (Border on tint), and a greyed-out item's lighter edge almost disappears into the tint (1.26:1), leaving its grey fill and readable words to show it | The softer look of the old light item edges; a fully outlined greyed-out item | The owner's chosen tint; every control edge keeps 3:1, and greyed-out controls are exempt as everywhere (their words keep 4.64:1). |
 | V-T20 | A reason line is always kept under the photo view's buttons, empty for most photos | 32 (38 with Larger text) more height for the photo | Without it, the reason appearing for an unreachable or damaged photo would move the photo, Previous and Next (V-D30). |
 
 ---
@@ -915,6 +1148,13 @@ them.
 | REQ-BROWSE-09 (Stretch, video symbol) | Ink "Video" chip with play icon. |
 | REQ-ALBUM-07, 11 (selecting, visible Select) | Selection bar (7.8), selected-photo frame and tick (7.6), **Select** always a visible Secondary button. |
 | REQ-SETTINGS-01, 02 (preview quality, Settings) | Settings sections and choice cards (7.3, 7.12). |
+| REQ-BROWSE-10 (full window mode: the photo, Leave full window always visible) | 7.15: Stage background, photo fit, Leave full window that stands out on any photo, what is hidden; 2.2 ratios. |
+| REQ-BROWSE-11 (stepping in full window mode, the ends) | 7.15: edge strips, sliding Previous / Next, greyed out at the ends; first / last notice; 9 motion. |
+| REQ-BROWSE-12 (the explanation) | 7.15: the explanation over the photo, no scrim, its buttons. |
+| REQ-BROWSE-13 (scan lock in full window mode) | 7.15: Veil, busy sign, progress panel at the top left, greyed-out Leave full window, frozen explanation. |
+| REQ-BROWSE-06 (Show in full window in the photo view) | 7.14: Show in full window, last and 24 apart; measured with the buttons in view. |
+| REQ-SETTINGS-02, 04 (Full window section in Settings) | 7.12: the section's lines, Show the explanation again, the "Done." line. |
+| Owner's request for colourful polish (Step 2b review) | 2.3 and 6.4: the side bar tint and the glow, AA kept everywhere, flat in high contrast. |
 
 ---
 
@@ -955,6 +1195,19 @@ Each is applied above; listed here with its one-line reason.
 | V-D29 | The layout is designed for windows down to **1024 × 640** (a design target, not an app minimum: the inputs set no minimum window size) | 1024 × 640 is a 1280 × 800 screen at 125% display scaling, and leaves room for the taskbar and title bar on a 1366 × 768 laptop, the smallest screens in common use. Below it things still wrap and scroll, but it isn't designed or checked. |
 | V-D30 | The reason for greyed-out photo view buttons goes on its own line under the button row, and that line is always kept | The photo area, Previous and Next must not move from photo to photo (ux.md UX-08); a reason that sometimes appears beside the buttons and wraps would move them. |
 | V-D31 | The photo sits at the bottom of its area, centred across it | The button row is then always directly under the photo (ux.md "under the photo"), while the area and Previous / Next stay put. |
+| V-D32 | **Show in full window** is a plain Secondary button, 24 apart from the others (12 elsewhere), never greyed out except in a lock | "Set a little apart" (ux.md) without a divider line, which could read as the edge of something; it works even when the photo can't be shown, since full window shows the same message. |
+| V-D33 | Full window background is near-black Stage `#16191D` | Photos are judged best on a dark plain surround; near-black avoids a "hole" look; only this screen is dark. |
+| V-D34 | Controls over the photo: white fill, 2 px Text edge, shadow 2; focus is a white ring with a dark halo | One of white / near-black always contrasts with any photo; the shadow separates it from busy detail. |
+| V-D35 | In the explanation, **OK** is Primary and **Don't show this again** Secondary | OK is what nearly everyone should press; turning the explanation off is the less usual choice and can be undone in Settings. |
+| V-D36 | The first / last notice is a small white card near the bottom middle with a Text edge, Primary OK, no icon | It must be seen on any photo without hiding it; it is information, not a warning. |
+| V-D37 | Edge strips 120 wide (136 Larger), starting below the top 76 (84) | Wide enough to hit easily with an unsteady mouse; starting below Leave full window keeps the two from overlapping. |
+| V-D38 | Edge controls are the photo view's big steps (88 × 160; 104 × 184), 16 from the edge | The user already knows them from the photo view; tall shapes are easy to hit near an edge. |
+| V-D39 | Slide in 200 ms easing out; slide out 150 ms easing in, after a 300 ms wait; position only | Quick enough not to keep the user waiting; the wait stops flicker from a wobbling pointer; no fade so the control is fully solid while it shows. |
+| V-D40 | During a lock in full window mode, the Veil is Stage at 60% and the progress panel sits at the top left, up to 720 wide | Same meaning as the Veil elsewhere; the panel never covers Leave full window (ux.md). |
+| V-D41 | Video Play / Pause in full window is Primary with a white ring, always shown | It is the only action on a video; the ring keeps the blue visible on a dark video. |
+| V-D42 | Side bar tint (polish A): `#ECEFFC` at the top to `#E4DDF7` at the bottom | The owner chose idea A, stronger, so the lavender is plain next to the grey content area. |
+| V-D43 | Glow (polish D): `#D3E1FB` to `#E1D5F7`, top left to bottom right, on the Welcome window and inside empty-state blocks only | The owner chose idea D at about twice its first strength; this is exactly twice the first sample's tint. |
+| V-D44 | Controls on a tint use **Border on tint** `#6E7480` | At the lavender ends Border falls below 3:1 (2.96:1 on the side bar tint, 2.78:1 on the glow): the brief was to adjust the pair, not the tint. |
 
 ---
 
@@ -969,6 +1222,11 @@ changes a flow, a screen's layout, a control, or what any wording means.
 | V-U02 | On a short window, or with Larger text, the progress panel can cover the top of a **frozen dialog**, including the line "Please wait: Photopher is taking in changes…", until the lock ends. | ux.md 3.4, "A line at the top of the dialog says…", which implies the line is always visible; `02-scanning.html` does not show a frozen dialog. | The progress bar must always be visible (REQ-NFR-USE-06); see V-T16. Keeping the band always visible as well would need a layout change (for example, moving the dialog below the panel during a lock), which this guide does not propose. |
 | V-U03 | *Withdrawn in round 4.* (It was a fixed 3:2 photo area in the narrow layout; the area now follows ux.md's own rule, V-D23.) | — | — |
 | V-U04 | In the photo view, the reason for greyed-out buttons ("Can't reach this photo right now.") is on its own line **under** the button row, not beside the buttons. | ux.md UX-08 "Unavailable photo", "greyed out with the words … beside them", UX-09 "the reason written beside it", and `06-photo-view.html` (reason after the buttons). | Keeps the photo area, Previous and Next the same from photo to photo (V-D30): beside the buttons, the reason would sometimes wrap and push everything up. The words and their meaning are unchanged; they sit directly under the buttons they explain. |
+
+Round 5 made no new UX changes. V-U04 is now also how ux.md and `06-photo-view.html`
+describe the reason line (the UX adopted it), so it no longer differs from the UX. The emphasis
+in D-14 and M-23 (which button is filled) was left to the visual design by the wireframe
+`16-full-window.html`, so V-D35 and V-D36 are decisions, not changes.
 
 Notes (not changes): the wireframes `03`, `04`, `05`, `05b` and `09` show the shorter top-bar
 hint "Search, for example: cat, beach"; this guide follows the wording in ux.md 3.1. The

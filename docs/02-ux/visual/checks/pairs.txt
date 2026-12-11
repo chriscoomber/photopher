@@ -56,3 +56,34 @@
 #595959 #FFFFFF text HC Ink disabled on White
 #FF7BFF #000000 edge HC Focus on Black
 #3FF0FF #000000 edge HC Cyan on Black
+
+# --- Colour polish A: side bar gradient, 180deg #ECEFFC 0% -> #E4DDF7 100% (checked at both ends) ---
+#50565E #E4DDF7 text A Muted ("Albums", "No albums yet.", "Not available while selecting") on the bottom end
+#50565E #ECEFFC text A Muted on the top end
+#1A1D21 #E4DDF7 text A Text ("Finish editing first") on the bottom end
+#6E7480 #E4DDF7 edge A Border on tint (side bar item edge) on the bottom end
+#6E7480 #ECEFFC edge A Border on tint on the top end
+#6E7480 #F4F5F7 edge A Border on tint against the item's own fill
+#6E7480 #FFFFFF edge A/D Border on tint against a Surface fill (Welcome rows, Secondary buttons)
+#1A56B8 #E4DDF7 edge A Accent edge of the current item on the bottom end
+#1A1D21 #E4DDF7 edge A Focus ring on the bottom end
+#1A1D21 #E4DDF7 edge A Hover edge (Text) on the bottom end
+#C4C9CF #E4DDF7 info A Disabled edge of a greyed-out item (WCAG exempts greyed-out controls; the words keep 4.64:1 on their fill)
+#C3C8CF #E4DDF7 info A Edge (side bar's right-hand divider) on the bottom end
+
+# --- Colour polish D: Welcome and empty-state glow, 135deg #D3E1FB 0% -> #E1D5F7 100% ---
+#1A1D21 #D3E1FB text D Text on the start
+#1A1D21 #E1D5F7 text D Text on the end
+#50565E #D3E1FB text D Muted on the start
+#50565E #E1D5F7 text D Muted on the end
+#6E7480 #D3E1FB edge D Border on tint (Secondary buttons, Welcome rows) on the start
+#6E7480 #E1D5F7 edge D Border on tint on the end
+#1A56B8 #D3E1FB edge D Primary button fill against the start
+#1A56B8 #E1D5F7 edge D Primary button fill against the end
+#1A1D21 #E1D5F7 edge D Focus ring on the end
+
+# --- Full window mode (S-11): background #16191D ---
+#FFFFFF #16191D edge FW Leave full window / Previous / Next fill against the background
+#1A1D21 #FFFFFF edge FW Leave and edge controls' Text edge against a white photo
+#ECEEF1 #16191D edge FW Greyed-out Leave / edge control fill against the background
+#FFFFFF #16191D edge FW White focus ring against the background (its Text outline covers white photos)
