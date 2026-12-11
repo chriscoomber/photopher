@@ -19,9 +19,11 @@ section{border-top:2px solid #999;padding:10px 0 14px}
 #locked h2{margin:0 0 4px}.bar{height:26px;border:2px solid #222;margin:10px 0 6px}.bar i{display:block;height:100%;width:30%;background:#555}
 .mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:9}.modal:target{display:flex}
+#fwoff,#fwagain{display:none}#fwoff:target,#fwagain:target{display:block}
+body:has(#fwoff:target) #fwon,body:has(#fwagain:target) #fwon{display:none}
 .box{background:#fff;border:3px solid #222;padding:20px;max-width:580px;width:92%}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 </style></head><body>
-<div class="mk">Photopher mockup · S-07 Settings · <a href="#quality">D-09 Change preview quality?</a> · <a href="#locked">while remaking previews</a> ·<a href="index.html">All screens</a></div>
+<div class="mk">Photopher mockup · S-07 Settings · <a href="#quality">D-09 Change preview quality?</a> · <a href="#locked">while remaking previews</a> · Full window: <a href="#">explanation shown</a> · <a href="#fwoff">after "Don't show this again"</a> · <a href="#fwagain">after "Show the explanation again"</a> ·<a href="index.html">All screens</a></div>
 <div class="app">
   <nav class="side">
     <a href="03-browse-folders.html">My photos</a>
@@ -55,6 +57,13 @@ section{border-top:2px solid #999;padding:10px 0 14px}
       <p>Makes text and buttons stand out more clearly.</p>
       <p>This starts the same as your computer's own setting. If you change it here, Photopher keeps your choice.</p>
       <div class="choices"><a class="ch on"><b>Off</b></a><a class="ch" href="#"><b>On</b></a></div>
+    </section>
+    <section>
+      <h2>Full window</h2>
+      <p id="fwon">Photopher shows a short explanation each time you use full window.</p>
+      <div id="fwoff"><p>You chose not to see the explanation when you use full window.</p><a class="btn" href="#fwagain">Show the explanation again</a></div>
+      <p id="fwagain">Done. The explanation will be shown the next time you use full window.</p>
+      <div class="mn">REQ-SETTINGS-04, UX-30. The section is always here. The button appears only after the user chose "Don't show this again" in the full window explanation (<a href="16-full-window.html">see it</a>); pressing it replaces the button with the "Done" line, with no dialog or message. Remembered between uses. Greyed out during a scan lock like every setting. Use the links in the black bar to see each state.</div>
     </section>
     <section>
       <h2>About Photopher</h2>

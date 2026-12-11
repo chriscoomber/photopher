@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>S-11 Full window mode</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
+.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
+.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.pri{background:#333;color:#fff}.btn.off{opacity:.35;pointer-events:none}
+.frame{background:#ccc;border-bottom:2px solid #888;padding:4px 10px;font-size:13px;display:flex;justify-content:space-between;color:#333}
+.taskbar{background:#999;padding:6px 10px;font-size:13px;color:#111}
+.fw{position:relative;height:max(440px,calc(100vh - 150px));background:#777;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pic{width:72%;height:86%;background:#bbb;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#222;font-size:18px}
+.pic.msgbox{background:#eee;border:3px dashed #888}
+#leave{position:absolute;top:10px;right:10px;z-index:5}
+.zone{position:absolute;top:70px;bottom:0;width:130px;display:flex;align-items:center;justify-content:center}
+.zone.l{left:0}.zone.r{right:0}
+.nb{visibility:hidden;height:160px;display:flex;align-items:center;text-align:center}
+.zone:hover .nb,.fw.edges .nb{visibility:visible}
+#explain{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border:3px solid #222;padding:18px 20px;width:min(560px,80%);z-index:4}
+#explain h2{margin:0 0 8px}#explain ul{padding-left:20px}#explain .acts{display:flex;gap:10px;justify-content:flex-end}
+#notice{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:#fff;border:3px solid #222;padding:10px 14px;display:flex;gap:14px;align-items:center;z-index:4}
+#panel{position:absolute;top:10px;left:10px;right:230px;background:#fff;border:3px solid #222;padding:10px 14px;z-index:4}
+#panel h3{margin:0}.bar{height:20px;border:2px solid #222;margin:8px 0 4px}.bar i{display:block;height:100%;width:40%;background:#555}
+#play{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:3}
+.fw.locked .zone{display:none}.fw.locked #explain{opacity:.5;pointer-events:none}
+.hide{display:none!important}
+.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 12px;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+</style></head><body>
+<div class="mk">Photopher mockup · S-11 Full window mode · states: <a href="#explain">on entering (explanation)</a> · <a href="#photo">Leave full window only</a> · <a href="#edges">Previous / Next shown</a> · <a href="#first">first-photo notice</a> · <a href="#last">last-photo notice</a> · <a href="#only">only one photo</a> · <a href="#cantreach">can't reach</a> · <a href="#damaged">damaged</a> · <a href="#video">video (Stretch)</a> · <a href="#locked">during a scan lock</a> · <a href="06-photo-view.html">photo view</a> · <a href="index.html">All screens</a></div>
+
+<div class="frame"><span>Photopher (the window's own frame: not part of full window mode, stays visible)</span><span>–  □  ×</span></div>
+<div class="fw" id="fw">
+  <div class="pic" id="pic"></div>
+  <a class="btn" id="leave" href="06-photo-view.html">Leave full window</a>
+  <div class="zone l"><a class="btn nb" id="prev" href="javascript:step(-1)">‹<br>Previous</a></div>
+  <div class="zone r"><a class="btn nb" id="next" href="javascript:step(1)">Next<br>›</a></div>
+  <div id="explain">
+    <h2>Full window</h2>
+    <p>The photo now fills the window. Everything else is hidden until you leave.</p>
+    <ul>
+      <li><b>To see the next photo</b>, press the right arrow key (→) on your keyboard. <b>For the one before</b>, press the left arrow key (←). Or move the mouse to the right or left edge of the window and click <b>Next</b> or <b>Previous</b>.</li>
+      <li><b>To leave</b>, click <b>Leave full window</b> at the top right, or press the Esc key.</li>
+    </ul>
+    <div class="acts"><a class="btn" href="javascript:closeExplain()">Don't show this again</a><a class="btn pri" href="javascript:closeExplain()">OK</a></div>
+  </div>
+  <div id="notice"><span id="ntext"></span><a class="btn" href="javascript:hideNotice()">OK</a></div>
+  <div id="panel"><h3>Please wait: Photopher is updating for photos that were added or changed.</h3><div class="bar"><i></i></div><b>120 of about 500</b> · You can look around once this is finished.</div>
+  <a class="btn pri" id="play" href="javascript:void 0">▶ Play</a>
+</div>
+<div class="taskbar">The computer's taskbar (stays visible: full window mode fills only the app's window)</div>
+
+<div class="mn">This page reacts like the app: press the <b>left and right arrow keys</b>, move the mouse to the <b>left or right edge</b> of the grey area, press <b>Esc</b>. The "photo N of 5" label is only for the reviewer; the app shows no counter here. Emphasis (which button is filled) is a placeholder.
+<br><br><b>Explanation (D-14):</b> shown each time full window mode is entered, unless "Don't show this again" was chosen (undo it in <a href="12-settings.html#fwoff">Settings</a>). OK, Esc, an arrow key, or a slid-in Previous / Next closes it as OK (the arrow or click also steps). Leave full window works while it shows. Other clicks and keys do nothing to it.
+<br><b>Previous / Next:</b> only the control on the side the pointer is near slides in; it slides away when the pointer moves back towards the middle. At the first photo Previous is greyed out, at the last Next is; clicking a greyed one shows no notice. How they look and move is for the visual design.
+<br><b>First/last notice (M-23):</b> only from the arrow keys. It has OK and no timer. Any other key or any click dismisses it, and that key or click also does its job (the other arrow steps, Leave full window leaves). The same arrow again keeps it. Esc leaves at once.
+<br><b>Leaving</b> (Leave full window, Esc, mouse back button) returns to the photo view on the photo the user had reached.
+<br><b>Scan lock:</b> the user stays here; busy sign, then the panel at the top, left of Leave full window, which is greyed out but visible; arrows and edges do nothing; an open explanation is frozen; a notice goes away. If the lock removed this photo, the user goes back to where the photo was opened from, with M-06 (UX-18, UX-29). See Q-18.</div>
+
+<script>
+const n0=['IMG_1230.JPG','IMG_1231.JPG','IMG_1232.JPG','IMG_1233.JPG','IMG_1234.JPG'];
+let names=n0,i=1,locked=false,noticeKey=null;
+const $=id=>document.getElementById(id);
+function show(text){$('pic').className='pic';$('pic').innerHTML=text||'(photo '+(i+1)+' of '+names.length+': '+names[i]+')<br>as large as the window allows, whole photo, right way up';
+  $('prev').classList.toggle('off',i==0);$('next').classList.toggle('off',i==names.length-1);}
+function closeExplain(){$('explain').classList.add('hide');}
+function hideNotice(){$('notice').classList.add('hide');noticeKey=null;}
+function notice(d){noticeKey=d;$('ntext').textContent=names.length==1?'This is the only photo here.':d<0?'This is the first photo.':'This is the last photo.';$('notice').classList.remove('hide');}
+function step(d){if(locked)return;closeExplain();if(i+d<0||i+d>=names.length)return;hideNotice();i+=d;show();}
+document.addEventListener('keydown',e=>{if(locked)return;
+  if(e.key=='ArrowLeft'||e.key=='ArrowRight'){e.preventDefault();const d=e.key=='ArrowLeft'?-1:1;closeExplain();
+    if(i+d<0||i+d>=names.length){notice(d);return;}hideNotice();i+=d;show();return;}
+  if(e.key=='Escape'){if(!$('explain').classList.contains('hide'))closeExplain();else location.href='06-photo-view.html';return;}
+  hideNotice();});
+document.addEventListener('click',e=>{if(!e.target.closest('#notice')&&!e.target.closest('.nb'))hideNotice();},true);
+function state(){const h=location.hash||'#explain';names=n0;i=1;locked=false;$('fw').className='fw';
+  ['explain','notice','panel','play'].forEach(x=>$(x).classList.add('hide'));$('leave').classList.remove('off');show();
+  if(h=='#explain')$('explain').classList.remove('hide');
+  if(h=='#edges')$('fw').classList.add('edges');
+  if(h=='#first'){i=0;show();notice(-1);}
+  if(h=='#last'){i=names.length-1;show();notice(1);}
+  if(h=='#only'){names=['IMG_2001.JPG'];i=0;show();$('fw').classList.add('edges');notice(1);}
+  if(h=='#cantreach'){show('<div><b>This photo can\'t be reached right now.</b><br>It is in D:\\Photos, which isn\'t connected.<br>Plug the drive back in to see it.</div>');$('pic').classList.add('msgbox');}
+  if(h=='#damaged'){show('<div><b>This photo can\'t be shown.</b><br>The file may be damaged.</div>');$('pic').classList.add('msgbox');}
+  if(h=='#video'){show('(video, as large as the window allows)');$('play').classList.remove('hide');}
+  if(h=='#locked'){locked=true;$('fw').classList.add('locked');$('panel').classList.remove('hide');$('leave').classList.add('off');}}
+window.addEventListener('hashchange',state);state();
+</script>
+</body></html>
