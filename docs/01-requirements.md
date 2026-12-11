@@ -32,7 +32,7 @@
 | 3.2 Disk use | REQ-NFR-DISK-01 to 02 |
 | 3.3 Offline | REQ-NFR-OFF-01 to 02 |
 | 3.4 Platforms and distribution | REQ-NFR-PLAT-01 to 10 |
-| 3.5 Ease of use for a non-technical user | REQ-NFR-USE-01 to 11 |
+| 3.5 Ease of use for a non-technical user | REQ-NFR-USE-01 to 12 |
 | 3.6 Safety of originals | REQ-NFR-SAFE-01 to 03 |
 | 4. Out of scope | none |
 | 5. Traceability summary (5.1 owner overrides of the brief) | none |
@@ -570,7 +570,9 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-BROWSE-06: Step to the next or previous photo
 - **Statement.** When a photo is open large, the app shall let the user step to the next or
   previous photo in the same group.
-- **Priority.** Must (priority follows REQ-BROWSE-02) · **Source.** Owner decision (OQ-22)
+- **Priority.** Must (priority follows REQ-BROWSE-02) · **Source.** Owner decision (OQ-22;
+  arrow keys: Owner decision, Step 2b review; arrow keys do nothing at the first or last photo,
+  with no notice: confirmed by the owner, Step 2b review)
 - **Acceptance criteria.**
   - Next and previous follow the order the photos are shown in.
   - Stepping never leaves the current group. In an album or search result, it stays within
@@ -685,7 +687,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** In full window mode, when the user tries to step past the first or last photo
   with the arrow keys, the app shall show a notice saying they are at the first or last photo.
 - **Priority.** Must (priority follows REQ-BROWSE-10) · **Source.** Owner decision, Step 2b
-  review (full window mode, 2026-12-11)
+  review (full window mode, 2026-12-11; notice for full window mode only, not the normal photo
+  view: confirmed by the owner, Step 2b review)
 - **Acceptance criteria.**
   - At the first photo, pressing the left arrow key shows a notice saying, in plain words, that
     this is the first photo (for example "At first photo"). At the last photo, pressing the right
@@ -1575,6 +1578,7 @@ assess and report back to the owner.
     still be done.
   - Where the computer has its own text size setting, larger text also starts and follows as
     REQ-NFR-USE-11 says.
+  - This also holds in the smallest window size (REQ-NFR-USE-12).
 
 #### REQ-NFR-USE-08: High contrast
 - **Statement.** The app shall offer a high-contrast appearance.
@@ -1622,6 +1626,18 @@ assess and report back to the owner.
   - Changing one choice inside the app does not stop the other from following the computer.
   - **Where the computer has no such setting.** On a supported platform that has no matching
     setting, that choice starts off and only the user's own choice in the app applies.
+
+#### REQ-NFR-USE-12: Works fully in a small window
+- **Statement.** The app shall work fully in a window as small as 1024 × 640, in both normal and
+  larger text.
+- **Priority.** Must · **Source.** Owner decision, Step 2b review (smallest window, 2026-12-11)
+- **Acceptance criteria.**
+  - With the app's window at 1024 × 640, every task the app offers can be done, including every
+    task in REQ-NFR-USE-02.
+  - At that size, no text or control is cut off, and nothing overlaps.
+  - Both hold with normal text and with larger text (REQ-NFR-USE-07).
+  - Scrolling to reach something is acceptable where the UX step allows it.
+  - The same holds at any window size larger than 1024 × 640. No largest window size is set.
 
 ### 3.6 Safety of originals
 
@@ -1718,7 +1734,7 @@ elsewhere:
 | Brief §1 item 8: Mac and Linux (stretch) | REQ-NFR-PLAT-06 (installers, Stretch), REQ-NFR-PLAT-07 (nothing rules them out, Must), REQ-NFR-PLAT-08 (build, Stretch), REQ-NFR-PLAT-10 (tests, Stretch) |
 | Brief §1 item 9: Offline, download once | REQ-NFR-OFF-01, 02, REQ-SCAN-22 |
 | Brief §1 "Conditions on the code" | Covered by CLAUDE.md (coding and testing rules). These are rules for how the code is written, not product requirements, so there are no REQ IDs for them. |
-| Brief §2.1 Non-technical user, clarity | REQ-NFR-USE-01 to 11, REQ-SCAN-19 |
+| Brief §2.1 Non-technical user, clarity | REQ-NFR-USE-01 to 12, REQ-SCAN-19 |
 | Brief §2.2 Platform, distribution, licence | REQ-NFR-PLAT-01 to 10, REQ-NFR-OFF-01. CI build and test on Windows still stands (REQ-NFR-PLAT-02, 09). **Override:** CI for macOS and Linux (see 5.1). |
 | Brief §2.3 Scanning and tracking | REQ-SCAN-01 to 28. **Overrides:** phone-backup suggestions (REQ-SCAN-02), whole drives (REQ-SCAN-24). |
 | Brief §2.4 Missing files | REQ-SCAN-10, 18, 23 |
@@ -1730,7 +1746,7 @@ elsewhere:
 | Brief §2.10 Out of scope | Section 4. **Override:** whole-drive scanning when the user picks a drive (REQ-SCAN-24). |
 | Brief §3 Open questions 1 to 5 | All decided: REQ-ALBUM-03 (Q1), REQ-SHARE-03 (Q2), REQ-SCAN-07 (Q3), REQ-EDIT-05 (Q4), REQ-SCAN-26 (Q5). |
 | Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision". |
-| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Step 2b review (2026-12-11): follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06). |
+| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Step 2b review (2026-12-11): follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06; confirmed: they do nothing at the first or last photo, and the first/last notice is for full window mode only, REQ-BROWSE-13); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). |
 
 ### 5.1 Where owner decisions override the brief
 
