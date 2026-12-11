@@ -623,7 +623,11 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     - the explanation (REQ-BROWSE-11);
     - the control for leaving full window mode (below);
     - the Previous and Next controls, when the pointer is near the edges (REQ-BROWSE-12);
-    - the first/last notice (REQ-BROWSE-13).
+    - the first/last notice (REQ-BROWSE-13);
+    - during a scan lock, the busy sign and then the progress bar (REQ-SCAN-26,
+      REQ-NFR-USE-06). The user stays in full window mode while the lock lasts;
+    - for a video, a play/pause control (REQ-BROWSE-08). This item's priority follows video's
+      own (Stretch, with REQ-SCAN-15).
   - Everything else, such as the photo's details (REQ-BROWSE-07) and the way back to the
     group, is hidden while in full window mode.
   - A control for leaving full window mode is **always visible at the top right**, whatever the
