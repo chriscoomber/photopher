@@ -7,10 +7,10 @@
 /* The photo view scrolls inside .view, under the fixed path row */
 .main{overflow:hidden}
 /* The "Copied" message shows only in the #copied variant */
-#copied{display:none}#copied:target{display:block}</style></head>
+#copied,#stacked{display:none}#copied:target,#stacked:target{display:block}</style></head>
 <body>
 <script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
-<div class="mk"><b>Mockup</b> S-03 Photo view · Variants: <a href="#">normal</a> · <a href="#copied">after Copy picture</a> · <a href="#scrolled">scrolled down (narrow layout)</a> · <a href="#unreach">can't reach (first photo)</a> · <a href="#" onclick="document.body.classList.toggle('hc');layout();return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');layout();return false">Toggle larger text</a> · <a href="?narrow">Show the narrow layout</a> (it also appears by itself when the browser window is narrower than 1280, or 1464 with larger text) · <a href="index.html">All mockups</a></div>
+<div class="mk"><b>Mockup</b> S-03 Photo view · Variants: <a href="#">normal</a> · <a href="#copied">after Copy picture</a> · <a href="#stacked">two messages at once</a> · <a href="#scrolled">scrolled down (narrow layout)</a> · <a href="#album">opened from an album</a> · <a href="#unreach">can't reach (first photo)</a> · <a href="#" onclick="document.body.classList.toggle('hc');layout();return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');layout();return false">Toggle larger text</a> · <a href="?narrow">Show the narrow layout</a> (it also appears by itself when the browser window is narrower than 1280, or 1464 with larger text) · <a href="index.html">All mockups</a></div>
 <div class="app">
   <nav class="side" aria-label="Main">
     <a class="item current" href="my-photos.html">My photos</a>
@@ -33,19 +33,48 @@
       </div>
       <div class="vwrap"><div class="view">
         <span class="btn tall off prev"><span class="i i-left"></span>Previous</span>
-        <div class="photoarea"><div class="msgbox"><div class="heading">This photo can't be reached right now.</div><p>It is in <span class="strong">D:\Photos</span>, which isn't connected. Plug the drive back in to see it.</p></div></div>
         <button class="btn tall next"><span class="i i-right"></span>Next</button>
+        <div class="top">
+        <div class="photoarea"><div class="msgbox"><div class="heading">This photo can't be reached right now.</div><p>It is in <span class="strong">D:\Photos</span>, which isn't connected. Plug the drive back in to see it.</p></div></div>
         <div class="acts-row">
           <span class="btn off">Copy picture</span>
           <button class="btn">Add to album…</button>
           <span class="btn off">Edit</span>
           <span class="why">Can't reach this photo right now.</span>
         </div>
+        </div>
         <dl class="details">
           <div><dt>Date taken</dt><dd>Not known</dd></div>
           <div><dt>Folder</dt><dd>Photos<small>D:\Photos</small></dd></div>
           <div><dt>Camera</dt><dd>Canon IXUS 70</dd></div>
           <div><dt>File name</dt><dd>scan_0001.jpg</dd></div>
+        </dl>
+      </div></div>
+    </div>
+
+    <!-- Variant: opened from an album -->
+    <div id="album" class="state pv">
+      <div class="path">
+        <a class="btn" href="#"><span class="i i-left"></span>Back to Holiday</a>
+        <span class="crumbs"><span class="here">Album: Holiday</span></span><span class="where">photo 5 of 24</span>
+      </div>
+      <div class="vwrap"><div class="view">
+        <button class="btn tall prev"><span class="i i-left"></span>Previous</button>
+        <button class="btn tall next"><span class="i i-right"></span>Next</button>
+        <div class="top">
+        <div class="photoarea"><div class="photo"></div></div>
+        <div class="acts-row">
+          <button class="btn primary">Copy picture</button>
+          <button class="btn">Add to album…</button>
+          <button class="btn">Take out of this album</button>
+          <button class="btn">Edit</button>
+        </div>
+        </div>
+        <dl class="details">
+          <div><dt>Date taken</dt><dd>Wednesday 25 December 2019, 10:41</dd></div>
+          <div><dt>Folder</dt><dd>Pictures › Christmas 2019<small>C:\<wbr>Users\<wbr>Mum\<wbr>Pictures\<wbr>Christmas 2019</small></dd></div>
+          <div><dt>Camera</dt><dd>Canon EOS 450D</dd></div>
+          <div><dt>File name</dt><dd>IMG_1234.JPG</dd></div>
         </dl>
       </div></div>
     </div>
@@ -58,12 +87,14 @@
       </div>
       <div class="vwrap"><div class="view">
         <button class="btn tall prev"><span class="i i-left"></span>Previous</button>
-        <div class="photoarea"><div class="photo"></div></div>
         <button class="btn tall next"><span class="i i-right"></span>Next</button>
+        <div class="top">
+        <div class="photoarea"><div class="photo"></div></div>
         <div class="acts-row">
           <button class="btn primary">Copy picture</button>
           <button class="btn">Add to album…</button>
           <button class="btn">Edit</button>
+        </div>
         </div>
         <dl class="details" id="scrolled">
           <div><dt>Date taken</dt><dd>Wednesday 25 December 2019, 10:41</dd></div>
@@ -79,10 +110,21 @@
 <div class="msgs on-ink" role="status" id="copied">
   <div class="msgrow"><span class="txt">Copied. You can now paste it into an email or a document.</span><button class="btn primary">OK</button></div>
 </div>
+<div class="msgs on-ink" role="status" id="stacked">
+  <div class="msgrow"><span class="txt">Finished. Some files or folders could not be read, so they are not shown.</span><button class="btn">See which</button><button class="btn primary">OK</button></div>
+  <div class="msgrow"><span class="txt">Copied. You can now paste it into an email or a document.</span><button class="btn primary">OK</button></div>
+</div>
 <script>/* The switch rule (style guide 7.14): narrow layout when the photo area of the normal layout would be
    narrower than half the content area, that is when the content area is narrower than 1048 (1192 with
    larger text). "?narrow" in the address forces it, for looking at it on a wide screen. */
 function layout(){var b=document.body,w=document.querySelector(".main").clientWidth;
-  b.classList.toggle("narrow",/narrow/.test(location.search)||w<(b.classList.contains("large")?1192:1048))}
-layout();addEventListener("resize",layout);</script>
+  b.classList.toggle("narrow",/narrow/.test(location.search)||w<(b.classList.contains("large")?1192:1048));
+  /* The photo's height leaves room for the button row's real height (more than one line if it wraps) */
+  document.querySelectorAll(".pv").forEach(function(pv){var r=pv.querySelector(".acts-row");
+    pv.style.setProperty("--acts-h",(r.offsetHeight||(b.classList.contains("large")?52:44))+"px")});
+  /* Room for the message bar: one row is always kept; a taller bar (stacked notices, wrapped text) takes more */
+  var row=b.classList.contains("large")?76:68;
+  document.querySelectorAll(".msgs").forEach(function(bar){row=Math.max(row,bar.offsetHeight)});
+  b.style.setProperty("--msgroom",row+"px")}
+layout();addEventListener("resize",layout);addEventListener("hashchange",layout);addEventListener("load",layout);</script>
 </body></html>

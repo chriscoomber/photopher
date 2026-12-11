@@ -403,7 +403,8 @@ Each is described in place; listed here so they are easy to review.
 | Below the photo: Previous, details, Next in one row, left to right | UX-08 | Keeps the owner's order and the familiar "Previous on the left, Next on the right". |
 | The action buttons (Copy, Add to album…, Take out of this album, Edit) stay in their row directly under the photo, above Previous / details / Next; Back and "photo N of M" stay in the top bar | UX-08 | Same places as the normal layout, so nothing has to be relearnt; the most-used actions stay near the photo. |
 | Only the area under the top bar scrolls; Back and "photo N of M" stay in view | UX-08 | The way out and "where am I" are never scrolled away. |
-| The photo fills the content width, limited only so the whole photo fits the window height; its area keeps the same size from photo to photo | UX-08 | As large as the width allows, without ever needing to scroll to see one photo, and the buttons don't jump about. |
+| The photo fills the content width; its height is limited so the whole photo and the button row under it (Copy, Add to album…, Take out of this album, Edit) fit the window, so that row is always in view when the photo view opens; only Previous / details / Next may need scrolling. Its area keeps the same size from photo to photo | UX-08 | Owner decision (Step 2b review): the main actions must never be scrolled out of sight. Otherwise as large as the width allows, and the buttons don't jump about. |
+| The normal (wide) layout follows the same rule: the photo's size always leaves room for the button row under it | UX-08 | Owner decision applied to both layouts, so a short, wide window never hides the buttons either. |
 | Opens scrolled to the top; Previous / Next keep the scroll position | UX-08 | The photo is seen first; repeated clicking stays on the same button. |
 | Keyboard and mouse extras unchanged in the narrow layout | UX-08, 4.2 rule 9 | One set of rules whatever the window size. |
 
@@ -691,7 +692,9 @@ Variations:
 ### UX-08: Look at a photo large
 
 1. The user clicks a photo tile. The photo view (S-03) fills the content area: the photo as large
-   as fits, the whole photo, the right way up.
+   as fits, the whole photo, the right way up. "As large as fits" always leaves room for the row
+   of buttons under the photo (step 4), so that row is in view without scrolling, however short
+   the window (owner decision, Step 2b review; the same rule as the narrow layout below).
 2. Next to it, the **details panel** (always shown) lists: **Date taken** "Wednesday 25
    December 2019, 10:41" (or "Not known"), **Folder** "Pictures › Christmas 2019" with the full
    place in small text, **Camera** "Canon EOS 450D" (or "Not known"), **File name**
@@ -727,15 +730,19 @@ Previous and Next buttons take most of the width. So the photo view has a second
   is no button or setting for it. The exact width is for the visual design.
 - **Top bar:** unchanged and always in view: **‹ Back to …**, the path and "photo N of M".
 - **Photo:** directly under the top bar, as wide as the content area, so it is as large as the
-  width allows. It is only limited so the whole photo still fits in the height of the window. The
-  photo area stays the same size from one photo to the next, so the buttons below it don't move
-  as the user steps through.
+  width allows. Its height is limited so that the whole photo **and the row of buttons under it**
+  fit in the window below the top bar: when the photo view opens, the buttons are always in view
+  without scrolling, however short the window (owner decision, Step 2b review). The photo area
+  stays the same size from one photo to the next, so the buttons below it don't move as the user
+  steps through.
 - **Under the photo:** first the same row of buttons as in the normal layout (**Copy picture** /
   **Copy video**, **Add to album…**, **Take out of this album** when opened from an album,
   **Edit**), then one row with, left to right, **‹ Previous**, the details panel and **Next ›**.
   Previous and Next become ordinary-height buttons at the two ends of that row.
 - **Scrolling:** everything under the top bar (photo, buttons, Previous / details / Next) scrolls
-  together when the window is too short to show it all. The photo view opens scrolled to the top.
+  together when the window is too short to show it all. The photo view opens scrolled to the top,
+  with the photo and its button row in view; only the Previous / details / Next row may need
+  scrolling to.
   **Previous** and **Next** keep the scroll position, so the user can keep clicking the same
   button.
 - **Unchanged:** every button, word, greyed-out rule and variation above (unavailable, damaged,

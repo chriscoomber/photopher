@@ -9,7 +9,7 @@
 SHOTS="$OUT/shots"; mkdir -p "$SHOTS"
 SIZES="${SIZES:-1024,700 1440,900}"
 PAGES="index my-photos my-photos-hc my-photos-large my-photos-hc-large my-photos-selecting
-my-photos-locked my-photos-locked#busy my-photos-locked#first photo-view photo-view#copied photo-view#scrolled photo-view#unreach
+my-photos-locked my-photos-locked#busy my-photos-locked#first photo-view photo-view#copied photo-view#stacked photo-view#scrolled photo-view#album photo-view#unreach
 dialog-stop-using dialog-stop-using#frozen dialog-stop-using#dup components"
 n=0
 for p in $PAGES; do

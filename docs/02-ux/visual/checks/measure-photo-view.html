@@ -4,24 +4,32 @@
    A frame is used because a headless browser's own window is a little smaller than the size asked for.
    Opened by measure.sh; the results are read from the page text. */
 var sizes=[[1024,640],[1024,700],[1100,700],[1279,800],[1280,800],[1366,768],[1440,900],[1463,900],[1464,900],[1920,1080]],
-    jobs=[],out=[],pending=0;
-sizes.forEach(function(s){["normal","large"].forEach(function(v){jobs.push({w:s[0],h:s[1],v:v})})});
+    variants=["","#copied","#stacked","#album"],jobs=[],out=[],pending=0;
+sizes.forEach(function(s){["normal","large"].forEach(function(v){variants.forEach(function(h){jobs.push({w:s[0],h:s[1],v:v,hash:h})})})});
+/* "buttons=in view" means the whole button row under the photo (Copy, Add to album..., [Take out...], Edit)
+   is inside the visible part of the scrolling area and above the message bar, with the view as it opens. */
 function report(job,doc){
-  var q=function(sel){return doc.querySelector(".default "+sel)},
+  var pv=doc.querySelector(".pv:target")||doc.querySelector(".default"),
+      q=function(sel){return pv.querySelector(sel)},
       r=function(sel){var e=q(sel).getBoundingClientRect();return Math.round(e.width)+"x"+Math.round(e.height)},
-      view=q(".view"),main=doc.querySelector(".main"),photo=q(".photo").getBoundingClientRect();
-  return (job.w+"x"+job.h+"     ").slice(0,10)+(job.v+"  ").slice(0,7)+
+      view=q(".view"),main=doc.querySelector(".main"),photo=q(".photo").getBoundingClientRect(),
+      acts=q(".acts-row").getBoundingClientRect(),vis=view.getBoundingClientRect(),
+      barTop=[].reduce.call(doc.querySelectorAll(".msgs"),function(t,bar){return getComputedStyle(bar).display==="none"?t:Math.min(t,bar.getBoundingClientRect().top)},Infinity),
+      limit=Math.min(vis.bottom,barTop),spare=Math.floor(limit-acts.bottom);
+  return (job.w+"x"+job.h+"     ").slice(0,10)+(job.v+"  ").slice(0,7)+((job.hash||"-")+"         ").slice(0,9)+
     "layout="+(doc.body.classList.contains("narrow")?"narrow":"normal")+" content="+main.clientWidth+
     " photo-area="+r(".photoarea")+" photo="+r(".photo")+" ("+Math.round(100*photo.width/main.clientWidth)+"% of content width)"+
-    " previous="+r(".prev")+" next="+r(".next")+" details="+r(".details")+
-    " scrolls="+(view.scrollHeight>view.clientHeight?"yes ("+view.scrollHeight+" in "+view.clientHeight+")":"no");
+    " button-row="+Math.round(acts.height)+" tall, bottom at "+Math.round(acts.bottom)+" of visible "+Math.round(limit)+
+    " -> buttons="+(acts.top>=vis.top&&spare>=0?"in view ("+spare+" spare)":"NOT IN VIEW ("+spare+")")+
+    " previous="+r(".prev")+" details="+r(".details")+
+    " scrolls="+(view.scrollHeight>view.clientHeight?"yes":"no");
 }
 jobs.forEach(function(job,k){
   var f=document.createElement("iframe");pending++;
   f.style.cssText="border:0;display:block;width:"+job.w+"px;height:"+job.h+"px";
   f.onload=function(){setTimeout(function(){out[k]=report(job,f.contentDocument);
     if(--pending===0)document.getElementById("o").textContent=out.join("\n")},300)};
-  f.src="../mockups/photo-view.html?shot"+(job.v==="large"?"&large":"");
+  f.src="../mockups/photo-view.html?shot"+(job.v==="large"?"&large":"")+job.hash;
   document.body.appendChild(f);
 });
 </script></body></html>

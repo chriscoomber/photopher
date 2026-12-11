@@ -35,7 +35,7 @@
   --fs-small:14px;   --lh-small:20px;
 
   --ctl:44px; --pad-x:16px; --icon:20px; --tick:28px;
-  --side:232px; --details:280px; --navw:88px; --navw-narrow:128px; --dcol:240px; --scroll:12px; --topbar:64px;
+  --side:232px; --details:280px; --navw:88px; --navw-narrow:128px; --dcol:240px; --scroll:12px; --msgrow:68px; --topbar:64px;
 }
 
 /* ---------- Larger text: same palette, bigger type and controls ---------- */
@@ -48,7 +48,7 @@
   --fs-label:20px;   --lh-label:26px;
   --fs-small:18px;   --lh-small:26px;
   --ctl:52px; --pad-x:20px; --icon:24px; --tick:32px;
-  --side:272px; --details:320px; --navw:104px; --navw-narrow:160px; --dcol:300px; --scroll:14px; --topbar:76px;
+  --side:272px; --details:320px; --navw:104px; --navw-narrow:160px; --dcol:300px; --scroll:14px; --msgrow:76px; --topbar:76px;
 }
 
 /* ---------- High contrast: same names, high-contrast values ---------- */
@@ -310,11 +310,14 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
   grid-template-columns:var(--navw) minmax(0,1fr) var(--navw) var(--details);
   grid-template-rows:minmax(160px,1fr) auto auto;
   grid-template-areas:"prev photo next details" ". acts acts details" "room room room room"}
-/* Normal layout: room for the message bar is always kept under the buttons (bar 68 + 16 below; with the
-   12 gap above, the buttons end 96 above the window's bottom), so nothing moves when a message appears. */
-.view::after{content:"";grid-area:room;height:84px}
+/* Normal layout: room for a one-row message bar is always kept under the buttons (bar row 68, or 76 with
+   larger text, + 16 below it; plus the 12 gap above), so nothing moves and no button is covered when a
+   message appears. */
+.view::after{content:"";grid-area:room;height:calc(var(--msgroom,var(--msgrow)) + 16px)}
+/* The photo area and its button row: separate grid items in the normal layout, one column in the narrow one */
+.view > .top{display:contents}
 .view > .prev{grid-area:prev}.view > .next{grid-area:next}
-.view > .photoarea{grid-area:photo}.view > .acts-row{grid-area:acts}.view > .details{grid-area:details}
+.view .photoarea{grid-area:photo}.view .acts-row{grid-area:acts}.view > .details{grid-area:details}
 .view > .btn.tall{flex-direction:column;gap:4px}
 .photoarea{min-width:0;min-height:0;container:pva / size;display:flex;align-items:center;justify-content:center}
 /* The photo is fitted inside its area, keeping its shape; the area's Background shows around it */
@@ -332,15 +335,19 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
 .narrow .pv > .path{border-bottom:var(--div-w) solid var(--edge);padding-bottom:12px}
 .narrow .view{scrollbar-gutter:stable;grid-template-columns:var(--navw-narrow) minmax(0,1fr) var(--navw-narrow);
   grid-template-rows:auto auto auto auto;
-  grid-template-areas:"photo photo photo" "acts acts acts" "prev details next" "room room room"}
+  grid-template-areas:"top top top" "prev details next" "room room room";row-gap:16px}
 .narrow .view::after{height:4px}
 /* While a message shows, the scrolling area ends 12 above the bar, so nothing is ever hidden behind it.
    The photo area is sized from the whole space (.vwrap), so it does not change size when a message comes or goes. */
-body:has(.msgs:target).narrow .view{flex:none;height:calc(100% - 96px)}
-.narrow .view > .acts-row{margin-bottom:4px}
-/* Photo area: full width (content width - 32 padding - scroll bar); 2/3 of that tall, so a 3:2 photo fills it,
-   but never taller than the space under the path row minus 12 above and 16 below */
-.narrow .view > .photoarea{height:min(calc((100cqw - 32px - var(--scroll)) * 2 / 3),calc(100cqh - 28px))}
+body:has(.msgs:target).narrow .view{flex:none;height:calc(100% - var(--msgroom,var(--msgrow)) - 28px)}
+/* Photo area + button row, as one column. Photo area: full width (content width - 32 padding - scroll bar),
+   2/3 of that tall, so a 3:2 photo fills it; but never taller than the space under the path row minus:
+   12 above it, 12 gap, the button row's own height (--acts-h, measured: taller when it wraps), 12 gap,
+   a one-row message bar and 16 below that. So the button row is always in view, with or without a one-row message. */
+.narrow .view > .top{grid-area:top;display:flex;flex-direction:column;gap:12px}
+.narrow .view .photoarea{flex:none;height:max(160px,min(calc((100cqw - 32px - var(--scroll)) * 2 / 3),
+  calc(100cqh - 12px - 12px - var(--acts-h,44px) - 12px - var(--msgroom,var(--msgrow)) - 16px)))}
+.narrow .view .acts-row{flex:none}
 .narrow .view > .btn.tall{flex-direction:row;gap:8px;align-self:start;min-height:var(--ctl)}
 /* Next's chevron goes after the word, pointing the way it goes */
 .narrow .view > .next .i{order:2}

@@ -23,8 +23,13 @@
 >
 > **Revision (Step 2b review, round 2).** Adds the photo view's **narrow layout** (owner
 > decision, ux.md S-03 and UX-08 "Narrow window"): its switch rule, sizes and scrolling are in
-> the new section 7.14, with decisions V-D22 to V-D27, trade-offs V-T17 and V-T18, and UX change
+> the new section 7.14, with decisions V-D22 to V-D28, trade-offs V-T17 and V-T18, and UX change
 > V-U03.
+>
+> **Revision (round 3).** Applies the owner's decision "keep buttons in view" (ux.md UX-08):
+> in both photo view layouts the photo's height always leaves room for the button row under it,
+> and for the message bar, so the row is in view when the view opens and while a message shows
+> (7.14, V-D23, V-D28, V-T17, V-T18, V-U03).
 
 ## Contents
 
@@ -311,7 +316,8 @@ Spacing does **not** change with Larger text; controls and text grow instead.
 | **Photo view**, normal layout: Previous / Next | 88 wide, as tall as the photo area (at least 160) | 104 wide |
 | Photo view, normal layout: details panel | 280 wide | 320 wide |
 | **Photo view**, narrow layout: Previous / Next | **128 × 44** | **160 × 52** |
-| Photo view, narrow layout: photo area | content width − 32 − scroll bar (12); ⅔ of that tall, at most the scrolling area's height − 28 | same rule, scroll bar 14 |
+| Photo view, narrow layout: photo area | width: content width − 32 − scroll bar (12). Height: ⅔ of that width, but at most the height under the path row − 52 − the button row's height − the message bar's room (68, or the bar's real height if taller); never under 160 (7.14) | same rule; scroll bar 14, message bar room 76 |
+| Photo view, both layouts: room kept for the message bar | one bar row, 68, + 16 below it + 12 above it | 76 + 16 + 12 |
 | Photo view, narrow layout: details panel | fills the space between Previous and Next (12 from each); two columns when each can be at least 240 wide | two columns when each can be at least 300 wide |
 | Message bar | at least 68 tall per row; 16 from the content area's left, right and bottom edges; never covers the side bar | grows with text |
 | Dialog | 560 wide (shrinks to fit a small window, never below 360); at most 90% of the window's height, then its content scrolls | 680 wide |
@@ -683,29 +689,40 @@ otherwise be narrower than about half the content area". Made exact:
 - Like every size in this guide, these are in the same pixels as the rest of the layout, so
   display scaling moves them with everything else.
 
-What the rule gives (measured by `checks/measure.sh`, a 3:2 landscape photo, no message
-showing):
+What the rule gives (measured by `checks/measure.sh`; a 3:2 landscape photo; no message
+showing; "photo" is the photo itself, inside its area):
 
 | Window | Normal text | Larger text |
 |---|---|---|
-| 1024 × 700 | narrow: photo **748 × 499** (was 268 wide in the normal layout) | narrow: photo **706 × 471** (was 156 wide) |
-| 1024 × 640 | narrow: photo 748 × 499 | narrow: photo 706 × 471 |
-| 1280 × 800 | normal: photo 524 × 349 | narrow: photo 962 × 641 |
-| 1366 × 768 | normal: photo 610 × 407 | narrow: photo 995 × 663 |
-| 1440 × 900 | normal: photo 684 × 456 | narrow: photo 1122 × 748 |
+| 1024 × 640 | narrow: photo 611 × 407 | narrow: photo 518 × 345 |
+| 1024 × 700 | narrow: photo **701 × 467** (the normal layout would give 268 wide) | narrow: photo **608 × 405** (normal layout: 156 wide) |
+| 1280 × 800 | normal: photo 524 × 349 | narrow: photo 815 × 543 |
+| 1366 × 768 | normal: photo 610 × 407 | narrow: photo 767 × 511 |
+| 1440 × 900 | normal: photo 684 × 456 | narrow: photo 965 × 643 |
 | 1920 × 1080 | normal: photo 1164 × 776 | normal: photo 1052 × 701 |
 
-At 1024 wide the photo now takes 94% of the content width in both text sizes, and at
-1024 × 700 the button row under it (**Copy picture**, **Add to album…**, **Edit**) is fully in
-view without scrolling.
+In every one of these, in both layouts and both text sizes, the **button row is fully in view**
+when the view opens and while a one- or two-row message shows (owner decision, see "Keeping the
+button row in view" below).
 
-**Normal layout** (as before, written out so the two can be compared). Under the path row, 12 /
-16 / 0 padding: **Previous** (big step, 7.2) | photo area | **Next** | details panel (280 / 320
-wide, top-aligned), all 12 apart. The button row sits 12 under the photo area, starting at its
-left edge, 12 between buttons, wrapping if needed. Under the button row, room for the message
-bar is **always** kept (bar 68 + 16 below it = 84), so nothing moves when a message appears.
-The photo area is at least 160 tall; if the window is too short for that, the area under the path
-row scrolls.
+**Keeping the button row in view** (owner decision, ux.md UX-08; decision V-D28). In both
+layouts the photo's height gives way so that, under the path row, there is always room for:
+12 above the photo area, the photo area, 12, **the button row at its real height** (one row of
+44, or 52 with Larger text; more if its buttons wrap, for example with **Take out of this
+album** in a narrow window), 12, **the message bar's room** and 16 below it. The message bar's
+room is one bar row (68, or 76 with Larger text) and is kept whether or not a message is
+showing, so nothing moves when one appears. If the bar is taller than one row (two notices
+stacked, or text that wraps), the room grows to the bar's real height while it shows, and the
+photo area shrinks by the difference at that moment: this is the only time the photo changes
+size between photos (trade-off V-T17). The photo area is never less than 160 tall; down to the
+smallest window this guide supports (1024 × 640, Larger text, two stacked messages: photo area
+260 tall) that floor is never reached.
+
+**Normal layout.** Under the path row, 12 / 16 / 0 padding: **Previous** (big step, 7.2) |
+photo area | **Next** | details panel (280 / 320 wide, top-aligned), all 12 apart. The photo area
+takes all the height left by the rule above. The button row sits 12 under the photo area,
+starting at its left edge, 12 between buttons, wrapping if needed; under it, the message bar's
+room. If the window is too short for a 160-tall photo area, the area under the path row scrolls.
 
 **Narrow layout:**
 
@@ -713,9 +730,9 @@ row scrolls.
 |---|---|
 | **Path row** | As 7.7, with 12 padding below it and a **1 px Edge line** along its bottom (2 px white in high contrast), which shows where the scrolling area starts (decision V-D26). |
 | **Scrolling area** | Background fill; 12 padding at the top, 16 left and right, 16 at the bottom (below the lowest part). The scroll bar's space (12, or 14 with Larger text) is **always kept** at its right edge, even when nothing scrolls, so the photo's width never changes. |
-| **Photo area** | Directly under the path row (12 below its line). **Width:** the content width − 32 − the scroll bar's space. **Height:** the smaller of **⅔ of its width** and the scrolling area's height − 28 (12 above, 16 below), so the whole area always fits in the window (decision V-D23). Background fill. The photo is **fitted inside it, keeping its shape, centred**, with no edge, rounding or shadow; the Background shows beside or above and below a photo of another shape. The area is the **same size for every photo**, so nothing under it moves while stepping through. The message box (can't reach, damaged, "Loading…", 7.10), a video and its **Play / Pause** button sit inside it exactly as in the normal layout. |
+| **Photo area** | Directly under the path row (12 below its line). **Width:** the content width − 32 − the scroll bar's space. **Height:** the smaller of **⅔ of its width** (a 3:2 shape) and what "Keeping the button row in view" leaves, so the whole photo and the button row are in view when the view opens (decision V-D23). Background fill. The photo is **fitted inside it, keeping its shape, centred**, with no edge, rounding or shadow; the Background shows beside or above and below a photo of another shape. The area is the **same size for every photo**, so nothing under it moves while stepping through. The message box (can't reach, damaged, "Loading…", 7.10), a video and its **Play / Pause** button sit inside it exactly as in the normal layout. |
 | **Button row** | 12 under the photo area, left-aligned, the same buttons and order as the normal layout (**Copy picture** / **Copy video** Primary, **Add to album…**, **Take out of this album** when opened from an album, **Edit**), 12 apart, wrapping if needed; a reason ("Can't reach this photo right now.") in Body Muted after the buttons, wrapping onto its own line if needed. |
-| **Step row** | 16 under the button row: **‹ Previous**, the details panel, **Next ›**, left to right. Previous and Next are ordinary-height Secondary buttons, **128 × 44** (Larger text **160 × 52**), both the same width (decision V-D24), at the two ends, **aligned to the top of the row**, so a details panel that is taller for one photo than another never moves them. Chevron icon before "Previous" and after "Next", pointing the way each goes (V-D27). Greyed out at the first or last photo, as usual. |
+| **Step row** | 16 under the button row (this is the only part that may need scrolling to): **‹ Previous**, the details panel, **Next ›**, left to right. Previous and Next are ordinary-height Secondary buttons, **128 × 44** (Larger text **160 × 52**), both the same width (decision V-D24), at the two ends, **aligned to the top of the row**, so a details panel that is taller for one photo than another never moves them. Chevron icon before "Previous" and after "Next", pointing the way each goes (V-D27). Greyed out at the first or last photo, as usual. |
 | **Details panel** | Fills the space between Previous and Next, 12 from each. Same card as the normal layout (Surface, 2 px Edge, radius 8, 16 padding, field names in Small Semibold Muted, values in Body). Fields go in **two columns** when each column can be at least **240** wide (**300** with Larger text), otherwise one; 16 between columns, 12 between fields; order Date taken, Folder, Camera, File name, filling each row left to right (decision V-D25). A long place on the computer breaks after a "\" where it can, and anywhere only if one part is longer than the line. |
 
 **Scrolling (narrow layout).** Everything under the path row scrolls together: photo area,
@@ -726,7 +743,8 @@ button row and step row.
   whenever the parts are taller than the area, which is the sign that there is more below.
 - No shadows, fades or "more below" hints at the edges (they would look like part of the
   photo), and nothing else is pinned.
-- The photo view opens scrolled to the top. **Previous** and **Next** (buttons, arrow keys or
+- The photo view opens scrolled to the top, with the photo and its button row in view; only the
+  Previous / details / Next row may be below. **Previous** and **Next** (buttons, arrow keys or
   the mouse's back button) keep the scroll position, so the button the user clicked stays under
   the pointer.
 - The mouse wheel, touchpad and scroll bar move the area by the computer's usual step, with no
@@ -737,12 +755,13 @@ button row and step row.
 **The message bar in the photo view.** The bar looks as 7.10 says and is in the same place. It
 never covers a button:
 
-- **Normal layout:** the room for it is always kept under the button row (see above).
-- **Narrow layout:** while a message shows, the scrolling area **ends 12 above the bar** (it
-  gets shorter by the bar's height + 16 below it + 12), so no part ever sits behind the bar.
-  The photo area keeps the size it had (it is worked out from the full height, as if no
-  message were showing), so nothing moves when a message comes or goes; anything now below the
-  scrolling area's new bottom is reached by scrolling (trade-off V-T17).
+- **Normal layout:** its room is always kept under the button row (see above).
+- **Narrow layout:** while a message shows, the scrolling area **ends 12 above the bar**, so no
+  part ever sits behind it. Because the photo already left room for the bar, the button row's
+  bottom is exactly at the scrolling area's new bottom: the buttons stay fully in view and
+  nothing moves. Only the step row (Previous / details / Next) is then below, reached by
+  scrolling.
+- A bar taller than one row: see "Keeping the button row in view".
 
 **Every other state** (greyed out, focus, scan lock under the veil, high contrast, Larger text)
 looks exactly as in sections 3 and 7.1 to 7.13.
@@ -830,8 +849,8 @@ them.
 | V-T14 | Edge-to-edge, square-ish shapes; small radii (4 to 12), no pill buttons | A softer, friendlier rounded look | Square-ish buttons read as buttons on Windows; pills read as tags. |
 | V-T15 | The search box is always wide enough for its whole hint (360, or 440 with Larger text), so in the AI edition the top bar takes two rows at most window widths (three at 1024 with Larger text) | A compact one-row top bar | A cut-off hint ("…birthday ca") looks broken and hides the example that teaches the user what to type. |
 | V-T16 | During a lock the progress panel is drawn above a frozen dialog, so on a short window it can cover the dialog's top and its "Please wait" band | Every part of the frozen dialog always visible | The progress bar must always be visible (REQ-NFR-USE-06), and nothing in the dialog can be used until the lock ends anyway. |
-| V-T17 | In the narrow photo view, while a message shows, the scrolling area simply gets shorter above the bar; the photo keeps its size, so the button row may be partly below the area's new bottom until the user scrolls or presses **OK** | Everything always in view, or a bar that floats over the content | Nothing is ever hidden *behind* the bar, and nothing jumps when a message appears (a photo that shrank, or a scroll that moved, on pressing **Copy picture** would be a surprise). The scroll bar shows there is more. |
-| V-T18 | In the narrow photo view the photo area is one fixed 3:2 shape for every photo | Each photo using all the width it could | Previous and Next stay in the same place from photo to photo, as ux.md asks. A 4:3 photo is shown about 89% as wide as a 3:2 one, an upright photo about 44%. |
+| V-T17 | To keep the button row in view, the photo always leaves room for a one-row message bar, even when none is showing; a taller bar (two stacked notices, wrapped text) makes the photo shrink while it shows | Up to 96 more height for the photo when no message shows (104 with Larger text), and a photo that never changes size | Owner decision: the main actions must never be out of view or behind the bar. Reserving one row always means the common case (one message, such as "Copied…") moves nothing; reserving for the rare tall bar would make every photo smaller all the time. |
+| V-T18 | In the narrow photo view the photo area is one fixed shape for every photo (3:2, or shorter when the window's height limits it) | Each photo using all the width it could | Previous and Next stay in the same place from photo to photo, as ux.md asks. When the area is 3:2, a 4:3 photo is shown about 89% as wide as a 3:2 one, an upright photo about 44%. |
 
 ---
 
@@ -893,11 +912,12 @@ Each is applied above; listed here with its one-line reason.
 | V-D20 | High contrast: Caution pressed is a solid `#FF7B7B` fill with black words; Primary pressed looks the same as Primary hovered | Gives pressed a clear look where a darker shade isn't possible without losing contrast. |
 | V-D21 | Stacked-message divider (Ink line) raised to `#747E8A` | Meets 3:1 against Ink, so stacked messages are clearly separate. |
 | V-D22 | Photo view switches to the narrow layout when the content area is narrower than 1048 (1192 with Larger text): window 1280 (1464) | The exact point where the normal layout's photo area falls below half the content width, as ux.md asks; measured without scroll bars and never from the photo's shape, so it can't flicker. |
-| V-D23 | Narrow photo area: full width, ⅔ of it tall (a 3:2 shape), never taller than the scrolling area − 28 | 3:2 is the shape of most camera photos; it keeps the button row in view at 1024 × 700 in both text sizes; one fixed shape keeps the buttons below it still. |
+| V-D23 | Narrow photo area: full width, ⅔ of it tall (a 3:2 shape), and shorter when needed to keep the button row and the message bar's room in view | 3:2 is the shape of most camera photos; one fixed shape keeps the buttons below it still; the height limit is the owner's "keep buttons in view". |
 | V-D24 | Narrow Previous / Next: 128 × 44 (160 × 52), both the same width | The wider label, "Previous" (62 px measured; 77 Larger), + icon 20 (24) + gap 8 + padding 2 × 16 (20) + edges 4 = 126 (153), rounded up to a multiple of 8. Equal widths keep the row balanced. |
 | V-D25 | Narrow details panel: two columns when each can be at least 240 (300) wide, else one | Narrower columns broke dates and places onto many short lines (seen at 1024 wide). |
 | V-D26 | Narrow layout: a 1 px Edge line under the path row | Shows where the scrolling starts, so content sliding under the path row doesn't look cut off by mistake. |
 | V-D27 | Narrow Next's chevron goes after the word ("Next ›"), Previous's before ("‹ Previous") | Each arrow points the way it goes, as the wireframe shows; in the normal layout both sit above the word. |
+| V-D28 | "Keep buttons in view" is met by sizing the photo from the button row's real height plus a one-row message bar's room (68 / 76), kept always; a taller bar takes more room only while it shows | Meets the owner's decision with and without a message, without the photo jumping when the usual one-row message appears. |
 
 ---
 
@@ -911,7 +931,7 @@ changes a flow, a screen's layout, a control, or what any wording means.
 | V-U01 | The search box in the **selection bar** shows the full hint "Search, for example: cat, beach, birthday cake", the same as the top bar (ux.md 3.1). | The shortened hint "Search, for example: cat" in `07-selecting.html` (ux.md 3.3 gives no hint of its own). | It is the same search box; one hint everywhere, sized to fit (7.4). |
 | V-U02 | On a short window, or with Larger text, the progress panel can cover the top of a **frozen dialog**, including the line "Please wait: Photopher is taking in changes…", until the lock ends. | ux.md 3.4, "A line at the top of the dialog says…", which implies the line is always visible; `02-scanning.html` does not show a frozen dialog. | The progress bar must always be visible (REQ-NFR-USE-06); see V-T16. If the owner prefers the band always visible, that needs a layout change (open question in the report). |
 
-| V-U03 | In the photo view's **narrow layout**, the photo area is a fixed **3:2** shape: as wide as the content area, ⅔ of that tall (and never taller than the window allows). A 3:2 photo fills it; a photo of another shape is fitted inside, so it is less wide than the content area. | ux.md UX-08 "Narrow window", "Photo: … as wide as the content area … It is only limited so the whole photo still fits in the height of the window", and `06-photo-view.html#narrow`. | ux.md also asks for the area to stay the same size for every photo, so some fixed shape is needed; 3:2 fits most camera photos and keeps the buttons in view at 1024 × 700 (V-D23, V-T18). An upright photo is limited by the area's height, not the window's. |
+| V-U03 | In the photo view's **narrow layout**, the photo area is a fixed shape: as wide as the content area and ⅔ of that tall (3:2), or shorter where the window's height and the button row need it. A 3:2 photo fills its width; a photo of another shape is fitted inside, so it is less wide than the content area. | ux.md UX-08 "Narrow window", "Photo: … as wide as the content area, so it is as large as the width allows", and `06-photo-view.html#narrow`. | ux.md also asks for the area to stay the same size for every photo, so some fixed shape is needed; 3:2 fits most camera photos (V-D23, V-T18). The height limit itself (photo + button row fit the window) is ux.md's own rule, not a change. |
 
 Notes (not changes): the wireframes `03`, `04`, `05`, `05b` and `09` show the shorter top-bar
 hint "Search, for example: cat, beach"; this guide follows the wording in ux.md 3.1. The
