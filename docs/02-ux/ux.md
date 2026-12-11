@@ -26,7 +26,8 @@
 > screen S-11, the explanation D-14, the first/last notice M-23, flows UX-29 and UX-30, the
 > **Show in full window** button in the photo view, the Settings control for REQ-SETTINGS-04,
 > and the arrow-key rule in REQ-BROWSE-06. The UX choices these needed are in section 3.7.
-> One open question is in section 10.2 (Q-18).
+> Q-18 (busy sign and video play/pause in full window mode) was answered by the owner; see
+> section 10.2.
 
 ## Contents
 
@@ -50,7 +51,8 @@
 7. Wording guide
 8. Trade-offs (clarity over polish; T-01 to T-15)
 9. Requirement coverage
-10. Open questions (Q-01 to Q-18): 10.1 Closed in the Step 2 review · 10.2 Still open
+10. Open questions (Q-01 to Q-18): 10.1 Closed in the Step 2 review · 10.2 Closed in the Step
+    2b review · 10.3 Still open
 
 ---
 
@@ -455,10 +457,10 @@ Each is described in place; listed here so they are easy to review.
 | Nearing one edge shows only that side's control; the zones are strips along the left and right edges | UX-29 | The photo stays uncovered, and the control appears where the pointer is. The size of the strips and the motion are for the visual design. |
 | The pointer is never hidden | UX-29 | No surprises: the user always sees where the mouse is. |
 | An unreachable or damaged photo shows M-09 or M-10 in place of the photo, as in the photo view; stepping still works | UX-29 | Same words in both views; the user can step past it. |
-| Scan lock: the user stays in full window mode; busy sign in the middle, panel at the top; **Leave full window** greyed out but visible; arrows and edges do nothing | 3.4, UX-29 | Most locks are "changes noticed" locks the user didn't start; throwing them out of full window each time would be a surprise. **Owner may want to check: see Q-18.** |
+| Scan lock: the user stays in full window mode; busy sign in the middle, panel at the top; **Leave full window** greyed out but visible; arrows and edges do nothing | 3.4, UX-29 | Most locks are "changes noticed" locks the user didn't start; throwing them out of full window each time would be a surprise. Confirmed by the owner (Q-18). |
 | If the lock removed the photo being shown, the user leaves full window mode and returns to where the photo was opened from, with M-06 | UX-29 | REQ-BROWSE-02 and UX-18 ask for this, and M-06 needs the message bar. |
 | Other after-lock notices wait until the user leaves full window mode | 3.5 | The message bar can't show in full window mode; notices stay until OK anyway. |
-| Video (Stretch): one **Play** / **Pause** button at the bottom middle; nothing else | UX-29 | REQ-BROWSE-08 needs play and pause; this is the least that does it. **Owner may want to check: see Q-18.** |
+| Video (Stretch): one **Play** / **Pause** button at the bottom middle; nothing else | UX-29 | REQ-BROWSE-08 needs play and pause; this is the least that does it. Confirmed by the owner (Q-18). |
 | Ctrl+C and other shortcuts do nothing in full window mode (any key except the arrows dismisses the notice) | UX-29, 4.2 rule 9 | No actions are offered there, and M-01 couldn't show. |
 | Unsaved edits (Stretch): **Show in full window** is not offered in Edit; full window mode always shows the photo as it is on the computer | UX-29 | Unsaved changes only exist in Edit, which already asks before leaving. |
 | Settings always has a **Full window** section; the **Show the explanation again** button appears only after "don't show again"; pressing it replaces the button with a "Done" line | S-07, UX-30 | The setting is always in the same place; a button for something already on would be confusing. |
@@ -1235,7 +1237,7 @@ Variations:
 - **The photo is still loading:** a grey box with "Loading…".
 - **Video (Stretch, with REQ-SCAN-15):** shown in the same way, filling the window. The only
   extra is one large **Play** / **Pause** button at the bottom middle (REQ-BROWSE-08). The
-  explanation's words are the same ("photo" covers videos, section 7). See Q-18.
+  explanation's words are the same ("photo" covers videos, section 7). Owner decision (Q-18).
 - **Other keys and shortcuts** (for example Ctrl+C) do nothing in full window mode, except that
   any key other than the same arrow dismisses the notice.
 - **Narrow window or resizing:** full window mode is the same at any window size; if the window
@@ -1262,8 +1264,7 @@ Variations:
   - **If the lock removed the photo being shown**, the user is taken out of full window mode,
     straight back to where the photo was opened from (its group, album or search results), with
     M-06, exactly as in UX-18. If that group no longer exists either, UX-18's M-18 rule applies.
-  - See Q-18: REQ-BROWSE-10's list of what may be on screen does not name the busy sign and
-    panel.
+  - Owner decision (Q-18): REQ-BROWSE-10 allows the busy sign and panel in full window mode.
 
 ### UX-30: Have the full window explanation shown again
 
@@ -1525,8 +1526,12 @@ covered elsewhere or it is about the build, code or tests.
 | Q-16 | REQ-EDIT-03, REQ-SCAN-26 | Closing the window during a lock with unsaved edits | **UX decision, accepted by the owner's reviewer (Step 2 review, round 2):** the "Close Photopher without saving?" dialog (D-11 variant) still appears, as the only dialog allowed during a lock. (3.4, UX-25) |
 | Q-17 | REQ-SHARE-01, REQ-SCAN-15 | What does "Copy video" put on the clipboard? | **Owner decision (Step 2 review, round 2), REQ-SHARE-01 amended:** the video file itself, not a picture, so pasting it into an email or chat sends the video. The button reads "Copy video". (UX-09, S-03) |
 
-### 10.2 Still open
+### 10.2 Closed in the Step 2b review
 
-| ID | Requirement | Question | Proposal (designed this way for now) |
+| ID | Requirement | Question | Outcome |
 |---|---|---|---|
-| Q-18 | REQ-BROWSE-10, REQ-SCAN-26, REQ-NFR-USE-06, REQ-BROWSE-08 | REQ-BROWSE-10 lists the only things that can be on screen in full window mode (the explanation, Leave full window, Previous/Next, the first/last notice). It does not name (a) the busy sign and progress panel, which REQ-SCAN-26 and REQ-NFR-USE-06 require during **every** scan lock, or (b) a video's **Play** / **Pause** control (Stretch), which REQ-BROWSE-08 needs. Can these also appear in full window mode? | **Yes to both.** The user stays in full window mode during a lock, with the busy sign and panel shown (UX-29), because leaving the mode at every "changes noticed" lock would surprise the user. A video gets one **Play** / **Pause** button. The alternative for (a) is to take the user out of full window mode when a lock starts. Either way, REQ-BROWSE-10's list may want these two items added. |
+| Q-18 | REQ-BROWSE-10, REQ-SCAN-26, REQ-NFR-USE-06, REQ-BROWSE-08 | REQ-BROWSE-10 listed the only things that can be on screen in full window mode, without (a) the busy sign and progress panel that every scan lock needs, or (b) a video's **Play** / **Pause** control (Stretch). Can these also appear in full window mode? | **Owner decision (Step 2b review), REQ-BROWSE-10 amended:** yes to both. During a scan lock the user stays in full window mode with the busy sign and progress panel shown; a video (Stretch) has a play/pause control. The design already matched (UX-29, 3.4). |
+
+### 10.3 Still open
+
+None.
