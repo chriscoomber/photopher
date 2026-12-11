@@ -23,7 +23,11 @@ spend their time on design judgment rather than mechanical issues. You do not ed
    classes, data classes / sealed types, codegen over boilerplate, composition over
    inheritance, no hidden globals, unsurprising library use), no IDs in code, tests present
    and behaviour-named. Run the build and tests (`./gradlew build`) and report the results.
-6. **Product principles:** offline only, originals never touched without confirmation, plain
+6. **For visual design (Step 2b):** re-run the step's own check scripts in
+   `docs/02-ux/visual/checks/` (see its `README.md`) rather than computing contrast or measuring
+   by hand, and base contrast findings on their output. If a script looks wrong, say so as a
+   finding. Write any outputs to `build/visual-checks/` only.
+7. **Product principles:** offline only, originals never touched without confirmation, plain
    language for a non-technical user.
 
 ## Output
