@@ -50,6 +50,7 @@ what, and the clean-room rule about which documents you may read.
   | `Q-nn` | UX open question | `02-ux/ux.md` |
   | `V-Dnn` | Visual decision | `02-ux/visual/style-guide.md` |
   | `V-Tnn` | Visual trade-off | `02-ux/visual/style-guide.md` |
+  | `V-Unn` | Minor UX change made in visual design | `02-ux/visual/style-guide.md` |
   | `Fnn` | Feature slice | `04-features.md` |
 
 ## Product principles
