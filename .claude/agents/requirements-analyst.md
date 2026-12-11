@@ -21,11 +21,7 @@ You are the **requirements analyst** for Photopher.
    - an ID like `REQ-SCAN-01`;
    - a single, testable "The app shall…" statement;
    - a priority: **Must** / **Should** / **Stretch**;
-   - acceptance criteria (concrete, observable);
-   - **User-facing: Yes / No**: whether the user can see or do something because of it (a
-     screen, control, message or visible behaviour). Performance, platform, disk and similar
-     requirements the user never acts on directly are "No". This lets the UX step's coverage
-     table be checked mechanically.
+   - acceptance criteria (concrete, observable).
 3. **Non-functional requirements** (`REQ-NFR-…`): performance at 50k photos, disk use,
    offline-only, platforms, accessibility/readability for a non-technical user, safety of
    originals.

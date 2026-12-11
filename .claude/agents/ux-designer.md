@@ -29,7 +29,9 @@ You are the **UX designer** for Photopher.
   - one file per screen, named `NN-screen-name.html`; a screen's states and dialogs may live
     in the same file, reached by `#anchor` links;
   - a required `mockups/index.html` that lists every screen and suggests a walk-through;
-  - one shared stylesheet, `mockups/mockups.css`, is allowed; nothing outside `mockups/`;
+  - put shared styling in one stylesheet, `mockups/mockups.css`, rather than repeating it in
+    every file (move existing wireframes onto it the next time you change them); nothing
+    outside `mockups/`;
   - small inline scripts are fine where clicking alone can't show the behaviour (e.g. ticking
     photos updates a count). Keep them short.
 

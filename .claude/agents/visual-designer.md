@@ -58,6 +58,11 @@ You are the **visual designer** for Photopher.
     run each one, so the reviewer and later rounds can re-run them.
   - **Outputs are not kept:** screenshots and other generated files go in
     `build/visual-checks/`, which git ignores.
+  - **Sizing rules get a check:** whenever an owner decision or a rule of yours is about size
+    or position (e.g. "buttons stay in view", "same size from photo to photo"), add a named
+    check for it to the measure script in the same round.
+  - **Window sizes:** design and check from the smallest supported window, 1024 × 640, upwards
+    (see the requirements); no largest size is set.
   - Bash is for these checks only: write files **only inside the project folder**, install
     nothing, and use no network.
 - Give plain values (colours, sizes, radii, durations), not technology. Don't name libraries,
