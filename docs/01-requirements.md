@@ -20,7 +20,7 @@
 | Section | Requirement IDs |
 |---|---|
 | 1. Purpose and users (1.1–1.7, including 1.5 Terms) | none |
-| 2.1 SCAN: choosing folders, finding photos, keeping up to date | REQ-SCAN-01 to 28 |
+| 2.1 SCAN: choosing folders, finding photos, keeping up to date | REQ-SCAN-01 to 29 (22 withdrawn) |
 | 2.2 BROWSE: seeing and choosing how to sort | REQ-BROWSE-01 to 13 |
 | 2.3 GROUP: groups and moving through them | REQ-GROUP-01 to 13 |
 | 2.4 ALBUM: user-made collections | REQ-ALBUM-01 to 11 |
@@ -34,9 +34,10 @@
 | 3.4 Platforms and distribution | REQ-NFR-PLAT-01 to 10 |
 | 3.5 Ease of use for a non-technical user | REQ-NFR-USE-01 to 12 |
 | 3.6 Safety of originals | REQ-NFR-SAFE-01 to 03 |
+| 3.7 When the app itself goes wrong | REQ-NFR-REL-01 to 02 |
 | 4. Out of scope | none |
 | 5. Traceability summary (5.1 owner overrides of the brief) | none |
-| 6. Open questions | none |
+| 6. Open questions | OQ-44 |
 
 ---
 
@@ -54,6 +55,10 @@ what is in them (for example "cat").
 Photopher **tracks photos where they are**. It never moves or reorganises the user's files. It
 works **entirely offline**. The user downloads it once, and it never needs the internet again.
 
+Photopher works with **local folders only**: folders on this computer, or on a drive plugged
+into it. Folders kept in sync with an online service (for example OneDrive) are **not
+supported** (Owner decision, Step 3 review).
+
 ### 1.2 The user
 
 - **Non-technical**, for example the owner's mother (brief §2.1).
@@ -64,8 +69,8 @@ works **entirely offline**. The user downloads it once, and it never needs the i
   different formats, and recognises **PNG** and **JPEG**.
 - Has photos **already on their computer**. The app must handle at least **10,000** of them,
   and 50,000 is a stretch goal (brief §1, §2.5; Owner decision (OQ-33)).
-- Keeps them in places such as Pictures, Desktop, Downloads and OneDrive, where they sit among
-  **other image files** that are not photos (brief §1 item 1, §2.3).
+- Keeps them in places such as Pictures, Desktop and Downloads, where they sit among **other
+  image files** that are not photos (brief §1 item 1, §2.3).
 - Uses **Windows 11** (brief §1 item 7, §2.2; Owner decision (OQ-28)). macOS and Linux are a
   stretch goal (Owner decision, platforms).
 
@@ -96,7 +101,7 @@ Unless a requirement says otherwise, it applies to **both** editions.
 
 | Term | Meaning |
 |---|---|
-| **Tracked folder** | A folder the user has chosen for Photopher to look in, including all its subfolders. When grouping by folder, the outermost tracked folders are the top-level groups. Below them, groups follow the real folders on disk (see REQ-SCAN-27). |
+| **Tracked folder** | A local folder the user has chosen for Photopher to look in, including all its subfolders except hidden and system folders (REQ-SCAN-29). When grouping by folder, the outermost tracked folders are the top-level groups. Below them, groups follow the real folders on disk (see REQ-SCAN-27). |
 | **Photo** | A supported image file inside a tracked folder that the app judges to be a photograph (REQ-SCAN-07), or that the user has marked as a photo (REQ-SCAN-25). Where a requirement says "photo", it also covers videos once the video stretch feature exists, unless it says otherwise. |
 | **Non-photo image** | An image file that is not a photograph, such as an icon, a piece of app or web graphics, or a screenshot. |
 | **Filtered-out image** | A supported image file in a tracked folder that the app has judged to be a non-photo image. Also called a "left-out image". |
@@ -131,7 +136,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Performance** (REQ-NFR-PERF-*) and **pasting from the clipboard** (REQ-SHARE-01) are
   **tested manually by the owner**, not by automated tests (Owner decision (OQ-18, OQ-26)).
 - The **reference computer** for manual performance tests is a **mid-range laptop about 10 years
-  old, with an SSD**, running Windows 11.
+  old, with 2 CPU cores (4 threads) and an SSD**, running Windows 11 (Owner decision (OQ-26);
+  Owner decision, Step 3 review).
 
 ---
 
@@ -155,15 +161,17 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-SCAN-02: Suggest likely photo folders
 - **Statement.** The app shall suggest folders that are likely to contain the user's photos.
 - **Priority.** Must · **Source.** Brief §2.3; Owner decision (OQ-32: no phone-backup
-  suggestions, which **overrides** brief §2.3 "phone-backup folders")
+  suggestions, which **overrides** brief §2.3 "phone-backup folders"); Owner decision, Step 3
+  review (local folders only: no OneDrive suggestion, which **overrides** brief §2.3
+  "OneDrive")
 - **Acceptance criteria.**
-  - Suggestions are drawn from the user's Pictures, Desktop, Downloads and OneDrive folders,
-    where they exist on this computer.
-  - No phone-backup folders are suggested beyond these.
+  - Suggestions are drawn from the user's Pictures, Desktop and Downloads folders, where they
+    exist on this computer.
+  - No phone-backup folders are suggested beyond these, and the OneDrive folder is not
+    suggested (section 1.1).
   - A folder that does not exist on this computer is never suggested.
   - Suggestions are offered when the app is first used. The user does not need to have read any
     instructions to understand them.
-  - OneDrive files that are stored only online are left out (REQ-SCAN-22).
 - **See also.** REQ-SCAN-16 (the user decides on each suggestion).
 
 #### REQ-SCAN-03: Adding a folder is easy at any time
@@ -188,10 +196,13 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - See also REQ-SCAN-17 (no reading outside tracked folders).
 
 #### REQ-SCAN-05: Subfolders are included
-- **Statement.** The app shall include photos in all subfolders of a tracked folder.
-- **Priority.** Must · **Source.** Brief §2.6 (browsing by "the folder hierarchy")
+- **Statement.** The app shall include photos in all subfolders of a tracked folder, except
+  hidden and system folders.
+- **Priority.** Must · **Source.** Brief §2.6 (browsing by "the folder hierarchy"); Owner
+  decision, Step 3 review (hidden and system folders)
 - **Acceptance criteria.**
   - A photo several levels down inside a tracked folder appears in the app.
+  - Hidden and system folders, and everything inside them, are skipped (REQ-SCAN-29).
 
 #### REQ-SCAN-06: Supported file types
 - **Statement.** The app shall recognise JPEG, PNG, HEIC and WebP image files.
@@ -269,7 +280,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - With a subfolder the user has no permission to open, all photos in the other folders still
     appear.
   - The app does not crash or stop responding in either case.
-  - See also REQ-SCAN-19 (telling the user).
+  - See also REQ-SCAN-19 (telling the user), and REQ-NFR-REL-01 for failures in the app itself
+    rather than in the user's files.
 
 #### REQ-SCAN-12: Each photo appears once
 - **Statement.** The app shall show each original file once, however the tracked folders
@@ -382,14 +394,11 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - No original file is moved, changed or deleted (REQ-NFR-SAFE-01).
   - The copies folder cannot be removed this way (REQ-SHARE-05).
 
-#### REQ-SCAN-22: Leave out files stored only online
-- **Statement.** The app shall leave out files in tracked folders that are stored only online
-  (for example OneDrive files that are not on this computer).
-- **Priority.** Must · **Source.** Brief §1 item 9, §2.2; Owner decision (OQ-11)
-- **Acceptance criteria.**
-  - A OneDrive photo that is stored only online does not appear and is not downloaded by the
-    app's actions.
-  - A OneDrive photo that is stored on this computer appears as normal.
+#### REQ-SCAN-22: Leave out files stored only online *(Withdrawn)*
+- **Status.** Withdrawn (Owner decision, Step 3 review). Photopher works with local folders
+  only. Folders kept in sync with an online service (for example OneDrive) are not supported,
+  so the app does not need to recognise files stored only online (section 1.1, section 4).
+  This ID is kept so earlier references still make sense.
 
 #### REQ-SCAN-23: Folders that cannot be reached right now
 - **Statement.** When a tracked folder cannot be reached (for example, its USB drive is
@@ -416,6 +425,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     may take a long time and find many images).
   - If the user confirms, the drive is tracked like any other folder. If they cancel, nothing
     is tracked.
+  - Once the drive is tracked, its hidden and system folders (for example the Recycle Bin) are
+    skipped like those in any other tracked folder (REQ-SCAN-29).
 
 #### REQ-SCAN-25: Mark a filtered-out image as a photo
 - **Statement.** The app shall let the user mark a filtered-out image as a photo.
@@ -476,6 +487,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - Which folders are tracked controls which photos the app finds and, when grouping by
     folder, which folders are top-level groups (REQ-GROUP-04).
   - Below each top-level group, groups always follow the real folders on disk.
+  - A top-level group may be combined with a chain of single sub-folders below it, as any other
+    folder group can (REQ-GROUP-04, REQ-GROUP-11).
   - The copies folder is the exception: it is its own top-level group (REQ-GROUP-12).
   - With `Pictures` tracked, adding or removing `Pictures\Holidays` as a tracked folder makes
     no difference to the groups. Only the outer tracked folder is a top-level group.
@@ -496,6 +509,25 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     ignored images is always shown as a group, even with no photos in it. It is never skipped,
     though it may be the last folder of a combined chain (REQ-GROUP-04, REQ-GROUP-05,
     REQ-GROUP-11).
+
+#### REQ-SCAN-29: Hidden and system folders are skipped
+- **Statement.** When scanning a tracked folder, the app shall skip the hidden and system
+  folders inside it, and everything inside those folders.
+- **Priority.** Must · **Source.** Owner decision, Step 3 review
+- **Acceptance criteria.**
+  - A photo inside a hidden folder within a tracked folder does not appear in the app, and is
+    not counted or listed as a left-out image (REQ-SCAN-20).
+  - The same holds for a photo inside a system folder, for example the Recycle Bin or a folder
+    where programs keep their own working files.
+  - On macOS and Linux, a folder whose name starts with a dot counts as hidden.
+  - Folders inside a skipped folder are skipped too, whether or not they are hidden themselves.
+  - A skipped folder is never shown as a folder group (REQ-GROUP-04).
+  - Skipping these folders is deliberate, not a problem. They are not reported as items that
+    could not be read (REQ-SCAN-19).
+  - This applies to folders found inside a tracked folder. A folder the user has picked to
+    track is always scanned.
+  - Tracking the top of a whole drive skips that drive's hidden and system folders in the same
+    way (REQ-SCAN-24).
 
 ### 2.2 BROWSE: seeing and choosing how to sort
 
@@ -743,12 +775,16 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When grouping by folder location, the app shall show folders as groups,
   following the real folder structure on disk.
 - **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-34, OQ-37, OQ-38); Owner
-  decision, Step 1 review
+  decision, Step 1 review; Owner decision, Step 3 review (chains at the top level)
 - **Acceptance criteria.**
   - **Top level:** one group per tracked folder, named by the folder's own name (for example
     `C:\Users\Mum\Pictures` and `D:\Photos` give "Pictures" and "Photos"). If one tracked
     folder is inside another, only the outer one is a top-level group (REQ-SCAN-27). The copies
     folder is also a top-level group (REQ-GROUP-12).
+  - **Chains at the top level.** If a tracked folder's only content is a chain of single
+    sub-folders, its top-level group is combined with that chain and named for the whole chain
+    (REQ-GROUP-05, REQ-GROUP-11). For example, tracking `Phone backup`, which holds only
+    `DCIM › Camera`, gives one top-level group, "Phone backup › DCIM › Camera".
   - **Below the top level**, groups follow the real folders on disk. If only `Pictures` is
     tracked, photos in `Pictures\Holidays` are in a `Holidays` group, which is a sub-group of
     `Pictures`. (This works the same way as February 2016 being a sub-group of 2016, separate
@@ -769,8 +805,11 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     out. `Sent` is shown, so `WhatsApp` is not hidden either. Because `WhatsApp` holds nothing
     directly and has exactly one sub-group, it is combined with `Sent` into one group,
     "WhatsApp › Sent" (REQ-GROUP-05, REQ-GROUP-11), which opens `Sent`'s review note.
+  - Hidden and system folders are skipped when scanning (REQ-SCAN-29), so they are never shown
+    as groups.
   - Group names are the folder names as the user would see them in their own file browser.
-  - Long chains of single folders are shown as one group (REQ-GROUP-05, REQ-GROUP-11).
+  - Long chains of single folders are shown as one group, at the top level and below it
+    (REQ-GROUP-05, REQ-GROUP-11).
   - The copies folder is shown as a special group (REQ-GROUP-12).
 
 #### REQ-GROUP-05: Skip boring folder levels
@@ -778,11 +817,13 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   its own when that folder directly holds no photos, no left-out images waiting for review and
   (where REQ-SCAN-28 is provided) no ignored images, and has exactly one sub-group.
 - **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-15, OQ-37); Owner decision,
-  Step 1 review
+  Step 1 review; Owner decision, Step 3 review (chains at the top level)
 - **Acceptance criteria.**
   - Given `Phone backup › DCIM › Camera`, where only `Camera` holds photos and each level has
     only one sub-folder with photos in it, the user never sees a `Phone backup` group or a
     `DCIM` group on their own. They see one group for the whole chain (REQ-GROUP-11).
+  - This applies at the top level too. If `Phone backup` is itself the tracked folder, the
+    top-level group is "Phone backup › DCIM › Camera" (REQ-GROUP-04).
   - A folder that holds photos of its own is never skipped, even if it has only one sub-group.
   - A folder that directly holds left-out images waiting for review is never skipped
     (REQ-SCAN-20).
@@ -873,10 +914,12 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When grouping by folder location, the app shall show a chain of skipped folder
   levels and the folder they lead to as a single group.
 - **Priority.** Must (priority follows REQ-GROUP-05) · **Source.** Owner decision (OQ-15,
-  OQ-38); Owner decision, Step 1 review
+  OQ-38); Owner decision, Step 1 review; Owner decision, Step 3 review (chains at the top level)
 - **Acceptance criteria.**
   - Given `foo › bar`, where `foo` holds no photos directly and its only sub-group is `bar`,
     the user sees one group named for the whole chain (for example "foo › bar").
+  - The chain may start at a tracked folder. Tracking `Phone backup`, which holds only
+    `DCIM › Camera`, shows one top-level group, "Phone backup › DCIM › Camera" (REQ-GROUP-04).
   - This repeats down the chain. `foo › bar › baz › bat` is one group if each level above `bat`
     holds no photos, no left-out images and (where REQ-SCAN-28 is provided) no ignored images
     directly, and has exactly one sub-group (REQ-GROUP-05).
@@ -1142,7 +1185,7 @@ All EDIT requirements are part of one stretch feature (brief §1 item 5, §2.8).
 - **Statement.** The app shall let the user apply a pending edit to the original file, only
   after the user has confirmed that the original will be changed.
 - **Priority.** Stretch · **Source.** Brief §2.8; CLAUDE.md "Originals are sacred"; Owner
-  decision (OQ-04, OQ-10, OQ-24, OQ-41)
+  decision (OQ-04, OQ-10, OQ-24, OQ-41); Owner decision, Step 3 review (temporary file)
 - **Acceptance criteria.**
   - Before anything is written, the app asks the user to confirm, saying in plain words that
     their original photo will be changed.
@@ -1160,6 +1203,12 @@ All EDIT requirements are part of one stretch feature (brief §1 item 5, §2.8).
   - If writing fails or is interrupted (for example, the disk is full or the app is closed),
     the original file stays exactly as it was, and the user is told in plain words. The original
     is changed only by a write that fully completes (REQ-NFR-SAFE-03).
+  - **The one temporary file.** So that the change is all-or-nothing, while this confirmed
+    action runs the app may create **one hidden temporary file in the photo's own folder**. It
+    is removed when the change completes or fails. If the app stopped part-way, it is removed
+    the next time the app starts. It never appears in the app as a photo or as a left-out
+    image. This is the only file the app ever creates in a tracked folder outside the copies
+    folder (REQ-NFR-SAFE-02).
   - After applying, the photo keeps its albums (REQ-SCAN-10).
   - Applying in place starts a scan lock, like any other change to a tracked photo
     (REQ-SCAN-26).
@@ -1301,8 +1350,9 @@ the **Photopher with AI** edition, except REQ-AI-01.
 ### 3.1 Performance and scale
 
 All performance requirements are **tested manually by the owner** on the reference computer
-(a mid-range laptop about 10 years old, with an SSD, running Windows 11). There are no
-automated performance tests (Owner decision (OQ-26)).
+(a mid-range laptop about 10 years old, with 2 CPU cores (4 threads) and an SSD, running
+Windows 11). There are no automated performance tests (Owner decision (OQ-26); Owner decision,
+Step 3 review).
 
 The owner gave the time and disk limits below as **targets to aim for and check by hand**.
 Whether each one is achievable on the reference computer is for the high-level design to
@@ -1311,14 +1361,16 @@ assess and report back to the owner.
 #### REQ-NFR-PERF-01: Minimum library size
 - **Statement.** The app shall handle a library of at least 10,000 photos.
 - **Priority.** Must (brief: "10,000 is the minimum acceptable") · **Source.** Brief §2.5;
-  Owner decision (OQ-26, OQ-33)
+  Owner decision (OQ-26, OQ-33); Owner decision, Step 3 review (AI edition time limit)
 - **Acceptance criteria.**
   - With a test library of 10,000 photos across many folders, every Must requirement in
     section 2 passes on the reference computer.
   - The limits in REQ-NFR-PERF-02 and REQ-NFR-PERF-03 are met.
   - The app does not run out of memory or become unusable with 10,000 photos.
-  - The first scan of 10,000 photos finishes in **under 24 minutes**: the same rate as the
-    50,000-photo target of 2 hours (REQ-NFR-PERF-05).
+  - The first scan of 10,000 photos finishes in **under 24 minutes** in the Photopher edition:
+    the same rate as the 50,000-photo target of 2 hours (REQ-NFR-PERF-05).
+  - In the Photopher with AI edition, the limit is twice that: **under 48 minutes**, including
+    tagging.
 
 #### REQ-NFR-PERF-02: Quick to browse
 - **Statement.** The app shall let the user browse groups and photos without noticeable
@@ -1352,11 +1404,15 @@ assess and report back to the owner.
   - The app does not run out of memory or become unusable with 50,000 photos.
 
 #### REQ-NFR-PERF-05: First scan of 50,000 photos
-- **Statement.** The app shall finish the first scan of 50,000 photos in under 2 hours.
-- **Priority.** Stretch (part of REQ-NFR-PERF-04) · **Source.** Owner decision (OQ-26, OQ-33)
+- **Statement.** The app shall finish the first scan of 50,000 photos in under 2 hours, or
+  under 4 hours in the AI edition.
+- **Priority.** Stretch (part of REQ-NFR-PERF-04) · **Source.** Owner decision (OQ-26, OQ-33);
+  Owner decision, Step 3 review (AI edition time limit)
 - **Acceptance criteria** (manual, on the reference computer):
-  - The first scan of a library of 50,000 photos finishes in **under 2 hours**. This includes
-    making thumbnails and, in the AI edition, tagging (REQ-SCAN-26).
+  - In the Photopher edition, the first scan of a library of 50,000 photos finishes in **under
+    2 hours**, including making thumbnails (REQ-SCAN-26).
+  - In the Photopher with AI edition, it finishes in **under 4 hours**, including making
+    thumbnails and tagging.
 
 ### 3.2 Disk use
 
@@ -1376,11 +1432,15 @@ assess and report back to the owner.
 - **Statement.** The app shall keep everything it stores (thumbnails, its list of photos,
   albums, filter corrections, settings) outside the tracked folders.
 - **Priority.** Must · **Source.** Brief §2.7; CLAUDE.md "Copies go to the app-managed folder,
-  never next to the original"
+  never next to the original"; Owner decision, Step 3 review (temporary file)
 - **Acceptance criteria.**
   - After scanning, browsing, making albums, editing and tagging, no new files or folders exist
     in any tracked folder. The only exception, once the EDIT stretch feature exists, is the
     copies folder (REQ-NFR-SAFE-02).
+  - Backups of the app's own data (REQ-NFR-REL-02) are kept with the app's data, never in a
+    tracked folder.
+  - The one temporary file allowed while "change the original" runs (REQ-EDIT-05) is not app
+    data. It exists only while that action runs, and is covered by REQ-NFR-SAFE-02.
 
 ### 3.3 Offline
 
@@ -1393,8 +1453,6 @@ assess and report back to the owner.
   - Every feature works on a computer with no network connection at all.
   - There is no telemetry, no crash reporting over the network, no update check and no
     download of any kind.
-  - Files stored only online are left out, so the app never causes them to be downloaded
-    (REQ-SCAN-22).
 
 #### REQ-NFR-OFF-02: Download once and done
 - **Statement.** Everything the app needs shall come in its installer.
@@ -1439,10 +1497,11 @@ assess and report back to the owner.
 #### REQ-NFR-PLAT-05: Allowed third-party licences
 - **Statement.** The app shall only include third-party parts whose licences are allowed by
   the project.
-- **Priority.** Must · **Source.** Brief §2.2 (LGPL acceptable); CLAUDE.md (allowed licences)
+- **Priority.** Must · **Source.** Brief §2.2 (LGPL acceptable); CLAUDE.md (allowed licences);
+  ADR 0003; Owner decision, Step 3 review (the list lives in ADR 0003)
 - **Acceptance criteria.**
-  - Every third-party part is under MIT, Apache-2.0, BSD, EPL or LGPL, unless the owner has
-    explicitly approved otherwise.
+  - Every third-party part is under a licence on the allowed list in ADR 0003, unless the owner
+    has explicitly approved otherwise.
 
 #### REQ-NFR-PLAT-06: macOS and Linux releases
 - **Statement.** The project shall release installers for macOS and Linux.
@@ -1452,6 +1511,8 @@ assess and report back to the owner.
     requirement passes on each platform.
   - Depends on REQ-NFR-PLAT-08 and REQ-NFR-PLAT-10 (building and testing on macOS and Linux).
   - No particular macOS versions or Linux distributions are required for now.
+- **Note.** This cannot be tested with the project's current equipment (Owner decision, Step 3
+  review).
 
 #### REQ-NFR-PLAT-07: Nothing rules out macOS and Linux
 - **Statement.** Every architecture and library choice shall work on Windows, macOS and Linux,
@@ -1465,9 +1526,11 @@ assess and report back to the owner.
   - Wherever any part is implemented differently per platform, the high-level design gives a
     short sentence explaining how it could in principle be done on macOS and Linux.
   - In the code, a stub for macOS and Linux is enough for each such part.
-  - Windows-only behaviour (for example, suggesting Windows-specific folders, or recognising
-    OneDrive files stored only online) is kept to clearly identified places, and is never
-    assumed by the rest of the app.
+  - Windows-only behaviour (for example, suggesting Windows-specific folders, or telling which
+    folders are hidden or system folders, REQ-SCAN-29) is kept to clearly identified places,
+    and is never assumed by the rest of the app.
+  - This stays a Must even though macOS and Linux cannot be tested with the project's current
+    equipment (Owner decision, Step 3 review).
 
 #### REQ-NFR-PLAT-08: Builds on macOS and Linux
 - **Statement.** The app shall build on macOS and Linux from the same code as the Windows app.
@@ -1475,6 +1538,8 @@ assess and report back to the owner.
   "CI builds and tests all three" for macOS and Linux
 - **Acceptance criteria.**
   - On each of macOS and Linux, a build from the same code as the Windows app succeeds.
+- **Note.** This cannot be tested with the project's current equipment (Owner decision, Step 3
+  review).
 - **See also.** REQ-NFR-PLAT-10 (tests pass on macOS and Linux).
 
 #### REQ-NFR-PLAT-09: Automated tests pass on Windows in CI
@@ -1490,6 +1555,8 @@ assess and report back to the owner.
   "CI builds and tests all three" for macOS and Linux
 - **Acceptance criteria.**
   - On each of macOS and Linux, all automated tests pass.
+- **Note.** This cannot be tested with the project's current equipment (Owner decision, Step 3
+  review).
 
 ### 3.5 Ease of use for a non-technical user
 
@@ -1503,7 +1570,7 @@ assess and report back to the owner.
   - The app may use folder names, the idea of going "up" a folder, and the format names JPEG
     and PNG, because the user knows these (section 1.2).
   - Error messages say what happened and what the user can do, without codes or technical
-    detail.
+    detail. This includes messages about the app's own failures (REQ-NFR-REL-01).
 
 #### REQ-NFR-USE-02: Obvious to use
 - **Statement.** The main tasks shall be easy for a non-technical person to do without help.
@@ -1529,8 +1596,10 @@ assess and report back to the owner.
 - **Acceptance criteria.**
   - The only action that changes an original file is applying an edit in place
     (REQ-EDIT-05).
-  - Every file the app creates is one the user asked for (an edited copy) or the app's own data
-    (REQ-NFR-DISK-02).
+  - Every file the app creates is one the user asked for (an edited copy), the app's own data
+    (REQ-NFR-DISK-02), or the one temporary file used while a confirmed "change the original"
+    action runs (REQ-EDIT-05).
+  - When the app itself goes wrong, the user is told in plain words (REQ-NFR-REL-01).
 
 #### REQ-NFR-USE-04: Clarity before polish
 - **Statement.** Where clarity and visual polish pull in different directions, the app shall
@@ -1657,8 +1726,10 @@ assess and report back to the owner.
 
 #### REQ-NFR-SAFE-02: Nothing is written next to originals
 - **Statement.** The app shall never create files in the tracked folders, except inside the
-  copies folder.
-- **Priority.** Must · **Source.** Brief §2.7, §2.8; CLAUDE.md; Owner decision (OQ-02)
+  copies folder and the one temporary file allowed while the user's confirmed "change the
+  original" action runs.
+- **Priority.** Must · **Source.** Brief §2.7, §2.8; CLAUDE.md; Owner decision (OQ-02); Owner
+  decision, Step 3 review (temporary file)
 - **Acceptance criteria.**
   - Edited copies go only to the copies folder.
   - The app's own data goes only to its own storage (REQ-NFR-DISK-02).
@@ -1666,16 +1737,67 @@ assess and report back to the owner.
     from changes made by other programs. The only exception, once the EDIT stretch feature
     exists, is new copies in the copies folder, if the user has tracked a folder that contains
     it.
+  - **Exactly one exception while an action runs** (EDIT stretch feature): while the user's
+    confirmed "change the original" action runs (REQ-EDIT-05), the app may create one hidden
+    temporary file in that photo's folder, so that the change is all-or-nothing. Once the
+    action completes or fails, the file is gone. If the app stopped part-way, it is gone after
+    the app next starts (REQ-NFR-SAFE-03).
 
 #### REQ-NFR-SAFE-03: Applying in place is safe if interrupted
 - **Statement.** If applying an edit in place fails or is interrupted, the original file shall
   stay exactly as it was.
 - **Priority.** Stretch (part of the EDIT feature) · **Source.** Brief §2.8; CLAUDE.md
-  "Originals are sacred"
+  "Originals are sacred"; Owner decision, Step 3 review (temporary file)
 - **Acceptance criteria.**
   - Simulating a failure part-way through writing (for example, a full disk or the app being
     closed) leaves the original exactly as it was before: same content, same date modified.
   - The original is changed only by a write that fully completes.
+  - The one hidden temporary file that may be made in the photo's folder (REQ-EDIT-05,
+    REQ-NFR-SAFE-02) is removed when the change completes or fails. After a simulated stop
+    part-way, it is removed the next time the app starts, and the original is still exactly as
+    it was.
+
+### 3.7 When the app itself goes wrong
+
+These cover Photopher's own failures. Problems with the user's files (a damaged photo, a folder
+the app may not open) are covered by REQ-SCAN-11 and REQ-SCAN-19.
+
+#### REQ-NFR-REL-01: The app's own failures are explained in plain words
+- **Statement.** When something goes wrong in the app itself, the app shall tell the user, in
+  plain words, what happened and what they can do.
+- **Priority.** Must (priority follows REQ-NFR-USE-03) · **Source.** Owner decision, Step 3
+  review; Brief §2.1; CLAUDE.md "no surprises"
+- **Acceptance criteria.**
+  - The failures covered include at least:
+    - the disk holding the app's own data is full;
+    - the app's own data is found to be damaged (see REQ-NFR-REL-02);
+    - something unexpected stops a scan before it finishes;
+    - something unexpected stops the app.
+  - For each, the user sees a notice that says what happened and what they can do (for
+    example, free up space on the disk, or close and reopen the app).
+  - If the app stopped unexpectedly, the notice is shown the next time it starts.
+  - Notices follow REQ-NFR-USE-01: plain words, no error codes, no technical detail.
+  - No original file is affected by any of these failures (REQ-NFR-SAFE-01).
+  - Nothing is sent over the network about the failure (REQ-NFR-OFF-01).
+  - How and where the notice is shown is left to the UX step.
+
+#### REQ-NFR-REL-02: Damaged app data is restored automatically
+- **Statement.** If the app's own data (its list of photos, albums, filter corrections and
+  settings, REQ-NFR-DISK-02) is found to be damaged, the app shall restore it automatically from
+  a backup made when the app last started cleanly.
+- **Priority.** Must (priority follows REQ-ALBUM-06 and REQ-SETTINGS-02) · **Source.** Owner
+  decision, Step 3 review
+- **Acceptance criteria.**
+  - Each time the app starts and finds its own data undamaged, it keeps a backup of that data.
+  - When the app finds its data damaged, it restores the backup without the user having to do
+    anything, then carries on starting up as normal, including the startup rescan
+    (REQ-SCAN-08).
+  - At most, the user loses what changed since the last clean start (for example, an album
+    made or a photo marked since then). Everything from before that start is back as it was.
+  - The user is told in plain words that the app repaired itself and that recent changes may
+    have been lost (REQ-NFR-REL-01).
+  - Backups are kept with the app's own data, never in a tracked folder (REQ-NFR-DISK-02).
+  - What happens if no usable backup exists is an open question (OQ-44).
 
 ---
 
@@ -1694,7 +1816,11 @@ elsewhere:
   photo moved within them is treated as a new photo (REQ-SCAN-10).
 - **Moving, renaming, reorganising or deleting the user's files** (brief §1 item 3, §2.3).
 - **Any network feature**: online sync, cloud upload, sharing to online services, updates,
-  telemetry, downloading files stored only online (brief §1 item 9, §2.2; REQ-SCAN-22).
+  telemetry (brief §1 item 9, §2.2; REQ-NFR-OFF-01).
+- **Folders kept in sync with an online service** (for example OneDrive). Photopher works with
+  local folders only, and these folders are not supported (section 1.1; REQ-SCAN-22,
+  withdrawn). The OneDrive folder is not suggested (REQ-SCAN-02).
+- **Hidden and system folders** inside a tracked folder (REQ-SCAN-29).
 - **Editing beyond rotate and crop** (brief §2.8 lists only these).
 - **Sharing by making a plain copy** of a photo (REQ-SHARE-02, withdrawn). The only way to
   share is the clipboard.
@@ -1720,7 +1846,7 @@ elsewhere:
 
 | Source | Requirements |
 |---|---|
-| Brief §1 item 1: Scan device, filter photos | REQ-SCAN-01 to 28 |
+| Brief §1 item 1: Scan device, filter photos | REQ-SCAN-01 to 29 (22 withdrawn; 29 from an owner decision, Step 3 review) |
 | Brief §1 item 2: Sort, categorise, view; metadata | REQ-BROWSE-01 to 13 (10 to 13 from an owner decision, Step 2b review), REQ-GROUP-01 to 13 (10 merged into 08). **Override:** file dates are never used to date a photo (REQ-BROWSE-04). |
 | Brief §1 item 3: Files stay where they are | REQ-SCAN-10, 12, 13, 18, REQ-NFR-SAFE-01, 02 |
 | Brief §1 item 4: Share (clipboard, copy) | REQ-SHARE-01 (Must); REQ-SHARE-03, 05, 06 (copies folder, Stretch as part of EDIT). **Override:** "make copy" for sharing withdrawn (REQ-SHARE-02). REQ-SHARE-04 withdrawn. |
@@ -1728,11 +1854,11 @@ elsewhere:
 | Brief §1 item 6: AI tags (stretch) | REQ-AI-01 to 05 |
 | Brief §1 item 7: Windows | REQ-NFR-PLAT-01, 02, 03, 09 |
 | Brief §1 item 8: Mac and Linux (stretch) | REQ-NFR-PLAT-06 (installers, Stretch), REQ-NFR-PLAT-07 (nothing rules them out, Must), REQ-NFR-PLAT-08 (build, Stretch), REQ-NFR-PLAT-10 (tests, Stretch) |
-| Brief §1 item 9: Offline, download once | REQ-NFR-OFF-01, 02, REQ-SCAN-22 |
+| Brief §1 item 9: Offline, download once | REQ-NFR-OFF-01, 02 |
 | Brief §1 "Conditions on the code" | Covered by CLAUDE.md (coding and testing rules). These are rules for how the code is written, not product requirements, so there are no REQ IDs for them. |
-| Brief §2.1 Non-technical user, clarity | REQ-NFR-USE-01 to 12, REQ-SCAN-19 |
+| Brief §2.1 Non-technical user, clarity | REQ-NFR-USE-01 to 12, REQ-SCAN-19, REQ-NFR-REL-01, 02 |
 | Brief §2.2 Platform, distribution, licence | REQ-NFR-PLAT-01 to 10, REQ-NFR-OFF-01. CI build and test on Windows still stands (REQ-NFR-PLAT-02, 09). **Override:** CI for macOS and Linux (see 5.1). |
-| Brief §2.3 Scanning and tracking | REQ-SCAN-01 to 28. **Overrides:** phone-backup suggestions (REQ-SCAN-02), whole drives (REQ-SCAN-24). |
+| Brief §2.3 Scanning and tracking | REQ-SCAN-01 to 29 (22 withdrawn). **Overrides:** phone-backup and OneDrive suggestions (REQ-SCAN-02), whole drives (REQ-SCAN-24). |
 | Brief §2.4 Missing files | REQ-SCAN-10, 18, 23 |
 | Brief §2.5 Scale, thumbnail quality | REQ-NFR-PERF-01 to 05, REQ-NFR-DISK-01, REQ-SETTINGS-01 |
 | Brief §2.6 Browsing, grouping, albums, country | REQ-BROWSE-*, REQ-GROUP-*, REQ-ALBUM-* |
@@ -1742,7 +1868,7 @@ elsewhere:
 | Brief §2.10 Out of scope | Section 4. **Override:** whole-drive scanning when the user picks a drive (REQ-SCAN-24). |
 | Brief §3 Open questions 1 to 5 | All decided: REQ-ALBUM-03 (Q1), REQ-SHARE-03 (Q2), REQ-SCAN-07 (Q3), REQ-EDIT-05 (Q4), REQ-SCAN-26 (Q5). |
 | Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision (OQ-nn)", "Owner decision (platforms)" or "Owner decision, Step 1 review". |
-| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). |
+| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Where an owner decision from a later review overrides the brief, section 5.1 lists it. Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). Step 3 review: local folders only, and folders kept in sync with an online service are not supported (REQ-SCAN-22 withdrawn; REQ-SCAN-02, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.2 and 4); hidden and system folders are skipped (REQ-SCAN-29, REQ-SCAN-05, 24, REQ-GROUP-04); folder chains combine at the top level too (REQ-GROUP-04, 05, 11, REQ-SCAN-27); one temporary file while changing an original (REQ-EDIT-05, REQ-NFR-SAFE-02, 03, REQ-NFR-DISK-02, REQ-NFR-USE-03); the app's own failures and damaged app data (REQ-NFR-REL-01, 02); reference computer has 2 CPU cores (sections 1.7, 3.1); AI edition first-scan limits doubled (REQ-NFR-PERF-01, 05); allowed licences listed in ADR 0003 (REQ-NFR-PLAT-05); macOS and Linux cannot be tested with current equipment (REQ-NFR-PLAT-06, 07, 08, 10). |
 
 ### 5.1 Where owner decisions override the brief
 
@@ -1751,13 +1877,27 @@ elsewhere:
 | §1 item 4, §2.7: share by "make copy" | Removed. Copies are made only by editing. Share by clipboard only. | REQ-SHARE-02 (withdrawn), REQ-SHARE-01, REQ-EDIT-06 |
 | §1 item 2: details "extracted from the file metadata or image metadata" | Never use file creation or modification dates **to date a photo**. Use only what is recorded in the photo. File dates may be used for other purposes, such as spotting changed files. | REQ-BROWSE-04, REQ-GROUP-07 |
 | §2.3: suggest "phone-backup folders" | No phone-backup suggestions. | REQ-SCAN-02 |
+| §2.3: suggest "OneDrive" | Local folders only. OneDrive is not suggested, and folders kept in sync with an online service are not supported. The app does not recognise files stored only online. | REQ-SCAN-02, REQ-SCAN-22 (withdrawn), section 1.1, section 4 |
 | §2.3 "Never scan whole drives", §2.10 "Whole-drive scanning" | The user may pick a drive's top folder, after a warning. The app still never does so by itself. | REQ-SCAN-04, REQ-SCAN-24 |
-| §2.2 "CI builds and tests all three" | Still Must for Windows. Building and testing on macOS and Linux is Stretch. | REQ-NFR-PLAT-02, 09 (Windows, Must); REQ-NFR-PLAT-07; REQ-NFR-PLAT-08, 10 (macOS and Linux, Stretch) |
+| §2.2 "CI builds and tests all three" | Still Must for Windows. Building and testing on macOS and Linux is Stretch, and CI is not required to run on them: they cannot be tested with the project's current equipment. | REQ-NFR-PLAT-02, 09 (Windows, Must); REQ-NFR-PLAT-07; REQ-NFR-PLAT-08, 10 (macOS and Linux, Stretch) |
 | §2.5 "Target: 50,000 photos" | 50,000 is a stretch goal. 10,000 stays the minimum. | REQ-NFR-PERF-01, 04, 05 |
 
 ---
 
 ## 6. Open questions
 
-None. The history of the questions asked and how each was decided is in
-`docs/01-requirements-decisions.md`.
+The history of the questions already answered, and how each was decided, is in
+`docs/01-requirements-decisions.md`. None of the questions below blocks the UX or design
+steps.
+
+### OQ-44: What happens if the app's data is damaged and no usable backup exists?
+- **Why it matters.** REQ-NFR-REL-02 restores damaged app data from the backup made at the last
+  clean start. There may be no usable backup, for example on the very first start, or if the
+  backup is damaged too. The app's data includes the tracked folders, albums, filter
+  corrections and settings, so starting afresh would lose all of them.
+- **Options.**
+  - (a) Start afresh, as on first use, and tell the user in plain words that their albums and
+    choices could not be recovered.
+  - (b) Keep more than one backup, so that an older one can be used.
+  - (c) Something else (please say).
+- **Affects.** REQ-NFR-REL-01, REQ-NFR-REL-02.
