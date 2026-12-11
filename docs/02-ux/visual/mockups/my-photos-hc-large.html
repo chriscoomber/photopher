@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>My photos, inside a folder (high contrast + larger text)</title>
+<link rel="stylesheet" href="style.css"></head>
+<body class="hc large">
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+<div class="mk"><b>Mockup</b> S-02 My photos, Show by Folder, inside Pictures · Versions: <a href="my-photos.html">Normal</a> · <a href="my-photos-hc.html">High contrast</a> · <a href="my-photos-large.html">Larger text</a> · <b>High contrast + Larger text</b> · <a href="index.html">All mockups</a></div>
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <a class="item current" href="#">My photos</a>
+    <div class="group">Albums</div>
+    <a class="item" href="#">Family</a>
+    <a class="item" href="#">Holiday</a>
+    <a class="item" href="#"><span class="i i-plus"></span>New album</a>
+    <div class="grow"></div>
+    <a class="item" href="#">Folders</a>
+    <a class="item" href="#">Settings</a>
+  </nav>
+
+  <div class="main">
+    <div class="topbar">
+      <span class="seg"><span class="lbl">Show by:</span><button class="btn chosen"><span class="i i-check"></span>Folder</button><button class="btn">Date taken</button><button class="btn">Camera</button><button class="btn">Country</button></span>
+      <span class="tools">
+        <span class="search"><input class="input" placeholder="Search, for example: cat, beach, birthday cake"><button class="btn">Search</button></span>
+        <a class="btn" href="#">Select</a>
+        <button class="btn primary"><span class="i i-plus"></span>Add a folder</button>
+      </span>
+    </div>
+
+    <div class="banner"><span class="i i-alert"></span><span class="txt"><span class="strong">The folder Photos (D:\Photos) can't be reached right now.</span> Its photos are shown faded. If it is on a drive that is unplugged, plug it back in.</span><a class="btn" href="#">Go to Folders</a></div>
+
+    <div class="path">
+      <a class="btn" href="#"><span class="i i-left"></span>Up to My photos</a>
+      <span class="crumbs"><a class="btn" href="#">My photos</a><span class="sep">›</span><span class="here">Pictures</span></span>
+      <span class="place">C:\Users\Mum\Pictures</span>
+    </div>
+
+    <div class="content">
+      <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">12 images in this folder were left out</span> because they don't look like photos (for example icons or screenshots).</span><a class="btn" href="#">Check them</a></div>
+
+      <div class="tiles">
+        <a class="tile" href="#"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Christmas 2019</span><span class="count">212 photos</span></a>
+        <a class="tile" href="#"><span class="collage b"><i></i><i></i><i></i><i></i></span><span class="name">Holidays</span><span class="count">3,410 photos</span></a>
+        <a class="tile" href="#"><span class="collage c"><i></i><i></i><i></i><i></i></span><span class="name">Phone backup › DCIM › Camera</span><span class="count">2,980 photos</span><span class="strip"><span class="i i-warn"></span>3 images left out</span></a>
+        <a class="tile" href="#"><span class="nophotos">No photos here</span><span class="name">WhatsApp › Sent</span><span class="strip"><span class="i i-warn"></span>40 images left out</span></a>
+      </div>
+
+      <h2 class="section-h">Photos in this folder</h2>
+      <div class="grid">
+        <a class="ph" href="#"></a><a class="ph" href="#"></a><a class="ph" href="#"></a><a class="ph" href="#"></a>
+        <a class="ph" href="#"></a><a class="ph" href="#"><span class="chip video"><span class="i i-play"></span>Video</span></a><a class="ph" href="#"></a><a class="ph" href="#"></a>
+        <a class="ph loading" href="#"></a><a class="ph loading" href="#"></a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="msgs on-ink" role="status">
+  <div class="msgrow"><span class="txt">Added 12 photos to <span class="strong">Holiday</span>.</span><button class="btn">Undo</button><button class="btn primary">OK</button></div>
+</div>
+</body></html>

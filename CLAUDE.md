@@ -34,6 +34,25 @@ what, and the clean-room rule about which documents you may read.
   merge only after owner approval. **Never push.**
 - Requirement/feature IDs (`REQ-…`, `UX-…`, `Fnn`) appear in documents only, **never in code,
   comments or test names**.
+- **ID register.** Each kind of ID has its own prefix, so any document can cite any ID without
+  ambiguity. Before inventing a new kind of ID, pick a prefix not listed here and add it to this
+  table in your output (the owner approves it at the gate).
+
+  | Prefix | Meaning | Defined in |
+  |---|---|---|
+  | `REQ-<AREA>-nn`, `REQ-NFR-<AREA>-nn` | Requirement | `01-requirements.md` |
+  | `OQ-nn` | Requirements open question | `01-requirements.md` |
+  | `UX-nn` | User flow | `02-ux/ux.md` |
+  | `S-nn` | Screen | `02-ux/ux.md` |
+  | `D-nn` | Dialog | `02-ux/ux.md` |
+  | `M-nn` | Message, bar or banner | `02-ux/ux.md` |
+  | `T-nn` | UX trade-off | `02-ux/ux.md` |
+  | `Q-nn` | UX open question | `02-ux/ux.md` |
+  | `V-Dnn` | Visual decision | `02-ux/visual/style-guide.md` |
+  | `V-Tnn` | Visual trade-off | `02-ux/visual/style-guide.md` |
+  | `V-Unn` | Minor UX change made in visual design | `02-ux/visual/style-guide.md` |
+  | `Fnn` | Feature slice | `04-features.md` |
+  | `ADR NNNN` | Architecture decision record | `docs/adr/NNNN-title.md` |
 
 ## Product principles
 

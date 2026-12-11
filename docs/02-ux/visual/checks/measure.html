@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Text width check</title></head><body><pre id="o"></pre><script>
+/* Measures the text widths the style guide's sizes are derived from (sections 5.2, 7.4, 7.14):
+   the search box hint (Body, Regular) and the narrow photo view's Previous / Next labels (Label, Semibold).
+   Opened by measure.sh; the results are read from the page text. */
+var c=document.createElement('canvas').getContext('2d'),r=[],
+    fonts=['"Segoe UI Variable Text"','"Segoe UI"','Arial'];
+function w(weight,size,font,text){c.font=weight+' '+size+'px '+font;return c.measureText(text).width.toFixed(1)}
+fonts.forEach(function(f){[16,20].forEach(function(s){
+  r.push('hint  '+f+' 400 '+s+': '+w(400,s,f,'Search, for example: cat, beach, birthday cake'));
+  r.push('label '+f+' 600 '+s+': Previous '+w(600,s,f,'Previous')+'  Next '+w(600,s,f,'Next'));
+})});
+document.getElementById('o').textContent=r.join('\n');
+</script></body></html>

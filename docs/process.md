@@ -64,6 +64,9 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
    gaps: the agent makes them and lists them in its output. At the gate the main session uses
    its judgement on which of those, and which open questions, the owner needs to see.
    Agents may also return **process suggestions** (see §6).
+   **Agents never stage or commit**; the main session commits. When agents work in parallel,
+   the main session checks what is staged (`git diff --cached --stat`) before every commit, so
+   each commit holds only its own changes.
 5. **Pre-review.** The `reviewer` agent checks the output against its inputs and `CLAUDE.md`.
    The main session has the step's agent fix what it finds.
 6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
@@ -90,6 +93,8 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
   (`F07`) and HLD components reference each other by ID, so we can check coverage:
   - every requirement lands in at least one feature;
   - nothing appears downstream without an upstream reason.
+- **One prefix per kind of ID.** The ID register in `CLAUDE.md` lists the prefixes in use; a
+  step that invents a new kind of ID adds its prefix there.
 - **Code and tests never mention these IDs.** Code describes behaviour, not where the
   behaviour came from.
 - **Write for a competent reader.** LLDs assume the developer already knows Kotlin, Gradle,

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dialogs over the Folders screen</title>
+<link rel="stylesheet" href="style.css">
+<style>/* mk: variant switching */
+.scrim.state:target,.scrim.default{display:flex}
+.scrim.state:target ~ .scrim.default{display:none}
+body:has(#frozen:target) .lockpanel{display:block}
+body:has(#frozen:target) .lockveil{display:block}
+.lockveil{display:none}
+.app{position:relative}
+/* Order from the bottom during a lock with a dialog open: screen, veil, scrim, frozen dialog, progress panel (style guide 7.9) */
+body:has(#frozen:target) .lockdim{display:block}
+.lockdim{display:none;position:fixed;inset:0;background:var(--scrim);z-index:9}
+#frozen{background:transparent;z-index:11}
+.lockpanel{display:none;z-index:12}</style></head>
+<body>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+<div class="mk"><b>Mockup</b> Dialogs over S-06 Folders · Variants: <a href="#">D-08 Stop using (risky dialog)</a> · <a href="#frozen">D-08 frozen during a scan lock</a> · <a href="#dup">D-02 name already used</a> · <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
+<div class="app" id="app">
+  <nav class="side" aria-label="Main">
+    <a class="item" href="my-photos.html">My photos</a>
+    <div class="group">Albums</div>
+    <a class="item" href="#">Family</a>
+    <a class="item" href="#">Holiday</a>
+    <a class="item" href="#"><span class="i i-plus"></span>New album</a>
+    <div class="grow"></div>
+    <a class="item current" href="#">Folders</a>
+    <a class="item" href="#">Settings</a>
+  </nav>
+  <div class="veil lockveil"></div>
+  <div class="main">
+    <div class="progress lockpanel" role="status">
+      <div class="heading">Please wait: Photopher is updating for photos that were added or changed.</div>
+      <div>You can look around once this is finished.</div>
+      <div class="bar"><i style="width:24%"></i></div>
+      <span class="strong num">120 of about 500</span>
+    </div>
+    <div class="page">
+      <h1 class="title">Folders</h1>
+      <p>Photopher looks for photos in these folders, and in all the folders inside them. It never moves, changes or deletes anything in them.</p>
+      <p style="margin:16px 0"><button class="btn primary"><span class="i i-plus"></span>Add a folder</button></p>
+      <div class="frow"><div class="who"><b>Desktop</b><small>C:\Users\Mum\Desktop</small>146 photos</div><button class="btn">Stop using this folder</button></div>
+      <div class="frow"><div class="who"><b>Holidays</b><small>C:\Users\Mum\Pictures\Holidays</small>Inside <span class="strong">Pictures</span>, so its photos are already shown there.</div><button class="btn">Stop using this folder</button></div>
+      <div class="frow bad"><div class="who"><b>Photos</b><small>D:\Photos</small><span class="strong">Can't be reached right now.</span> 880 photos shown faded.</div><button class="btn">Stop using this folder</button></div>
+      <div class="frow"><div class="who"><b>Pictures</b><small>C:\Users\Mum\Pictures</small>6,920 photos</div><button class="btn">Stop using this folder</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="lockdim"></div>
+
+<!-- D-02, name already used -->
+<div id="dup" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t3">
+    <h2 class="title" id="t3">New album</h2>
+    <p>What would you like to call it?</p>
+    <input class="input bad" style="width:100%" value="Holiday">
+    <div class="errline"><span class="i i-alert"></span><span>You can't make two albums with the same name. You already have an album called <span class="strong">Holiday</span>.</span></div>
+    <div class="acts"><a class="btn" href="#">Cancel</a><span class="btn off">Make album</span></div>
+  </div>
+</div>
+
+<!-- D-08, frozen during a scan lock -->
+<div id="frozen" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t2">
+    <div class="frozen on-ink"><span class="spinner small"></span><span>Please wait: Photopher is taking in changes. You can carry on in a moment.</span></div>
+    <h2 class="title" id="t2">Stop using Pictures?</h2>
+    <p>Its photos will no longer be shown in Photopher. <span class="strong">Nothing on your computer will be moved, changed or deleted.</span> If you add it again later, Photopher will remember which images you said are photos or not photos.</p>
+    <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">37 of its photos are in your albums</span> (<span class="strong">Holiday</span>, <span class="strong">Family</span>). They will be taken out of those albums, and won't go back in if you add the folder again.</span></div>
+    <p>Photos in <span class="strong">Holidays</span> will stay, because you also chose that folder.</p>
+    <div class="acts"><span class="btn off">Cancel</span><span class="btn off">Stop using this folder</span></div>
+  </div>
+</div>
+
+<!-- D-08, normal -->
+<div class="scrim default">
+  <div class="dialog" role="dialog" aria-labelledby="t1">
+    <h2 class="title" id="t1">Stop using Pictures?</h2>
+    <p>Its photos will no longer be shown in Photopher. <span class="strong">Nothing on your computer will be moved, changed or deleted.</span> If you add it again later, Photopher will remember which images you said are photos or not photos.</p>
+    <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">37 of its photos are in your albums</span> (<span class="strong">Holiday</span>, <span class="strong">Family</span>). They will be taken out of those albums, and won't go back in if you add the folder again.</span></div>
+    <p>Photos in <span class="strong">Holidays</span> will stay, because you also chose that folder.</p>
+    <div class="acts"><a class="btn primary" href="#">Cancel</a><a class="btn caution" href="#">Stop using this folder</a></div>
+  </div>
+</div>
+<script>
+// Mockup only: while the frozen variant is shown, the Folders screen behind is in a scan lock,
+// so every control on it takes the greyed-out look (style guide 7.1) under the veil.
+function lockBehind(){var on=location.hash==='#frozen';
+  document.querySelectorAll('#app .btn, #app .side .item').forEach(function(b){b.classList.toggle('off',on)});}
+window.addEventListener('hashchange',lockBehind);lockBehind();
+</script>
+</body></html>
