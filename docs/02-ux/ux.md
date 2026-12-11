@@ -1496,6 +1496,7 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-NFR-USE-09 | Section 7 | All |
 | REQ-NFR-USE-10 | Not user-facing | — |
 | REQ-NFR-USE-11 | UX-23 (following the computer's own settings); section 3.7 | S-07, and every screen's appearance |
+| REQ-NFR-USE-12 | UX-08 ("Narrow window": second layout, button row always in view, only the area under the top bar scrolls); UX-29 (full window mode fits any window size, photo refitted on resize); section 3.7 (narrow layout decisions). Scrolling is allowed in content areas (group, album, search, Folders, Settings) and in the photo view below its top bar; the top bar, selection bar and full window controls do not scroll. No size in `ux.md` needs more than 1024 × 640; how the top bar and selection bar fit at that size is for the visual design | S-02 to S-11, all dialogs |
 | REQ-NFR-SAFE-01 | UX-05, UX-17, UX-27 (wording reassures) | — |
 | REQ-NFR-SAFE-02 | Not user-facing | — |
 | REQ-NFR-SAFE-03 (Stretch) | UX-27 | M-14, M-20 |
