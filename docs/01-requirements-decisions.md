@@ -1,14 +1,18 @@
 # Requirements decision log
 
 > **What this document is.** A record of how the requirements in `docs/01-requirements.md`
-> were decided during Step 1: the open questions asked, the options offered, the owner's
-> answers in each review round (all on 2026-12-10), and readings that were later replaced.
+> were decided: the open questions asked during Step 1, the options offered, the owner's
+> answers in each Step 1 review round (all on 2026-12-10), readings that were later replaced,
+> and the requirement changes made in later reviews (Step 2 and Step 2b, the last section).
 >
 > **This is not an input to later steps.** `docs/01-requirements.md` stands on its own and
 > states every decision. Where the two differ, the requirements document is correct. This log
 > is kept only so the owner can see why a requirement says what it says.
 >
 > Short tags such as "Owner decision (OQ-16)" in the requirements point to the entries below.
+> Tags such as "Owner decision, Step 1 review" (with no OQ number) point to section 3. Tags such
+> as "Owner decision, Step 2 review" or "Owner decision, Step 2b review" point to the last two
+> sections.
 
 ---
 
@@ -539,3 +543,45 @@ round on the same day.
 - **Answer.** Photo / not-a-photo choices are remembered (first round). Photos do not go back
   into their albums, as the dialog says (final round: "Yes, both").
 - **Now affects.** REQ-SCAN-21.
+
+## Later reviews (Step 2 and Step 2b)
+
+During the history clean-up of `01-requirements.md` (process rule "Specs say what is true now"),
+the history below was moved out of the requirements. The requirements themselves did not
+change; their source lines were shortened to "Owner decision (OQ-nn)" and "Owner decision,
+Step n review".
+
+### Requirements intro
+- The requirements were described as coming from "the owner's Step 1 review decisions
+  (2026-12-10), with later owner decisions added since". "Owner decision (OQ-nn)" meant a
+  decision made in the Step 1 review; later decisions named their review, for example "Owner
+  decision, Step 2b review" (2026-12-11).
+
+### Which part of a requirement each later decision added
+The source lines used to say which part of each requirement came from which decision. Step 1
+review items with no OQ number are the fourth-round reviewer proposals in section 3.
+
+| Requirement | Part, and where it came from |
+|---|---|
+| REQ-SCAN-21 | Tracking a folder again later: Owner decision, Step 2 review. |
+| REQ-SCAN-26 | The open photo is removed: Owner decision, Step 1 review (section 3, proposal 2). |
+| REQ-BROWSE-03 | Grouping remembered: Owner decision, Step 1 review (section 3, proposal 5). |
+| REQ-BROWSE-06 | Arrow keys: Owner decision, Step 2b review. Arrow keys do nothing at the first or last photo, with no notice: confirmed by the owner, Step 2b review. |
+| REQ-BROWSE-10, 11, 12 | Full window mode, Owner decision, Step 2b review (2026-12-11). In REQ-BROWSE-12, "no other keyboard access to the Previous and Next controls is needed" was the owner's decision in that review. |
+| REQ-BROWSE-13 | Full window mode (2026-12-11). The notice is for full window mode only, not the normal photo view: confirmed by the owner, Step 2b review. |
+| REQ-GROUP-04, 05, 11 | Ignored images: Owner decision, Step 1 review (section 3, proposal 1). |
+| REQ-GROUP-06, 07 | Make but no model: Owner decision, Step 1 review (section 3, proposal 4). |
+| REQ-ALBUM-07 | Removed photos leave the selection: Owner decision, Step 1 review (section 3, proposal 2). |
+| REQ-SHARE-01 | OQ-20: the clipboard is the only way to share. Videos: Owner decision, Step 2 review. |
+| REQ-SHARE-05 | Copies never filtered: Owner decision, Step 1 review (section 3, proposal 3). |
+| REQ-EDIT-03 | Removed photos: Owner decision, Step 1 review (section 3, proposal 2). |
+| REQ-SETTINGS-02 | Grouping remembered, Step 1 review (section 3, proposal 5). |
+| REQ-SETTINGS-04 | Full window mode, Step 2b review (2026-12-11). |
+| REQ-NFR-USE-06 | Short locks: Owner decision, Step 2 review. |
+| REQ-NFR-USE-11 | Following the computer's settings, Step 2b review. |
+| REQ-NFR-USE-12 | Smallest window, Step 2b review (2026-12-11). |
+
+### Traceability note on Step 2b
+- For REQ-BROWSE-06 and REQ-BROWSE-13, the owner confirmed in the Step 2b review that the arrow
+  keys do nothing at the first or last photo in the normal photo view, and that the first/last
+  notice is for full window mode only.

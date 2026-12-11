@@ -1,11 +1,11 @@
 # Photopher: Requirements (Step 1)
 
 > **What this document is.** The requirements for Photopher, taken from the owner's brief
-> (`docs/00-brief.md`), the product principles in `CLAUDE.md`, and the owner's Step 1 review
-> decisions (2026-12-10), with later owner decisions added since. It says **what** the app must
-> do. It does not say **how**. Every requirement gives its source. "Owner decision (OQ-nn)"
-> means a decision the owner made in the Step 1 review. A later decision names its review
-> instead, for example "Owner decision, Step 2b review" (2026-12-11).
+> (`docs/00-brief.md`), the product principles in `CLAUDE.md`, and the owner's review
+> decisions. It says **what** the app must do. It does not say **how**. Every requirement gives
+> its source. "Owner decision (OQ-nn)" means the owner's answer to open question OQ-nn; the
+> question and answer are in the decision log (see below). Other owner decisions name the review
+> they were made in, for example "Owner decision, Step 2b review".
 >
 > Where an owner decision differs from the brief, **the owner decision wins**. Each such
 > requirement says so in its source line, and section 5.1 lists every override.
@@ -367,7 +367,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-SCAN-21: Stop tracking a folder
 - **Statement.** The app shall let the user stop tracking a folder.
 - **Priority.** Must (priority follows REQ-SCAN-01) · **Source.** Owner decision (OQ-07,
-  OQ-34; tracking again later: Owner decision, Step 2 review)
+  OQ-34); Owner decision, Step 2 review
 - **Acceptance criteria.**
   - After the user stops tracking a folder, its photos disappear from the app, unless they are
     still inside another tracked folder.
@@ -428,8 +428,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 
 #### REQ-SCAN-26: Browsing waits during a scan lock
 - **Statement.** While a scan lock is in progress, the app shall not let the user browse.
-- **Priority.** Must · **Source.** Brief §3 Q5; Owner decision (OQ-05, OQ-25, OQ-27, OQ-41;
-  open photo removed: Owner decision, Step 1 review)
+- **Priority.** Must · **Source.** Brief §3 Q5; Owner decision (OQ-05, OQ-25, OQ-27, OQ-41);
+  Owner decision, Step 1 review
 - **Acceptance criteria.**
   - A scan lock happens during each of these (section 1.5):
     - the first scan (as defined in section 1.5);
@@ -529,8 +529,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** The app shall let the user choose which detail of the photos to sort and
   group by.
 - **Priority.** Must · **Source.** Brief §1 item 2, §2.6 ("choose a column to sort by, with
-  reasonable groupings"); Owner decision (OQ-12, OQ-16, OQ-17, OQ-25; grouping remembered:
-  Owner decision, Step 1 review)
+  reasonable groupings"); Owner decision (OQ-12, OQ-16, OQ-17, OQ-25); Owner decision, Step 1
+  review
 - **Acceptance criteria.**
   - The user can choose: **date taken**, **folder location** and **camera** (make, then model).
   - Once country grouping (REQ-GROUP-08, priority Should) is built, **country** is also a
@@ -570,9 +570,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-BROWSE-06: Step to the next or previous photo
 - **Statement.** When a photo is open large, the app shall let the user step to the next or
   previous photo in the same group.
-- **Priority.** Must (priority follows REQ-BROWSE-02) · **Source.** Owner decision (OQ-22;
-  arrow keys: Owner decision, Step 2b review; arrow keys do nothing at the first or last photo,
-  with no notice: confirmed by the owner, Step 2b review)
+- **Priority.** Must (priority follows REQ-BROWSE-02) · **Source.** Owner decision (OQ-22);
+  Owner decision, Step 2b review
 - **Acceptance criteria.**
   - Next and previous follow the order the photos are shown in.
   - Stepping never leaves the current group. In an album or search result, it stays within
@@ -580,8 +579,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - Stepping covers only the photos directly in the group, not those in its sub-groups.
   - At the first photo, "previous" is visibly unavailable (greyed out). At the last photo,
     "next" is visibly unavailable.
-  - The left and right arrow keys step to the previous and next photo, in the same way (Owner
-    decision, Step 2b review). At the first or last photo, the arrow key that would step past
+  - The left and right arrow keys step to the previous and next photo, in the same way. At the
+    first or last photo, the arrow key that would step past
     it does nothing, and no notice is shown (the notice in REQ-BROWSE-13 is for full window mode
     only).
 
@@ -612,8 +611,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When a photo is open large, the app shall let the user switch to a full window
   mode that shows the photo as large as it can, with almost nothing else on screen, and switch
   back again.
-- **Priority.** Must · **Source.** Owner decision, Step 2b review (full window mode,
-  2026-12-11)
+- **Priority.** Must · **Source.** Owner decision, Step 2b review
 - **Acceptance criteria.**
   - Wherever a photo is open large (REQ-BROWSE-02), a visible button switches to full window
     mode. The button can be seen without hovering, long-clicking or right-clicking.
@@ -645,7 +643,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** Each time the user enters full window mode, the app shall show a short
   explanation of how full window mode works, which the user can dismiss.
 - **Priority.** Must (priority follows REQ-BROWSE-10) · **Source.** Owner decision, Step 2b
-  review (full window mode, 2026-12-11)
+  review
 - **Acceptance criteria.**
   - The explanation appears every time full window mode is entered, unless the user has chosen
     "don't show again".
@@ -666,7 +664,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   photo, by the arrow keys and by Previous and Next controls that appear when the pointer
   nears the edges of the app's window.
 - **Priority.** Must (priority follows REQ-BROWSE-10) · **Source.** Owner decision, Step 2b
-  review (full window mode, 2026-12-11)
+  review
 - **Acceptance criteria.**
   - The left and right arrow keys step to the previous and next photo, behaving as they do in
     the normal photo view.
@@ -677,8 +675,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     sliding in and out; how they look and move is left to the UX and visual design steps.)
   - Clicking Previous or Next steps as the arrow keys do.
   - **The arrow keys are the way to move between photos without a mouse.** No other keyboard
-    access to the Previous and Next controls is needed (Owner decision, Step 2b review). The
-    explanation tells the user about the arrow keys (REQ-BROWSE-11). This is deliberate, and is
+    access to the Previous and Next controls is needed. The explanation tells the user about the arrow keys (REQ-BROWSE-11). This is deliberate, and is
     not a gap against REQ-NFR-USE-02: moving between photos in full window mode does not rely
     on a hidden control alone.
   - The control for leaving full window mode stays visible throughout (REQ-BROWSE-10).
@@ -687,8 +684,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** In full window mode, when the user tries to step past the first or last photo
   with the arrow keys, the app shall show a notice saying they are at the first or last photo.
 - **Priority.** Must (priority follows REQ-BROWSE-10) · **Source.** Owner decision, Step 2b
-  review (full window mode, 2026-12-11; notice for full window mode only, not the normal photo
-  view: confirmed by the owner, Step 2b review)
+  review
 - **Acceptance criteria.**
   - At the first photo, pressing the left arrow key shows a notice saying, in plain words, that
     this is the first photo (for example "At first photo"). At the last photo, pressing the right
@@ -746,8 +742,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-GROUP-04: Group by folder location
 - **Statement.** When grouping by folder location, the app shall show folders as groups,
   following the real folder structure on disk.
-- **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-34, OQ-37, OQ-38; ignored
-  images: Owner decision, Step 1 review)
+- **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-34, OQ-37, OQ-38); Owner
+  decision, Step 1 review
 - **Acceptance criteria.**
   - **Top level:** one group per tracked folder, named by the folder's own name (for example
     `C:\Users\Mum\Pictures` and `D:\Photos` give "Pictures" and "Photos"). If one tracked
@@ -781,8 +777,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When grouping by folder location, the app shall not show a folder level on
   its own when that folder directly holds no photos, no left-out images waiting for review and
   (where REQ-SCAN-28 is provided) no ignored images, and has exactly one sub-group.
-- **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-15, OQ-37; ignored images:
-  Owner decision, Step 1 review)
+- **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-15, OQ-37); Owner decision,
+  Step 1 review
 - **Acceptance criteria.**
   - Given `Phone backup › DCIM › Camera`, where only `Camera` holds photos and each level has
     only one sub-folder with photos in it, the user never sees a `Phone backup` group or a
@@ -801,7 +797,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When grouping by camera, the app shall group photos by camera make, then by
   camera model within each make.
 - **Priority.** Must · **Source.** Brief §2.6 ("e.g. camera model"); Owner decision (OQ-12,
-  OQ-35; make but no model: Owner decision, Step 1 review)
+  OQ-35); Owner decision, Step 1 review
 - **Acceptance criteria.**
   - The top level shows one group per camera make (for example "Canon", "Apple").
   - Going into a make shows one sub-group per camera model of that make.
@@ -815,7 +811,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** Whatever the user groups by, the app shall never silently drop a photo that
   does not have the detail being grouped by.
 - **Priority.** Must · **Source.** Brief §2.6; CLAUDE.md "no surprises"; Owner decision
-  (OQ-12, OQ-13, OQ-16; make but no model: Owner decision, Step 1 review)
+  (OQ-12, OQ-13, OQ-16); Owner decision, Step 1 review
 - **Acceptance criteria.**
   - The number of photos reachable under any grouping equals the total number of tracked
     photos.
@@ -877,7 +873,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When grouping by folder location, the app shall show a chain of skipped folder
   levels and the folder they lead to as a single group.
 - **Priority.** Must (priority follows REQ-GROUP-05) · **Source.** Owner decision (OQ-15,
-  OQ-38; ignored images: Owner decision, Step 1 review)
+  OQ-38); Owner decision, Step 1 review
 - **Acceptance criteria.**
   - Given `foo › bar`, where `foo` holds no photos directly and its only sub-group is `bar`,
     the user sees one group named for the whole chain (for example "foo › bar").
@@ -978,7 +974,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** The app shall let the user select several photos, and keep the selection while
   they move between groups, albums and search results.
 - **Priority.** Must (priority follows REQ-ALBUM-03) · **Source.** Owner decision (OQ-19,
-  OQ-25, OQ-41, OQ-42; removed photos: Owner decision, Step 1 review)
+  OQ-25, OQ-41, OQ-42); Owner decision, Step 1 review
 - **Acceptance criteria.**
   - The user can start selecting, then add photos to the selection one by one.
   - The user can leave one group, go into another (or into an album or search result), and add
@@ -1038,8 +1034,8 @@ REQ-SHARE-02 and REQ-SHARE-04 are withdrawn.
 #### REQ-SHARE-01: Copy a photo to the clipboard
 - **Statement.** The app shall let the user copy a photo to the clipboard as a picture, so they
   can paste it into another program.
-- **Priority.** Must · **Source.** Brief §1 item 4, §2.7; Owner decision (OQ-18, OQ-20: this
-  is the only way to share; videos: Owner decision, Step 2 review)
+- **Priority.** Must · **Source.** Brief §1 item 4, §2.7; Owner decision (OQ-18, OQ-20); Owner
+  decision, Step 2 review
 - **Acceptance criteria.**
   - After copying a photo, the user can paste it as a picture into a common everyday program
     on the same computer (for example an email or a document), and the photo appears.
@@ -1075,8 +1071,8 @@ REQ-SHARE-02 and REQ-SHARE-04 are withdrawn.
 #### REQ-SHARE-05: The copies folder is tracked separately
 - **Statement.** The app shall always track the copies folder, separately from the folders the
   user has chosen to track.
-- **Priority.** Stretch (part of the EDIT feature) · **Source.** Owner decision (OQ-02, OQ-20;
-  copies never filtered: Owner decision, Step 1 review)
+- **Priority.** Stretch (part of the EDIT feature) · **Source.** Owner decision (OQ-02, OQ-20);
+  Owner decision, Step 1 review
 - **Acceptance criteria.**
   - Copies appear in the app as photos, like any other photo (REQ-GROUP-12 for how they are
     grouped by folder).
@@ -1121,7 +1117,7 @@ All EDIT requirements are part of one stretch feature (brief §1 item 5, §2.8).
 - **Statement.** The app shall keep rotate and crop edits separately from the original file
   until the user applies them or saves an edited copy.
 - **Priority.** Stretch · **Source.** Brief §2.8 ("stored non-destructively"); Owner decision
-  (OQ-41; removed photos: Owner decision, Step 1 review)
+  (OQ-41); Owner decision, Step 1 review
 - **Acceptance criteria.**
   - After an edit, the original file is unchanged (same content, same date modified).
   - Edit information is not stored in, or next to, the original file.
@@ -1265,8 +1261,8 @@ the **Photopher with AI** edition, except REQ-AI-01.
 
 #### REQ-SETTINGS-02: Tracked folders and settings are kept
 - **Statement.** The app shall remember the user's tracked folders and settings between uses.
-- **Priority.** Must · **Source.** Brief §2.3, §2.5; Owner decision (grouping remembered,
-  Step 1 review)
+- **Priority.** Must · **Source.** Brief §2.3, §2.5; Owner decision, Step 1 review; Owner decision,
+  Step 2b review
 - **Acceptance criteria.**
   - After closing and reopening the app, the same folders are tracked and the same thumbnail
     quality is in use, with no need to set them up again.
@@ -1290,7 +1286,7 @@ the **Photopher with AI** edition, except REQ-AI-01.
 - **Statement.** The app shall let the user, from the settings, have the full window mode
   explanation shown again after they chose "don't show again".
 - **Priority.** Must (priority follows REQ-BROWSE-11) · **Source.** Owner decision, Step 2b
-  review (full window mode, 2026-12-11)
+  review
 - **Acceptance criteria.**
   - After the user has chosen "don't show again" (REQ-BROWSE-11), the settings offer a way, in
     plain words, to show the explanation again.
@@ -1557,7 +1553,7 @@ assess and report back to the owner.
   is busy straight away, and, once the lock has lasted about a second, a progress bar saying how
   far the work has got.
 - **Priority.** Must · **Source.** Brief §2.1 (non-technical user); CLAUDE.md "no surprises";
-  Owner decision (OQ-05, OQ-27; short locks: Owner decision, Step 2 review)
+  Owner decision (OQ-05, OQ-27); Owner decision, Step 2 review
 - **Acceptance criteria.**
   - As soon as any scan lock starts, a small busy sign (a spinner) appears in the middle of the
     screen, and the controls that are locked look unavailable.
@@ -1608,8 +1604,8 @@ assess and report back to the owner.
 - **Statement.** For larger text (REQ-NFR-USE-07) and high contrast (REQ-NFR-USE-08), the app
   shall follow the computer's own matching accessibility setting, unless the user has changed
   that same choice inside the app.
-- **Priority.** Must (priority follows REQ-NFR-USE-07 and 08) · **Source.** Owner decision
-  (following the computer's settings, Step 2b review)
+- **Priority.** Must (priority follows REQ-NFR-USE-07 and 08) · **Source.** Owner decision,
+  Step 2b review
 - **Acceptance criteria.**
   - The two choices are handled separately: what happens to one never changes the other.
   - **At first start.** If the computer's high-contrast setting is on, the app starts in high
@@ -1630,7 +1626,7 @@ assess and report back to the owner.
 #### REQ-NFR-USE-12: Works fully in a small window
 - **Statement.** The app shall work fully in a window as small as 1024 × 640, in both normal and
   larger text.
-- **Priority.** Must · **Source.** Owner decision, Step 2b review (smallest window, 2026-12-11)
+- **Priority.** Must · **Source.** Owner decision, Step 2b review
 - **Acceptance criteria.**
   - With the app's window at 1024 × 640, every task the app offers can be done, including every
     task in REQ-NFR-USE-02.
@@ -1745,8 +1741,8 @@ elsewhere:
 | Brief §2.9 AI tagging, two builds | REQ-AI-* |
 | Brief §2.10 Out of scope | Section 4. **Override:** whole-drive scanning when the user picks a drive (REQ-SCAN-24). |
 | Brief §3 Open questions 1 to 5 | All decided: REQ-ALBUM-03 (Q1), REQ-SHARE-03 (Q2), REQ-SCAN-07 (Q3), REQ-EDIT-05 (Q4), REQ-SCAN-26 (Q5). |
-| Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision". |
-| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Step 2b review (2026-12-11): follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06; confirmed: they do nothing at the first or last photo, and the first/last notice is for full window mode only, REQ-BROWSE-13); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). |
+| Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision (OQ-nn)", "Owner decision (platforms)" or "Owner decision, Step 1 review". |
+| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). |
 
 ### 5.1 Where owner decisions override the brief
 

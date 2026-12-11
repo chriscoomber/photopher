@@ -114,6 +114,14 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
 - **Write for a competent reader.** LLDs assume the developer already knows Kotlin, Gradle,
   Compose and the chosen libraries. Explanations for the owner happen in conversation, not in
   the docs.
+- **Specs say what is true now; history goes in a decision log.** Each source-of-truth
+  document (`01-requirements.md`, `02-ux/ux.md`, `02-ux/visual/style-guide.md`) states only
+  the current design, with a one-line reason where the reason matters. Review history
+  (revision notes, round-by-round decisions "for the owner to check", closed questions,
+  "was X, now Y") goes in its decision log beside it: `01-requirements-decisions.md`,
+  `02-ux/ux-decisions.md`, `02-ux/visual/style-decisions.md`. **Decision logs are never an
+  input to another step**, even where a step reads the folder they sit in; only the document's
+  own agent and the owner read them.
 - **Record decisions as ADRs.** Any significant or hard-to-reverse choice (framework, library,
   storage format) gets a short ADR in `docs/adr/NNNN-title.md`: context, decision,
   alternatives, consequences.
