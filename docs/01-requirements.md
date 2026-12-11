@@ -20,7 +20,7 @@
 | Section | Requirement IDs |
 |---|---|
 | 1. Purpose and users (1.1–1.7, including 1.5 Terms) | none |
-| 2.1 SCAN: choosing folders, finding photos, keeping up to date | REQ-SCAN-01 to 29 (22 withdrawn) |
+| 2.1 SCAN: choosing folders, finding photos, keeping up to date | REQ-SCAN-01 to 30 (22 withdrawn) |
 | 2.2 BROWSE: seeing and choosing how to sort | REQ-BROWSE-01 to 13 |
 | 2.3 GROUP: groups and moving through them | REQ-GROUP-01 to 13 |
 | 2.4 ALBUM: user-made collections | REQ-ALBUM-01 to 11 |
@@ -57,7 +57,9 @@ works **entirely offline**. The user downloads it once, and it never needs the i
 
 Photopher works with **local folders only**: folders on this computer, or on a drive plugged
 into it. Folders kept in sync with an online service (for example OneDrive) are **not
-supported** (Owner decision, Step 3 review).
+supported** (Owner decision, Step 3 review). As a safety net only, the app never opens a file
+stored only online, and treats such a file as if it were not there (REQ-SCAN-30), so it never
+causes a download.
 
 ### 1.2 The user
 
@@ -117,6 +119,7 @@ Unless a requirement says otherwise, it applies to **both** editions.
 | **Apply in place** | Writing a pending edit into the original file, after the user confirms. |
 | **Thumbnail** | A small preview picture of a photo that the app keeps so it can show many photos quickly. |
 | **Unavailable photo** | A photo in a tracked folder that cannot be reached right now (for example, an unplugged USB drive). See REQ-SCAN-23. |
+| **File stored only online** | A file that the computer's operating system marks as kept only with an online service (for example OneDrive), with no copy of its contents on this computer. Opening it would make the computer download it. Photopher treats such a file as if it were not there (REQ-SCAN-30). |
 | **Selection** | A set of photos the user has picked to act on together. See REQ-ALBUM-07. |
 | **Tag** | In the AI edition, what the app has worked out about what is in a photo, so that the photo can be found by searching for a word or short phrase (for example "cat"). There is no fixed list of tag words. |
 
@@ -397,8 +400,10 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-SCAN-22: Leave out files stored only online *(Withdrawn)*
 - **Status.** Withdrawn (Owner decision, Step 3 review). Photopher works with local folders
   only. Folders kept in sync with an online service (for example OneDrive) are not supported,
-  so the app does not need to recognise files stored only online (section 1.1, section 4).
-  This ID is kept so earlier references still make sense.
+  so the leaving-out behaviour and the messages once described under this ID are not used
+  (section 1.1, section 4). This ID is kept so earlier references still make sense.
+- **See also.** REQ-SCAN-30, a separate, minimal safety net with nothing shown to the user: the
+  app never opens a file stored only online.
 
 #### REQ-SCAN-23: Folders that cannot be reached right now
 - **Statement.** When a tracked folder cannot be reached (for example, its USB drive is
@@ -528,6 +533,36 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     track is always scanned.
   - Tracking the top of a whole drive skips that drive's hidden and system folders in the same
     way (REQ-SCAN-24).
+
+#### REQ-SCAN-30: Never open a file stored only online
+- **Statement.** The app shall never open a file stored only online (section 1.5), and shall
+  treat such a file as if it were not there.
+- **Priority.** Must · **Source.** Owner decision, Step 3 review (safety net so the app never
+  causes a download; REQ-NFR-OFF-01)
+- **Acceptance criteria.**
+  - With a file stored only online in a tracked folder, after any scan that file is still stored
+    only online: the app has not caused it to be downloaded.
+  - Such a file is not shown, opened, counted or reported. It does not appear as a photo, is not
+    counted or listed as a left-out image (REQ-SCAN-20), and is not reported as an item that
+    could not be read (REQ-SCAN-19). For folder groups, a folder counts only what is really on
+    the computer.
+  - This holds whenever the app finds such a file, whether during the first scan, the startup
+    rescan, scanning a folder added later, or taking in changes while running.
+  - A photo the app already knows that later becomes stored only online drops out at the next
+    check of its folder, exactly as a deleted photo does (REQ-SCAN-10). Until then, the app
+    still never opens that file, whatever the user does with the photo.
+  - If the file's contents come back to the computer later, it appears like any newly added
+    photo. Like a deleted photo, it is not back in the albums it was in before.
+  - **Nothing is shown about it.** There is no message, label, count or suggestion about files
+    stored only online. The user simply sees the photos that are really on the computer.
+  - A file whose contents are on the computer is treated like any other file, even if an online
+    service also keeps it.
+  - This is a safety net, not support for folders kept in sync with an online service. Those
+    stay unsupported (section 1.1, section 4).
+  - The same holds in the copies folder (REQ-SHARE-05, Stretch as part of EDIT).
+  - Telling whether a file is stored only online is Windows-specific behaviour, kept to a
+    clearly identified place (REQ-NFR-PLAT-07).
+- **See also.** REQ-SCAN-22 (withdrawn: the earlier, fuller handling of these files, not used).
 
 ### 2.2 BROWSE: seeing and choosing how to sort
 
@@ -1453,6 +1488,8 @@ assess and report back to the owner.
   - Every feature works on a computer with no network connection at all.
   - There is no telemetry, no crash reporting over the network, no update check and no
     download of any kind.
+  - The app never causes the computer to download a file stored only online, because it never
+    opens one (REQ-SCAN-30).
 
 #### REQ-NFR-OFF-02: Download once and done
 - **Statement.** Everything the app needs shall come in its installer.
@@ -1526,8 +1563,9 @@ assess and report back to the owner.
   - Wherever any part is implemented differently per platform, the high-level design gives a
     short sentence explaining how it could in principle be done on macOS and Linux.
   - In the code, a stub for macOS and Linux is enough for each such part.
-  - Windows-only behaviour (for example, suggesting Windows-specific folders, or telling which
-    folders are hidden or system folders, REQ-SCAN-29) is kept to clearly identified places,
+  - Windows-only behaviour (for example, suggesting Windows-specific folders, telling which
+    folders are hidden or system folders, REQ-SCAN-29, or telling which files are stored only
+    online, REQ-SCAN-30) is kept to clearly identified places,
     and is never assumed by the rest of the app.
   - This stays a Must even though macOS and Linux cannot be tested with the project's current
     equipment (Owner decision, Step 3 review).
@@ -1819,7 +1857,9 @@ elsewhere:
   telemetry (brief §1 item 9, §2.2; REQ-NFR-OFF-01).
 - **Folders kept in sync with an online service** (for example OneDrive). Photopher works with
   local folders only, and these folders are not supported (section 1.1; REQ-SCAN-22,
-  withdrawn). The OneDrive folder is not suggested (REQ-SCAN-02).
+  withdrawn). The OneDrive folder is not suggested (REQ-SCAN-02). The only related behaviour is
+  a safety net with nothing shown to the user: files stored only online are never opened and are
+  treated as if they were not there (REQ-SCAN-30).
 - **Hidden and system folders** inside a tracked folder (REQ-SCAN-29).
 - **Editing beyond rotate and crop** (brief §2.8 lists only these).
 - **Sharing by making a plain copy** of a photo (REQ-SHARE-02, withdrawn). The only way to
@@ -1846,7 +1886,7 @@ elsewhere:
 
 | Source | Requirements |
 |---|---|
-| Brief §1 item 1: Scan device, filter photos | REQ-SCAN-01 to 29 (22 withdrawn; 29 from an owner decision, Step 3 review) |
+| Brief §1 item 1: Scan device, filter photos | REQ-SCAN-01 to 30 (22 withdrawn; 29 and 30 from owner decisions, Step 3 review) |
 | Brief §1 item 2: Sort, categorise, view; metadata | REQ-BROWSE-01 to 13 (10 to 13 from an owner decision, Step 2b review), REQ-GROUP-01 to 13 (10 merged into 08). **Override:** file dates are never used to date a photo (REQ-BROWSE-04). |
 | Brief §1 item 3: Files stay where they are | REQ-SCAN-10, 12, 13, 18, REQ-NFR-SAFE-01, 02 |
 | Brief §1 item 4: Share (clipboard, copy) | REQ-SHARE-01 (Must); REQ-SHARE-03, 05, 06 (copies folder, Stretch as part of EDIT). **Override:** "make copy" for sharing withdrawn (REQ-SHARE-02). REQ-SHARE-04 withdrawn. |
@@ -1854,11 +1894,11 @@ elsewhere:
 | Brief §1 item 6: AI tags (stretch) | REQ-AI-01 to 05 |
 | Brief §1 item 7: Windows | REQ-NFR-PLAT-01, 02, 03, 09 |
 | Brief §1 item 8: Mac and Linux (stretch) | REQ-NFR-PLAT-06 (installers, Stretch), REQ-NFR-PLAT-07 (nothing rules them out, Must), REQ-NFR-PLAT-08 (build, Stretch), REQ-NFR-PLAT-10 (tests, Stretch) |
-| Brief §1 item 9: Offline, download once | REQ-NFR-OFF-01, 02 |
+| Brief §1 item 9: Offline, download once | REQ-NFR-OFF-01, 02, REQ-SCAN-30 (never causes a download of a file stored only online) |
 | Brief §1 "Conditions on the code" | Covered by CLAUDE.md (coding and testing rules). These are rules for how the code is written, not product requirements, so there are no REQ IDs for them. |
 | Brief §2.1 Non-technical user, clarity | REQ-NFR-USE-01 to 12, REQ-SCAN-19, REQ-NFR-REL-01, 02 |
 | Brief §2.2 Platform, distribution, licence | REQ-NFR-PLAT-01 to 10, REQ-NFR-OFF-01. CI build and test on Windows still stands (REQ-NFR-PLAT-02, 09). **Override:** CI for macOS and Linux (see 5.1). |
-| Brief §2.3 Scanning and tracking | REQ-SCAN-01 to 29 (22 withdrawn). **Overrides:** phone-backup and OneDrive suggestions (REQ-SCAN-02), whole drives (REQ-SCAN-24). |
+| Brief §2.3 Scanning and tracking | REQ-SCAN-01 to 30 (22 withdrawn). **Overrides:** phone-backup and OneDrive suggestions (REQ-SCAN-02), whole drives (REQ-SCAN-24). |
 | Brief §2.4 Missing files | REQ-SCAN-10, 18, 23 |
 | Brief §2.5 Scale, thumbnail quality | REQ-NFR-PERF-01 to 05, REQ-NFR-DISK-01, REQ-SETTINGS-01 |
 | Brief §2.6 Browsing, grouping, albums, country | REQ-BROWSE-*, REQ-GROUP-*, REQ-ALBUM-* |
@@ -1868,7 +1908,7 @@ elsewhere:
 | Brief §2.10 Out of scope | Section 4. **Override:** whole-drive scanning when the user picks a drive (REQ-SCAN-24). |
 | Brief §3 Open questions 1 to 5 | All decided: REQ-ALBUM-03 (Q1), REQ-SHARE-03 (Q2), REQ-SCAN-07 (Q3), REQ-EDIT-05 (Q4), REQ-SCAN-26 (Q5). |
 | Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision (OQ-nn)", "Owner decision (platforms)" or "Owner decision, Step 1 review". |
-| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Where an owner decision from a later review overrides the brief, section 5.1 lists it. Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). Step 3 review: local folders only, and folders kept in sync with an online service are not supported (REQ-SCAN-22 withdrawn; REQ-SCAN-02, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.2 and 4); hidden and system folders are skipped (REQ-SCAN-29, REQ-SCAN-05, 24, REQ-GROUP-04); folder chains combine at the top level too (REQ-GROUP-04, 05, 11, REQ-SCAN-27); one temporary file while changing an original (REQ-EDIT-05, REQ-NFR-SAFE-02, 03, REQ-NFR-DISK-02, REQ-NFR-USE-03); the app's own failures and damaged app data (REQ-NFR-REL-01, 02); reference computer has 2 CPU cores (sections 1.7, 3.1); AI edition first-scan limits doubled (REQ-NFR-PERF-01, 05); allowed licences listed in ADR 0003 (REQ-NFR-PLAT-05); macOS and Linux cannot be tested with current equipment (REQ-NFR-PLAT-06, 07, 08, 10). |
+| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Where an owner decision from a later review overrides the brief, section 5.1 lists it. Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). Step 3 review: local folders only, and folders kept in sync with an online service are not supported (REQ-SCAN-22 withdrawn; REQ-SCAN-02, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.2 and 4); as a safety net with nothing shown to the user, files stored only online are never opened and are treated as if they were not there (REQ-SCAN-30, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.5 and 4); hidden and system folders are skipped (REQ-SCAN-29, REQ-SCAN-05, 24, REQ-GROUP-04); folder chains combine at the top level too (REQ-GROUP-04, 05, 11, REQ-SCAN-27); one temporary file while changing an original (REQ-EDIT-05, REQ-NFR-SAFE-02, 03, REQ-NFR-DISK-02, REQ-NFR-USE-03); the app's own failures and damaged app data (REQ-NFR-REL-01, 02); reference computer has 2 CPU cores (sections 1.7, 3.1); AI edition first-scan limits doubled (REQ-NFR-PERF-01, 05); allowed licences listed in ADR 0003 (REQ-NFR-PLAT-05); macOS and Linux cannot be tested with current equipment (REQ-NFR-PLAT-06, 07, 08, 10). |
 
 ### 5.1 Where owner decisions override the brief
 
@@ -1877,7 +1917,7 @@ elsewhere:
 | §1 item 4, §2.7: share by "make copy" | Removed. Copies are made only by editing. Share by clipboard only. | REQ-SHARE-02 (withdrawn), REQ-SHARE-01, REQ-EDIT-06 |
 | §1 item 2: details "extracted from the file metadata or image metadata" | Never use file creation or modification dates **to date a photo**. Use only what is recorded in the photo. File dates may be used for other purposes, such as spotting changed files. | REQ-BROWSE-04, REQ-GROUP-07 |
 | §2.3: suggest "phone-backup folders" | No phone-backup suggestions. | REQ-SCAN-02 |
-| §2.3: suggest "OneDrive" | Local folders only. OneDrive is not suggested, and folders kept in sync with an online service are not supported. The app does not recognise files stored only online. | REQ-SCAN-02, REQ-SCAN-22 (withdrawn), section 1.1, section 4 |
+| §2.3: suggest "OneDrive" | Local folders only. OneDrive is not suggested, and folders kept in sync with an online service are not supported. As a safety net only, the app never opens a file stored only online and treats it as if it were not there, with nothing shown to the user. | REQ-SCAN-02, REQ-SCAN-22 (withdrawn), REQ-SCAN-30, section 1.1, section 4 |
 | §2.3 "Never scan whole drives", §2.10 "Whole-drive scanning" | The user may pick a drive's top folder, after a warning. The app still never does so by itself. | REQ-SCAN-04, REQ-SCAN-24 |
 | §2.2 "CI builds and tests all three" | Still Must for Windows. Building and testing on macOS and Linux is Stretch, and CI is not required to run on them: they cannot be tested with the project's current equipment. | REQ-NFR-PLAT-02, 09 (Windows, Must); REQ-NFR-PLAT-07; REQ-NFR-PLAT-08, 10 (macOS and Linux, Stretch) |
 | §2.5 "Target: 50,000 photos" | 50,000 is a stretch goal. 10,000 stays the minimum. | REQ-NFR-PERF-01, 04, 05 |

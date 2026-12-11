@@ -41,7 +41,7 @@ requirements document now states them as plain facts in §1.2.
 | Owner's Step 1 review answers, 2026-12-10 (second round) | New: REQ-GROUP-13, REQ-SETTINGS-03. Withdrawn: REQ-SHARE-04. Changed: REQ-SCAN-01, 03, 07, 08, 09, 10, 14 (OQ-31 a), 20, 25, 26, 27; REQ-BROWSE-03, 04, 06; REQ-GROUP-02, 04, 05, 06, 07, 09, 11; REQ-ALBUM-06, 07; REQ-EDIT-05; REQ-AI-02, 04, 05; REQ-SETTINGS-01; REQ-NFR-PERF-01, 02, 03, 05; REQ-NFR-DISK-01; REQ-NFR-USE-06. |
 | Owner's Step 1 review answers, 2026-12-10 (third round) | New: REQ-SCAN-28 (OQ-40 b, Stretch), REQ-ALBUM-11 (OQ-42 b, Should). Changed: REQ-SCAN-09, 20, 26; REQ-BROWSE-02, 03; REQ-GROUP-02, 03, 07, 09; REQ-ALBUM-07; REQ-EDIT-03, 05, 06; REQ-SETTINGS-03; REQ-NFR-PERF-01, 02; REQ-NFR-USE-02; glossary ("Group", "Scan lock"); section 4. |
 | Owner's Step 1 review answers, 2026-12-10 (fourth round) | OQ-43 (1a, 2a); REQ-ALBUM-11 raised to Must; right-click no longer required; reviewer proposals 1 to 5 accepted (section 3 below). Changed: REQ-SCAN-07, 26, 28; REQ-BROWSE-02, 03; REQ-GROUP-04, 05, 06, 07, 09, 11; REQ-ALBUM-07, 11; REQ-SHARE-05; REQ-EDIT-03; REQ-SETTINGS-02; REQ-NFR-USE-02. |
-| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, REQ-NFR-REL-01, 02, OQ-44. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-02, 05, 11, 24, 27; REQ-GROUP-04, 05, 11; REQ-EDIT-05; REQ-NFR-PERF-01, 05; REQ-NFR-DISK-02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03; REQ-NFR-SAFE-02, 03; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
+| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, REQ-NFR-REL-01, 02, OQ-44. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-02, 05, 11, 22 (note only), 24, 27; REQ-GROUP-04, 05, 11; REQ-EDIT-05; REQ-NFR-PERF-01, 05; REQ-NFR-DISK-02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03; REQ-NFR-SAFE-02, 03; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
 
 ---
 
@@ -642,3 +642,22 @@ these are cited as "Owner decision, Step 3 review".
 9. **macOS and Linux are not tested.** The owner has no way to test them. REQ-NFR-PLAT-07 stays
    Must. REQ-NFR-PLAT-06, 08 and 10 stay Stretch, each with a note that they cannot be tested
    with current equipment. Section 5.1 says CI is not required to run on macOS or Linux.
+10. **Never open a file stored only online (safety net).** Raised after item 1: on many Windows
+    11 computers Pictures and Desktop are themselves kept in sync with OneDrive, so a first scan
+    of Pictures could make OneDrive download every online-only photo. New REQ-SCAN-30 (Must):
+    the app never opens a file the operating system marks as stored only online, and treats it
+    as if it were not there (not shown, opened, counted or reported), both when found in a scan
+    and when a known photo later becomes online-only (it drops out at the next check). Nothing
+    is shown to the user about it. "Local folders only" (item 1) is unchanged: this is a safety
+    net, not support for synced folders. A new ID was used so that REQ-SCAN-22 stays withdrawn
+    and its unused UX stays apart. REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 4, 5 and 5.1
+    link to it; section 1.5 gains the term "File stored only online".
+    - *Was:* after item 1, the app did not recognise files stored only online at all.
+    - The analyst decided: a photo that drops out behaves exactly as a deleted photo
+      (REQ-SCAN-10), so it leaves its albums, and comes back as a new photo if its contents
+      return to the computer; until the next check the app still never opens the file; the rule
+      also covers the copies folder; a file whose contents are on the computer is treated
+      normally.
+    - Read as: "no UX" means nothing that mentions files stored only online. The general
+      handling of any photo that disappears still applies, including REQ-SCAN-26's plain-words
+      explanation when an open or selected photo is removed. Flagged for the owner to confirm.
