@@ -21,13 +21,13 @@
 |---|---|
 | 1. Purpose and users (1.1–1.7, including 1.5 Terms) | none |
 | 2.1 SCAN: choosing folders, finding photos, keeping up to date | REQ-SCAN-01 to 28 |
-| 2.2 BROWSE: seeing and choosing how to sort | REQ-BROWSE-01 to 09 |
+| 2.2 BROWSE: seeing and choosing how to sort | REQ-BROWSE-01 to 13 |
 | 2.3 GROUP: groups and moving through them | REQ-GROUP-01 to 13 |
 | 2.4 ALBUM: user-made collections | REQ-ALBUM-01 to 11 |
 | 2.5 SHARE: the clipboard and the copies folder | REQ-SHARE-01 to 06 |
 | 2.6 EDIT: rotate and crop (stretch) | REQ-EDIT-01 to 06 |
 | 2.7 AI: offline tagging and search (stretch) | REQ-AI-01 to 05 |
-| 2.8 SETTINGS | REQ-SETTINGS-01 to 03 |
+| 2.8 SETTINGS | REQ-SETTINGS-01 to 04 |
 | 3.1 Performance and scale | REQ-NFR-PERF-01 to 05 |
 | 3.2 Disk use | REQ-NFR-DISK-01 to 02 |
 | 3.3 Offline | REQ-NFR-OFF-01 to 02 |
@@ -519,7 +519,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     showing the whole photo, the right way up.
   - The user can go back to exactly where they were before opening it.
   - The photo appears within the time in REQ-NFR-PERF-02.
-  - See also REQ-BROWSE-06 (next and previous) and REQ-BROWSE-07 (details).
+  - See also REQ-BROWSE-06 (next and previous), REQ-BROWSE-07 (details) and REQ-BROWSE-10
+    (full window mode).
   - A photo open large is still open after a scan lock ends (REQ-SCAN-26).
   - Exception: if the change removed that photo (for example, another program deleted it), the
     user is returned to its group and the app explains why in plain words (REQ-SCAN-26).
@@ -577,6 +578,10 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - Stepping covers only the photos directly in the group, not those in its sub-groups.
   - At the first photo, "previous" is visibly unavailable (greyed out). At the last photo,
     "next" is visibly unavailable.
+  - The left and right arrow keys step to the previous and next photo, in the same way (Owner
+    decision, Step 2b review). At the first or last photo, the arrow key that would step past
+    it does nothing, and no notice is shown (the notice in REQ-BROWSE-13 is for full window mode
+    only).
 
 #### REQ-BROWSE-07: See a photo's details
 - **Statement.** When a photo is open large, the app shall let the user see its details.
@@ -600,6 +605,92 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - A video's thumbnail looks like a photo's thumbnail (a picture from the video), with a
     video symbol on top so it can be told apart.
   - Photos never show the video symbol.
+
+#### REQ-BROWSE-10: Full window mode
+- **Statement.** When a photo is open large, the app shall let the user switch to a full window
+  mode that shows the photo as large as it can, with almost nothing else on screen, and switch
+  back again.
+- **Priority.** Must · **Source.** Owner decision, Step 2b review (full window mode,
+  2026-12-11)
+- **Acceptance criteria.**
+  - Wherever a photo is open large (REQ-BROWSE-02), a visible button switches to full window
+    mode. The button can be seen without hovering, long-clicking or right-clicking.
+  - In full window mode the photo takes up as much of the app's window as it can, showing the
+    whole photo, the right way up.
+  - Full window mode fills only the app's window. It does not cover the rest of the screen: the
+    computer's taskbar and the window's own frame stay visible.
+  - The only other things that can be on screen are:
+    - the explanation (REQ-BROWSE-11);
+    - the control for leaving full window mode (below);
+    - the Previous and Next controls, when the pointer is near the edges (REQ-BROWSE-12);
+    - the first/last notice (REQ-BROWSE-13).
+  - Everything else, such as the photo's details (REQ-BROWSE-07) and the way back to the
+    group, is hidden while in full window mode.
+  - A control for leaving full window mode is **always visible at the top right**, whatever the
+    pointer is doing. Its wording is in plain words and is left to the UX step (for example
+    "Close full window mode").
+  - Leaving full window mode returns the user to the normal photo view, showing the photo they
+    were looking at when they left (not necessarily the one they started on).
+  - **Videos (stretch, with REQ-SCAN-15):** a video can be shown in full window mode in the
+    same way. This part's priority follows REQ-SCAN-15 (Stretch).
+- **See also.** REQ-BROWSE-11 to 13.
+
+#### REQ-BROWSE-11: Full window mode explains itself
+- **Statement.** Each time the user enters full window mode, the app shall show a short
+  explanation of how full window mode works, which the user can dismiss.
+- **Priority.** Must (priority follows REQ-BROWSE-10) · **Source.** Owner decision, Step 2b
+  review (full window mode, 2026-12-11)
+- **Acceptance criteria.**
+  - The explanation appears every time full window mode is entered, unless the user has chosen
+    "don't show again".
+  - It says, in plain words, that the arrow keys (as well as the Previous and Next controls)
+    move between photos, and how to leave full window mode (REQ-NFR-USE-01). The exact wording
+    is left to the UX step.
+  - The user can dismiss it.
+  - It offers a "don't show again" choice (or plain words with the same meaning). Once chosen,
+    the explanation no longer appears when entering full window mode, including after
+    Photopher is closed and reopened (REQ-SETTINGS-02).
+  - The user can have the explanation shown again from the settings (REQ-SETTINGS-04).
+  - Once dismissed, it does not appear again while the user moves between photos in that same
+    visit to full window mode. It appears again the next time full window mode is entered
+    (unless "don't show again" was chosen).
+
+#### REQ-BROWSE-12: Move between photos in full window mode
+- **Statement.** In full window mode, the app shall let the user step to the next or previous
+  photo, by the arrow keys and by Previous and Next controls that appear when the pointer
+  nears the edges of the app's window.
+- **Priority.** Must (priority follows REQ-BROWSE-10) · **Source.** Owner decision, Step 2b
+  review (full window mode, 2026-12-11)
+- **Acceptance criteria.**
+  - The left and right arrow keys step to the previous and next photo, behaving as they do in
+    the normal photo view.
+  - Stepping follows the same order and stays within the same group, album or search result as
+    in REQ-BROWSE-06. The user stays in full window mode.
+  - When the pointer moves to the edges of the app's window, Previous and Next controls appear.
+    When the pointer moves back towards the centre, they go away. (The owner describes them
+    sliding in and out; how they look and move is left to the UX and visual design steps.)
+  - Clicking Previous or Next steps as the arrow keys do.
+  - **The arrow keys are the way to move between photos without a mouse.** No other keyboard
+    access to the Previous and Next controls is needed (Owner decision, Step 2b review). The
+    explanation tells the user about the arrow keys (REQ-BROWSE-11). This is deliberate, and is
+    not a gap against REQ-NFR-USE-02: moving between photos in full window mode does not rely
+    on a hidden control alone.
+  - The control for leaving full window mode stays visible throughout (REQ-BROWSE-10).
+
+#### REQ-BROWSE-13: Notice at the first or last photo in full window mode
+- **Statement.** In full window mode, when the user tries to step past the first or last photo
+  with the arrow keys, the app shall show a notice saying they are at the first or last photo.
+- **Priority.** Must (priority follows REQ-BROWSE-10) · **Source.** Owner decision, Step 2b
+  review (full window mode, 2026-12-11)
+- **Acceptance criteria.**
+  - At the first photo, pressing the left arrow key shows a notice saying, in plain words, that
+    this is the first photo (for example "At first photo"). At the last photo, pressing the right
+    arrow key shows a notice that this is the last photo.
+  - The photo shown does not change.
+  - The user can dismiss the notice.
+  - The notice also goes away by itself on any other key press or any click.
+  - This notice is for full window mode only. The normal photo view shows no such notice; there,
+    "previous" and "next" are greyed out at the first and last photo instead (REQ-BROWSE-06).
 
 ### 2.3 GROUP: groups and moving through them
 
@@ -1174,6 +1265,8 @@ the **Photopher with AI** edition, except REQ-AI-01.
     quality is in use, with no need to set them up again.
   - After closing and reopening the app, the photos are grouped by the same detail the user
     last chose (for example, date taken) (REQ-BROWSE-03).
+  - After closing and reopening the app, a "don't show again" choice for the full window mode
+    explanation is still in effect (REQ-BROWSE-11), until the user undoes it (REQ-SETTINGS-04).
   - Removing a tracked folder is covered by REQ-SCAN-21.
 
 #### REQ-SETTINGS-03: Warn that a quality change takes a while
@@ -1185,6 +1278,18 @@ the **Photopher with AI** edition, except REQ-AI-01.
     take a while, and that browsing will wait until it has finished (REQ-SCAN-26).
   - The user can go ahead or cancel. If they cancel, the quality stays as it was and nothing is
     remade.
+
+#### REQ-SETTINGS-04: Show the full window mode explanation again
+- **Statement.** The app shall let the user, from the settings, have the full window mode
+  explanation shown again after they chose "don't show again".
+- **Priority.** Must (priority follows REQ-BROWSE-11) · **Source.** Owner decision, Step 2b
+  review (full window mode, 2026-12-11)
+- **Acceptance criteria.**
+  - After the user has chosen "don't show again" (REQ-BROWSE-11), the settings offer a way, in
+    plain words, to show the explanation again.
+  - Once the user uses it, the explanation appears the next time full window mode is entered,
+    and every time after that, until the user chooses "don't show again" once more.
+  - The choice is remembered between uses (REQ-SETTINGS-02).
 
 ---
 
@@ -1600,7 +1705,7 @@ elsewhere:
 | Source | Requirements |
 |---|---|
 | Brief §1 item 1: Scan device, filter photos | REQ-SCAN-01 to 28 |
-| Brief §1 item 2: Sort, categorise, view; metadata | REQ-BROWSE-01 to 09, REQ-GROUP-01 to 13 (10 merged into 08). **Override:** file dates are never used to date a photo (REQ-BROWSE-04). |
+| Brief §1 item 2: Sort, categorise, view; metadata | REQ-BROWSE-01 to 13 (10 to 13 from an owner decision, Step 2b review), REQ-GROUP-01 to 13 (10 merged into 08). **Override:** file dates are never used to date a photo (REQ-BROWSE-04). |
 | Brief §1 item 3: Files stay where they are | REQ-SCAN-10, 12, 13, 18, REQ-NFR-SAFE-01, 02 |
 | Brief §1 item 4: Share (clipboard, copy) | REQ-SHARE-01 (Must); REQ-SHARE-03, 05, 06 (copies folder, Stretch as part of EDIT). **Override:** "make copy" for sharing withdrawn (REQ-SHARE-02). REQ-SHARE-04 withdrawn. |
 | Brief §1 item 5: Rotate and crop (stretch) | REQ-EDIT-01 to 06, REQ-NFR-SAFE-03, REQ-NFR-USE-05; and, because copies come only from editing, REQ-SHARE-03, 05, 06 and REQ-GROUP-12 |
@@ -1621,7 +1726,7 @@ elsewhere:
 | Brief §2.10 Out of scope | Section 4. **Override:** whole-drive scanning when the user picks a drive (REQ-SCAN-24). |
 | Brief §3 Open questions 1 to 5 | All decided: REQ-ALBUM-03 (Q1), REQ-SHARE-03 (Q2), REQ-SCAN-07 (Q3), REQ-EDIT-05 (Q4), REQ-SCAN-26 (Q5). |
 | Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision". |
-| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Step 2b review (2026-12-11): follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11). |
+| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Step 2b review (2026-12-11): follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06). |
 
 ### 5.1 Where owner decisions override the brief
 
