@@ -1,7 +1,7 @@
 # ADR 0003: Dependency licence policy
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-10 (allowed list widened 2026-12-11)
 
 ## Context
 Photopher is open source under MIT. Some useful libraries (e.g. for HEIC decoding) are LGPL.
@@ -19,7 +19,14 @@ The key distinction:
 - Photopher stays **MIT**.
 - Dependencies may be **MIT, Apache-2.0, BSD, EPL or LGPL**, used unmodified and kept as
   separate, replaceable files.
-- **GPL / AGPL** dependencies are not allowed by default. If one is clearly the best option,
+- Also allowed, because they place no conditions on an MIT app beyond keeping the notice:
+  - **other permissive licences**: zlib, libpng, IJG (libjpeg), the FreeType Project
+    Licence, the ICU/Unicode licence, ISC and BSL-1.0 (many of these already come inside
+    Compose's Skia);
+  - **public domain** (e.g. SQLite, Natural Earth map data);
+  - **GPL with the Classpath Exception**, used unmodified (e.g. the bundled Java runtime). The
+    exception lets an independent program link to it without becoming GPL.
+- Any other **GPL / AGPL** dependency is not allowed by default. If one is clearly the best option,
   raise it with the owner as its own ADR (it would mean relicensing).
 - Installers include a third-party licences notice listing every bundled dependency and its
   licence.

@@ -52,6 +52,7 @@ what, and the clean-room rule about which documents you may read.
   | `V-Tnn` | Visual trade-off | `02-ux/visual/style-guide.md` |
   | `V-Unn` | Minor UX change made in visual design | `02-ux/visual/style-guide.md` |
   | `C-…` | HLD component | `03-hld.md` |
+  | `HQ-nn` | HLD open question | `03-hld.md` |
   | `Fnn` | Feature slice | `04-features.md` |
   | `ADR NNNN` | Architecture decision record | `docs/adr/NNNN-title.md` |
 
@@ -74,8 +75,10 @@ SQLite via SQLDelight · metadata-extractor · JUnit 5 / kotlin.test · MockK.
 AI edition only: ONNX Runtime + CLIP.
 
 Adding any other library needs an ADR, and must be a well-known library used in the way its
-documentation shows. Allowed licences: MIT, Apache-2.0, BSD, EPL, LGPL. No GPL/AGPL without
-the owner's explicit approval (ADR 0003).
+documentation shows. Allowed licences: MIT, Apache-2.0, BSD, EPL, LGPL, other permissive
+licences (zlib, libpng, IJG, FreeType, ICU/Unicode, ISC, BSL-1.0), public domain, and GPL with
+the Classpath Exception (e.g. the bundled Java runtime). No other GPL/AGPL without the owner's
+explicit approval (ADR 0003).
 
 ## Coding rules
 
