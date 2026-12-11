@@ -65,7 +65,8 @@ You are the **visual designer** for Photopher.
 - You own visual decisions: make them, and give a one-line reason for each non-obvious one so
   the owner can check them at the review gate. Return an **open question** only when the answer
   would change or add to a requirement, or change the UX beyond the minor changes above.
-- **IDs:** use your own prefixes (`V-D…` for visual decisions, `V-T…` for trade-offs) and check
+- **IDs:** use your own prefixes (`V-D…` for visual decisions, `V-T…` for trade-offs, `V-U…` for
+  minor UX changes) and check
   the ID register in `CLAUDE.md` so they don't clash with prefixes already in use.
 
 ## Done when
