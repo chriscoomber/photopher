@@ -4,7 +4,7 @@
 <style>.idx{max-width:860px;margin:0 auto;padding:32px 24px}.idx h1{font:600 var(--fs-display)/var(--lh-display) var(--font);margin-bottom:8px}
 .idx h2{margin:28px 0 8px}.idx ul{margin:0;padding-left:20px}.idx li{margin:6px 0}.idx a{color:var(--accent);font-weight:600}</style></head>
 <body>
-<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version (used for screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
 <div class="idx">
   <h1>Photopher: polished mockups (Step 2b)</h1>
   <p>These screens use <b>docs/02-ux/visual/style-guide.md</b> exactly, with one shared <b>style.css</b>. Grey and flat colour blocks stand in for photos. Layout, wording and flows are unchanged from <b>docs/02-ux/</b>. The thin strip with a dashed edge at the top of each page is for the reader, not part of the app.</p>
@@ -21,8 +21,9 @@
 
   <h2 class="title">2. Photo view (S-03)</h2>
   <ul>
-    <li><a href="photo-view.html">Normal</a>, after Copy picture (message M-01).</li>
-    <li><a href="photo-view.html#unreach">Can't reach</a>: first photo, so Previous is greyed out; Copy picture and Edit greyed out with the reason beside them.</li>
+    <li><a href="photo-view.html">Normal</a>, and <a href="photo-view.html#copied">after Copy picture</a> (message M-01). The page picks the normal or the narrow layout from the window's width, as the app does (style guide 7.14).</li>
+    <li><b>Narrow window</b>: <a href="photo-view.html?narrow">the narrow layout</a> (photo full width; buttons under it; then Previous, details, Next), <a href="photo-view.html?narrow#scrolled">scrolled down</a>, <a href="photo-view.html?narrow#copied">after Copy picture</a>, and with <a href="photo-view.html?narrow&amp;large">Larger text</a> and <a href="photo-view.html?narrow&amp;hc&amp;large">high contrast and Larger text</a>.</li>
+    <li><a href="photo-view.html#unreach">Can't reach</a>: first photo, so Previous is greyed out; Copy picture and Edit greyed out with the reason beside them (also <a href="photo-view.html?narrow#unreach">in the narrow layout</a>).</li>
   </ul>
 
   <h2 class="title">3. Dialogs</h2>

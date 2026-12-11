@@ -16,6 +16,15 @@
 >
 > **IDs.** Visual decisions are `V-Dnn` (section 12) and trade-offs `V-Tnn` (section 10), so
 > they don't clash with the UX's `D-nn` dialogs or `T-nn` trade-offs.
+>
+> **Checks.** The contrast ratios, text widths and photo view sizes in this guide were computed,
+> and every mockup page was rendered and looked at, with the scripts in
+> `docs/02-ux/visual/checks/` (see its `README.md`). Anyone can re-run them from the project root.
+>
+> **Revision (Step 2b review, round 2).** Adds the photo view's **narrow layout** (owner
+> decision, ux.md S-03 and UX-08 "Narrow window"): its switch rule, sizes and scrolling are in
+> the new section 7.14, with decisions V-D22 to V-D27, trade-offs V-T17 and V-T18, and UX change
+> V-U03.
 
 ## Contents
 
@@ -298,15 +307,19 @@ Spacing does **not** change with Larger text; controls and text grow instead.
 | Path row | at least 56 tall | grows with text |
 | Text boxes | 44 tall | 52 tall |
 | **Search box** | **360 wide**: never narrower than its whole hint (see 7.4 for the rule) | **440 wide** |
-| **Photo view**: Previous / Next | 88 wide, as tall as the photo area (at least 160) | 104 wide |
-| Photo view: details panel | 280 wide | 320 wide |
+| **Photo view layout switch** (7.14) | Narrow layout when the content area is narrower than **1048** (window narrower than **1280**) | narrower than **1192** (window narrower than **1464**) |
+| **Photo view**, normal layout: Previous / Next | 88 wide, as tall as the photo area (at least 160) | 104 wide |
+| Photo view, normal layout: details panel | 280 wide | 320 wide |
+| **Photo view**, narrow layout: Previous / Next | **128 × 44** | **160 × 52** |
+| Photo view, narrow layout: photo area | content width − 32 − scroll bar (12); ⅔ of that tall, at most the scrolling area's height − 28 | same rule, scroll bar 14 |
+| Photo view, narrow layout: details panel | fills the space between Previous and Next (12 from each); two columns when each can be at least 240 wide | two columns when each can be at least 300 wide |
 | Message bar | at least 68 tall per row; 16 from the content area's left, right and bottom edges; never covers the side bar | grows with text |
 | Dialog | 560 wide (shrinks to fit a small window, never below 360); at most 90% of the window's height, then its content scrolls | 680 wide |
 | Progress bar | 24 tall, full width of the panel | 28 tall |
 | Busy sign | spinner 40 × 40 with a 5 px ring, "Please wait" under it, in a card with 20 / 32 padding | same spinner, larger words |
 | Settings choice card | at least 200 wide (at most 280) and 64 tall | grows with text |
 | Scroll bars | 12 wide, always shown while something can scroll | 14 wide |
-| Smallest window the layout is designed for | 1024 × 640 (at that size, the top bar wraps and the photo shrinks) | same |
+| Smallest window the layout is designed for | 1024 × 640 (at that size the top bar wraps, and the photo view uses its narrow layout, 7.14) | same |
 
 ---
 
@@ -381,7 +394,7 @@ Label type, an optional icon 20 px (24) left of the words with 8 between. Words 
 | **Caution** | Surface fill, 2 px Error edge, Error words | Error fill, 3 px Error edge, Error words | Error pressed fill, 3 px Error edge, Error words | Only for the action button in the four risky confirmation dialogs, as ux.md §2.2 says (owner decision): **Delete album** (D-04), **Stop using this folder** (D-08), **Leave and lose changes** / **Close and lose changes** (D-11, Stretch), **Change my original** (D-12, Stretch). In these dialogs the safe button (**Cancel** / **Keep editing**) is the **Primary** one. Order stays as in the UX: safe on the left. |
 | **On Ink** (selection bar, message bar) | Transparent fill, 2 px white edge, white words | Ink hover fill | Ink hover fill | **Stop selecting**, **+ Add a folder** and **Search** on the selection bar; **Undo**, **See which**, **Show them**, **Show the folder** on messages. |
 | **On Ink, main** | White fill and edge, Ink words | Ink hover fill, white edge and words | same as hovered | **Add to album…** on the selection bar; **OK** on messages. |
-| **Big step** (Previous / Next in the photo view) | Secondary, 88 wide (104), as tall as the photo area, chevron icon **above** the word | as Secondary | as Secondary | Photo view only. At the first or last photo, greyed out (REQ-BROWSE-06). |
+| **Big step** (Previous / Next in the photo view) | Secondary, 88 wide (104), as tall as the photo area, chevron icon **above** the word | as Secondary | as Secondary | Photo view, normal layout only. At the first or last photo, greyed out (REQ-BROWSE-06). In the **narrow layout** (7.14) they are ordinary-height Secondary buttons, 128 × 44 (160 × 52), chevron **before** "Previous" and **after** "Next". |
 | **Path part** | Secondary with Heading-size words and 12 padding | as Secondary | as Secondary | Every earlier part of the "where am I" path in My photos. A combined chain ("WhatsApp › Sent") is one button, so it reads as one step (REQ-GROUP-11). The **current** part is plain Heading text with no edge: it is not a button. Separators "›" are Muted. |
 
 There are **no text-only links** in the app: everything clickable has an edge (decision V-D02).
@@ -560,7 +573,7 @@ items 12 apart.
 | **Yellow note** (inside a folder: "12 images in this folder were left out…", **Check them**) | Warning fill, 1 px Warning edge with a 6 px left bar, radius 6, 12 / 16 padding, warning icon in Warning edge colour, text in Body (the first clause Semibold as in the UX), the button Secondary on the right (wraps under the text if needed). Full width of the content. |
 | **Grey note** (Stretch: "You said 5 images in this folder are not photos.", **See them**; "Some items were skipped…", **See which**) | Same shape, Surface fill, Border edge and left bar, info icon in Text. |
 | **Banner** (M-08, "can't be reached") | Same shape, Error fill, Error edge and left bar, alert icon 24 px in Error, first sentence Semibold, **Go to Folders** Secondary on the right. At the top of My photos (above the path row) and of the Folders screen. |
-| **Message bar** (M-01 to M-22 except M-04, M-09, M-10, M-21) | **Ink fill**, radius 8, shadow 2, 16 from the content area's left, right and bottom edges (it never covers the side bar). Each message is a row: text in Body white (names in Semibold, see V-D12), buttons on the right (On Ink; **OK** is On Ink main). Rows are at least 68 tall with 12 / 16 padding. **Stacked notices** (UX 3.5) are rows in one bar, divided by a 1 px **Ink line** (`#747E8A`), in the UX's fixed order, the action message last. The content area gets extra space at its bottom equal to the bar's height, so the last row of photos (and, in the photo view, the buttons under the photo) can always be seen above it. High contrast: white bar, black words, black dividers, 3 px white edge with a 3 px black outline. |
+| **Message bar** (M-01 to M-22 except M-04, M-09, M-10, M-21) | **Ink fill**, radius 8, shadow 2, 16 from the content area's left, right and bottom edges (it never covers the side bar). Each message is a row: text in Body white (names in Semibold, see V-D12), buttons on the right (On Ink; **OK** is On Ink main). Rows are at least 68 tall with 12 / 16 padding. **Stacked notices** (UX 3.5) are rows in one bar, divided by a 1 px **Ink line** (`#747E8A`), in the UX's fixed order, the action message last. The content area gets extra space at its bottom equal to the bar's height, so the last row of photos can always be seen above it. In the photo view the bar never covers a button: see 7.14, "The message bar in the photo view". High contrast: white bar, black words, black dividers, 3 px white edge with a 3 px black outline. |
 | Row status in D-05 / D-06 (M-04) | See 7.9 Review list. |
 | M-21 (name already used) | See 7.4. |
 | M-09 / M-10 / "Loading…" (in place of the photo) | A box in the photo area, up to 560 wide, Surface fill, 2 px **dashed** Border edge, radius 8, 32 padding, centred text: first sentence in Heading, the rest in Body. "Loading…" is Body Muted only. |
@@ -639,8 +652,100 @@ Use the same parts:
   4 / 8 padding, shown about half a second after the pointer stops, 8 below the pointer, no
   fade. Never holds anything that isn't also on screen elsewhere (UX T-06).
 - **Scroll bars:** always visible while an area can scroll, 12 wide (14 larger), track
-  Background, thumb Border colour with radius 6; thumb Text colour on hover. High contrast:
-  track black, thumb white.
+  Background, thumb Border colour with radius 6 (the thumb meets 3:1 on its track, 3.56:1);
+  thumb Text colour on hover. High contrast: track black, thumb white. No arrows at the ends,
+  no fading out, no overlay scroll bars that appear only on hover.
+
+### 7.14 Photo view: normal and narrow layouts
+
+The photo view has two arrangements of the **same parts** (ux.md S-03, UX-08 "Narrow window",
+`06-photo-view.html#narrow`). Every button, word, greyed-out rule and variation is the same in
+both; only where things sit changes. The path row (7.7) is the same in both and **never
+scrolls**; only the area under it scrolls. Mockup: `mockups/photo-view.html` (it picks the
+layout from the window width with the rule below; `?narrow` forces the narrow one).
+
+**Switch rule** (decision V-D22). ux.md asks for the narrow layout "when the photo would
+otherwise be narrower than about half the content area". Made exact:
+
+- In the normal layout the **photo area** (the space between Previous and Next) is the content
+  width minus the page padding (16 + 16), Previous and Next with their gaps (2 × (88 + 12)) and
+  the details panel with its gap (280 + 12): **content − 524**. With Larger text:
+  2 × (104 + 12) and 320 + 12, so **content − 596**.
+- The narrow layout is used when that photo area would be **less than half the content width**:
+  a content area **narrower than 1048** (Larger text: **narrower than 1192**). With the side bar
+  (232, or 272 with Larger text) that is a window **narrower than 1280** (Larger text:
+  **narrower than 1464**). At exactly 1048 (1192) the normal layout is used.
+- The content width is measured **without** any scroll bar, so a scroll bar appearing or going
+  can never flip the layout. The rule uses widths only, never the photo's shape, so the layout
+  never changes from one photo to the next.
+- The switch happens at once while the window is being resized, and when Larger text is turned
+  on or off; no animation, no message. After a switch the scrolling area is at the top.
+- Like every size in this guide, these are in the same pixels as the rest of the layout, so
+  display scaling moves them with everything else.
+
+What the rule gives (measured by `checks/measure.sh`, a 3:2 landscape photo, no message
+showing):
+
+| Window | Normal text | Larger text |
+|---|---|---|
+| 1024 × 700 | narrow: photo **748 × 499** (was 268 wide in the normal layout) | narrow: photo **706 × 471** (was 156 wide) |
+| 1024 × 640 | narrow: photo 748 × 499 | narrow: photo 706 × 471 |
+| 1280 × 800 | normal: photo 524 × 349 | narrow: photo 962 × 641 |
+| 1366 × 768 | normal: photo 610 × 407 | narrow: photo 995 × 663 |
+| 1440 × 900 | normal: photo 684 × 456 | narrow: photo 1122 × 748 |
+| 1920 × 1080 | normal: photo 1164 × 776 | normal: photo 1052 × 701 |
+
+At 1024 wide the photo now takes 94% of the content width in both text sizes, and at
+1024 × 700 the button row under it (**Copy picture**, **Add to album…**, **Edit**) is fully in
+view without scrolling.
+
+**Normal layout** (as before, written out so the two can be compared). Under the path row, 12 /
+16 / 0 padding: **Previous** (big step, 7.2) | photo area | **Next** | details panel (280 / 320
+wide, top-aligned), all 12 apart. The button row sits 12 under the photo area, starting at its
+left edge, 12 between buttons, wrapping if needed. Under the button row, room for the message
+bar is **always** kept (bar 68 + 16 below it = 84), so nothing moves when a message appears.
+The photo area is at least 160 tall; if the window is too short for that, the area under the path
+row scrolls.
+
+**Narrow layout:**
+
+| Part | Look |
+|---|---|
+| **Path row** | As 7.7, with 12 padding below it and a **1 px Edge line** along its bottom (2 px white in high contrast), which shows where the scrolling area starts (decision V-D26). |
+| **Scrolling area** | Background fill; 12 padding at the top, 16 left and right, 16 at the bottom (below the lowest part). The scroll bar's space (12, or 14 with Larger text) is **always kept** at its right edge, even when nothing scrolls, so the photo's width never changes. |
+| **Photo area** | Directly under the path row (12 below its line). **Width:** the content width − 32 − the scroll bar's space. **Height:** the smaller of **⅔ of its width** and the scrolling area's height − 28 (12 above, 16 below), so the whole area always fits in the window (decision V-D23). Background fill. The photo is **fitted inside it, keeping its shape, centred**, with no edge, rounding or shadow; the Background shows beside or above and below a photo of another shape. The area is the **same size for every photo**, so nothing under it moves while stepping through. The message box (can't reach, damaged, "Loading…", 7.10), a video and its **Play / Pause** button sit inside it exactly as in the normal layout. |
+| **Button row** | 12 under the photo area, left-aligned, the same buttons and order as the normal layout (**Copy picture** / **Copy video** Primary, **Add to album…**, **Take out of this album** when opened from an album, **Edit**), 12 apart, wrapping if needed; a reason ("Can't reach this photo right now.") in Body Muted after the buttons, wrapping onto its own line if needed. |
+| **Step row** | 16 under the button row: **‹ Previous**, the details panel, **Next ›**, left to right. Previous and Next are ordinary-height Secondary buttons, **128 × 44** (Larger text **160 × 52**), both the same width (decision V-D24), at the two ends, **aligned to the top of the row**, so a details panel that is taller for one photo than another never moves them. Chevron icon before "Previous" and after "Next", pointing the way each goes (V-D27). Greyed out at the first or last photo, as usual. |
+| **Details panel** | Fills the space between Previous and Next, 12 from each. Same card as the normal layout (Surface, 2 px Edge, radius 8, 16 padding, field names in Small Semibold Muted, values in Body). Fields go in **two columns** when each column can be at least **240** wide (**300** with Larger text), otherwise one; 16 between columns, 12 between fields; order Date taken, Folder, Camera, File name, filling each row left to right (decision V-D25). A long place on the computer breaks after a "\" where it can, and anywhere only if one part is longer than the line. |
+
+**Scrolling (narrow layout).** Everything under the path row scrolls together: photo area,
+button row and step row.
+
+- The scroll bar is the ordinary one (7.13): 12 wide (14 Larger), at the right edge of the
+  scrolling area, running from the path row's line to the bottom of the area. It is shown
+  whenever the parts are taller than the area, which is the sign that there is more below.
+- No shadows, fades or "more below" hints at the edges (they would look like part of the
+  photo), and nothing else is pinned.
+- The photo view opens scrolled to the top. **Previous** and **Next** (buttons, arrow keys or
+  the mouse's back button) keep the scroll position, so the button the user clicked stays under
+  the pointer.
+- The mouse wheel, touchpad and scroll bar move the area by the computer's usual step, with no
+  smoothing or animation added (section 9). When the keyboard focus moves to a button that is
+  out of view, the area jumps (instantly) just far enough to show it with its whole focus ring
+  and 8 to spare.
+
+**The message bar in the photo view.** The bar looks as 7.10 says and is in the same place. It
+never covers a button:
+
+- **Normal layout:** the room for it is always kept under the button row (see above).
+- **Narrow layout:** while a message shows, the scrolling area **ends 12 above the bar** (it
+  gets shorter by the bar's height + 16 below it + 12), so no part ever sits behind the bar.
+  The photo area keeps the size it had (it is worked out from the full height, as if no
+  message were showing), so nothing moves when a message comes or goes; anything now below the
+  scrolling area's new bottom is reached by scrolling (trade-off V-T17).
+
+**Every other state** (greyed out, focus, scan lock under the veil, high contrast, Larger text)
+looks exactly as in sections 3 and 7.1 to 7.13.
 
 ---
 
@@ -692,6 +797,8 @@ replace the grey block), the progress panel going away at the end of a lock, scr
 (Back returns to the scroll position instantly), **switching between normal and high contrast
 or between Normal and Larger text** (whether the user chose it or Photopher is following the
 computer's own setting: the whole window changes in one frame, with no message, as UX-23 says),
+**switching the photo view between its normal and narrow layouts** (7.14), scrolling with the
+wheel or to a focused button,
 and anything in high contrast other than the spinner and progress bar. Messages never fade away
 on their own (UX T-04).
 
@@ -723,6 +830,8 @@ them.
 | V-T14 | Edge-to-edge, square-ish shapes; small radii (4 to 12), no pill buttons | A softer, friendlier rounded look | Square-ish buttons read as buttons on Windows; pills read as tags. |
 | V-T15 | The search box is always wide enough for its whole hint (360, or 440 with Larger text), so in the AI edition the top bar takes two rows at most window widths (three at 1024 with Larger text) | A compact one-row top bar | A cut-off hint ("…birthday ca") looks broken and hides the example that teaches the user what to type. |
 | V-T16 | During a lock the progress panel is drawn above a frozen dialog, so on a short window it can cover the dialog's top and its "Please wait" band | Every part of the frozen dialog always visible | The progress bar must always be visible (REQ-NFR-USE-06), and nothing in the dialog can be used until the lock ends anyway. |
+| V-T17 | In the narrow photo view, while a message shows, the scrolling area simply gets shorter above the bar; the photo keeps its size, so the button row may be partly below the area's new bottom until the user scrolls or presses **OK** | Everything always in view, or a bar that floats over the content | Nothing is ever hidden *behind* the bar, and nothing jumps when a message appears (a photo that shrank, or a scroll that moved, on pressing **Copy picture** would be a surprise). The scroll bar shows there is more. |
+| V-T18 | In the narrow photo view the photo area is one fixed 3:2 shape for every photo | Each photo using all the width it could | Previous and Next stay in the same place from photo to photo, as ux.md asks. A 4:3 photo is shown about 89% as wide as a 3:2 one, an upright photo about 44%. |
 
 ---
 
@@ -733,7 +842,7 @@ them.
 | REQ-NFR-USE-02 (obvious to use, big controls) | 44 px minimum targets (52 larger); every control edged and labelled (7.2, V-T01); a single blue meaning "chosen". |
 | REQ-NFR-USE-04 (clarity before polish) | Section 10 lists every trade-off. |
 | REQ-NFR-USE-06 (busy sign, progress bar) | 7.1 scan-lock state, 7.11 busy sign and progress panel (both layouts), 7.9 (panel always on top), 9 motion (spinner always turns). |
-| REQ-NFR-USE-07 (larger text) | Larger column of the type scale (4.2), larger sizes (5.2), wrap rules so nothing is cut off (4.2, 7.4, 7.7, 7.8); `mockups/my-photos-large.html`, and `?large` on every mockup. |
+| REQ-NFR-USE-07 (larger text) | Larger column of the type scale (4.2), larger sizes (5.2), wrap rules so nothing is cut off (4.2, 7.4, 7.7, 7.8); the photo view switches to its narrow layout at a wider window with Larger text, so the photo doesn't shrink as the controls grow (7.14); `mockups/my-photos-large.html`, and `?large` on every mockup. |
 | REQ-NFR-USE-08 (high contrast) | Section 3, with ratios; dashed disabled edges and a unique focus colour; `mockups/my-photos-hc.html`, `?hc` on every mockup, and the high-contrast half of `components.html`. |
 | REQ-NFR-USE-11 (follow the computer's own text size and contrast settings) | The look is the same whether a mode was chosen by the user or by following the computer: one Larger size (4.2, V-D16), one high-contrast palette (3). Switching follows instantly with no animation or message (9). The Settings line under Text size and High contrast has its own style and is left out where the computer has no such setting (7.12, V-D17). |
 | REQ-NFR-USE-01, 09 (plain words, English) | No visual element carries words of its own; all words come from the UX wording guide. |
@@ -749,7 +858,7 @@ them.
 | REQ-GROUP-07 (loose photos clearly labelled) | Section heading plus Muted reason line (7.7). |
 | REQ-GROUP-12 (Stretch, copies group) | White strip on its tile. |
 | REQ-GROUP-13 (hover shows full path) | Hover text style (7.13). |
-| REQ-BROWSE-01, 02, 06 (previews, photo view, greyed Previous / Next) | Photo tile sizes, photo view layout, big step buttons with the greyed-out state. |
+| REQ-BROWSE-01, 02, 06 (previews, photo view, greyed Previous / Next) | Photo tile sizes, photo view layout, big step buttons with the greyed-out state; the narrow layout keeps the photo large in a narrow window (7.14). |
 | REQ-BROWSE-09 (Stretch, video symbol) | Ink "Video" chip with play icon. |
 | REQ-ALBUM-07, 11 (selecting, visible Select) | Selection bar (7.8), selected-photo frame and tick (7.6), **Select** always a visible Secondary button. |
 | REQ-SETTINGS-01, 02 (preview quality, Settings) | Settings sections and choice cards (7.3, 7.12). |
@@ -783,6 +892,12 @@ Each is applied above; listed here with its one-line reason.
 | V-D19 | The progress panel is drawn above everything, even a frozen dialog | See V-T16. |
 | V-D20 | High contrast: Caution pressed is a solid `#FF7B7B` fill with black words; Primary pressed looks the same as Primary hovered | Gives pressed a clear look where a darker shade isn't possible without losing contrast. |
 | V-D21 | Stacked-message divider (Ink line) raised to `#747E8A` | Meets 3:1 against Ink, so stacked messages are clearly separate. |
+| V-D22 | Photo view switches to the narrow layout when the content area is narrower than 1048 (1192 with Larger text): window 1280 (1464) | The exact point where the normal layout's photo area falls below half the content width, as ux.md asks; measured without scroll bars and never from the photo's shape, so it can't flicker. |
+| V-D23 | Narrow photo area: full width, ⅔ of it tall (a 3:2 shape), never taller than the scrolling area − 28 | 3:2 is the shape of most camera photos; it keeps the button row in view at 1024 × 700 in both text sizes; one fixed shape keeps the buttons below it still. |
+| V-D24 | Narrow Previous / Next: 128 × 44 (160 × 52), both the same width | The wider label, "Previous" (62 px measured; 77 Larger), + icon 20 (24) + gap 8 + padding 2 × 16 (20) + edges 4 = 126 (153), rounded up to a multiple of 8. Equal widths keep the row balanced. |
+| V-D25 | Narrow details panel: two columns when each can be at least 240 (300) wide, else one | Narrower columns broke dates and places onto many short lines (seen at 1024 wide). |
+| V-D26 | Narrow layout: a 1 px Edge line under the path row | Shows where the scrolling starts, so content sliding under the path row doesn't look cut off by mistake. |
+| V-D27 | Narrow Next's chevron goes after the word ("Next ›"), Previous's before ("‹ Previous") | Each arrow points the way it goes, as the wireframe shows; in the normal layout both sit above the word. |
 
 ---
 
@@ -795,6 +910,8 @@ changes a flow, a screen's layout, a control, or what any wording means.
 |---|---|---|---|
 | V-U01 | The search box in the **selection bar** shows the full hint "Search, for example: cat, beach, birthday cake", the same as the top bar (ux.md 3.1). | The shortened hint "Search, for example: cat" in `07-selecting.html` (ux.md 3.3 gives no hint of its own). | It is the same search box; one hint everywhere, sized to fit (7.4). |
 | V-U02 | On a short window, or with Larger text, the progress panel can cover the top of a **frozen dialog**, including the line "Please wait: Photopher is taking in changes…", until the lock ends. | ux.md 3.4, "A line at the top of the dialog says…", which implies the line is always visible; `02-scanning.html` does not show a frozen dialog. | The progress bar must always be visible (REQ-NFR-USE-06); see V-T16. If the owner prefers the band always visible, that needs a layout change (open question in the report). |
+
+| V-U03 | In the photo view's **narrow layout**, the photo area is a fixed **3:2** shape: as wide as the content area, ⅔ of that tall (and never taller than the window allows). A 3:2 photo fills it; a photo of another shape is fitted inside, so it is less wide than the content area. | ux.md UX-08 "Narrow window", "Photo: … as wide as the content area … It is only limited so the whole photo still fits in the height of the window", and `06-photo-view.html#narrow`. | ux.md also asks for the area to stay the same size for every photo, so some fixed shape is needed; 3:2 fits most camera photos and keeps the buttons in view at 1024 × 700 (V-D23, V-T18). An upright photo is limited by the area's height, not the window's. |
 
 Notes (not changes): the wireframes `03`, `04`, `05`, `05b` and `09` show the shorter top-bar
 hint "Search, for example: cat, beach"; this guide follows the wording in ux.md 3.1. The

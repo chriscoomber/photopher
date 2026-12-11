@@ -35,7 +35,7 @@
   --fs-small:14px;   --lh-small:20px;
 
   --ctl:44px; --pad-x:16px; --icon:20px; --tick:28px;
-  --side:232px; --details:280px; --navw:88px; --topbar:64px;
+  --side:232px; --details:280px; --navw:88px; --navw-narrow:128px; --dcol:240px; --scroll:12px; --topbar:64px;
 }
 
 /* ---------- Larger text: same palette, bigger type and controls ---------- */
@@ -48,7 +48,7 @@
   --fs-label:20px;   --lh-label:26px;
   --fs-small:18px;   --lh-small:26px;
   --ctl:52px; --pad-x:20px; --icon:24px; --tick:32px;
-  --side:272px; --details:320px; --navw:104px; --topbar:76px;
+  --side:272px; --details:320px; --navw:104px; --navw-narrow:160px; --dcol:300px; --scroll:14px; --topbar:76px;
 }
 
 /* ---------- High contrast: same names, high-contrast values ---------- */
@@ -298,22 +298,61 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
 .choices .btn small{font-weight:400;color:inherit}
 .errline{display:flex;gap:8px;align-items:flex-start;color:var(--err);font-weight:600;margin-top:8px}
 
-/* ---------- Photo view ---------- */
-.view{display:flex;gap:12px;padding:12px 16px 16px;flex:1;min-height:0}
-.stagecol{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
-.stage{display:flex;gap:12px;flex:1;min-height:160px}
-.stage .btn.tall{width:var(--navw);align-self:stretch}
-.photoarea{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
-.photo{width:100%;max-width:720px;aspect-ratio:3/2;background:#9DB4C0;border-radius:2px}
-.photo.sky{background:#7E9BB5}
-.msgbox{width:100%;max-width:560px;padding:32px;border:2px dashed var(--border);border-radius:8px;background:var(--surface);text-align:center}
-.acts-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-left:calc(var(--navw) + 12px)}
+/* ---------- Photo view (style guide 7.14) ---------- */
+/* One set of parts, two arrangements. Normal: Previous | photo | Next | details, buttons under the photo.
+   Narrow (body.narrow, see the switch rule in 7.14): photo, then buttons, then Previous | details | Next.
+   The path row stays put. Under it, .vwrap is the space the photo view may use; .view (inside it) scrolls. */
+.pv{display:flex;flex-direction:column;flex:1;min-height:0}
+.pv > .path{flex:none}
+.vwrap{flex:1;min-height:0;display:flex;flex-direction:column;container:pvs / size}
+.view{flex:1;min-height:0;overflow-y:auto;
+  display:grid;gap:12px;padding:12px 16px 0;
+  grid-template-columns:var(--navw) minmax(0,1fr) var(--navw) var(--details);
+  grid-template-rows:minmax(160px,1fr) auto auto;
+  grid-template-areas:"prev photo next details" ". acts acts details" "room room room room"}
+/* Normal layout: room for the message bar is always kept under the buttons (bar 68 + 16 below; with the
+   12 gap above, the buttons end 96 above the window's bottom), so nothing moves when a message appears. */
+.view::after{content:"";grid-area:room;height:84px}
+.view > .prev{grid-area:prev}.view > .next{grid-area:next}
+.view > .photoarea{grid-area:photo}.view > .acts-row{grid-area:acts}.view > .details{grid-area:details}
+.view > .btn.tall{flex-direction:column;gap:4px}
+.photoarea{min-width:0;min-height:0;container:pva / size;display:flex;align-items:center;justify-content:center}
+/* The photo is fitted inside its area, keeping its shape; the area's Background shows around it */
+.photo{width:min(100cqw,150cqh);aspect-ratio:3/2;background:#9DB4C0}
+.msgbox{width:min(100%,560px);max-height:100%;overflow:auto;padding:32px;border:2px dashed var(--border);border-radius:8px;background:var(--surface);text-align:center}
+.acts-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .acts-row .why{color:var(--muted)}
-.details{width:var(--details);flex:none;align-self:flex-start;background:var(--surface);border:2px solid var(--edge);border-radius:8px;padding:16px;margin:0}
-.details dt{font:600 var(--fs-small)/var(--lh-small) var(--font);color:var(--muted);margin-top:16px}
-.details dt:first-child{margin-top:0}
+.details{align-self:start;background:var(--surface);border:2px solid var(--edge);border-radius:8px;padding:16px;margin:0}
+.details dt{font:600 var(--fs-small)/var(--lh-small) var(--font);color:var(--muted)}
+.details > div + div dt{margin-top:16px}
 .details dd{margin:2px 0 0;overflow-wrap:anywhere}
 .details dd small{display:block;color:var(--muted);font-size:var(--fs-small);line-height:var(--lh-small)}
+
+/* Narrow layout */
+.narrow .pv > .path{border-bottom:var(--div-w) solid var(--edge);padding-bottom:12px}
+.narrow .view{scrollbar-gutter:stable;grid-template-columns:var(--navw-narrow) minmax(0,1fr) var(--navw-narrow);
+  grid-template-rows:auto auto auto auto;
+  grid-template-areas:"photo photo photo" "acts acts acts" "prev details next" "room room room"}
+.narrow .view::after{height:4px}
+/* While a message shows, the scrolling area ends 12 above the bar, so nothing is ever hidden behind it.
+   The photo area is sized from the whole space (.vwrap), so it does not change size when a message comes or goes. */
+body:has(.msgs:target).narrow .view{flex:none;height:calc(100% - 96px)}
+.narrow .view > .acts-row{margin-bottom:4px}
+/* Photo area: full width (content width - 32 padding - scroll bar); 2/3 of that tall, so a 3:2 photo fills it,
+   but never taller than the space under the path row minus 12 above and 16 below */
+.narrow .view > .photoarea{height:min(calc((100cqw - 32px - var(--scroll)) * 2 / 3),calc(100cqh - 28px))}
+.narrow .view > .btn.tall{flex-direction:row;gap:8px;align-self:start;min-height:var(--ctl)}
+/* Next's chevron goes after the word, pointing the way it goes */
+.narrow .view > .next .i{order:2}
+.narrow .details{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(var(--dcol),calc(50% - 8px)),1fr));gap:12px 16px}
+.narrow .details > div + div dt{margin-top:0}
+
+/* Scroll bars (7.13): always shown while something can scroll */
+::-webkit-scrollbar{width:var(--scroll);height:var(--scroll)}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:6px;border:0}
+::-webkit-scrollbar-thumb:hover{background:var(--text)}
+.hc ::-webkit-scrollbar-track{background:#000}.hc ::-webkit-scrollbar-thumb{background:#FFF}
 
 /* ---------- Welcome rows, tick boxes, settings cards, hover text ---------- */
 .wrow{display:flex;align-items:center;gap:16px;min-height:64px;padding:12px 16px;background:var(--surface);border:2px solid var(--border);border-radius:8px;cursor:pointer;width:100%}
@@ -360,6 +399,7 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
   border-bottom:3px dashed #7A828C;font:400 13px/20px "Segoe UI",Arial,sans-serif}
 .mk b{font-weight:700}.mk a{color:#1A56B8}
 .hc .mk{background:#FFFFFF;color:#000}
+.shot .mk{display:none}
 
 /* ---------- Component sheet layout (mk) ---------- */
 .theme{background:var(--bg);color:var(--text);font:400 var(--fs-body)/var(--lh-body) var(--font)}

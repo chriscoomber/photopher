@@ -14,7 +14,7 @@ body:has(#frozen:target) .lockdim{display:block}
 #frozen{background:transparent;z-index:11}
 .lockpanel{display:none;z-index:12}</style></head>
 <body>
-<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version (used for screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
 <div class="mk"><b>Mockup</b> Dialogs over S-06 Folders · Variants: <a href="#">D-08 Stop using (risky dialog)</a> · <a href="#frozen">D-08 frozen during a scan lock</a> · <a href="#dup">D-02 name already used</a> · <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
 <div class="app" id="app">
   <nav class="side" aria-label="Main">

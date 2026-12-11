@@ -1,0 +1,58 @@
+# Colour pairs checked by contrast.py. One pair per line:
+#   foreground  background  need  label
+# need: text = 4.5:1 (WCAG AA, normal-size text); edge = 3:1 (WCAG 1.4.11, control edges and state shapes);
+#       info = reported only (decorative edges that are allowed to be lower, see style guide 2.2).
+# Keep these in step with the palette tables in style-guide.md sections 2 and 3.
+
+# --- Normal palette: text ---
+#1A1D21 #FFFFFF text Text on Surface
+#1A1D21 #F4F5F7 text Text on Background
+#1A1D21 #DCE8FB text Text on Chosen
+#1A1D21 #E8EEF7 text Text on Hover
+#1A1D21 #D5DFEE text Text on Pressed
+#1A1D21 #FFF3C4 text Text on Warning fill
+#1A1D21 #FDECEA text Text on Error fill
+#50565E #FFFFFF text Muted on Surface
+#50565E #F4F5F7 text Muted on Background
+#50565E #FFF3C4 text Muted on Warning fill
+#FFFFFF #1A56B8 text White on Accent
+#FFFFFF #164A9E text White on Accent hover
+#FFFFFF #123D82 text White on Accent pressed
+#1A56B8 #FFFFFF text Accent on Surface
+#B42318 #FFFFFF text Error on Surface
+#B42318 #FDECEA text Error on Error fill
+#B42318 #F9D3CF text Error on Error pressed
+#646B73 #ECEEF1 text Disabled text on Disabled fill
+#646B73 #FFFFFF text Disabled text on Surface
+#FFFFFF #1F2733 text White on Ink
+#1F2733 #FFFFFF text Ink on White
+#C9D1DB #1F2733 text Ink muted on Ink
+#FFFFFF #36404D text White on Ink hover
+#A9B2BD #1F2733 text Ink disabled text on Ink
+
+# --- Normal palette: edges and state shapes ---
+#7A828C #FFFFFF edge Border on Surface
+#7A828C #F4F5F7 edge Border on Background (also the scroll bar thumb on its track)
+#1A56B8 #DCE8FB edge Accent edge on Chosen
+#1A56B8 #F4F5F7 edge Selection frame on Background
+#1A56B8 #FFFFFF edge Selection frame on Surface
+#8A6100 #FFF3C4 edge Warning edge on Warning fill
+#8A6100 #FFFFFF edge Warning edge on Surface
+#B42318 #F4F5F7 edge Error on Background
+#1A1D21 #FFFFFF edge Focus ring on Surface
+#1A1D21 #F4F5F7 edge Focus ring on Background
+#747E8A #1F2733 edge Ink line on Ink
+#C3C8CF #FFFFFF info Edge on Surface (decorative card edges and dividers)
+#C3C8CF #F4F5F7 info Edge on Background (decorative; also the photo view path row divider)
+
+# --- High contrast ---
+#FFFFFF #000000 text HC White on Black
+#D9D9D9 #000000 text HC Muted on Black
+#000000 #3FF0FF text HC Black on Cyan
+#000000 #FFE600 text HC Black on Yellow
+#FF7B7B #000000 text HC Error on Black
+#000000 #FF7B7B text HC Black on Error
+#A6A6A6 #000000 text HC Disabled on Black
+#595959 #FFFFFF text HC Ink disabled on White
+#FF7BFF #000000 edge HC Focus on Black
+#3FF0FF #000000 edge HC Cyan on Black

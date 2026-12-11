@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>My photos while selecting</title>
 <link rel="stylesheet" href="style.css"></head>
 <body>
-<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version (used for screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
 <div class="mk"><b>Mockup</b> S-02 while selecting (UX-14), inside 2019 › December · <a href="my-photos.html">Not selecting</a> · <a href="index.html">All mockups</a> · Click photos to tick and untick them; the count follows. <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a></div>
 <div class="app">
   <nav class="side" aria-label="Main">

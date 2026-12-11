@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Photo view size check</title></head><body><pre id="o">running</pre><script>
+/* Loads the photo view mockup in frames of exact window sizes (the frame is the app window, without the
+   mockup strip), in normal and larger text, and reports which layout it chose and the sizes that matter.
+   A frame is used because a headless browser's own window is a little smaller than the size asked for.
+   Opened by measure.sh; the results are read from the page text. */
+var sizes=[[1024,640],[1024,700],[1100,700],[1279,800],[1280,800],[1366,768],[1440,900],[1463,900],[1464,900],[1920,1080]],
+    jobs=[],out=[],pending=0;
+sizes.forEach(function(s){["normal","large"].forEach(function(v){jobs.push({w:s[0],h:s[1],v:v})})});
+function report(job,doc){
+  var q=function(sel){return doc.querySelector(".default "+sel)},
+      r=function(sel){var e=q(sel).getBoundingClientRect();return Math.round(e.width)+"x"+Math.round(e.height)},
+      view=q(".view"),main=doc.querySelector(".main"),photo=q(".photo").getBoundingClientRect();
+  return (job.w+"x"+job.h+"     ").slice(0,10)+(job.v+"  ").slice(0,7)+
+    "layout="+(doc.body.classList.contains("narrow")?"narrow":"normal")+" content="+main.clientWidth+
+    " photo-area="+r(".photoarea")+" photo="+r(".photo")+" ("+Math.round(100*photo.width/main.clientWidth)+"% of content width)"+
+    " previous="+r(".prev")+" next="+r(".next")+" details="+r(".details")+
+    " scrolls="+(view.scrollHeight>view.clientHeight?"yes ("+view.scrollHeight+" in "+view.clientHeight+")":"no");
+}
+jobs.forEach(function(job,k){
+  var f=document.createElement("iframe");pending++;
+  f.style.cssText="border:0;display:block;width:"+job.w+"px;height:"+job.h+"px";
+  f.onload=function(){setTimeout(function(){out[k]=report(job,f.contentDocument);
+    if(--pending===0)document.getElementById("o").textContent=out.join("\n")},300)};
+  f.src="../mockups/photo-view.html?shot"+(job.v==="large"?"&large":"");
+  document.body.appendChild(f);
+});
+</script></body></html>
