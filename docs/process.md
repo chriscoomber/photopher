@@ -147,9 +147,13 @@ feature, the owner decides whether to keep this for later features.
 ## 5. Feature 0: walking skeleton
 
 The first feature slice is a **walking skeleton**: the smallest end-to-end app that proves
-the toolchain on all three operating systems. It includes a window, the database, reading one
-photo's metadata, showing one thumbnail (including a HEIC), building installers (both
-editions), and CI green on Windows, macOS and Linux. Real features build on it.
+the toolchain on Windows. It includes a window, the database, reading one photo's metadata,
+showing one thumbnail (including a HEIC), building installers (both editions), and CI green
+on Windows. Real features build on it.
+
+macOS and Linux are not built or tested: we have no way to test them. The design must still
+not rule them out (REQ-NFR-PLAT-07), so the HLD keeps them in mind and the code keeps
+platform-specific parts behind clear boundaries.
 
 ---
 
