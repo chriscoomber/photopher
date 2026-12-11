@@ -11,7 +11,7 @@ SIZES="${SIZES:-1024,700 1440,900}"
 PAGES="index my-photos my-photos-hc my-photos-large my-photos-hc-large my-photos-selecting
 my-photos-locked my-photos-locked#busy my-photos-locked#first photo-view photo-view#copied photo-view#stacked photo-view#scrolled photo-view#album photo-view#unreach photo-view#damaged
 dialog-stop-using dialog-stop-using#frozen dialog-stop-using#dup components
-full-window full-window#photo full-window#edges full-window#first full-window#last full-window#cantreach full-window#video full-window#busy full-window#locked full-window#frozen"
+full-window full-window#photo full-window#edges full-window#first full-window#last full-window#only full-window#cantreach full-window#damaged full-window#loading full-window#video full-window#busy full-window#locked full-window#frozen"
 n=0
 for p in $PAGES; do
   case "$p" in *"${1:-}"*) ;; *) continue;; esac

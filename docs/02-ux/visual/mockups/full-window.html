@@ -4,9 +4,11 @@
 <style>/* mk: state switching */ .hide{display:none!important}</style></head>
 <body>
 <script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large")}})(location.search,document.body)</script>
-<div class="mk"><b>Mockup</b> S-11 Full window mode (the area below is the app's whole window; its frame and the taskbar are the computer's) · States: <a href="#explain">on entering (explanation)</a> · <a href="#photo">photo only</a> · <a href="#edges">Next slid in</a> · <a href="#first">first-photo notice</a> · <a href="#last">last-photo notice</a> · <a href="#cantreach">can't reach</a> · <a href="#video">video (Stretch)</a> · <a href="#busy">lock: busy sign</a> · <a href="#locked">lock: progress panel</a> · <a href="#frozen">lock with the explanation open</a> · <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a> · <a href="index.html">All mockups</a> · Try the arrow keys, Esc, and moving the mouse to the left or right edge.</div>
+<div class="mk"><b>Mockup</b> S-11 Full window mode (the area below is the app's whole window; its frame and the taskbar are the computer's) · States: <a href="#explain">on entering (explanation)</a> · <a href="#photo">photo only</a> · <a href="#edges">Next slid in</a> · <a href="#first">first-photo notice</a> · <a href="#last">last-photo notice</a> · <a href="#only">only one photo</a> · <a href="#cantreach">can't reach</a> · <a href="#damaged">damaged</a> · <a href="#loading">loading</a> · <a href="#video">video (Stretch)</a> · <a href="#busy">lock: busy sign</a> · <a href="#locked">lock: progress panel</a> · <a href="#frozen">lock with the explanation open</a> · <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a> · <a href="index.html">All mockups</a> · Try the arrow keys, Esc, and moving the mouse to the left or right edge.</div>
 <div class="fw" id="fw">
   <div class="fw-photo" id="photo" role="img" aria-label="photo"></div>
+  <div class="msgbox hide" id="damagedbox"><div class="heading">This photo can't be shown.</div><p>The file may be damaged.</p></div>
+  <div class="msgbox hide" id="loadingbox"><span class="muted">Loading…</span></div>
   <div class="msgbox hide" id="msgbox"><div class="heading">This photo can't be reached right now.</div><p>It is in <span class="strong">D:\Photos</span>, which isn't connected. Plug the drive back in to see it.</p></div>
   <div class="fw-veil hide" id="veil"></div>
   <div class="fw-strip l" data-side="prev"></div><div class="fw-strip r" data-side="next"></div>
@@ -31,13 +33,13 @@
   <button class="btn primary fw-play hide" id="play"><span class="i i-play"></span>Play</button>
 </div>
 <script>/* mk: behaviour for reviewers; the app's rules are in style guide 7.15 and ux.md UX-29 */
-var $=function(id){return document.getElementById(id)},pics=["","p2","p3","p4","p5"],i=1,locked=false,hideTimer={};
+var all=["","p2","p3","p4","p5"],$=function(id){return document.getElementById(id)},pics=all,i=1,locked=false,hideTimer={};
 function show(){$("photo").className="fw-photo "+pics[i];$("prev").classList.toggle("off",i===0);$("next").classList.toggle("off",i===pics.length-1);
   $("prev").disabled=i===0;$("next").disabled=i===pics.length-1}
 function slide(side,on){var el=$(side);clearTimeout(hideTimer[side]);
   if(on){el.classList.add("in")}else{hideTimer[side]=setTimeout(function(){el.classList.remove("in")},300)}}
 function closeExplain(){$("explain").classList.add("hide")}
-function notice(d){$("ntext").textContent=d<0?"This is the first photo.":"This is the last photo.";$("notice").classList.remove("hide")}
+function notice(d){$("ntext").textContent=pics.length===1?"This is the only photo here.":d<0?"This is the first photo.":"This is the last photo.";$("notice").classList.remove("hide")}
 function step(d){if(locked)return;closeExplain();if(i+d<0||i+d>=pics.length){notice(d);return}$("notice").classList.add("hide");i+=d;show()}
 document.addEventListener("mousemove",function(e){if(locked)return;var w=innerWidth,s=parseInt(getComputedStyle(document.body).getPropertyValue("--fw-strip"))||120,
   top=parseInt(getComputedStyle(document.body).getPropertyValue("--fw-top"))||76,r=$("fw").getBoundingClientRect(),y=e.clientY-r.top;
@@ -48,8 +50,8 @@ document.addEventListener("keydown",function(e){if(locked)return;
   $("notice").classList.add("hide")});
 $("prev").onclick=function(){step(-1)};$("next").onclick=function(){step(1)};$("ok").onclick=closeExplain;$("dont").onclick=closeExplain;
 $("nok").onclick=function(){$("notice").classList.add("hide")};
-function state(){var h=location.hash||"#explain";i=1;locked=false;$("fw").classList.add("still");setTimeout(function(){$("fw").classList.remove("still")},400);
-  ["explain","notice","panel","busy","veil","band","play","msgbox"].forEach(function(x){$(x).classList.add("hide")});
+function state(){var h=location.hash||"#explain";pics=all;i=1;locked=false;$("fw").classList.add("still");setTimeout(function(){$("fw").classList.remove("still")},400);
+  ["explain","notice","panel","busy","veil","band","play","msgbox","damagedbox","loadingbox"].forEach(function(x){$(x).classList.add("hide")});
   ["prev","next"].forEach(function(x){$(x).classList.remove("in")});$("photo").classList.remove("hide");
   $("leave").classList.remove("off");["ok","dont"].forEach(function(x){$(x).classList.remove("off")});show();
   if(h==="#explain")$("explain").classList.remove("hide");
@@ -57,6 +59,9 @@ function state(){var h=location.hash||"#explain";i=1;locked=false;$("fw").classL
   if(h==="#first"){i=0;show();notice(-1);$("prev").classList.add("in")}
   if(h==="#last"){i=pics.length-1;show();notice(1)}
   if(h==="#cantreach"){$("photo").classList.add("hide");$("msgbox").classList.remove("hide")}
+  if(h==="#damaged"){$("photo").classList.add("hide");$("damagedbox").classList.remove("hide")}
+  if(h==="#loading"){$("photo").classList.add("hide");$("loadingbox").classList.remove("hide")}
+  if(h==="#only"){pics=["p3"];i=0;show();notice(1);$("next").classList.add("in")}
   if(h==="#video"){$("play").classList.remove("hide")}
   if(h==="#busy"||h==="#locked"||h==="#frozen"){locked=true;$("veil").classList.remove("hide");$("leave").classList.add("off");
     $(h==="#busy"?"busy":"panel").classList.remove("hide")}

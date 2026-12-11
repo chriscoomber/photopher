@@ -32,7 +32,7 @@ def ratio(a, b):
 
 def main():
     pairs_file = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "pairs.txt"
-    # Another pairs file writes its own output, e.g. polish-pairs.txt -> contrast-polish-pairs.txt
+    # Another pairs file writes its own output, e.g. extra-pairs.txt -> contrast-extra-pairs.txt
     out = OUT if pairs_file.name == "pairs.txt" else OUT.with_name(f"contrast-{pairs_file.stem}.txt")
     lines, failures = [], 0
     for raw in pairs_file.read_text(encoding="utf-8").splitlines():

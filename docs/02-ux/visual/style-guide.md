@@ -88,7 +88,7 @@ predictable, so the same look always means the same thing.
 | Name | Value | Used for |
 |---|---|---|
 | **Background** | `#F4F5F7` | The window behind everything: content area, path row, photo view stage, side bar item fill. |
-| **Surface** | `#FFFFFF` | Things that sit on the background: side bar, top bar, group tiles, details panel, dialogs, cards, progress panel, secondary buttons, text boxes. |
+| **Surface** | `#FFFFFF` | Things that sit on the background: top bar, group tiles, details panel, dialogs, cards, progress panel, secondary buttons, text boxes. |
 | **Text** | `#1A1D21` | All normal text, icons next to words, the keyboard focus ring, the edge of an empty tick box. |
 | **Muted text** | `#50565E` | Secondary text only: full places on the computer, photo counts, "photo 2 of 212", reasons under headings, explanations and the "your computer's own setting" line in Settings, field names in the details panel, hint text in text boxes. Never for anything the user must read to act. |
 | **Accent** | `#1A56B8` | Primary button fill, the edge of chosen choices, the current side bar item's bar, progress bar fill, busy sign arc, progress panel edge, focused text box edge. |
@@ -98,7 +98,7 @@ predictable, so the same look always means the same thing.
 | Hover | `#E8EEF7` | Fill of a secondary button, side bar item or tile when hovered. |
 | Pressed | `#D5DFEE` | Fill of a secondary button or side bar item while pressed. |
 | **Border** | `#7A828C` | The 2 px edge of every control (buttons, text boxes, progress bar track, dashed "No photos here" box), and the hover ring on photos. Meets 3:1 so controls can be found. |
-| Edge | `#C3C8CF` | Card and bar edges that are not controls on their own: tile edges, side bar and top bar dividers, details panel, side bar items' resting edge, spinner track. |
+| Edge | `#C3C8CF` | Card and bar edges that are not controls on their own: tile edges, side bar and top bar dividers, details panel, spinner track. (Side bar items' edges are Border on tint, 7.5.) |
 | **Warning** fill | `#FFF3C4` | "Have a look at this": the "N images left out" strip and note, the album warning box in D-08. |
 | Warning edge | `#8A6100` | Edge and left bar of warning fills, warning icon. |
 | **Error** | `#B42318` | Caution buttons (words and edge), the left bar of the "can't be reached" banner and Folders row, error text under a name box (M-21), alert icon. |
@@ -219,7 +219,7 @@ Contrast, at the **worst end** of each blend (every pair checked at both ends by
 | Border on tint (control edges) | 3.57:1 | 3.36:1 |
 | Accent (current item's edge and bar; Primary button fill) | 5.21:1 | 4.91:1 |
 | Focus ring (Text) | 12.87:1 | 12.13:1 |
-| Disabled edge (greyed-out items; exempt, as everywhere) | 1.26:1 | (no greyed-out controls on the glow) |
+| Disabled edge (greyed-out items; exempt, as everywhere) | 1.26:1 | 1.15:1 to 1.24:1 (greyed-out buttons on the Welcome screen or an empty state during a scan lock; exempt, the words keep 4.64:1 on their own fill) |
 
 Side bar items keep their Background fill (1.20:1 against the tint): their **Border on tint**
 edge (3.57:1, and 4.30:1 against their own fill) is what outlines them, as Border does
@@ -740,7 +740,8 @@ Use the same parts:
   a one-off action, not a setting with options). Pressing it replaces the button, in the same
   frame, with the line "Done. The explanation will be shown the next time you use full
   window." in Body Muted (no tick, no message bar, no animation). During a scan lock the button
-  takes the greyed-out look like everything else.- **Search results (S-08, Stretch):** as an album: Title heading, count in Muted, photo grid.
+  takes the greyed-out look like everything else.
+- **Search results (S-08, Stretch):** as an album: Title heading, count in Muted, photo grid.
   "No photos found…" is an empty state.
 - **Edit (S-09, Stretch):** bar with **‹ Back to photo** and "Editing IMG_1234.JPG" in Heading
   (all Semibold, so the file name needs no extra mark); a tools row of Secondary buttons with
@@ -872,7 +873,7 @@ path row scrolls.
 | **Path row** | As 7.7, with 12 padding below it and a **1 px Edge line** along its bottom (2 px white in high contrast), which shows where the scrolling area starts (decision V-D26). |
 | **Scrolling area** | Background fill; 12 padding at the top, 16 left and right, 16 at the bottom (below the lowest part). The scroll bar's space (12, or 14 with Larger text) is **always kept** at its right edge, even when nothing scrolls, so the photo's width never changes. |
 | **Photo area** | Directly under the path row (12 below its line). **Width:** the content width − 32 − the scroll bar's space. **Height:** everything "Keeping the button row in view" leaves, so the whole photo, the button row and the reason line are in view when the view opens (decision V-D23). Background fill. The photo sits in it as "Where the photo sits" says. The area is the **same size for every photo**, so nothing under it moves while stepping through. The message box, a video and its **Play / Pause** button sit inside it exactly as in the normal layout. |
-| **Button row** | 12 under the photo area, left-aligned, the same buttons and order as the normal layout (**Copy picture** / **Copy video** Primary, **Add to album…**, **Take out of this album** when opened from an album, **Edit**), 12 apart, wrapping if needed. Then the **reason line**, 8 below: "Can't reach this photo right now." in Body Muted when there is a reason, empty but still kept when there isn't (V-D30). |
+| **Button row** | 12 under the photo area, left-aligned, the same buttons and order as the normal layout (**Copy picture** / **Copy video** Primary, **Add to album…**, **Take out of this album** when opened from an album, **Edit**, then **Show in full window** 24 apart), 12 apart, wrapping if needed. Then the **reason line**, 8 below: "Can't reach this photo right now." in Body Muted when there is a reason, empty but still kept when there isn't (V-D30). |
 | **Step row** | 16 under the reason line (this is the only part that may need scrolling to): **‹ Previous**, the details panel, **Next ›**, left to right. Previous and Next are ordinary-height Secondary buttons, **128 × 44** (Larger text **160 × 52**), both the same width (decision V-D24), at the two ends, **aligned to the top of the row**, so a details panel that is taller for one photo than another never moves them. Chevron icon before "Previous" and after "Next", pointing the way each goes (V-D27). Greyed out at the first or last photo, as usual. |
 | **Details panel** | Fills the space between Previous and Next, 12 from each. Same card as the normal layout (Surface, 2 px Edge, radius 8, 16 padding, field names in Small Semibold Muted, values in Body). Fields go in **two columns** when each column can be at least **240** wide (**300** with Larger text), otherwise one; 16 between columns, 12 between fields; order Date taken, Folder, Camera, File name, filling each row left to right (decision V-D25). A long place on the computer breaks after a "\" where it can, and anywhere only if one part is longer than the line. |
 
@@ -931,9 +932,10 @@ photo (which replaces it at once, with no animation).
 and no icon, **16 from the top and right** of the window. Over the photo it has a white
 Surface fill, a 2 px **Text** edge (not Border) and **shadow 2**: the white fill stands out on
 a dark photo or the Stage, the near-black edge stands out on a white photo, and the shadow lifts
-it off a busy one (V-D34). Hover: Hover fill, Text edge. Pressed: Pressed fill. Focused: a
-**3 px white ring 2 px outside, with a 2 px Text halo outside the ring**, so focus shows on
-both dark and light photos. It is the top of everything on the screen: nothing (explanation,
+it off a busy one (V-D34). Hover: Hover fill, Text edge. Pressed: Pressed fill. Focused (only if it
+ever takes keyboard focus, for example from a screen reader; Tab does nothing in this mode, as
+UX-29 says): a **3 px white ring 2 px outside, with a 2 px Text halo outside the ring**, so focus
+shows on both dark and light photos. It is the top of everything on the screen: nothing (explanation,
 notice, panel, busy sign) ever covers it. During a scan lock it takes the greyed-out look
 (Disabled fill, Disabled edge, Disabled words) but **keeps its shadow**, so it stays visible
 on a light photo. High contrast: black fill, 2 px white edge, white words, with a 2 px black
@@ -956,8 +958,9 @@ slides in:
   the strip (and the control itself), so a pointer that wobbles across the strip's inner edge
   doesn't make it flicker. A control already moving reverses from where it is. The control is
   clickable from the moment it starts to move in. Only position moves: no fade, scale or bounce.
-- **Keyboard focus** on Previous or Next (by Tab) brings it in and keeps it in while it has
-  focus; it then shows the focus ring as above.
+- **Keyboard:** nothing but the pointer brings Previous / Next in. Tab does not move to them
+  (UX-29: in full window mode the arrow keys step and Esc leaves; other keys do nothing), so
+  they have no focused look here.
 - **Greyed out at the ends:** at the first photo Previous, at the last Next, still slides in
   when the pointer is near, with the greyed-out look (Disabled fill and edge, Disabled words,
   Regular weight; dashed in high contrast) **and its shadow**. It does nothing when clicked and
@@ -995,6 +998,11 @@ wider than the window less both strips), the first sentence in Heading and the r
 The wording is the full-window one from ux.md (for example "This photo can't be reached right
 now." / "It is in **D:\Photos**, which isn't connected. Plug the drive back in to see it."). Leave
 full window and the edge controls work as usual.
+
+**Loading (UX-29).** While the photo is still being read, the same box as the photo view's
+"Loading…" (7.10): Surface fill, 2 px dashed Border edge, radius 8, 32 padding, "Loading…" in
+Body Muted, centred in the window (no spinner, V-T07). High contrast: black with a dashed white
+edge, `#D9D9D9` words. Leave full window and the edge controls work as usual.
 
 **Video (Stretch).** One **Play** / **Pause** button, **Primary** with the play (or pause) icon,
 centred, 24 above the window's bottom edge, over the video, with a **2 px white ring** outside
@@ -1096,7 +1104,7 @@ them.
 | ID | Choice | Polish given up | Why |
 |---|---|---|---|
 | V-T01 | Every clickable thing has a visible 2 px edge: buttons, path parts, side bar items, choices. No flat or text-only buttons, no links. | A lighter, airier, more "modern" look | The user can see what can be clicked without hovering. |
-| V-T02 | Greyed-out words stay readable (4.64:1), with the grey fill, lighter edge and regular weight showing "greyed out" (plus a dashed edge in high contrast) | A stronger "faded" look for unavailable things | The user can still read what a greyed-out button is (for example **Copy picture** next to "Can't reach this photo right now"). |
+| V-T02 | Greyed-out words stay readable (4.64:1), with the grey fill, lighter edge and regular weight showing "greyed out" (plus a dashed edge in high contrast) | A stronger "faded" look for unavailable things | The user can still read what a greyed-out button is (for example **Copy picture** with "Can't reach this photo right now" under it). |
 | V-T03 | Chosen choices show a tick icon as well as colour and an edge | Minimal segmented buttons | Doesn't depend on seeing colour (WCAG 1.4.1), and "tick = on" is familiar. |
 | V-T04 | Light neutral background, not a dark gallery look | Photos "pop" less dramatically | Dark interfaces are harder to read for many older users, and the light look matches everyday Windows apps. |
 | V-T05 | In risky dialogs the **safe** button is the filled one, and the risky action is red-outlined (the look of the owner's decision in ux.md §2.2) | The action the user came to do is less prominent | The eye, and a hesitant click, go first to the choice that loses nothing; red marks the button that loses something. |
@@ -1148,11 +1156,12 @@ them.
 | REQ-BROWSE-09 (Stretch, video symbol) | Ink "Video" chip with play icon. |
 | REQ-ALBUM-07, 11 (selecting, visible Select) | Selection bar (7.8), selected-photo frame and tick (7.6), **Select** always a visible Secondary button. |
 | REQ-SETTINGS-01, 02 (preview quality, Settings) | Settings sections and choice cards (7.3, 7.12). |
-| REQ-BROWSE-10 (full window mode: the photo, Leave full window always visible) | 7.15: Stage background, photo fit, Leave full window that stands out on any photo, what is hidden; 2.2 ratios. |
-| REQ-BROWSE-11 (stepping in full window mode, the ends) | 7.15: edge strips, sliding Previous / Next, greyed out at the ends; first / last notice; 9 motion. |
-| REQ-BROWSE-12 (the explanation) | 7.15: the explanation over the photo, no scrim, its buttons. |
-| REQ-BROWSE-13 (scan lock in full window mode) | 7.15: Veil, busy sign, progress panel at the top left, greyed-out Leave full window, frozen explanation. |
-| REQ-BROWSE-06 (Show in full window in the photo view) | 7.14: Show in full window, last and 24 apart; measured with the buttons in view. |
+| REQ-BROWSE-10 (full window mode: the photo alone, Show in full window, Leave full window always visible, and the only things allowed on screen, as amended by Q-18) | 7.14: Show in full window, last and 24 apart, measured with the buttons in view. 7.15: Stage background, photo fit, Leave full window that stands out on any photo, what is hidden, the message box and "Loading…" in place of the photo, video Play / Pause; 2.2 ratios. |
+| REQ-BROWSE-10 with REQ-SCAN-26, REQ-NFR-USE-06 (scan lock in full window mode) | 7.15: Veil, busy sign, progress panel at the top left, greyed-out Leave full window and Play / Pause, frozen explanation. |
+| REQ-BROWSE-11 (the explanation, "Don't show this again") | 7.15: the explanation over the photo, no scrim, its buttons; 7.12: the Settings Full window section and Show the explanation again. |
+| REQ-BROWSE-12 (stepping in full window mode: arrow keys, edge Previous / Next) | 7.15: edge strips, sliding Previous / Next, greyed out at the ends; 9 motion. |
+| REQ-BROWSE-13 (the first / last notice) | 7.15: the notice card near the bottom middle, its OK. |
+| REQ-BROWSE-06 (step next / previous in the photo view, including the arrow keys) | 7.2 big step buttons, 7.14 narrow Previous / Next, greyed out at the ends. |
 | REQ-SETTINGS-02, 04 (Full window section in Settings) | 7.12: the section's lines, Show the explanation again, the "Done." line. |
 | Owner's request for colourful polish (Step 2b review) | 2.3 and 6.4: the side bar tint and the glow, AA kept everywhere, flat in high contrast. |
 
