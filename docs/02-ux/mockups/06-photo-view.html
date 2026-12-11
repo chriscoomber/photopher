@@ -25,9 +25,17 @@
 .msg{position:fixed;left:232px;right:20px;bottom:12px;background:#333;color:#fff;padding:12px;display:none;gap:10px;align-items:center}
 .msg:target{display:flex}.msg span{flex:1}.msg .btn{padding:6px 10px}
 .mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 12px;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.narrowbox{max-width:800px;border-right:3px dashed #36c;display:flex;flex-direction:column;height:calc(100vh - 30px)}
+.narrowbox .scroll{flex:1;overflow-y:auto}
+.narrowbox .pic{min-height:0;height:min(560px,62vh);margin:12px 12px 0}
+.narrowbox .acts{padding:12px}
+.below{display:flex;gap:12px;padding:0 12px 12px;align-items:flex-start}
+.below .details{flex:1;width:auto;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.below .details div dt{margin-top:6px}
+.below .btn{min-width:110px;text-align:center}
 .state{display:none}.state:target{display:block}.default{display:block}.state:target ~ .default{display:none}
 </style></head><body>
-<div class="mk">Photopher mockup · S-03 Photo view · variants: <a href="#">normal</a> · <a href="#album">opened from an album</a> · <a href="#unreach">can't reach</a> · <a href="#damaged">damaged</a> · <a href="#video">video (Stretch)</a> · <a href="index.html">All screens</a></div>
+<div class="mk">Photopher mockup · S-03 Photo view · variants: <a href="#">normal</a> · <a href="#album">opened from an album</a> · <a href="#unreach">can't reach</a> · <a href="#damaged">damaged</a> · <a href="#video">video (Stretch)</a> · <a href="#narrow">narrow window</a> ·<a href="index.html">All screens</a></div>
 <div class="app">
   <nav class="side">
     <a class="on" href="05-browse-date.html">My photos</a>
@@ -56,6 +64,23 @@
       </div>
       <div class="acts"><a class="btn pri" href="#copied">Copy video</a><a class="btn" href="08-add-to-album.html#one">Add to album…</a></div>
       <div class="mn">Stretch. The Play button becomes Pause while playing. "Copy video" puts the video file itself on the clipboard, so pasting it into an email or chat sends the video; the message then reads "Copied. You can now paste the video into an email or a chat." Edit is not shown for videos.</div>
+    </div>
+
+    <!-- Narrow window -->
+    <div id="narrow" class="state">
+      <div class="narrowbox">
+        <div class="path"><a class="btn" href="05-browse-date.html#dec">‹ Back to December</a><span>My photos › 2019 › December · photo 2 of 212</span></div>
+        <div class="scroll">
+          <div class="pic">(photo, the full width of the content area; only as tall as the visible space allows)</div>
+          <div class="acts"><a class="btn pri" href="#copied">Copy picture</a><a class="btn" href="08-add-to-album.html#one">Add to album…</a><a class="btn" href="14-edit.html">Edit</a></div>
+          <div class="below">
+            <a class="btn" href="#narrow">‹ Previous</a>
+            <dl class="details"><div><dt>Date taken</dt><dd>Wednesday 25 December 2019, 10:41</dd></div><div><dt>Folder</dt><dd>Pictures › Christmas 2019<br><small>C:\Users\Mum\Pictures\Christmas 2019</small></dd></div><div><dt>Camera</dt><dd>Canon EOS 450D</dd></div><div><dt>File name</dt><dd>IMG_1234.JPG</dd></div></dl>
+            <a class="btn" href="#narrow">Next ›</a>
+          </div>
+          <div class="mn">Narrow window (owner decision, Step 2b review). The blue dashed line on the right stands for the edge of a narrow window. The app switches to this layout by itself when the photo would otherwise be narrower than about half the content area, and back again when the window is widened; there is no button for it. Everything else is the same as the normal layout: the same buttons, the same words, the same keyboard keys (Left/Right arrows, Escape, Ctrl+C). The bar with Back and "photo 2 of 212" stays put at the top; everything under it scrolls together if the window is short. The photo area keeps the same size from photo to photo, so Previous and Next don't move as the user steps through. Previous / Next keep the scroll position. The same arrangement applies to the album, can't-reach, damaged and video variants (Take out of this album joins the row of buttons under the photo).</div>
+        </div>
+      </div>
     </div>
 
     <!-- Can't reach -->

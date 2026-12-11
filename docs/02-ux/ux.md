@@ -19,7 +19,8 @@
 >
 > **Revision (Step 2b review).** Adds REQ-NFR-USE-11 (follow the computer's own text size and
 > contrast settings) to S-07 and UX-23, and the owner's decision on button emphasis in the risky
-> confirmation dialogs (section 2.2). The UX choices this needed are in section 3.7.
+> confirmation dialogs (section 2.2), and the owner's decision on a narrow-window layout for the
+> photo view (S-03, UX-08). The UX choices these needed are in section 3.7.
 
 ## Contents
 
@@ -89,7 +90,7 @@ The main window has a fixed frame:
 |---|---|---|---|---|
 | S-01 | **Welcome** (first run only) | Explain the app in two sentences, show the suggested folders, and let the user tick the ones to use, choose another folder, or skip. | REQ-SCAN-01, 02, 16, 17, REQ-NFR-USE-02 | `01-welcome.html` |
 | S-02 | **My photos** (the group browser) | Show the current level of the current grouping: group tiles first, then photos. Includes **Show by**, the "where am I" path and the **Up** button. | REQ-BROWSE-01, 03, 05, REQ-GROUP-01 to 09, 11, 12, 13, REQ-SCAN-05, 20, 23, REQ-ALBUM-11 | `03-browse-folders.html`, `04-browse-inside-folder.html`, `05-browse-date.html`, `05b-browse-camera.html` |
-| S-03 | **Photo view** | One photo as large as the space allows, with **Previous** / **Next**, **Copy picture** (**Copy video** for a video), **Add to album…**, **Take out of this album** (only when opened from an album), **Edit** (Stretch, photos only), a details panel and "photo N of M". | REQ-BROWSE-02, 06, 07, 08, REQ-SHARE-01, REQ-ALBUM-03, 04, REQ-SCAN-23 | `06-photo-view.html` |
+| S-03 | **Photo view** | One photo as large as the space allows, with **Previous** / **Next**, **Copy picture** (**Copy video** for a video), **Add to album…**, **Take out of this album** (only when opened from an album), **Edit** (Stretch, photos only), a details panel and "photo N of M". Normally Previous and Next sit either side of the photo with the details panel beside it; in a narrow window they move below the photo (UX-08, "Narrow window"). | REQ-BROWSE-02, 06, 07, 08, REQ-SHARE-01, REQ-ALBUM-03, 04, REQ-SCAN-23 | `06-photo-view.html`, `#narrow` |
 | S-04 | **Album** | The photos in one album, newest taken first, with **Select**, **Rename album**, **Delete album**. | REQ-ALBUM-04, 05, 09, 10, 11 | `09-album.html` |
 | S-05 | **Albums list** (part of the side bar) | Every album by name, A to Z. With no albums, a short line "No albums yet." under **New album**. | REQ-ALBUM-01, 05 | `09-album.html`, `15-empty-states.html#noalbums` |
 | S-06 | **Folders** | The folders Photopher looks in, A to Z, each with its full place on the computer, its photo count, and whether it can be reached. **+ Add a folder**, **Stop using this folder**, a note about files stored only online, and a note about anything skipped in the last check. | REQ-SCAN-01, 03, 12, 19, 21, 22, 23, REQ-SHARE-05 | `11-folders.html` |
@@ -397,6 +398,14 @@ Each is described in place; listed here so they are easy to review.
 | Following the computer happens even during a scan lock, though the Settings controls are greyed out | UX-23 | It is not a user action, and REQ-NFR-USE-11 asks for it to follow while running; it changes only how things look. |
 | Following the computer shows no message | UX-23 | The user made the change themselves on the computer, so it is expected, not a surprise. |
 | In the four risky confirmation dialogs the safe choice is emphasised and the action shown as a caution | 2.2 | Owner decision; recorded here so it is easy to find. |
+| In a narrow window the photo view puts Previous, the details panel and Next below the photo | S-03, UX-08 | Owner decision; recorded here so it is easy to find. |
+| Narrow layout switches on by itself when the photo would be narrower than about half the content area, and off when the window widens; no button | UX-08 | No extra mode or control for the user; the exact width is left to the visual design. |
+| Below the photo: Previous, details, Next in one row, left to right | UX-08 | Keeps the owner's order and the familiar "Previous on the left, Next on the right". |
+| The action buttons (Copy, Add to album…, Take out of this album, Edit) stay in their row directly under the photo, above Previous / details / Next; Back and "photo N of M" stay in the top bar | UX-08 | Same places as the normal layout, so nothing has to be relearnt; the most-used actions stay near the photo. |
+| Only the area under the top bar scrolls; Back and "photo N of M" stay in view | UX-08 | The way out and "where am I" are never scrolled away. |
+| The photo fills the content width, limited only so the whole photo fits the window height; its area keeps the same size from photo to photo | UX-08 | As large as the width allows, without ever needing to scroll to see one photo, and the buttons don't jump about. |
+| Opens scrolled to the top; Previous / Next keep the scroll position | UX-08 | The photo is seen first; repeated clicking stays on the same button. |
+| Keyboard and mouse extras unchanged in the narrow layout | UX-08, 4.2 rule 9 | One set of rules whatever the window size. |
 
 ---
 
@@ -707,6 +716,31 @@ Variations:
   button. The copy button reads **Copy video** and puts the video file itself on the clipboard
   (UX-09). **Edit** is not shown for videos.
 - **The photo is still loading:** a grey box with "Loading…".
+
+**Narrow window (owner decision, Step 2b review).** In a narrow window the normal layout leaves
+the photo very small, because the side bar, the details panel (always shown, T-02) and the tall
+Previous and Next buttons take most of the width. So the photo view has a second layout
+(`06-photo-view.html#narrow`):
+
+- **When:** the app uses it by itself whenever the photo would otherwise be narrower than about
+  half the content area, and goes back to the normal layout when the window is made wider. There
+  is no button or setting for it. The exact width is for the visual design.
+- **Top bar:** unchanged and always in view: **‹ Back to …**, the path and "photo N of M".
+- **Photo:** directly under the top bar, as wide as the content area, so it is as large as the
+  width allows. It is only limited so the whole photo still fits in the height of the window. The
+  photo area stays the same size from one photo to the next, so the buttons below it don't move
+  as the user steps through.
+- **Under the photo:** first the same row of buttons as in the normal layout (**Copy picture** /
+  **Copy video**, **Add to album…**, **Take out of this album** when opened from an album,
+  **Edit**), then one row with, left to right, **‹ Previous**, the details panel and **Next ›**.
+  Previous and Next become ordinary-height buttons at the two ends of that row.
+- **Scrolling:** everything under the top bar (photo, buttons, Previous / details / Next) scrolls
+  together when the window is too short to show it all. The photo view opens scrolled to the top.
+  **Previous** and **Next** keep the scroll position, so the user can keep clicking the same
+  button.
+- **Unchanged:** every button, word, greyed-out rule and variation above (unavailable, damaged,
+  video, loading), and the keyboard: Left/Right arrows, Ctrl+C, Escape and the mouse's back
+  button work exactly as in the normal layout.
 
 ### UX-09: Copy a photo to paste somewhere
 
