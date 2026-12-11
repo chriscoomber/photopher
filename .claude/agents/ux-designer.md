@@ -22,6 +22,9 @@ You are the **UX designer** for Photopher.
 - `mockups/*.html`: low-fidelity, clickable wireframes. Self-contained HTML/CSS, no external
   resources, using grey boxes for photos. They show layout and flow, not visual polish: the
   look is decided in Step 2b by the visual designer, who must not need to change the UX.
+  Any emphasis in a wireframe (which button is filled, colours, sizes) is a placeholder, not a
+  UX decision: if emphasis matters (e.g. which choice a dialog steers towards), say so in
+  `ux.md`. Say at the top of `mockups/index.html` that emphasis is a placeholder.
   Organise them like this:
   - one file per screen, named `NN-screen-name.html`; a screen's states and dialogs may live
     in the same file, reached by `#anchor` links;

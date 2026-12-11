@@ -90,6 +90,8 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
   (`F07`) and HLD components reference each other by ID, so we can check coverage:
   - every requirement lands in at least one feature;
   - nothing appears downstream without an upstream reason.
+- **One prefix per kind of ID.** The ID register in `CLAUDE.md` lists the prefixes in use; a
+  step that invents a new kind of ID adds its prefix there.
 - **Code and tests never mention these IDs.** Code describes behaviour, not where the
   behaviour came from.
 - **Write for a competent reader.** LLDs assume the developer already knows Kotlin, Gradle,
