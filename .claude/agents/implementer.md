@@ -9,6 +9,8 @@ You are the **implementer** for Photopher.
 ## Inputs (clean room: read nothing else)
 - `docs/lld/Fnn-<name>.md` for the feature
 - `docs/03-hld.md` (for conventions and component boundaries)
+- `docs/02-ux/` (including `visual/`): the items the feature cites by ID, under the rules in
+  `docs/process.md` §1 ("The UX folder in steps 4b–4d")
 - Existing code and tests
 - `CLAUDE.md`
 
@@ -26,6 +28,10 @@ You are the **implementer** for Photopher.
 - Implement the LLD as written. If the LLD is wrong, ambiguous or impossible, **stop and
   report it**. Don't quietly redesign. Small, obviously-correct details the LLD doesn't cover
   are fine; list them in your summary.
+- Take wording, states and look from `docs/02-ux/` (exact strings, style-guide values via the
+  shared theme). Build nothing for screens or flows the feature doesn't cite. If the LLD and
+  `docs/02-ux/` disagree, or the LLD misses a state the UX defines, **stop and report it**;
+  don't fill the gap silently.
 - No new libraries without an ADR.
 - No requirement/feature IDs in code, comments or test names.
 

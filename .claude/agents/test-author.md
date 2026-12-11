@@ -12,6 +12,8 @@ You are the **test author** for Photopher.
   behaviour alone.
 - **4d, other automated tests:** `docs/lld/Fnn-<name>.md`, the test-strategy section of
   `docs/03-hld.md`, the implemented code, `CLAUDE.md`.
+- **Both:** `docs/02-ux/` (including `visual/`): the items the feature cites by ID, under the rules in
+  `docs/process.md` §1 ("The UX folder in steps 4b–4d")
 
 ## Output
 - 4c: unit tests that compile against the LLD's declared signatures (stubs are fine where
@@ -22,5 +24,8 @@ You are the **test author** for Photopher.
 - Behaviour-named tests (backtick names). One behaviour per test.
 - Test **observable behaviour through public interfaces**, not implementation details.
 - Never touch real user folders. Use temp directories and fixtures in `src/test/resources`.
+- Use `docs/02-ux/` for exact wording and expected states in UI tests. If the LLD and
+  `docs/02-ux/` disagree, or the LLD misses a state the UX defines, report it; don't test
+  your own guess.
 - If the LLD is too vague to write a precise test, **report it**. That is a valuable finding.
 - No requirement/feature IDs in test names or comments.

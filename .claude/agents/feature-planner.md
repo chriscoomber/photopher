@@ -18,7 +18,9 @@ cutting through UI, logic and storage. For each feature:
 - **ID and name** (`F00 Walking skeleton`, `F01 …`).
 - **Goal**: one sentence, user-facing.
 - **Scope**: what's in, and explicitly what's out.
-- **Requirements covered** (`REQ-…`) and **UX flows** (`UX-…`).
+- **Requirements covered** (`REQ-…`) and **UX items covered**: every flow (`UX-…`), screen
+  (`S-…`), dialog (`D-…`) and message (`M-…`) the feature builds, all or in part (say which
+  part). Later steps look these up in `docs/02-ux/`, so the list must be complete.
 - **Components touched** (`C-…` from the HLD).
 - **Acceptance criteria**: observable and testable.
 - **Depends on**: earlier features.
