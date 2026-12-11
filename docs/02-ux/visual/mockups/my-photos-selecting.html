@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>My photos while selecting</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version (used for screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+<div class="mk"><b>Mockup</b> S-02 while selecting (UX-14), inside 2019 › December · <a href="my-photos.html">Not selecting</a> · <a href="index.html">All mockups</a> · Click photos to tick and untick them; the count follows. <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a></div>
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <a class="item current" href="#">My photos</a>
+    <div class="group">Albums</div>
+    <a class="item" href="#">Family</a>
+    <a class="item" href="#">Holiday</a>
+    <span class="item off"><span class="i i-plus"></span>New album</span>
+    <div class="grow"></div>
+    <span class="item off">Folders</span>
+    <span class="item off">Settings</span>
+    <span class="why">Not available while selecting</span>
+  </nav>
+
+  <div class="main">
+    <div class="selbar on-ink">
+      <span class="lead"><span class="mode">Selecting photos</span>
+        <span class="count num"><span id="n">3</span> photos selected</span></span>
+      <span class="tools">
+        <span class="search"><input class="input" placeholder="Search, for example: cat, beach, birthday cake"><button class="btn">Search</button></span>
+        <button class="btn primary" id="add">Add to album…</button>
+        <a class="btn" href="my-photos.html">Stop selecting</a>
+        <button class="btn"><span class="i i-plus"></span>Add a folder</button>
+      </span>
+      <span class="help">Click photos to select or unselect them. You can go into other groups and albums and keep selecting.</span>
+    </div>
+
+    <div class="path">
+      <a class="btn" href="#"><span class="i i-left"></span>Up to 2019</a>
+      <span class="crumbs"><a class="btn" href="#">My photos</a><span class="sep">›</span><a class="btn" href="#">2019</a><span class="sep">›</span><span class="here">December</span></span>
+      <span class="seg right"><span class="lbl">Show by:</span><button class="btn">Folder</button><button class="btn chosen"><span class="i i-check"></span>Date taken</button><button class="btn">Camera</button><button class="btn">Country</button></span>
+    </div>
+
+    <div class="content">
+      <h2 class="section-h">Photos taken in December 2019</h2>
+      <div class="grid" id="g">
+        <span class="ph selected" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph selected" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph selected" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+        <span class="ph" tabindex="0"><span class="tick"><span class="i i-check"></span></span></span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// Mockup only: tick and untick photos, update the count and grey out "Add to album…" at 0.
+var n=document.getElementById('n'),add=document.getElementById('add');
+document.querySelectorAll('#g .ph').forEach(function(p){p.onclick=function(){p.classList.toggle('selected');
+  var c=document.querySelectorAll('#g .ph.selected').length;n.textContent=c;add.classList.toggle('off',c===0);};});
+</script>
+</body></html>

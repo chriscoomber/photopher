@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Photopher components and states</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="mk"><b>Mockup</b> Every control in every state. Each box shows the normal look on the left and high contrast on the right (built from the same markup). States that need a pointer or keyboard are shown forced. <a href="#" onclick="document.body.classList.toggle('large');document.querySelectorAll('.pair>.theme').forEach(function(t){t.classList.toggle('large')});return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
+<div class="sheet">
+
+<h2 class="sec">1. Colours</h2>
+<div class="pair"><div class="theme"><div class="row">
+  <div class="sw"><i style="background:var(--bg)"></i><div>Background</div></div>
+  <div class="sw"><i style="background:var(--surface)"></i><div>Surface</div></div>
+  <div class="sw"><i style="background:var(--text)"></i><div>Text</div></div>
+  <div class="sw"><i style="background:var(--muted)"></i><div>Muted text</div></div>
+  <div class="sw"><i style="background:var(--accent)"></i><div>Accent / Selection</div></div>
+  <div class="sw"><i style="background:var(--primary-fill)"></i><div>Primary button</div></div>
+  <div class="sw"><i style="background:var(--chosen)"></i><div>Chosen</div></div>
+  <div class="sw"><i style="background:var(--border)"></i><div>Border</div></div>
+  <div class="sw"><i style="background:var(--edge)"></i><div>Edge</div></div>
+  <div class="sw"><i style="background:var(--warn-fill)"></i><div>Warning fill</div></div>
+  <div class="sw"><i style="background:var(--warn-edge)"></i><div>Warning edge</div></div>
+  <div class="sw"><i style="background:var(--err)"></i><div>Error</div></div>
+  <div class="sw"><i style="background:var(--err-fill)"></i><div>Error fill</div></div>
+  <div class="sw"><i style="background:var(--dis-fill)"></i><div>Disabled fill</div></div>
+  <div class="sw"><i style="background:var(--dis-text)"></i><div>Disabled text</div></div>
+  <div class="sw"><i style="background:var(--ink)"></i><div>Ink</div></div>
+  <div class="sw"><i style="background:var(--focus)"></i><div>Focus ring</div></div>
+</div></div></div>
+
+<h2 class="sec">2. Type</h2>
+<div class="pair"><div class="theme">
+  <div style="font:600 var(--fs-display)/var(--lh-display) var(--font)">Display: Welcome to Photopher</div>
+  <div class="title">Title: Stop using Pictures?</div>
+  <div class="heading">Heading: Photos in this folder</div>
+  <div style="font:600 var(--fs-tile)/var(--lh-tile) var(--font)">Tile name: Christmas 2019</div>
+  <div>Body: Its photos will no longer be shown in Photopher.</div>
+  <div style="font:600 var(--fs-label)/var(--lh-label) var(--font)">Label: Add to album…</div>
+  <div class="small muted">Small: C:\Users\Mum\Pictures · 212 photos</div>
+</div></div>
+
+<h2 class="sec">3. Buttons</h2>
+<div class="pair"><div class="theme">
+  <div class="row">
+    <div class="cell"><button class="btn primary"><span class="i i-plus"></span>Add a folder</button><span class="cap">Primary</span></div>
+    <div class="cell"><button class="btn primary is-hover">Copy picture</button><span class="cap">hovered</span></div>
+    <div class="cell"><button class="btn primary is-press">Copy picture</button><span class="cap">pressed</span></div>
+    <div class="cell"><button class="btn primary is-focus">Copy picture</button><span class="cap">focused</span></div>
+    <div class="cell"><span class="btn primary off">Copy picture</span><span class="cap">greyed out</span></div>
+  </div>
+  <div class="row">
+    <div class="cell"><button class="btn">Select</button><span class="cap">Secondary</span></div>
+    <div class="cell"><button class="btn is-hover">Select</button><span class="cap">hovered</span></div>
+    <div class="cell"><button class="btn is-press">Select</button><span class="cap">pressed</span></div>
+    <div class="cell"><button class="btn is-focus">Select</button><span class="cap">focused</span></div>
+    <div class="cell"><span class="btn off">Edit</span><span class="cap">greyed out</span></div>
+  </div>
+  <div class="row">
+    <div class="cell"><button class="btn caution">Delete album</button><span class="cap">Caution</span></div>
+    <div class="cell"><button class="btn caution is-hover">Delete album</button><span class="cap">hovered</span></div>
+    <div class="cell"><button class="btn caution is-press">Delete album</button><span class="cap">pressed</span></div>
+    <div class="cell"><button class="btn caution is-focus">Delete album</button><span class="cap">focused</span></div>
+    <div class="cell"><span class="btn off">Delete album</span><span class="cap">greyed out (frozen dialog)</span></div>
+  </div>
+  <div class="row">
+    <div class="cell"><a class="btn" href="#"><span class="i i-left"></span>Up to 2019</a><span class="cap">Up / Back</span></div>
+    <div class="cell"><span class="crumbs"><a class="btn" href="#">My photos</a><span class="sep">›</span><a class="btn" href="#">Pictures</a><span class="sep">›</span><span class="here">WhatsApp › Sent</span></span><span class="cap">Path parts; the current part is not a button</span></div>
+    <div class="cell"><span class="crumbs"><a class="btn" href="#">WhatsApp › Sent</a></span><span class="cap">A combined chain is one button</span></div>
+  </div>
+  <div class="row">
+    <div class="cell"><button class="btn tall" style="width:var(--navw);height:160px"><span class="i i-left"></span>Previous</button><span class="cap">Big step</span></div>
+    <div class="cell"><span class="btn tall off" style="width:var(--navw);height:160px"><span class="i i-left"></span>Previous</span><span class="cap">at the first photo</span></div>
+  </div>
+</div></div>
+
+<h3 class="heading" style="margin-top:16px">Buttons on the dark bars</h3>
+<div class="pair"><div class="theme">
+  <div class="selbar on-ink" style="border-radius:8px">
+    <button class="btn primary">Add to album…</button>
+    <button class="btn">Stop selecting</button>
+    <button class="btn is-hover">Undo</button>
+    <button class="btn is-focus">See which</button>
+    <span class="btn off">Add to album…</span>
+  </div>
+  <div class="cap" style="margin-top:6px">On Ink main · On Ink · hovered · focused · greyed out</div>
+</div></div>
+
+<h2 class="sec">4. Choices and tick boxes</h2>
+<div class="pair"><div class="theme">
+  <div class="row"><span class="seg"><span class="lbl">Show by:</span><button class="btn chosen"><span class="i i-check"></span>Folder</button><button class="btn is-hover">Date taken</button><button class="btn">Camera</button><button class="btn is-focus">Country</button></span></div>
+  <div class="cap">Chosen · hovered · normal · focused</div>
+  <div class="row" style="margin-top:16px"><div class="cards">
+    <button class="card"><b>Smaller</b>Uses less space on your computer. Previews look a little less sharp.</button>
+    <button class="card chosen"><b><span class="i i-check"></span>Normal (recommended)</b>A good balance.</button>
+    <button class="card"><b>Sharper</b>Previews look sharper. Uses more space on your computer.</button>
+  </div></div>
+  <div class="setsec">
+    <h3 class="heading">Text size</h3>
+    <p class="setline">This starts the same as your computer's own setting. If you change it here, Photopher keeps your choice.</p>
+    <div class="cards">
+      <button class="card chosen"><b><span class="i i-check"></span>Normal</b></button>
+      <button class="card"><b style="font-size:20px;line-height:26px">Larger</b></button>
+    </div>
+  </div>
+  <div class="setsec">
+    <h3 class="heading">High contrast</h3>
+    <p class="muted">Makes text and buttons stand out more clearly.</p>
+    <p class="setline">This starts the same as your computer's own setting. If you change it here, Photopher keeps your choice.</p>
+    <div class="cards">
+      <button class="card chosen"><b><span class="i i-check"></span>Off</b></button>
+      <button class="card"><b>On</b></button>
+    </div>
+  </div>
+  <div class="cap">Settings sections: heading, explanation, the line about the computer's own setting (only where the computer has that setting), then the choices</div>
+  <div style="max-width:560px;display:flex;flex-direction:column;gap:8px;margin-top:12px">
+    <label class="wrow"><span class="tbox"><span class="i i-check"></span></span><span><b>Pictures</b><small>C:\Users\Mum\Pictures</small></span></label>
+    <label class="wrow on"><span class="tbox"><span class="i i-check"></span></span><span><b>Desktop</b><small>C:\Users\Mum\Desktop</small></span></label>
+    <label class="wrow is-focus"><span class="tbox"><span class="i i-check"></span></span><span><b>Downloads</b><small>C:\Users\Mum\Downloads</small></span></label>
+  </div>
+  <div class="cap">Welcome rows: not ticked · ticked · focused</div>
+</div></div>
+
+<h2 class="sec">5. Text boxes</h2>
+<div class="pair"><div class="theme">
+  <div class="row">
+    <div class="cell"><input class="input" placeholder="Search, for example: cat"><span class="cap">normal, with hint</span></div>
+    <div class="cell"><input class="input" value="Garden" style="border-color:var(--accent);outline:3px solid var(--focus);outline-offset:2px"><span class="cap">focused</span></div>
+    <div class="cell"><input class="input" disabled value="Gard"><span class="cap">greyed out (frozen)</span></div>
+  </div>
+  <div style="max-width:460px"><input class="input bad" style="width:100%" value="Holiday">
+  <div class="errline"><span class="i i-alert"></span><span>You can't make two albums with the same name. You already have an album called <span class="strong">Holiday</span>.</span></div></div>
+  <div class="cap">problem (M-21)</div>
+</div></div>
+
+<h2 class="sec">6. Side bar items</h2>
+<div class="pair"><div class="theme">
+  <div class="side" style="height:auto;border:2px solid var(--edge);border-radius:8px">
+    <a class="item current" href="#">My photos</a>
+    <div class="group">Albums</div>
+    <a class="item" href="#" style="background:var(--hover);border-color:var(--hover-edge);color:var(--hover-text)">Family (hovered)</a>
+    <a class="item is-focus" href="#">Holiday (focused)</a>
+    <span class="item off"><span class="i i-plus"></span>New album</span>
+    <span class="item off">Folders</span>
+    <span class="why">Not available while selecting</span>
+  </div>
+</div></div>
+
+<h2 class="sec">7. Group tiles</h2>
+<div class="pair"><div class="theme"><div class="tiles">
+  <span class="tile"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Christmas 2019</span><span class="count">212 photos</span></span>
+  <span class="tile is-hover"><span class="collage b"><i></i><i></i><i></i><i></i></span><span class="name">Holidays</span><span class="count">hovered</span></span>
+  <span class="tile is-focus"><span class="collage c"><i></i><i></i><i></i><i></i></span><span class="name">Desktop</span><span class="count">focused</span></span>
+  <span class="tile"><span class="collage fade"><i></i><i></i><i></i><i></i></span><span class="name">Photos</span><span class="count">880 photos · <span class="strong" style="color:var(--text)">Can't reach</span></span></span>
+  <span class="tile"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Pictures</span><span class="count">6,920 photos</span><span class="strip"><span class="i i-warn"></span>12 images left out</span></span>
+  <span class="tile"><span class="nophotos">No photos here</span><span class="name">Downloads</span><span class="strip"><span class="i i-warn"></span>31 images left out</span></span>
+  <span class="tile"><span class="nophotos">No photos here</span><span class="name">Old icons</span><span class="strip grey">5 images you said are not photos</span></span>
+  <span class="tile"><span class="collage b"><i></i><i></i><i></i><i></i></span><span class="name">Photopher copies</span><span class="count">3 photos</span><span class="strip white">Copies you made by editing</span></span>
+</div></div></div>
+
+<h2 class="sec">8. Photo tiles</h2>
+<div class="pair"><div class="theme">
+  <div class="row">
+    <div class="cell"><span class="grid"><span class="ph"></span></span><span class="cap">normal</span></div>
+    <div class="cell"><span class="grid"><span class="ph is-hover"></span></span><span class="cap">hovered</span></div>
+    <div class="cell"><span class="grid"><span class="ph is-focus"></span></span><span class="cap">focused</span></div>
+    <div class="cell"><span class="grid"><span class="ph loading"></span></span><span class="cap">preview not ready</span></div>
+    <div class="cell"><span class="grid"><span class="ph fade"><span class="chip reach">Can't reach</span></span></span><span class="cap">can't reach</span></div>
+    <div class="cell"><span class="grid"><span class="ph"><span class="chip video"><span class="i i-play"></span>Video</span></span></span><span class="cap">video (Stretch)</span></div>
+  </div>
+  <div class="row">
+    <div class="cell"><span class="grid"><span class="ph"><span class="tick"><span class="i i-check"></span></span></span></span><span class="cap">selecting, not selected</span></div>
+    <div class="cell"><span class="grid"><span class="ph selected"><span class="tick"><span class="i i-check"></span></span></span></span><span class="cap">selected</span></div>
+    <div class="cell"><span class="grid"><span class="ph selected is-focus" style="--p:#3D4A57"><span class="tick"><span class="i i-check"></span></span></span></span><span class="cap">selected, dark photo, focused</span></div>
+    <div class="cell"><span class="grid"><span class="ph fade selected"><span class="tick"><span class="i i-check"></span></span><span class="chip reach">Can't reach</span></span></span><span class="cap">selected, can't reach</span></div>
+  </div>
+</div></div>
+
+<h2 class="sec">9. Notes, banner, hover text</h2>
+<div class="pair"><div class="theme">
+  <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">12 images in this folder were left out</span> because they don't look like photos (for example icons or screenshots).</span><button class="btn">Check them</button></div>
+  <div class="note grey"><span class="i i-info"></span><span class="txt">You said 5 images in this folder are not photos.</span><button class="btn">See them</button></div>
+  <div class="banner" style="margin:8px 0"><span class="i i-alert"></span><span class="txt"><span class="strong">The folder Photos (D:\Photos) can't be reached right now.</span> Its photos are shown faded. If it is on a drive that is unplugged, plug it back in.</span><button class="btn">Go to Folders</button></div>
+  <span class="tip">C:\Users\Mum\Pictures\Holidays</span> <span class="cap">hover text</span>
+</div></div>
+
+<h2 class="sec">10. Message bar (stacked notices, then the action message)</h2>
+<div class="pair"><div class="theme">
+  <div class="msgs on-ink static">
+    <div class="msgrow"><span class="txt">The photo you were looking at, <span class="strong">IMG_1234.jpg</span>, has been deleted or moved by another program, so it is no longer in Photopher.</span><button class="btn primary">OK</button></div>
+    <div class="msgrow"><span class="txt">Finished. Some files or folders could not be read, so they are not shown.</span><button class="btn">See which</button><button class="btn primary">OK</button></div>
+    <div class="msgrow"><span class="txt">Added 9 photos to <span class="strong">Holiday</span>. 3 were already in it.</span><button class="btn">Undo</button><button class="btn primary">OK</button></div>
+  </div>
+</div></div>
+
+<h2 class="sec">11. Selection bar</h2>
+<div class="pair"><div class="theme">
+  <div class="selbar on-ink">
+    <span class="lead"><span class="mode">Selecting photos</span><span class="count num">12 photos selected</span></span><span class="tools">
+    <button class="btn primary">Add to album…</button><button class="btn">Stop selecting</button><button class="btn"><span class="i i-plus"></span>Add a folder</button></span>
+    <span class="help">Click photos to select or unselect them. You can go into other groups and albums and keep selecting.</span>
+  </div>
+  <div class="cap" style="margin:6px 0 12px">normal</div>
+  <div class="selbar on-ink">
+    <span class="lead"><span class="mode">Selecting photos</span><span class="count num">0 photos selected</span></span><span class="tools">
+    <span class="btn off">Add to album…</span><button class="btn">Stop selecting</button><button class="btn"><span class="i i-plus"></span>Add a folder</button></span>
+  </div>
+  <div class="cap" style="margin:6px 0 12px">nothing selected yet</div>
+  <div class="locked"><div class="selbar on-ink">
+    <span class="lead"><span class="mode">Selecting photos</span><span class="count num">12 photos selected</span></span><span class="tools">
+    <span class="btn off">Add to album…</span><span class="btn off">Stop selecting</span><span class="btn off"><span class="i i-plus"></span>Add a folder</span></span>
+  </div><div class="veil"></div></div>
+  <div class="cap" style="margin-top:6px">during a scan lock (under the veil)</div>
+</div></div>
+
+<h2 class="sec">12. Busy sign and progress panel</h2>
+<div class="pair"><div class="theme">
+  <div class="row">
+    <div class="box-demo"><div class="veil"></div><div class="busy"><div class="spinner"></div><div class="heading">Please wait</div></div></div>
+  </div>
+  <div class="progress static" style="margin-top:12px">
+    <div class="heading">Please wait: Photopher is looking for your photos.</div>
+    <div>Finding photos and making small previews of them.</div>
+    <div class="bar"><i style="width:16%"></i></div>
+    <span class="strong num">1,250 of about 8,000</span> · You can look around once this is finished.
+  </div>
+  <div class="cap" style="margin:6px 0 12px">progress panel, first scan</div>
+  <div class="progress static">
+    <div class="heading">Please wait: Photopher is looking for photos in <span class="strong">Holidays</span>.</div>
+    <div>You can look around once this is finished.</div>
+    <div class="bar"><i style="width:38%"></i></div>
+    <span class="strong num">1,250 of about 3,300</span>
+  </div>
+  <div class="cap" style="margin-top:6px">progress panel, every other lock</div>
+</div></div>
+
+<h2 class="sec">13. Dialogs</h2>
+<div class="pair"><div class="theme"><div class="demo-scrim">
+  <div class="dialog">
+    <h2 class="title">Delete the album Holiday?</h2>
+    <p>The 24 photos in it will <span class="strong">not</span> be deleted. They stay on your computer and in My photos. Only the album goes.</p>
+    <div class="acts"><button class="btn primary">Cancel</button><button class="btn caution">Delete album</button></div>
+  </div>
+  <div class="cap" style="color:#fff;margin:8px 0 16px">risky dialog: safe button Primary, action Caution</div>
+  <div class="dialog">
+    <div class="frozen on-ink"><span class="spinner small"></span><span>Please wait: Photopher is taking in changes. You can carry on in a moment.</span></div>
+    <h2 class="title">New album</h2>
+    <p>What would you like to call it?</p>
+    <input class="input" disabled value="Gard" style="width:100%">
+    <div class="acts"><span class="btn off">Cancel</span><span class="btn off">Make album</span></div>
+  </div>
+  <div class="cap" style="color:#fff;margin-top:8px">frozen during a scan lock; the half-typed name is kept</div>
+</div></div></div>
+
+<h2 class="sec">14. In place of the photo (photo view)</h2>
+<div class="pair"><div class="theme">
+  <div class="msgbox"><div class="heading">This photo can't be shown.</div><p>The file may be damaged.</p></div>
+  <div class="msgbox" style="margin-top:12px"><span class="muted">Loading…</span></div>
+</div></div>
+
+</div>
+<script>
+// Mockup only: build each high-contrast pane from the normal pane's markup.
+document.querySelectorAll('.pair').forEach(function(p){
+  var n=p.querySelector('.theme'), h=n.cloneNode(true); h.classList.add('hc'); p.appendChild(h);
+});
+</script>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version (used for screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+</body></html>

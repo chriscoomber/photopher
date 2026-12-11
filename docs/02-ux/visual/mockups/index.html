@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Photopher polished mockups</title>
+<link rel="stylesheet" href="style.css">
+<style>.idx{max-width:860px;margin:0 auto;padding:32px 24px}.idx h1{font:600 var(--fs-display)/var(--lh-display) var(--font);margin-bottom:8px}
+.idx h2{margin:28px 0 8px}.idx ul{margin:0;padding-left:20px}.idx li{margin:6px 0}.idx a{color:var(--accent);font-weight:600}</style></head>
+<body>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version (used for screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+<div class="idx">
+  <h1>Photopher: polished mockups (Step 2b)</h1>
+  <p>These screens use <b>docs/02-ux/visual/style-guide.md</b> exactly, with one shared <b>style.css</b>. Grey and flat colour blocks stand in for photos. Layout, wording and flows are unchanged from <b>docs/02-ux/</b>. The thin strip with a dashed edge at the top of each page is for the reader, not part of the app.</p>
+
+  <h2 class="title">1. My photos, Show by Folder, inside a folder (S-02)</h2>
+  <ul>
+    <li><a href="my-photos.html">Normal</a>: top bar, can't-reach banner, path with Up, yellow note, group tiles (including a combined chain and a left-out-only folder), photos (with a video and previews still loading), and an action message.</li>
+    <li><a href="my-photos-hc.html">High contrast</a></li>
+    <li><a href="my-photos-large.html">Larger text</a></li>
+    <li><a href="my-photos-hc-large.html">High contrast and Larger text together</a></li>
+    <li><a href="my-photos-selecting.html">While selecting</a> (selection bar, Show by in the path row, greyed side bar items). Click photos to tick them.</li>
+    <li><a href="my-photos-locked.html">During a scan lock</a> (<a href="my-photos-locked.html#busy">busy sign</a>, then the progress panel for <a href="my-photos-locked.html">a folder added</a> or <a href="my-photos-locked.html#first">the first scan</a>; everything greyed out under the veil).</li>
+  </ul>
+
+  <h2 class="title">2. Photo view (S-03)</h2>
+  <ul>
+    <li><a href="photo-view.html">Normal</a>, after Copy picture (message M-01).</li>
+    <li><a href="photo-view.html#unreach">Can't reach</a>: first photo, so Previous is greyed out; Copy picture and Edit greyed out with the reason beside them.</li>
+  </ul>
+
+  <h2 class="title">3. Dialogs</h2>
+  <ul>
+    <li><a href="dialog-stop-using.html">D-08 Stop using this folder</a>, a risky dialog over the Folders screen (safe button filled, action in red outline).</li>
+    <li><a href="dialog-stop-using.html#frozen">D-08 frozen during a scan lock</a></li>
+    <li><a href="dialog-stop-using.html#dup">D-02 New album, name already used</a> (M-21)</li>
+  </ul>
+
+  <h2 class="title">4. Every control in every state</h2>
+  <ul>
+    <li><a href="components.html">Components and states</a>, normal and high contrast side by side, with a Larger text switch. Includes the Settings sections with the line about the computer's own setting.</li>
+  </ul>
+  <p class="muted" style="margin-top:24px">Most pages also have "Toggle high contrast" and "Toggle larger text" links in their top strip. Adding <b>?hc</b>, <b>?large</b> or <b>?hc&amp;large</b> to any page's address opens that version directly.</p>
+</div>
+</body></html>

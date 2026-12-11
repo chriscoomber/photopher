@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Photo view</title>
+<link rel="stylesheet" href="style.css">
+<style>/* mk: variant switching */
+.main > .state:target, .main > .default{display:flex;flex-direction:column;flex:1}
+.main > .state:target ~ .default{display:none}
+/* Space kept free under the content for the message bar (style guide 7.10) */
+.main{padding-bottom:100px}</style></head>
+<body>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version (used for screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
+<div class="mk"><b>Mockup</b> S-03 Photo view · Variants: <a href="#">normal</a> · <a href="#unreach">can't reach (first photo)</a> · <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <a class="item current" href="my-photos.html">My photos</a>
+    <div class="group">Albums</div>
+    <a class="item" href="#">Family</a>
+    <a class="item" href="#">Holiday</a>
+    <a class="item" href="#"><span class="i i-plus"></span>New album</a>
+    <div class="grow"></div>
+    <a class="item" href="#">Folders</a>
+    <a class="item" href="#">Settings</a>
+  </nav>
+
+  <div class="main">
+
+    <!-- Variant: can't reach -->
+    <div id="unreach" class="state">
+      <div class="path">
+        <a class="btn" href="#"><span class="i i-left"></span>Back to Photos</a>
+        <span class="crumbs"><span class="here">My photos › Photos</span></span><span class="where">photo 1 of 880</span>
+      </div>
+      <div class="view">
+        <div class="stagecol">
+          <div class="stage">
+            <span class="btn tall off"><span class="i i-left"></span>Previous</span>
+            <div class="photoarea"><div class="msgbox"><div class="heading">This photo can't be reached right now.</div><p>It is in <span class="strong">D:\Photos</span>, which isn't connected. Plug the drive back in to see it.</p></div></div>
+            <button class="btn tall"><span class="i i-right"></span>Next</button>
+          </div>
+          <div class="acts-row">
+            <span class="btn off">Copy picture</span>
+            <button class="btn">Add to album…</button>
+            <span class="btn off">Edit</span>
+            <span class="why">Can't reach this photo right now.</span>
+          </div>
+        </div>
+        <dl class="details">
+          <dt>Date taken</dt><dd>Not known</dd>
+          <dt>Folder</dt><dd>Photos<small>D:\Photos</small></dd>
+          <dt>Camera</dt><dd>Canon IXUS 70</dd>
+          <dt>File name</dt><dd>scan_0001.jpg</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Normal -->
+    <div class="default">
+      <div class="path">
+        <a class="btn" href="my-photos.html"><span class="i i-left"></span>Back to December</a>
+        <span class="crumbs"><span class="here">My photos › 2019 › December</span></span><span class="where">photo 2 of 212</span>
+      </div>
+      <div class="view">
+        <div class="stagecol">
+          <div class="stage">
+            <button class="btn tall"><span class="i i-left"></span>Previous</button>
+            <div class="photoarea"><div class="photo"></div></div>
+            <button class="btn tall"><span class="i i-right"></span>Next</button>
+          </div>
+          <div class="acts-row">
+            <button class="btn primary">Copy picture</button>
+            <button class="btn">Add to album…</button>
+            <button class="btn">Edit</button>
+          </div>
+        </div>
+        <dl class="details">
+          <dt>Date taken</dt><dd>Wednesday 25 December 2019, 10:41</dd>
+          <dt>Folder</dt><dd>Pictures › Christmas 2019<small>C:\Users\Mum\Pictures\Christmas 2019</small></dd>
+          <dt>Camera</dt><dd>Canon EOS 450D</dd>
+          <dt>File name</dt><dd>IMG_1234.JPG</dd>
+        </dl>
+      </div>
+    </div>
+
+  </div>
+</div>
+<div class="msgs on-ink" role="status">
+  <div class="msgrow"><span class="txt">Copied. You can now paste it into an email or a document.</span><button class="btn primary">OK</button></div>
+</div>
+</body></html>
