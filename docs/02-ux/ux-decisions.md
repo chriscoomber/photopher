@@ -1,0 +1,169 @@
+# Photopher: UX decision log (Step 2 and Step 2b reviews)
+
+> **What this document is.** The owner's record of how the UX was decided: revision notes,
+> the decisions listed round by round for the owner to check, the closed open questions, and
+> remarks about what changed between rounds.
+>
+> **This is not an input to any later step.** The current UX design is `docs/02-ux/ux.md`
+> (with the wireframes in `docs/02-ux/mockups/`). Every rule recorded here that still applies
+> is stated there. Where this log and `ux.md` differ, `ux.md` is right.
+
+---
+
+## 1. Revision notes (formerly at the top of `ux.md`)
+
+> **Revision.** Updated through rounds 1 to 3 of the Step 2 review. It includes the owner's
+> decisions on the open questions (section 10), the reviewer's findings, and the requirements
+> amended during the review (REQ-SCAN-26, REQ-NFR-USE-06, REQ-SHARE-01, REQ-SCAN-21). UX choices
+> made in round 3 are listed in section 3.6 with their reasons.
+>
+> **Revision (Step 2b review).** Adds REQ-NFR-USE-11 (follow the computer's own text size and
+> contrast settings) to S-07 and UX-23, and the owner's decision on button emphasis in the risky
+> confirmation dialogs (section 2.2), and the owner's decision on a narrow-window layout for the
+> photo view (S-03, UX-08). The UX choices these needed are in section 3.7.
+>
+> **Revision (Step 2b review, full window mode).** Adds full window mode (REQ-BROWSE-10 to 13):
+> screen S-11, the explanation D-14, the first/last notice M-23, flows UX-29 and UX-30, the
+> **Show in full window** button in the photo view, the Settings control for REQ-SETTINGS-04,
+> and the arrow-key rule in REQ-BROWSE-06. The UX choices these needed are in section 3.7.
+> Q-18 (busy sign and video play/pause in full window mode) was answered by the owner; see
+> section 10.2.
+
+(Section numbers in these notes refer to `ux.md` as it was then. Sections 3.6, 3.7, 10.1 and
+10.2 of `ux.md` now live in sections 2, 3 and 4 of this log.)
+
+---
+
+## 2. UX decisions made in round 3 of the Step 2 review (formerly `ux.md` §3.6)
+
+Each is described in place in `ux.md`; listed here so they were easy to review.
+
+| Decision | Where | Reason (one line) |
+|---|---|---|
+| Open dialogs are frozen, not closed, during a lock; the folder picker's choice waits for the lock to end | 3.4 | Keeps the user's work and prevents accidental confirmations, especially D-12. |
+| If the open photo is removed and it was opened from an album or search, the user returns to that album or search results | UX-18 | "The group the photo was in" is, from the user's point of view, the set they opened it from (where Back goes). |
+| Search results update during a lock: removed photos drop out, new good matches appear | 3.4 | Same rule as every other view. |
+| Action messages one at a time; notices stacked in a fixed order until OK | 3.5 | One Undo, no doubt what it undoes; nothing the user didn't cause is lost. |
+| Copy is greyed out (with the reason on the line under the button row, M-24) for unavailable or damaged photos; Ctrl+C there shows M-11 | UX-08, UX-09 | A greyed button needs no message; a key press with no visible result does. |
+| M-19 variants for a folder with only left-out images or nothing; Show them switches Show by to Folder | UX-04 | The folder is only a group under Folder; the switch is visible and remembered like any user choice. |
+| Escape order: dialog, then selecting, then Up/Back; mouse back button never stops selecting | 4.2 rule 9 | Escape backs out of the innermost thing; stopping selecting can be undone. |
+| Long-click selects the long-clicked photo | 3.3, UX-14 | The user long-clicked it because they wanted it. |
+
+---
+
+## 3. UX decisions made in the Step 2b review (formerly `ux.md` §3.7)
+
+| Decision | Where | Reason (one line) |
+|---|---|---|
+| Settings shows one short line under Text size and under High contrast: "This starts the same as your computer's own setting. If you change it here, Photopher keeps your choice." | S-07, UX-23 | Explains why a choice may already be on, and why later changes on the computer stop affecting it once the user has chosen. |
+| That line is shown only where the computer has the matching setting | UX-23 | Otherwise it would describe something that doesn't happen. |
+| No "follow my computer again" button | UX-23 | REQ-NFR-USE-11 says the user's own choice stays; a reset would add to the requirement and add a control. |
+| Following the computer happens even during a scan lock, though the Settings controls are greyed out | UX-23 | It is not a user action, and REQ-NFR-USE-11 asks for it to follow while running; it changes only how things look. |
+| Following the computer shows no message | UX-23 | The user made the change themselves on the computer, so it is expected, not a surprise. |
+| In the four risky confirmation dialogs the safe choice is emphasised and the action shown as a caution | 2.2 | Owner decision; recorded here so it is easy to find. |
+| In a narrow window the photo view puts Previous, the details panel and Next below the photo | S-03, UX-08 | Owner decision; recorded here so it is easy to find. |
+| Narrow layout switches on by itself when the photo would be narrower than about half the content area, and off when the window widens; no button | UX-08 | No extra mode or control for the user; the exact width is left to the visual design. |
+| Below the photo: Previous, details, Next in one row, left to right | UX-08 | Keeps the owner's order and the familiar "Previous on the left, Next on the right". |
+| The action buttons (Copy, Add to album…, Take out of this album, Edit) stay in their row directly under the photo, above Previous / details / Next; Back and "photo N of M" stay in the top bar | UX-08 | Same places as the normal layout, so nothing has to be relearnt; the most-used actions stay near the photo. |
+| Only the area under the top bar scrolls; Back and "photo N of M" stay in view | UX-08 | The way out and "where am I" are never scrolled away. |
+| The photo fills the content width; its height is limited so the whole photo and the button row under it (Copy, Add to album…, Take out of this album, Edit) fit the window, so that row is always in view when the photo view opens; only Previous / details / Next may need scrolling. Its area keeps the same size from photo to photo | UX-08 | Owner decision (Step 2b review): the main actions must never be scrolled out of sight. Otherwise as large as the width allows, and the buttons don't jump about. |
+| The normal (wide) layout follows the same rule: the photo's size always leaves room for the button row under it | UX-08 | Owner decision applied to both layouts, so a short, wide window never hides the buttons either. |
+| Opens scrolled to the top; Previous / Next keep the scroll position | UX-08 | The photo is seen first; repeated clicking stays on the same button. |
+| Keyboard and mouse extras unchanged in the narrow layout | UX-08, 4.2 rule 9 | One set of rules whatever the window size. |
+| Damaged photo reason: "Can't show this photo. The file may be damaged." ("this video" for a video) | UX-08, UX-09, M-24 | Same shape as "Can't reach this photo right now." and the same words as M-10, so the two places agree. |
+| The reason for greyed-out Copy / Edit goes on its own line under the button row, not beside the buttons | UX-08, UX-09, M-24 | Raised during the Step 2b review (so nothing moves between photos); adopted for the UX. On its own line, the reason can come and go without shifting the buttons or the photo. |
+
+**Full window mode (owner decision, Step 2b review).** The owner left these to the UX step.
+
+| Decision | Where | Reason (one line) |
+|---|---|---|
+| The photo view's button is **Show in full window**, last in the button row under the photo, set a little apart from the others, in both layouts and every variant | S-03, UX-08, UX-29 | That row is always in view (the "buttons in view" rule); last, so no existing button moves; apart, because it changes the view rather than acting on the photo. |
+| The leaving control reads **Leave full window**, in words, with no "×" | S-11, UX-29 | The window's own close button sits just above it; "Close" or an "×" there could make the user think, or cause them, to close Photopher. |
+| Explanation D-14 has two buttons, **Don't show this again** and **OK**, not a tick box plus OK | D-14, UX-29 | Each button says what it does, and there is no tick that is quietly lost by dismissing another way. |
+| Escape, explanation showing: closes the explanation as **OK** does; Escape again leaves | 4.2 rule 9, UX-29 | Same "innermost first" rule as dialogs. |
+| Escape, notice showing (or nothing showing): leaves full window mode at once; the notice goes with it | 4.2 rule 9, UX-29 | The notice is a passing remark, not a dialog; making Escape need two presses there would feel broken. |
+| The mouse's back button does the same as Escape in full window mode | 4.2 rule 9 | Same rule as everywhere else. |
+| Arrow keys while the explanation is showing: close it (as **OK**, not "don't show again") and step as usual | UX-29 | The explanation tells the user to press the arrows; trying it should work at once. |
+| Clicking a slid-in Previous or Next while the explanation is showing also closes it and steps; other clicks on the photo do nothing to it | UX-29 | Same as the arrow keys; a stray click won't hide it before it has been read. |
+| **Leave full window** works while the explanation is showing; the explanation counts as dismissed without "don't show again" | UX-29 | The way out is never blocked. |
+| At the first or last photo the slid-in Previous / Next is greyed out; clicking it shows no notice | UX-29, M-23 | Same as the normal photo view; a greyed button explains itself, and the requirement ties the notice to the arrow keys. |
+| The key or click that dismisses the notice also does its normal job (the other arrow steps; **Leave full window** leaves) | UX-29 | One press, one result; the user doesn't have to press twice. |
+| Pressing (or holding) the same arrow again at the end keeps the notice showing; it is not "any other key" | UX-29 | The user is still trying to go past the end, so the notice is still true; it would flicker otherwise. |
+| The notice has an **OK** button and no timer | M-23, T-15 | Visible way to dismiss; never fades on a timer (T-04). |
+| One photo in the set: both arrows show "This is the only photo here."; both edge controls are greyed out | UX-29, M-23 | "First" or "last" alone would be confusing. |
+| Nearing one edge shows only that side's control; the zones are strips along the left and right edges | UX-29 | The photo stays uncovered, and the control appears where the pointer is. The size of the strips and the motion are for the visual design. |
+| The pointer is never hidden | UX-29 | No surprises: the user always sees where the mouse is. |
+| An unreachable or damaged photo shows M-09 or M-10 in place of the photo, as in the photo view; stepping still works | UX-29 | Same words in both views; the user can step past it. |
+| Scan lock: the user stays in full window mode; busy sign in the middle, panel at the top; **Leave full window** greyed out but visible; arrows and edges do nothing | 3.4, UX-29 | Most locks are "changes noticed" locks the user didn't start; throwing them out of full window each time would be a surprise. Confirmed by the owner (Q-18). |
+| If the lock removed the photo being shown, the user leaves full window mode and returns to where the photo was opened from, with M-06 | UX-29 | REQ-BROWSE-02 and UX-18 ask for this, and M-06 needs the message bar. |
+| Other after-lock notices wait until the user leaves full window mode | 3.5 | The message bar can't show in full window mode; notices stay until OK anyway. |
+| Video (Stretch): one **Play** / **Pause** button at the bottom middle; nothing else | UX-29 | REQ-BROWSE-08 needs play and pause; this is the least that does it. Confirmed by the owner (Q-18). |
+| Ctrl+C and other shortcuts do nothing in full window mode (any key except the arrows dismisses the notice) | UX-29, 4.2 rule 9 | No actions are offered there, and M-01 couldn't show. |
+| Unsaved edits (Stretch): **Show in full window** is not offered in Edit; full window mode always shows the photo as it is on the computer | UX-29 | Unsaved changes only exist in Edit, which already asks before leaving. |
+| Settings always has a **Full window** section; the **Show the explanation again** button appears only after "don't show again"; pressing it replaces the button with a "Done" line | S-07, UX-30 | The setting is always in the same place; a button for something already on would be confusing. |
+
+---
+
+## 4. Closed open questions (formerly `ux.md` §10.1 and §10.2)
+
+### 4.1 Closed in the Step 2 review (round 1)
+
+| ID | Requirement | Question | Outcome |
+|---|---|---|---|
+| Q-01 | REQ-SCAN-16, 02 | Can suggestions start ticked? | **Owner decision:** nothing ticked; the user says yes to each suggestion. (UX-01) |
+| Q-02 | REQ-AI-04, 05 | What counts as "nothing matches"? | **Owner decision:** only matches above a fixed "good match" level are shown; when none, say nothing matched. (UX-24) |
+| Q-03 | REQ-ALBUM-05, REQ-GROUP-09 | Order of photos in an album, and of albums | **Owner decision:** photos newest taken first (as everywhere, REQ-GROUP-09); albums A to Z. (UX-12, UX-15) |
+| Q-04 | REQ-ALBUM-01, 09 | Album name rules | **Owner decision:** names can't be empty or the same as another album's. (UX-12, UX-16, M-21) |
+| Q-05 | REQ-SCAN-22 | Tell the user about files stored only online? | **Owner decision:** yes, a short note on the Folders screen. (UX-04, S-06) |
+| Q-06 | REQ-SCAN-21, 20, 25 | Are photo / not-a-photo choices remembered after stopping and re-adding a folder? | **Owner decision, now in REQ-SCAN-21 (amended):** yes, the choices are remembered; photos do not go back into their albums; D-08 says both. (UX-05) |
+| Q-07 | REQ-SCAN-26 | The group being viewed is emptied during a lock | **Owner decision:** go up to the nearest level that still exists and explain why. (UX-18, M-18) |
+| Q-08 | REQ-SCAN-26, 08 | Closing during a lock | **Owner decision:** allowed, no warning; the next startup check carries on. (UX-02, 3.4) |
+| Q-09 | REQ-SCAN-26, REQ-NFR-USE-06 | Short locks flashing the panel | **Withdrawn:** replaced by the amended requirements (busy sign at once, panel after about a second). (3.4, T-12) |
+| Q-10 | REQ-SCAN-23 | A deleted tracked folder | **Answered by the requirements** (REQ-SCAN-10, 23): it stays "can't be reached". (UX-19) |
+| Q-11 | REQ-ALBUM-07, 08 | Does selecting stop after Add to album? | **Owner decision:** yes, with Undo (which also brings the selection back). (UX-14, 3.3) |
+| Q-12 | REQ-ALBUM-04, 08 | Taking photos out of an album only one at a time | **Answered by the requirements** (REQ-ALBUM-08 and section 4): adding is the only action on a selection; taking out is one at a time. (UX-15) |
+| Q-13 | REQ-NFR-USE-01 | Word list | **Owner decision:** approved as is. (Section 7) |
+| Q-14 | REQ-SCAN-25 | Is marking an image as a photo a scan lock? | **Answered by the requirements** (section 1.5): no lock; the preview must appear within REQ-NFR-PERF-02's time. (UX-10) |
+| Q-15 | REQ-NFR-USE-07 | How many larger text sizes? | **Owner decision:** one: "Normal" and "Larger". (UX-23) |
+| Q-16 | REQ-EDIT-03, REQ-SCAN-26 | Closing the window during a lock with unsaved edits | **UX decision, accepted by the owner's reviewer (Step 2 review, round 2):** the "Close Photopher without saving?" dialog (D-11 variant) still appears, as the only dialog allowed during a lock. (3.4, UX-25) |
+| Q-17 | REQ-SHARE-01, REQ-SCAN-15 | What does "Copy video" put on the clipboard? | **Owner decision (Step 2 review, round 2), REQ-SHARE-01 amended:** the video file itself, not a picture, so pasting it into an email or chat sends the video. The button reads "Copy video". (UX-09, S-03) |
+
+### 4.2 Closed in the Step 2b review
+
+| ID | Requirement | Question | Outcome |
+|---|---|---|---|
+| Q-18 | REQ-BROWSE-10, REQ-SCAN-26, REQ-NFR-USE-06, REQ-BROWSE-08 | REQ-BROWSE-10 listed the only things that can be on screen in full window mode, without (a) the busy sign and progress panel that every scan lock needs, or (b) a video's **Play** / **Pause** control (Stretch). Can these also appear in full window mode? | **Owner decision (Step 2b review), REQ-BROWSE-10 amended:** yes to both. During a scan lock the user stays in full window mode with the busy sign and progress panel shown; a video (Stretch) has a play/pause control. The design already matched (UX-29, 3.4). |
+
+---
+
+## 5. Provenance remarks taken out of the body of `ux.md`
+
+When the history was moved out, these "who decided it, and when" remarks were removed from the
+body of `ux.md`. The rules they were attached to are unchanged.
+
+| Where in `ux.md` | Remark removed |
+|---|---|
+| §2.2, emphasis in the risky confirmation dialogs | heading said "(owner decision, Step 2b review)" |
+| §3.3 rule 3 (+ Add a folder while selecting) | "(owner decision, REQ-SCAN-03)", now "(REQ-SCAN-03)" |
+| UX-01 step 1 (nothing ticked) | "(owner decision, Q-01)" |
+| UX-02 (closing during the scan) | "(owner decision, Q-08)" |
+| UX-04 (while selecting) | "(owner decision; REQ-SCAN-26)", now "(REQ-SCAN-26)" |
+| UX-04 (files stored only online) | "(owner decision, Q-05)" |
+| UX-08 step 1 | "(owner decision, Step 2b review; …)" |
+| UX-08, "Narrow window" heading and the Photo bullet | "(owner decision, Step 2b review)" (twice) |
+| UX-10 step 5 | "; Q-14" in "(requirements section 1.5; Q-14)" |
+| UX-12 (same album name) | "(owner decision, Q-04)" |
+| UX-14 step 6 (selecting stops) | "(owner decision, Q-11)" |
+| UX-15 step 1 (newest taken first) | "(owner decision, Q-03)" |
+| UX-18 (group no longer exists) | "(owner decision, Q-07)" |
+| UX-23 step 1 (Normal / Larger) | "(owner decision, Q-15)" |
+| UX-23, no button to follow the computer again | "(section 3.7)", replaced by the reason |
+| UX-24 step 3 (good match level) | "owner decision, Q-02" |
+| UX-29, video variation | "Owner decision (Q-18)." |
+| UX-29, scan lock variation | "Owner decision (Q-18): REQ-BROWSE-10 allows the busy sign and panel in full window mode.", replaced by the reason from the full window decisions table |
+| UX-30, while selecting or editing | ", as before" |
+| §7 Wording guide | "Approved by the owner in the Step 2 review (Q-13)." |
+| §8 T-12 | "Required by the amended REQ-NFR-USE-06. The busy sign is small, so short locks no longer flash a large panel." now "Required by REQ-NFR-USE-06. The busy sign is small, so short locks don't flash a large panel." |
+| §9 coverage, REQ-SCAN-21, REQ-BROWSE-06, REQ-NFR-USE-07, REQ-NFR-USE-08 | "amended:" in the requirement column (REQ-BROWSE-06 now reads "including arrow keys") |
+| §10 Open questions | the closed-question tables (now section 4 of this log), replaced by one "Q-nn: closed, see ux-decisions.md" line each; "Still open" moved first |
+| §9 coverage, REQ-NFR-USE-11 and REQ-NFR-USE-12 | references to "section 3.7", now to UX-23 / UX-08 |

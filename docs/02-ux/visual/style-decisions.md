@@ -1,0 +1,113 @@
+# Photopher: visual design decision log (Step 2b)
+
+> **What this document is.** The owner's record of how the visual design in `style-guide.md`
+> was decided: revision notes from each review round, items that were withdrawn, and wording
+> that showed what changed from one round to the next. **It is not an input to later steps.**
+> The current design, with every rule, value and ID still in force, is in `style-guide.md`
+> alone. IDs here (`V-Dnn`, `V-Tnn`, `V-Unn`) are the same IDs as in the guide.
+
+---
+
+## 1. Revision notes
+
+Moved from the top of `style-guide.md`.
+
+**Revision (Step 2b review, round 2).** Adds the photo view's **narrow layout** (owner
+decision, ux.md S-03 and UX-08 "Narrow window"): its switch rule, sizes and scrolling are in
+the new section 7.14, with decisions V-D22 to V-D28, trade-offs V-T17 and V-T18, and UX change
+V-U03.
+
+**Revision (round 3).** Applies the owner's decision "keep buttons in view" (ux.md UX-08):
+in both photo view layouts the photo's height always leaves room for the button row under it,
+and for the message bar, so the row is in view when the view opens and while a message shows
+(7.14, V-D23, V-D28, V-T17, V-T18, V-U03).
+
+**Revision (round 4).** Fixes from the final pre-review: the reason beside greyed-out photo view
+buttons now has its own always-kept line, so the photo area never changes size (V-D30, V-U04);
+the narrow photo area no longer has a 3:2 limit (V-D23, V-T18; V-U03 withdrawn); the photo sits
+at the bottom of its area so the button row is always directly under it (V-D31); the accepted
+jump in photo size at the layout switch (V-T19); the search box rule corrected (7.4); the
+smallest window recorded (V-D29, now required by REQ-NFR-USE-12); a note on the photo view path (13).
+
+**Revision (round 5).** Adds **full window mode** (owner decision; ux.md S-11, D-14, M-23,
+UX-29, UX-30): the new section 7.15, the **Show in full window** button in the photo view
+(7.14), the Full window section of Settings (7.12), the edge controls' slide (9), decisions
+V-D32 to V-D41 and trade-offs V-T21 to V-T23. Adds the two pieces of **colour polish** the
+owner chose from the round 4 ideas, A and D, both made stronger: a lavender side bar and a
+blue-to-lavender glow behind the Welcome screen and empty states (2.3, 6.4; V-D42 to V-D44).
+The ideas page is removed; ideas B, C and E were not chosen.
+
+Round 5 made no new UX changes.
+
+---
+
+## 2. Colour polish (round 5)
+
+Moved from `style-guide.md` 2.1, 2.3 and 12.
+
+- **How it was chosen.** The owner asked for "some colourful polish … subtle gradients, using
+  relaxing blues and purples" that doesn't get in the way of clarity. Of the five ideas shown
+  in round 4 the owner chose **A** and **D**, both stronger than first shown, and not B, C or E.
+  Idea **A** is the **side bar tint**; idea **D** is the **glow**. The guide's palette rows,
+  section 2.3 table and contrast table were labelled "(A)" / "(D)" and "colour polish A / D".
+- **Glow strength.** The glow's value was described as "twice the tint of the round 4 sample".
+- **Section 2.3 heading** was "Colour polish: the side bar tint and the glow (owner's choice)".
+- **Side bar item edge (7.5).** "Before round 5 the resting edge was Edge; on the tint it would
+  vanish, 1.28:1, so it is now a control edge."
+- **V-D42** reason as first written: "The owner chose idea A, stronger, so the lavender is plain
+  next to the grey content area." Decision text: "Side bar tint (polish A): …".
+- **V-D43** reason as first written: "The owner chose idea D at about twice its first strength;
+  this is exactly twice the first sample's tint." Decision text: "Glow (polish D): …".
+- **V-D44** reason as first written: "At the lavender ends Border falls below 3:1 (2.96:1 on the
+  side bar tint, 2.78:1 on the glow): the brief was to adjust the pair, not the tint."
+- **V-T23** as first written: polish given up "The softer look of the old light item edges; a
+  fully outlined greyed-out item"; why "The owner's chosen tint; every control edge keeps 3:1,
+  and greyed-out controls are exempt as everywhere (their words keep 4.64:1)."
+- **Coverage row (11)** was titled "Owner's request for colourful polish (Step 2b review)".
+
+---
+
+## 3. Withdrawn and superseded items
+
+### V-U03 (withdrawn in round 4)
+
+Added in round 2 and kept in round 3: the narrow layout's photo area had a **fixed 3:2 shape**,
+a minor change from ux.md's own rule for the area. Withdrawn in round 4 (the final pre-review):
+the narrow photo area no longer has a 3:2 limit, and follows ux.md's own rule (V-D23, V-T18).
+The guide's row read: "*Withdrawn in round 4.* (It was a fixed 3:2 photo area in the narrow
+layout; the area now follows ux.md's own rule, V-D23.)"
+
+**V-D23** reason as first written after the withdrawal: "The height rule alone keeps the area
+the same for every photo; a fixed 3:2 shape only made upright photos smaller."
+
+### V-U04 (adopted into the UX)
+
+Full text as it stood in the guide, before ux.md and `06-photo-view.html` adopted it:
+
+| # | Change | Supersedes | Why |
+|---|---|---|---|
+| V-U04 | In the photo view, the reason for greyed-out buttons ("Can't reach this photo right now.") is on its own line **under** the button row, not beside the buttons. | ux.md UX-08 "Unavailable photo", "greyed out with the words … beside them", UX-09 "the reason written beside it", and `06-photo-view.html` (reason after the buttons). | Keeps the photo area, Previous and Next the same from photo to photo (V-D30): beside the buttons, the reason would sometimes wrap and push everything up. The words and their meaning are unchanged; they sit directly under the buttons they explain. |
+
+Note that followed it: "V-U04 is now also how ux.md and `06-photo-view.html` describe the reason
+line (the UX adopted it), so it no longer differs from the UX."
+
+### V-D21
+
+The decision read "Stacked-message divider (Ink line) **raised** to `#747E8A`" (reason: "Meets
+3:1 against Ink"). The earlier value was not recorded in the guide.
+
+---
+
+## 4. Owner-facing framing removed from the guide
+
+- Section 12 was titled "Visual decisions for the owner to check".
+- Section 10 began: "Each of these gives up some polish for clarity (REQ-NFR-USE-04). The owner
+  can reverse any of them."
+- **V-T19** reason began "Owner decision (option a): one simple switch rule; …" (the owner chose
+  option a, keeping one switch rule and accepting the jump in photo size at the switch).
+- **V-D29** reason began "Required by **REQ-NFR-USE-12** (owner decision, Step 2b review)."
+- **Photo view path (13, "Conflict in the inputs")** ended: "If the owner wants the parts to be
+  buttons here too, they would take the Path part look from 7.2, with no other change."
+- **Full window during a scan lock (7.15)** and coverage row REQ-BROWSE-10 cited "REQ-BROWSE-10
+  as amended by the owner's Q-18 decision" / "as amended by Q-18". The guide now cites
+  REQ-BROWSE-10 and the owner decision Q-18 without the "amended" history.
