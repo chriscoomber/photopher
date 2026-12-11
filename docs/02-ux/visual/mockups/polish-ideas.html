@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Colour polish ideas (not decided)</title>
+<link rel="stylesheet" href="style.css">
+<style>/* mk: this whole page is a brainstorm for the owner, not part of the style guide */
+.ideas{max-width:1520px;margin:0 auto;padding:24px}
+.ideas h1{font:600 var(--fs-title)/var(--lh-title) var(--font);margin:0 0 8px}
+.ideas h2{font:600 var(--fs-heading)/var(--lh-heading) var(--font);margin:40px 0 4px;padding-top:16px;border-top:2px solid var(--edge)}
+.ideas p{margin:4px 0 8px;max-width:980px}
+.banner-idea{display:inline-block;background:#FFF3C4;border:1px solid #8A6100;border-left:6px solid #8A6100;border-radius:6px;padding:8px 12px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.frame{width:720px;height:450px;overflow:hidden;border:2px solid var(--border);border-radius:8px;background:#fff;flex:none}
+.frame iframe{width:1440px;height:900px;border:0;transform:scale(.5);transform-origin:0 0}
+.facts{flex:1;min-width:300px;font-size:var(--fs-small);line-height:var(--lh-small)}
+.facts table{border-collapse:collapse;width:100%;margin-top:4px}
+.facts td,.facts th{border:1px solid var(--edge);padding:4px 6px;text-align:left;vertical-align:top}
+.sw{display:block;height:28px;border-radius:4px;border:1px solid var(--edge);margin-bottom:4px}
+.dsample{width:720px;height:450px;border:2px solid var(--border);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:32px;flex:none}
+.dsample .title{font:600 var(--fs-display)/var(--lh-display) var(--font)}
+.cap{font-size:var(--fs-small);color:var(--muted);margin-top:4px}</style></head>
+<body>
+<script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large")}})(location.search,document.body)</script>
+<div class="mk"><b>Mockup</b> Colour polish ideas · <a href="index.html">All mockups</a></div>
+<div class="ideas">
+  <h1>Colour polish: ideas, not decided</h1>
+  <p class="banner-idea">These are ideas for the owner to choose from. None is in the style guide yet.</p>
+  <p>Each idea adds a soft blue-to-lavender gradient to one part of the window. Each is a plain linear gradient with two or three colour stops. Contrast was computed at each gradient's worst point by <b>checks/contrast.py</b> with <b>checks/polish-pairs.txt</b>. High contrast never shows any gradient: it keeps its flat black, white, cyan and yellow. Buttons, tiles, chips and every other control keep their flat fills, so a gradient always means "background" and never "you can click this". The screens below are My photos at 1440 × 900, shown at half size.</p>
+
+  <h2>Today, for comparison</h2>
+  <div class="row"><div class="frame"><iframe src="my-photos.html?shot" title="My photos today"></iframe></div></div>
+
+  <h2>Idea A: lavender side bar</h2>
+  <div class="row">
+    <div class="frame"><iframe src="my-photos.html?shot&amp;polish=a" title="Idea A"></iframe></div>
+    <div class="facts"><span class="sw" style="background:linear-gradient(180deg,#F5F7FD 0%,#EEEAFA 100%)"></span>
+      <table><tr><th>Where</th><td>Side bar only (replaces its white fill)</td></tr>
+      <tr><th>Gradient</th><td>Top to bottom (180°): #F5F7FD at 0%, #EEEAFA at 100%</td></tr>
+      <tr><th>Worst text</th><td>Muted on #EEEAFA: 6.27:1 (was 7.41:1 on white). Accent edge of the current item: 5.79:1</td></tr>
+      <tr><th>Clickable?</th><td>Side bar items keep their own grey fill and edge; the bar behind them is clearly not a button.</td></tr></table></div>
+  </div>
+
+  <h2>Idea B: morning-sky page background</h2>
+  <div class="row">
+    <div class="frame"><iframe src="my-photos.html?shot&amp;polish=b" title="Idea B"></iframe></div>
+    <div class="facts"><span class="sw" style="background:linear-gradient(180deg,#EEF3FC 0%,#F4F5F7 45%,#F2EFF9 100%)"></span>
+      <table><tr><th>Where</th><td>The content area's background (behind the path row, tiles, photos, the photo view's photo). It stays still while the content scrolls.</td></tr>
+      <tr><th>Gradient</th><td>Top to bottom (180°): #EEF3FC at 0%, #F4F5F7 at 45%, #F2EFF9 at 100%</td></tr>
+      <tr><th>Worst text</th><td>Muted on #F2EFF9: 6.52:1. Border (control edges) on #F2EFF9: 3.42:1 (needs 3:1)</td></tr>
+      <tr><th>Clickable?</th><td>Fine, but it covers the biggest area, so it is the most noticeable; the veil during a scan lock and the Background around a photo would need flat colours.</td></tr></table></div>
+  </div>
+
+  <h2>Idea C: twilight selection and message bars</h2>
+  <div class="row">
+    <div class="frame"><iframe src="my-photos-selecting.html?shot&amp;polish=c" title="Idea C"></iframe></div>
+    <div class="facts"><span class="sw" style="background:linear-gradient(90deg,#1F2733 0%,#2B2545 100%)"></span>
+      <table><tr><th>Where</th><td>The two dark "can't miss" bars: the selection bar and the message bar</td></tr>
+      <tr><th>Gradient</th><td>Left to right (90°): #1F2733 at 0%, #2B2545 at 100%</td></tr>
+      <tr><th>Worst text</th><td>White on #2B2545: 14.45:1. Ink muted: 9.37:1. Ink disabled: 6.73:1. Ink line: 3.50:1</td></tr>
+      <tr><th>Clickable?</th><td>Unchanged: the bars stay dark and their buttons keep their white edges.</td></tr></table></div>
+  </div>
+
+  <h2>Idea D: Welcome and empty-state glow</h2>
+  <div class="row">
+    <div class="dsample polish-d-sample"><div class="title">Welcome to Photopher</div><p>Photopher finds the photos already on your computer. It never moves, changes or deletes them.</p><span class="btn primary"><span class="i i-plus"></span>Add a folder</span><span class="cap">(sample block, not a full screen)</span></div>
+    <div class="facts"><span class="sw" style="background:linear-gradient(135deg,#E9F0FD 0%,#F0EAFB 100%)"></span>
+      <table><tr><th>Where</th><td>The Welcome screen's background, and the empty-state blocks ("No photos yet", "No albums yet" pages) as a card with radius 8</td></tr>
+      <tr><th>Gradient</th><td>Top-left to bottom-right (135°): #E9F0FD at 0%, #F0EAFB at 100%</td></tr>
+      <tr><th>Worst text</th><td>Muted on #F0EAFB: 6.30:1. Border on #F0EAFB: 3.30:1 (needs 3:1)</td></tr>
+      <tr><th>Clickable?</th><td>Only on screens with few controls, and they keep their flat fills.</td></tr></table></div>
+  </div>
+
+  <h2>Idea E: top bar wash</h2>
+  <div class="row">
+    <div class="frame"><iframe src="my-photos.html?shot&amp;polish=e" title="Idea E"></iframe></div>
+    <div class="facts"><span class="sw" style="background:linear-gradient(90deg,#FFFFFF 0%,#F1EFFC 100%)"></span>
+      <table><tr><th>Where</th><td>The top bar (Show by, search, Select, Add a folder)</td></tr>
+      <tr><th>Gradient</th><td>Left to right (90°): #FFFFFF at 0%, #F1EFFC at 100%</td></tr>
+      <tr><th>Worst text</th><td>Muted on #F1EFFC: 6.52:1. Border on #F1EFFC: 3.42:1</td></tr>
+      <tr><th>Clickable?</th><td>The white search box and buttons stand out a little more against the tint. The gradient runs across the controls, so it must stay this faint.</td></tr></table></div>
+  </div>
+</div>
+</body></html>

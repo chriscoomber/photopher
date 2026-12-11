@@ -168,7 +168,7 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
 /* Search, Select and + Add a folder form one right-aligned group (style guide 7.7):
    it moves to the next row as a whole when it doesn't fit beside Show by. */
 .tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;margin-left:auto}
-/* The search box is never narrower than its hint: hint width + 2 x 12 padding + 2 x 2 edge + 12 spare, rounded up to 8. */
+/* The search box is never narrower than its hint: hint width + 2 x 12 padding + 2 x 2 edge + at least 8 spare, rounded up to 8. */
 .search{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
 .search .input{width:360px}
 .large .search .input{width:440px}
@@ -308,8 +308,8 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
 .view{flex:1;min-height:0;overflow-y:auto;
   display:grid;gap:12px;padding:12px 16px 0;
   grid-template-columns:var(--navw) minmax(0,1fr) var(--navw) var(--details);
-  grid-template-rows:minmax(160px,1fr) auto auto;
-  grid-template-areas:"prev photo next details" ". acts acts details" "room room room room"}
+  grid-template-rows:minmax(160px,1fr) auto auto auto;
+  grid-template-areas:"prev photo next details" ". acts acts details" ". why why details" "room room room room"}
 /* Normal layout: room for a one-row message bar is always kept under the buttons (bar row 68, or 76 with
    larger text, + 16 below it; plus the 12 gap above), so nothing moves and no button is covered when a
    message appears. */
@@ -317,14 +317,17 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
 /* The photo area and its button row: separate grid items in the normal layout, one column in the narrow one */
 .view > .top{display:contents}
 .view > .prev{grid-area:prev}.view > .next{grid-area:next}
-.view .photoarea{grid-area:photo}.view .acts-row{grid-area:acts}.view > .details{grid-area:details}
+.view .photoarea{grid-area:photo}.view .acts-row{grid-area:acts}.view .why{grid-area:why}.view > .details{grid-area:details}
 .view > .btn.tall{flex-direction:column;gap:4px}
-.photoarea{min-width:0;min-height:0;container:pva / size;display:flex;align-items:center;justify-content:center}
+/* The photo sits at the bottom of its area, centred across it, so the button row is always directly under the
+   photo, whatever its shape, and the area (and Previous / Next) never changes size or place (7.14) */
+.photoarea{min-width:0;min-height:0;container:pva / size;display:flex;align-items:flex-end;justify-content:center}
 /* The photo is fitted inside its area, keeping its shape; the area's Background shows around it */
 .photo{width:min(100cqw,150cqh);aspect-ratio:3/2;background:#9DB4C0}
 .msgbox{width:min(100%,560px);max-height:100%;overflow:auto;padding:32px;border:2px dashed var(--border);border-radius:8px;background:var(--surface);text-align:center}
 .acts-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.acts-row .why{color:var(--muted)}
+/* The reason line under the button row: always kept, one Body line, empty when there is no reason */
+.view .why{margin:-4px 0 0;min-height:var(--lh-body);color:var(--muted)}
 .details{align-self:start;background:var(--surface);border:2px solid var(--edge);border-radius:8px;padding:16px;margin:0}
 .details dt{font:600 var(--fs-small)/var(--lh-small) var(--font);color:var(--muted)}
 .details > div + div dt{margin-top:16px}
@@ -340,13 +343,13 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
 /* While a message shows, the scrolling area ends 12 above the bar, so nothing is ever hidden behind it.
    The photo area is sized from the whole space (.vwrap), so it does not change size when a message comes or goes. */
 body:has(.msgs:target).narrow .view{flex:none;height:calc(100% - var(--msgroom,var(--msgrow)) - 28px)}
-/* Photo area + button row, as one column. Photo area: full width (content width - 32 padding - scroll bar),
-   2/3 of that tall, so a 3:2 photo fills it; but never taller than the space under the path row minus:
-   12 above it, 12 gap, the button row's own height (--acts-h, measured: taller when it wraps), 12 gap,
-   a one-row message bar and 16 below that. So the button row is always in view, with or without a one-row message. */
+/* Photo area + button row + reason line, as one column. Photo area: full width (content width - 32 padding -
+   scroll bar); its height is everything left under the path row after: 12 above it, 12 gap, the button row and
+   its reason line (--acts-h, measured: taller only if the buttons wrap), 12 gap, the message bar's room
+   (one row, or the bar's real height if taller) and 16 below that. Never under 160. */
 .narrow .view > .top{grid-area:top;display:flex;flex-direction:column;gap:12px}
-.narrow .view .photoarea{flex:none;height:max(160px,min(calc((100cqw - 32px - var(--scroll)) * 2 / 3),
-  calc(100cqh - 12px - 12px - var(--acts-h,44px) - 12px - var(--msgroom,var(--msgrow)) - 16px)))}
+.narrow .view .photoarea{flex:none;height:max(160px,
+  calc(100cqh - 12px - 12px - var(--acts-h,76px) - 12px - var(--msgroom,var(--msgrow)) - 16px))}
 .narrow .view .acts-row{flex:none}
 .narrow .view > .btn.tall{flex-direction:row;gap:8px;align-self:start;min-height:var(--ctl)}
 /* Next's chevron goes after the word, pointing the way it goes */
@@ -426,3 +429,12 @@ body:has(.msgs:target).narrow .view{flex:none;height:calc(100% - var(--msgroom,v
 .sw i{display:block;height:56px;border-bottom:1px solid var(--edge)}
 .sw div{padding:6px 8px;font-size:13px;line-height:18px}
 .box-demo{position:relative;width:420px;height:220px;border:2px solid var(--edge);border-radius:8px;background:var(--bg);overflow:hidden}
+
+/* ---------- mk: colour polish IDEAS (round 4 brainstorm, NOT decided, not in the style guide) ----------
+   Shown on mockups/polish-ideas.html. "?polish=a" .. "?polish=e" on my-photos.html / my-photos-selecting.html.
+   Never in high contrast. */
+body:not(.hc).polish-a .side{background:linear-gradient(180deg,#F5F7FD 0%,#EEEAFA 100%)}
+body:not(.hc).polish-b .main{background:linear-gradient(180deg,#EEF3FC 0%,#F4F5F7 45%,#F2EFF9 100%) fixed}
+body:not(.hc).polish-c .selbar,body:not(.hc).polish-c .msgs{background:linear-gradient(90deg,#1F2733 0%,#2B2545 100%)}
+.polish-d-sample{background:linear-gradient(135deg,#E9F0FD 0%,#F0EAFB 100%)}
+body:not(.hc).polish-e .topbar{background:linear-gradient(90deg,#FFFFFF 0%,#F1EFFC 100%)}

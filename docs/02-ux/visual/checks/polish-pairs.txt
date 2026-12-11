@@ -1,0 +1,44 @@
+# Colour polish IDEAS (round 4, not decided): text and edges at each gradient's worst point.
+# Same format as pairs.txt. Run: python docs/02-ux/visual/checks/contrast.py docs/02-ux/visual/checks/polish-pairs.txt
+
+# --- Idea A: side bar, 180deg #F5F7FD 0% -> #EEEAFA 100% (darkest/most coloured stop is the worst for dark text) ---
+#50565E #EEEAFA text A Muted ("Albums", "No albums yet.", "Not available while selecting") on bottom stop
+#50565E #F5F7FD text A Muted on top stop
+#1A1D21 #EEEAFA text A Text ("Finish editing first") on bottom stop
+#C3C8CF #EEEAFA info A Edge (side bar item resting edge) on bottom stop
+#1A56B8 #EEEAFA edge A Accent edge of the current item on bottom stop
+#C4C9CF #EEEAFA info A Disabled edge on bottom stop
+
+# --- Idea B: content background, 180deg #EEF3FC 0% -> #F4F5F7 45% -> #F2EFF9 100% ---
+#50565E #EEF3FC text B Muted (place under path, "photo N of M", reasons) on top stop
+#50565E #F2EFF9 text B Muted on bottom stop
+#1A1D21 #EEF3FC text B Text (path, headings) on top stop
+#1A1D21 #F2EFF9 text B Text on bottom stop
+#7A828C #EEF3FC edge B Border (Up button, path parts) on top stop
+#7A828C #F2EFF9 edge B Border on bottom stop
+#1A56B8 #F2EFF9 edge B Selection frame / Accent on bottom stop
+#B42318 #EEF3FC edge B Error (banner left bar) on top stop
+#8A6100 #F2EFF9 edge B Warning edge on bottom stop
+
+# --- Idea C: selection bar and message bar, 90deg #1F2733 0% -> #2B2545 100% (lightest stop is the worst for light text) ---
+#FFFFFF #2B2545 text C White (words, button edges) on right stop
+#C9D1DB #2B2545 text C Ink muted (selection bar helper line) on right stop
+#A9B2BD #2B2545 text C Ink disabled text on right stop
+#747E8A #2B2545 edge C Ink line (stacked-message divider, greyed button edge) on right stop
+#2B2545 #FFFFFF text C Count chip / OK words if they took the end colour (they keep Ink #1F2733)
+
+# --- Idea D: Welcome background and empty-state blocks, 135deg #E9F0FD 0% -> #F0EAFB 100% ---
+#1A1D21 #E9F0FD text D Text (title, body) on start
+#1A1D21 #F0EAFB text D Text on end
+#50565E #E9F0FD text D Muted on start
+#50565E #F0EAFB text D Muted on end
+#1A56B8 #E9F0FD edge D Primary button fill against start
+#7A828C #F0EAFB edge D Border (Secondary button, Welcome row edge) on end
+#7A828C #E9F0FD edge D Border on start
+
+# --- Idea E: top bar, 90deg #FFFFFF 0% -> #F1EFFC 100% ---
+#1A1D21 #F1EFFC text E Text ("Show by:") on right stop
+#50565E #F1EFFC text E Muted on right stop
+#7A828C #F1EFFC edge E Border (buttons, search box) on right stop
+#1A56B8 #F1EFFC edge E Primary (+ Add a folder) fill against right stop
+#C3C8CF #F1EFFC info E Edge (the top bar's bottom divider) on right stop

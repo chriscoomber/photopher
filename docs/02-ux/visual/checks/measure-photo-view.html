@@ -2,33 +2,47 @@
 /* Loads the photo view mockup in frames of exact window sizes (the frame is the app window, without the
    mockup strip), in normal and larger text, and reports which layout it chose and the sizes that matter.
    A frame is used because a headless browser's own window is a little smaller than the size asked for.
+   Two checks, per window size and text size:
+   - "buttons": the whole button row under the photo (and its reason line) is inside the visible part of the
+     scrolling area and above the message bar, with the view as it opens (owner decision, ux.md UX-08).
+   - "same size from photo to photo": the photo area and Previous / Next have exactly the same size and
+     place for an ordinary photo, an unreachable one and a damaged one in the same sequence (ux.md UX-08).
    Opened by measure.sh; the results are read from the page text. */
 var sizes=[[1024,640],[1024,700],[1100,700],[1279,800],[1280,800],[1366,768],[1440,900],[1463,900],[1464,900],[1920,1080]],
-    variants=["","#copied","#stacked","#album"],jobs=[],out=[],pending=0;
+    variants=["","#unreach","#damaged","#copied","#stacked","#album"],sameSet=["","#unreach","#damaged"],
+    jobs=[],out=[],geo={},pending=0;
 sizes.forEach(function(s){["normal","large"].forEach(function(v){variants.forEach(function(h){jobs.push({w:s[0],h:s[1],v:v,hash:h})})})});
-/* "buttons=in view" means the whole button row under the photo (Copy, Add to album..., [Take out...], Edit)
-   is inside the visible part of the scrolling area and above the message bar, with the view as it opens. */
+function box(e){var r=e.getBoundingClientRect();return Math.round(r.left)+","+Math.round(r.top)+" "+Math.round(r.width)+"x"+Math.round(r.height)}
 function report(job,doc){
   var pv=doc.querySelector(".pv:target")||doc.querySelector(".default"),
       q=function(sel){return pv.querySelector(sel)},
-      r=function(sel){var e=q(sel).getBoundingClientRect();return Math.round(e.width)+"x"+Math.round(e.height)},
-      view=q(".view"),main=doc.querySelector(".main"),photo=q(".photo").getBoundingClientRect(),
-      acts=q(".acts-row").getBoundingClientRect(),vis=view.getBoundingClientRect(),
+      wh=function(e){var r=e.getBoundingClientRect();return Math.round(r.width)+"x"+Math.round(r.height)},
+      view=q(".view"),main=doc.querySelector(".main"),ph=q(".photo"),
+      acts=q(".acts-row").getBoundingClientRect(),why=q(".why").getBoundingClientRect(),vis=view.getBoundingClientRect(),
       barTop=[].reduce.call(doc.querySelectorAll(".msgs"),function(t,bar){return getComputedStyle(bar).display==="none"?t:Math.min(t,bar.getBoundingClientRect().top)},Infinity),
-      limit=Math.min(vis.bottom,barTop),spare=Math.floor(limit-acts.bottom);
+      limit=Math.min(vis.bottom,barTop),spare=Math.floor(limit-why.bottom),
+      key=job.w+"x"+job.h+" "+job.v;
+  if(sameSet.indexOf(job.hash)>=0)(geo[key]=geo[key]||[]).push({hash:job.hash||"-",g:"photo-area "+box(q(".photoarea"))+" | previous "+box(q(".prev"))+" | next "+box(q(".next"))});
   return (job.w+"x"+job.h+"     ").slice(0,10)+(job.v+"  ").slice(0,7)+((job.hash||"-")+"         ").slice(0,9)+
     "layout="+(doc.body.classList.contains("narrow")?"narrow":"normal")+" content="+main.clientWidth+
-    " photo-area="+r(".photoarea")+" photo="+r(".photo")+" ("+Math.round(100*photo.width/main.clientWidth)+"% of content width)"+
-    " button-row="+Math.round(acts.height)+" tall, bottom at "+Math.round(acts.bottom)+" of visible "+Math.round(limit)+
+    " photo-area="+wh(q(".photoarea"))+(ph?" photo="+wh(ph)+" ("+Math.round(100*ph.getBoundingClientRect().width/main.clientWidth)+"% of content width)":"")+
+    " buttons+reason="+Math.round(why.bottom-acts.top)+" tall, bottom at "+Math.round(why.bottom)+" of visible "+Math.round(limit)+
     " -> buttons="+(acts.top>=vis.top&&spare>=0?"in view ("+spare+" spare)":"NOT IN VIEW ("+spare+")")+
-    " previous="+r(".prev")+" details="+r(".details")+
+    " previous="+wh(q(".prev"))+" details="+wh(q(".details"))+
     " scrolls="+(view.scrollHeight>view.clientHeight?"yes":"no");
+}
+function sameSize(){
+  var lines=["","== Same size from photo to photo (ordinary, can't reach, damaged; same window and text size)"],bad=0;
+  Object.keys(geo).forEach(function(k){var g=geo[k],ok=g.every(function(x){return x.g===g[0].g});bad+=!ok;
+    lines.push((k+"              ").slice(0,17)+(ok?"same     "+g[0].g:"DIFFERS  "+g.map(function(x){return x.hash+": "+x.g}).join("  //  ")))});
+  lines.push(Object.keys(geo).length+" window/text sizes, "+bad+" differ");
+  return lines.join("\n");
 }
 jobs.forEach(function(job,k){
   var f=document.createElement("iframe");pending++;
   f.style.cssText="border:0;display:block;width:"+job.w+"px;height:"+job.h+"px";
   f.onload=function(){setTimeout(function(){out[k]=report(job,f.contentDocument);
-    if(--pending===0)document.getElementById("o").textContent=out.join("\n")},300)};
+    if(--pending===0)document.getElementById("o").textContent=out.join("\n")+"\n"+sameSize()},300)};
   f.src="../mockups/photo-view.html?shot"+(job.v==="large"?"&large":"")+job.hash;
   document.body.appendChild(f);
 });
