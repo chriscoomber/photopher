@@ -12,6 +12,9 @@
 > them, but each is clearly labelled. The first release can leave them out without changing any
 > other screen.
 >
+> Parts marked **"Not used: REQ-SCAN-22 withdrawn"** (the note about files stored only online)
+> are kept only in case that feature returns. Later steps must not build them.
+>
 > This document states the current design only. How it was decided (review rounds, closed
 > questions, earlier versions) is in `ux-decisions.md`, which is the owner's record and not an
 > input to later steps.
@@ -19,13 +22,13 @@
 ## Contents
 
 1. Design principles used
-2. Screen inventory: 2.1 Screens (S-01 to S-11) · 2.2 Dialogs (D-01 to D-14) · 2.3 Messages
-   and banners (M-01 to M-24)
+2. Screen inventory: 2.1 Screens (S-01 to S-11) · 2.2 Dialogs (D-01 to D-15) · 2.3 Messages
+   and banners (M-01 to M-29)
 3. The main window in detail: 3.1 Top bar and what each view shows · 3.2 Content area in My
    photos · 3.3 Selecting · 3.4 Busy sign and progress panel (scan lock) · 3.5 Several messages
    at once
 4. Navigation model: 4.1 "Up" and "Back" · 4.2 Other rules
-5. User flows (UX-01 to UX-30)
+5. User flows (UX-01 to UX-31)
    - First run, scanning and folders: UX-01 to UX-05
    - Browsing and looking at photos: UX-06 to UX-11
    - Albums: UX-12 to UX-17
@@ -34,9 +37,10 @@
    - Search and editing (Stretch): UX-24 to UX-27
    - Empty states: UX-28
    - Full window mode: UX-29, UX-30
+   - When Photopher itself goes wrong: UX-31
 6. Progress panel headings (scan lock kinds)
 7. Wording guide
-8. Trade-offs (clarity over polish; T-01 to T-15)
+8. Trade-offs (clarity over polish; T-01 to T-16)
 9. Requirement coverage
 10. Open questions: Still open · Closed (Q-01 to Q-18)
 
@@ -89,7 +93,7 @@ The main window has a fixed frame:
 | S-03 | **Photo view** | One photo as large as the space allows, with **Previous** / **Next**, **Copy picture** (**Copy video** for a video), **Add to album…**, **Take out of this album** (only when opened from an album), **Edit** (Stretch, photos only), **Show in full window** (last in the button row), a details panel, "photo N of M", and the reason line (M-24) under the button row when buttons are greyed out. Normally Previous and Next sit either side of the photo with the details panel beside it; in a narrow window they move below the photo (UX-08, "Narrow window"). | REQ-BROWSE-02, 06, 07, 08, 10, REQ-SHARE-01, REQ-ALBUM-03, 04, REQ-SCAN-23 | `06-photo-view.html`, `#narrow` |
 | S-04 | **Album** | The photos in one album, newest taken first, with **Select**, **Rename album**, **Delete album**. | REQ-ALBUM-04, 05, 09, 10, 11 | `09-album.html` |
 | S-05 | **Albums list** (part of the side bar) | Every album by name, A to Z. With no albums, a short line "No albums yet." under **New album**. | REQ-ALBUM-01, 05 | `09-album.html`, `15-empty-states.html#noalbums` |
-| S-06 | **Folders** | The folders Photopher looks in, A to Z, each with its full place on the computer, its photo count, and whether it can be reached. **+ Add a folder**, **Stop using this folder**, a note about files stored only online, and a note about anything skipped in the last check. | REQ-SCAN-01, 03, 12, 19, 21, 22, 23, REQ-SHARE-05 | `11-folders.html` |
+| S-06 | **Folders** | The folders Photopher looks in, A to Z, each with its full place on the computer, its photo count, and whether it can be reached. A line at the top says Photopher looks in all the folders inside them, except hidden folders and the computer's own system folders. **+ Add a folder**, **Stop using this folder**, and a note about anything skipped in the last check. (A note about files stored only online is designed but **not used: REQ-SCAN-22 withdrawn**.) | REQ-SCAN-01, 03, 12, 19, 21, 23, 29, REQ-SHARE-05 | `11-folders.html` |
 | S-07 | **Settings** | Preview quality (three choices), Text size (Normal / Larger), High contrast (Off / On), **Full window** (with **Show the explanation again** after the user chose "don't show again"; UX-30), and a short "About" that says the app never uses the internet. Text size and High contrast start from, and follow, the computer's own settings until the user changes them here (UX-23). | REQ-SETTINGS-01, 02, 03, 04, REQ-NFR-USE-07, 08, 11, REQ-NFR-OFF-01 | `12-settings.html`, `#fwoff`, `#fwagain` |
 | S-08 | **Search results** (AI edition, Stretch) | Photos that are a good match for what the user typed, best first, with **Select** and **Back**. | REQ-AI-04, 05, REQ-ALBUM-07, 11 | `13-search.html` |
 | S-09 | **Edit photo** (Stretch) | Turn left/right, crop, **Undo changes**, **Save as a copy**, **Change the original…** (only for kinds of file where that is safe), **Back to photo**. | REQ-EDIT-01 to 06, REQ-SHARE-03, 06, REQ-NFR-USE-05 | `14-edit.html` |
@@ -121,7 +125,7 @@ visual design. In every other dialog, emphasis in the wireframes is a placeholde
 | D-04 | **Delete album?** | Album screen **Delete album** | REQ-ALBUM-10 | `09-album.html#delete` |
 | D-05 | **Images left out** (review) | Folder note **Check them** | REQ-SCAN-20, 25 | `10-review-left-out.html` |
 | D-06 | **Images you said are not photos** (Stretch) | Folder note **See them** | REQ-SCAN-28 | `10-review-left-out.html#ignored` |
-| D-07 | **This is a whole drive** (warning) | After picking a folder that is the top of a drive | REQ-SCAN-24 | `07b-add-folder.html#drive` |
+| D-07 | **This is a whole drive** (warning) | After picking a folder that is the top of a drive | REQ-SCAN-24, 29 | `07b-add-folder.html#drive` |
 | D-08 | **Stop using this folder?** (three variants: photos go; photos go and some are in albums; nothing changes because the folder is inside another one) | Folders screen | REQ-SCAN-21, 12, 27 | `11-folders.html#stop`, `#stopnested` |
 | D-09 | **Change preview quality?** | Settings, choosing a different quality | REQ-SETTINGS-03 | `12-settings.html#quality` |
 | D-10 | **Some items were skipped** (list) | Message M-05 or Folders screen **See which** | REQ-SCAN-19 | `11-folders.html#skipped` |
@@ -129,6 +133,7 @@ visual design. In every other dialog, emphasis in the wireframes is a placeholde
 | D-12 | **Change your original photo?** (Stretch) | Edit **Change the original…** | REQ-EDIT-05, REQ-NFR-USE-05 | `14-edit.html#apply` |
 | D-13 | **Already in Photopher** (information) | After picking a folder that is already in the list | REQ-SCAN-01, 12 | `07b-add-folder.html#already` |
 | D-14 | **Full window explanation** (a box in the middle of S-11, over the photo; not a dimmed-background dialog, and not blocking: see UX-29) | Entering full window mode, unless the user chose **Don't show this again** | REQ-BROWSE-11, REQ-SETTINGS-02, 04 | `16-full-window.html` (shown on opening) |
+| D-15 | **Photopher has to close** (one button, **Close Photopher**; an ordinary dialog like D-13) | Something goes wrong inside Photopher that it can't carry on from while open, where it is still able to say so (UX-31). Opens over anything, including a scan lock and full window mode | REQ-NFR-REL-01 | none (an ordinary dialog; wording in UX-31) |
 | — | **Folder picker** | **+ Add a folder** anywhere | REQ-SCAN-01, 03 | the computer's own folder picker (no mockup) |
 
 ### 2.3 Messages and banners
@@ -161,6 +166,11 @@ Messages appear in the message bar unless the table says otherwise.
 | M-22 | Message bar (after a lock) | "The folder *Old scans* is no longer there, because it was deleted or moved by another program." (closes D-05 / D-06 if they were open for it) | OK | REQ-SCAN-26 |
 | M-23 | **First/last notice, in full window mode only** (S-11; not the message bar, which is hidden there) | "This is the first photo." / "This is the last photo." / (a set with one photo) "This is the only photo here." | OK (also goes on any other key press or any click; see UX-29) | REQ-BROWSE-13 |
 | M-24 | **Reason line in the photo view**, on its own line under the button row (not the message bar), shown when **Copy picture** / **Copy video** and **Edit** are greyed out | Can't reach: "Can't reach this photo right now." · Damaged: "Can't show this photo. The file may be damaged." (for a video, "this video") | — | REQ-SCAN-23, REQ-SCAN-11, REQ-SHARE-01 |
+| M-25 | Message bar (notice; after a lock that it stopped, or as soon as it happens) | **The disk is full.** Work stopped: "Photopher had to stop looking through your folders because the disk *C:* is full. Some photos may be missing or out of date until it can finish. Free up some space on *C:*, for example by emptying the Recycle Bin, then close Photopher and open it again." · No work stopped: "The disk *C:* is full, so Photopher can't save changes such as new albums. Free up some space on *C:*, for example by emptying the Recycle Bin." (See UX-31 for the variants by kind of lock.) | OK | REQ-NFR-REL-01 |
+| M-26 | Message bar (action message, straight after the user's action) | **A change couldn't be saved because the disk is full.** "Photopher couldn't save your change because the disk *C:* is full, so nothing was changed. Free up some space on *C:*, for example by emptying the Recycle Bin, then try again." · Save as a copy (Stretch): "Photopher couldn't save the copy because the disk *C:* is full. Your changes are still here, so you can try again once you have freed up some space." | OK | REQ-NFR-REL-01 |
+| M-27 | Message bar (notice, after a lock that it stopped) | **Something unexpected stopped the work.** "Photopher had to stop looking through your folders because something went wrong. Some photos may be missing or out of date. Close Photopher and open it again to finish. Nothing on your computer was changed." (See UX-31 for the variants by kind of lock.) | OK | REQ-NFR-REL-01 |
+| M-28 | Message bar (notice, after the startup check) | **Photopher stopped unexpectedly last time.** "Last time you used it, Photopher had to close because something went wrong inside it. Your photos on your computer have not been affected. Anything you did just before it closed may not have been saved, so you may want to check it. You can carry on as normal." | OK | REQ-NFR-REL-01 |
+| M-29 | Message bar (notice, after the startup check) | **Photopher repaired its own information.** "Photopher found a problem with its own information about your photos, and has repaired it. Some changes you made the last time you used Photopher may have been lost, for example a new album, photos added to an album, a folder you added or a setting you changed. Your photos on your computer have not been affected. If something is missing, you can do it again." | OK | REQ-NFR-REL-01, REQ-NFR-REL-02 |
 
 Messages never fade away on a timer (see Trade-offs T-04). How long each one stays, and what
 happens when several are due at once, is in section 3.5.
@@ -193,7 +203,9 @@ Parts of the top bar in My photos, from left to right:
 1. **‹ Up to *parent*** button (hidden at the top level). See section 4 for Up versus Back.
 2. **Where am I** path: "My photos › Pictures › Holidays". Every part is a button that goes
    straight there. A combined folder chain (REQ-GROUP-11) is one part: "WhatsApp › Sent" is
-   shown as a single button, in one box, so the user can see it is one step.
+   shown as a single button, in one box, so the user can see it is one step. This is the same at
+   the top level: "My photos › Phone backup › DCIM › Camera", with "Phone backup › DCIM ›
+   Camera" as one part (UX-06).
 3. **Show by:** four large side-by-side buttons: **Folder**, **Date taken**, **Camera**,
    **Country** (Should). The current one is filled in.
 4. **Search** box (AI edition only): a text box with the hint "Search, for example: cat, beach,
@@ -220,7 +232,8 @@ Parts of the top bar in My photos, from left to right:
   REQ-GROUP-12). Its tile has a white strip "Copies you made by editing" so it stands out, but
   it is sorted like any other folder.
 - **Hover text** on folder tiles shows the full place on the computer, for example
-  `C:\Users\Mum\Pictures` (Should, REQ-GROUP-13). Inside a folder, the same full place is also
+  `C:\Users\Mum\Pictures` (Should, REQ-GROUP-13). For a combined chain tile, at any level, it is
+  the place of the last folder in the chain, the one the tile opens. Inside a folder, the same full place is also
   written in small text under the path, so nobody needs hover to find it (see T-06).
 - **Photos second**, under a thin heading:
   - inside a group: "Photos taken in December 2019" / "Photos in this folder" / "Photos taken
@@ -317,8 +330,10 @@ During the lock:
   carries on).
 - **The one exception: unsaved edits** (Stretch). If the window is closed during a lock while
   an edit has unsaved changes, D-11's "Close Photopher without saving?" dialog appears over the
-  lock. **It is the only dialog that can open during a lock.** **Keep editing** closes the
-  dialog and the lock carries on; **Close and lose changes** closes Photopher (UX-25).
+  lock. **Keep editing** closes the dialog and the lock carries on; **Close and lose changes**
+  closes Photopher (UX-25).
+- **The other exception: D-15 "Photopher has to close"** (UX-31) can also open over a lock.
+  These two are the **only dialogs that can open during a lock**.
 - **Search results** (AI edition) are kept up to date like any view: photos that the change
   removes drop out, and new or changed photos that are a good match appear in their place in
   the order, as they are found and their contents are worked out.
@@ -352,27 +367,37 @@ without making the lock wait (which could delay showing changes beyond REQ-SCAN-
 When the lock ends, the busy sign or panel goes away, every control works again, and the user
 is exactly where they were (with the exceptions in UX-18).
 
+**A lock that is stopped by a problem in Photopher itself** (the disk is full, or something
+unexpected goes wrong) ends in the same way: the busy sign or panel goes away, every control
+works, the user is where they were, and photos found so far stay shown. A notice says what
+happened and what to do (M-25 or M-27, UX-31).
+
 ### 3.5 Several messages at once
 
 Messages come in two kinds:
 
-- **Action messages** say what the user's own last action did: M-01 to M-03, M-11 to M-17, M-21
-  aside (it lives in its dialog). **Only one is shown at a time**: a new action message replaces
+- **Action messages** say what the user's own last action did: M-01 to M-03, M-11 to M-17, and
+  M-26 (the change couldn't be saved); M-21 aside (it lives in its dialog). **Only one is shown at a time**: a new action message replaces
   the previous one, and **Undo always undoes the action named in the message on screen**.
   *Reason:* with one Undo visible there is never any doubt about what it will undo.
   Navigating (moving between groups, albums, views) does **not** remove an action message; only
   OK or the next action message does.
 - **Notices** tell the user about something they didn't cause, after a lock or at startup:
-  M-05, M-06, M-07, M-18, M-19, M-20, M-22. **They stay until the user presses OK on each one.**
-  Nothing else removes them.
+  M-05, M-06, M-07, M-18, M-19, M-20, M-22, M-25, M-27, M-28, M-29. **They stay until the user
+  presses OK on each one.** Nothing else removes them. The same notice is never shown twice at
+  once: if it is already showing, it is not added again.
 
 When several notices are due at the same moment, they are **stacked in the message area, one row
 each**, each with its own buttons, in this fixed order (top to bottom):
 
-1. what happened to what the user was doing: M-06 (open photo removed), M-18 / M-22 (group or
+1. problems in Photopher itself: M-29 (information repaired), M-28 (stopped unexpectedly last
+   time), M-25 (disk full), M-27 (work stopped). *Reason:* they can explain everything below
+   them, for example why some photos are missing;
+2. what happened to what the user was doing: M-06 (open photo removed), M-18 / M-22 (group or
    folder gone), M-07 (selection changed);
-2. what the user asked for: M-19 (folder added);
-3. problems found: M-05 (items skipped), M-20 (original not changed last time).
+3. what the user asked for: M-19 (folder added);
+4. problems found in the user's files: M-05 (items skipped), M-20 (original not changed last
+   time).
 
 An action message, if any, sits below the notices. *Reason:* stacking shows everything at once
 with no hidden queue to find, and these coincidences are rare enough that the stack stays
@@ -473,7 +498,9 @@ removed): the user is taken out of full window mode at once, so it shows straigh
    - **Escape**, checked in this order:
      1. a dialog is open: Escape closes it as its safe button does (**Cancel**, **Keep
         editing**, **OK**; in D-05 / D-06 it is **Close**, which keeps the marks made). The
-        full window explanation D-14 counts as a dialog here: Escape = **OK**;
+        full window explanation D-14 counts as a dialog here: Escape = **OK**. The one
+        exception is D-15 "Photopher has to close", which has no safe choice: Escape does
+        nothing there, so Photopher is never closed by a stray key;
      2. else, while selecting: Escape is **Stop selecting** (M-17 offers Undo);
      3. else, in full window mode: **Leave full window** (the notice M-23, if showing, goes with
         it);
@@ -487,6 +514,8 @@ removed): the user is taken out of full window mode at once, so it shows straigh
      1) (REQ-ALBUM-07). *Reason:* the user long-clicked it because they wanted it.
    - During a scan lock none of these do anything (3.4), except Escape in D-11 (= Keep
      editing).
+10. **D-15 "Photopher has to close"** (UX-31) can appear over any screen, mode or lock. Its only
+    way on is **Close Photopher**.
 
 ---
 
@@ -501,10 +530,11 @@ Each flow lists its steps, then its variations (empty states, errors, long-runni
      It never moves, changes or deletes them."
    - "Where are your photos? We found these folders on your computer. Tick the ones you'd like
      Photopher to look in."
-   - One large row per suggested folder that exists (Pictures, Desktop, Downloads, OneDrive),
-     each with a big tick box, the folder name, and its full place in small grey text
+   - One large row per suggested folder that exists (Pictures, Desktop, Downloads, in that
+     order), each with a big tick box, the folder name, and its full place in small grey text
      (`C:\Users\Mum\Pictures`). **No box is ticked to begin with**: the user says yes to each
-     suggestion by ticking it.
+     suggestion by ticking it. Nothing else is ever suggested: no phone-backup folders, and no
+     folder kept in sync with an online service, such as OneDrive (REQ-SCAN-02).
    - **Choose a different folder…** (opens the folder picker; the picked folder is added to the
      list as a new, ticked row, because the user chose it).
    - The main button: **Look for photos in 2 folders** (the number follows the ticks). It is
@@ -535,6 +565,8 @@ Variations:
 3. All controls are greyed out (3.4).
 4. When it finishes, the panel goes away and every control works. If anything was skipped, M-05
    appears (UX-20). If nothing was found, the **no photos found** empty state shows (below).
+   Hidden folders and the computer's own system folders inside the chosen folders are skipped
+   on purpose; they are not "skipped items" and are never mentioned in M-05 (REQ-SCAN-29).
 
 Variations:
 - **AI edition:** the panel's second line reads "Finding photos, making small previews and
@@ -547,6 +579,9 @@ Variations:
   start, the startup check (UX-03) carries on.
 - **Very long scans** (for example a whole drive): the same panel. The number keeps going up so
   the user can see it is not stuck.
+- **The scan is stopped by a problem in Photopher itself** (the disk is full, or something
+  unexpected): the lock ends, the photos found so far stay, and M-25 or M-27 says what to do
+  (UX-31).
 
 ### UX-03: Starting the app again (startup check)
 
@@ -556,9 +591,10 @@ Variations:
    changes.** You can look around once this is finished."
 3. New photos appear, deleted ones disappear, changed ones update.
 4. The panel goes away. Any skipped items: M-05. Any unreachable folders: banner M-08 (UX-19).
-   If an apply-in-place was interrupted last time (Stretch): M-20 (UX-27). If more than one
-   notice is due (for example M-05 and M-20), they are stacked in the order in 3.5, each with
-   its own OK.
+   If an apply-in-place was interrupted last time (Stretch): M-20 (UX-27). If Photopher stopped
+   unexpectedly last time: M-28. If Photopher found its own information damaged and repaired
+   it before the check: M-29 (UX-31). If more than one notice is due (for example M-05 and
+   M-20), they are stacked in the order in 3.5, each with its own OK.
 
 ### UX-04: Add a folder (at any time)
 
@@ -588,9 +624,13 @@ Variations:
   (REQ-SCAN-26). **Show them** keeps selecting, like any other move.
 - **The user cancels the picker.** Nothing happens.
 - **The folder is the top of a drive** (for example `C:\` or `E:\`): D-07 "**This is a whole
-  drive.** Looking through a whole drive can take a long time, sometimes hours, and may find
-  a lot of images. Do you want Photopher to look through all of *E:\*?" Buttons: **Cancel**,
-  **Yes, look through the whole drive**. Cancel tracks nothing.
+  drive.** You picked *E:\*, which is a whole drive. Looking through a whole drive can take a
+  long time, sometimes hours, and may find a lot of images. Do you want Photopher to look
+  through all of *E:\*?" Then, in smaller text: "Photopher skips hidden folders and the
+  computer's own system folders, such as the Recycle Bin. Nothing on the drive will be moved,
+  changed or deleted." Buttons: **Cancel**, **Yes, look through the whole drive**. Cancel
+  tracks nothing. Once tracked, the drive's hidden and system folders are skipped like any
+  others (REQ-SCAN-24, 29).
 - **The folder is already in the list:** D-13 "*Holidays* is already one of the folders
   Photopher looks in." **OK**. No lock.
 - **The folder is inside a folder already in the list** (Pictures\Holidays when Pictures is
@@ -599,15 +639,25 @@ Variations:
   M-19 instead says: "*Holidays* has been added. Its photos were already in Photopher, inside
   *Pictures*." with **OK** only (REQ-SCAN-12, 27).
 - **The folder holds folders already in the list:** they stay in the list. The new folder
-  becomes the top-level group.
-- **Files stored only online** (OneDrive): they are left out (REQ-SCAN-22). The Folders screen
-  shows, next to such a folder: "Some photos in OneDrive are only stored online, so Photopher
-  doesn't show them."
+  becomes the top-level group (combined with a chain of single folders below it, if it holds
+  only such a chain: UX-06).
+- **The folder holds hidden folders or the computer's own system folders:** they and everything
+  inside them are skipped, without any message (REQ-SCAN-29). They never become groups, are not
+  counted, and are not listed as left out or as skipped items.
+- **The user picks a hidden or system folder itself:** it is looked in as usual, because the
+  user chose it. Hidden and system folders *inside* it are still skipped (REQ-SCAN-29).
+- **Files stored only online** (OneDrive). **Not used: REQ-SCAN-22 withdrawn.** Kept in case
+  the feature returns; do not build. The design was: such files are left out, and the Folders
+  screen shows, next to such a folder: "Some photos in OneDrive are only stored online, so
+  Photopher doesn't show them."
 - **During a scan lock:** **+ Add a folder** is greyed out (REQ-SCAN-03, 26). If the folder
   picker was already open when a lock started, the chosen folder is added once the lock ends
   (3.4).
 - **The folder can't be opened** (no permission), or some files in it can't be read: the scan
   carries on and finishes; M-05 tells the user (UX-20), stacked below M-19 (3.5).
+- **Photopher can't save the new folder, or the scan is stopped** by the disk being full or by
+  something unexpected: M-26, M-25 or M-27 (UX-31). A folder that was saved stays in the list;
+  closing and reopening Photopher finishes looking in it.
 
 ### UX-05: Stop using a folder
 
@@ -627,7 +677,8 @@ Variations:
 - **Cancel:** nothing changes.
 - **A folder inside it is also in the list** (Pictures and Pictures\Holidays, stopping
   Pictures): the dialog adds: "Photos in *Holidays* will stay, because you also chose that
-  folder." Holidays becomes a top-level group.
+  folder." Holidays becomes a top-level group (combined with a chain of single folders below
+  it, if it holds only such a chain: UX-06).
 - **The folder is inside another folder in the list** (stopping Holidays while Pictures is
   there): D-08's nested variant: "**Stop using *Holidays*?** Its photos will still be shown,
   because *Holidays* is inside *Pictures*, which Photopher also looks in. Nothing in My photos
@@ -654,6 +705,17 @@ Variations:
 - **Combined chain:** clicking *WhatsApp › Sent* goes straight into *Sent*. The path shows
   "My photos › Pictures › WhatsApp › Sent" with "WhatsApp › Sent" as one button. **Up** from
   there goes to *Pictures*.
+- **Combined chain at the top level** (REQ-GROUP-04, 05, 11): the user also chose the folder
+  *Phone backup*, which holds nothing but *DCIM*, which holds nothing but *Camera*. The top level
+  shows one tile, *Phone backup › DCIM › Camera*, in its A to Z place by its full name (under
+  P). Clicking it goes straight into *Camera*; the path shows "My photos › Phone backup › DCIM ›
+  Camera" with the chain as one button, and **Up** goes to the top level. Hover shows the place
+  of *Camera*. The Folders screen still lists the folder the user chose, *Phone backup*, by its
+  own name. M-19's **Show them** for *Phone backup* goes to this combined group. If photos are
+  later added directly to *Phone backup* or *DCIM*, the chain splits by itself and the tiles
+  follow the folders again.
+- **Hidden folders and the computer's own system folders** are never shown as groups, and
+  photos in them never appear (REQ-SCAN-29).
 - **A folder with only left-out images:** its tile says "No photos here" and "12 images left
   out". Inside, the yellow note with **Check them** and the line "There are no photos in this
   folder." (UX-10).
@@ -952,6 +1014,10 @@ Variations:
 4. The same **See which** link stays on the Folders screen, as "Some items were skipped the
    last time Photopher checked your folders", until a check finds nothing to skip.
 
+Not listed here: hidden folders and the computer's own system folders, which are skipped on
+purpose (REQ-SCAN-29), and the hidden working file Photopher may briefly keep while changing an
+original (UX-27). Problems in Photopher itself, rather than in the user's files, are UX-31.
+
 **Rule for damaged files:** a file that can't be read when it is scanned is **skipped** (not
 shown, listed here). A photo whose preview was made but whose full picture can't be read later
 stays as a tile and shows M-10 when opened (UX-08, UX-21).
@@ -1048,7 +1114,8 @@ Variations:
    saving?** Your changes to this photo will be lost. Your original photo has not been
    changed." **Keep editing**, **Close and lose changes** (REQ-EDIT-03: unsaved changes don't
    need to survive closing, but the user is warned first). This dialog also appears if the
-   window is closed during a scan lock; it is the only dialog allowed during a lock (3.4).
+   window is closed during a scan lock; with D-15 (UX-31), it is one of only two dialogs
+   allowed during a lock (3.4).
 
 ### UX-26: Save an edited copy (Stretch)
 
@@ -1057,6 +1124,12 @@ Variations:
 3. M-12 explains where the copy is and that it is in the same albums as the original. The copy
    is in the top-level group **Photopher copies** when shown by Folder. The user goes back to
    the photo view of the original, with no changes pending.
+
+Variation:
+- **The copy can't be saved because the disk is full:** no copy is made, the user stays in
+  Edit with their changes, and M-26 says "Photopher couldn't save the copy because the disk
+  *C:* is full. Your changes are still here, so you can try again once you have freed up some
+  space." (UX-31).
 
 ### UX-27: Change the original (Stretch)
 
@@ -1078,7 +1151,16 @@ Variations:
   the original stays exactly as it was (REQ-NFR-SAFE-03). On the next start, after the startup
   check, M-20 tells the user: "Last time, Photopher was closed while it was changing
   *IMG_1234.JPG*. Your original photo has been left exactly as it was. The changes you made were
-  not saved." (REQ-EDIT-05: the user is told in plain words.)
+  not saved." (REQ-EDIT-05: the user is told in plain words.) If Photopher stopped
+  unexpectedly rather than being closed, M-28 is shown as well, above M-20 (3.5).
+
+**The hidden working file.** While the original is being changed, Photopher may keep one hidden
+working file in the photo's own folder, so the change is all or nothing (REQ-EDIT-05). The
+user is never told about it and never sees it in Photopher: it is not a photo, not a left-out
+image, not a skipped item (D-10), and it doesn't start a "changes noticed" lock of its own. It
+is gone when the change finishes or fails, or, if Photopher was closed part-way, after the next
+start. D-12 does not mention it. *Reason:* it is not something the user can see or act on, and
+it never outlives the action.
 
 ### UX-28: Empty states (catalogue)
 
@@ -1216,6 +1298,105 @@ Variations:
 - **During a scan lock:** the button is greyed out like every setting (3.4).
 - **While selecting or editing:** Settings can't be opened (3.3, 4.2 rule 7).
 
+### UX-31: When Photopher itself goes wrong
+
+These are problems in Photopher, not in the user's files (damaged photos and folders Photopher
+may not open are UX-20). For each one the user is told, in plain words, what happened and what
+they can do (REQ-NFR-REL-01); no original is ever affected, and the messages say so where it
+would otherwise be a worry (section 7, style rules). No codes and no
+technical detail are ever shown, nothing about the problem is sent anywhere (REQ-NFR-OFF-01),
+and there is no "report a problem" button. Everything uses existing patterns: notices in the
+message bar, which stay until **OK** and stack in the order in 3.5, the action message M-26,
+and one ordinary dialog, D-15. There is no new screen.
+
+**Naming the disk.** In M-25 and M-26, *C:* stands for the disk where Photopher keeps its own
+information (for **Save as a copy**, the disk the copies go to). It is named as the computer's
+own file browser names it: on Windows, its letter ("*C:*"). Likewise "the Recycle Bin" (here and
+in D-07) is the Windows name; elsewhere the computer's own name for it is used.
+
+**A. The disk is full**
+
+1. **During a scan lock** (any kind): the lock stops (3.4). The photos found so far stay shown,
+   and everything else works. M-25 says so. Its first sentence follows the kind of lock:
+   - first scan, startup check, folder added, changes noticed, edit saved (Stretch):
+     "Photopher had to stop looking through your folders because the disk *C:* is full. Some
+     photos may be missing or out of date until it can finish."
+   - preview quality change: "Photopher had to stop remaking your previews because the disk
+     *C:* is full. Some previews may not be at the new quality until it can finish."
+   - then, for both: "Free up some space on *C:*, for example by emptying the Recycle Bin, then
+     close Photopher and open it again." The startup check then finishes the work.
+2. **When the user does something that has to be saved** (make, rename or delete an album; add
+   to or take out of an album, including **Undo**; close D-05 / D-06 with marks made; change a
+   setting; add a folder or stop using one; **Don't show this again**): the change is **not
+   made**, and the screen shows things as they were before. Any dialog the action came from
+   closes as it normally would. M-26 says "Photopher couldn't save your change because the disk
+   *C:* is full, so nothing was changed. Free up some space on *C:*, for example by emptying the
+   Recycle Bin, then try again." For **Save as a copy** (Stretch), see UX-26. (Changing an
+   original that fails for lack of space is M-14, UX-27: that is the photo's own disk.)
+3. **When Photopher can't save something it does by itself, outside a lock** (for example the
+   preview of an image just marked as a photo, or its usual safety copy of its information
+   when it starts): M-25's "no work stopped" wording: "The disk *C:* is full, so Photopher
+   can't save changes such as new albums. Free up some space on *C:*, for example by emptying
+   the Recycle Bin."
+4. **Only one disk-full notice at a time.** While M-25 is showing, it is not added again. Once
+   the user has pressed **OK**, it is shown again only the next time something can't be saved.
+   Photopher does not watch for space coming back and does not try again by itself; the user
+   tries again, or closes and reopens Photopher.
+
+**B. Something unexpected stops a scan**
+
+1. The lock stops (3.4). The photos found so far stay shown, and everything else works.
+2. M-27 says: "Photopher had to stop looking through your folders because something went
+   wrong. Some photos may be missing or out of date. Close Photopher and open it again to
+   finish. Nothing on your computer was changed." For a preview quality change, the first
+   sentence is "Photopher had to stop remaking your previews because something went wrong.",
+   and the second is "Some previews may not be at the new quality."
+3. On the next start, the startup check (UX-03) does the work again.
+4. If the cause was a full disk, M-25 is shown instead, never both.
+
+**C. Something unexpected stops Photopher**
+
+1. **Where Photopher can still say so**, D-15 opens over whatever is on screen, including a
+   scan lock, full window mode and any open dialog:
+   > **Photopher has to close**
+   > Something went wrong inside Photopher, and it needs to close. Your photos on your computer
+   > have not been affected. Open Photopher again to carry on. It will check your folders as
+   > usual when it opens.
+   >
+   > [**Close Photopher**]
+
+   - While editing with unsaved changes (Stretch), it adds: "Your unsaved changes to
+     *IMG_1234.JPG* will be lost." (D-11 can't be offered here.)
+   - **Close Photopher** is the only button. The window's own close button does the same.
+     Escape and the mouse's back button do nothing (4.2 rule 9).
+   - This also covers Photopher finding its own information damaged while it is open: it closes
+     this way, and repairs the information when it next starts (D).
+2. **Where it can't** (Photopher simply disappears), nothing is shown at the time.
+3. **Either way, on the next start**, Photopher opens as usual (UX-03), and after the startup
+   check M-28 says: "Last time you used it, Photopher had to close because something went wrong
+   inside it. Your photos on your computer have not been affected. Anything you did just before
+   it closed may not have been saved, so you may want to check it. You can carry on as normal."
+   If it had to repair its information as well, M-29 is shown **instead of** M-28 (it covers
+   both). If it was changing an original at the time (Stretch), M-20 is shown too, below M-28.
+4. Closing Photopher in the normal way, including during a lock, is not "unexpected": no M-28.
+
+**D. Photopher's own information is damaged (found when it starts)**
+
+1. Photopher opens as usual. It repairs its information by itself, with no question and no
+   extra screen (REQ-NFR-REL-02). Any wait is covered by the usual startup busy sign and panel,
+   under the usual heading.
+2. The startup check runs as normal (UX-03), using the repaired information. Show by, folders,
+   albums and settings are as they were at the start of the last use of Photopher.
+3. After the check, M-29: "Photopher found a problem with its own information about your
+   photos, and has repaired it. Some changes you made the last time you used Photopher may have
+   been lost, for example a new album, photos added to an album, a folder you added or a setting
+   you changed. Your photos on your computer have not been affected. If something is missing,
+   you can do it again."
+4. Photopher does not list exactly what was lost. *Reason:* it can't reliably know, and a
+   partial list would mislead.
+5. **No usable copy to repair from** (for example the very first start, or the copy is damaged
+   too): **not designed yet.** It waits for the owner's answer to OQ-44 in the requirements.
+
 ---
 
 ## 6. Progress panel headings (scan lock kinds)
@@ -1264,7 +1445,13 @@ circle with the words "Please wait", in the middle of the content area.
 | Stop using this folder | track, untrack, watch, index | "Photopher looks in these folders." |
 | Folders (side bar) | Tracked folders, Sources, Library | |
 | can't be reached right now / Can't reach | unavailable, offline, missing | |
-| stored only online | cloud-only, online-only, placeholder | OneDrive note. |
+| stored only online | cloud-only, online-only, placeholder | OneDrive note. **Not used: REQ-SCAN-22 withdrawn.** |
+| hidden folders and the computer's own system folders, such as the Recycle Bin | system directories, dot-folders, $RECYCLE.BIN, excluded paths | Folders screen line, D-07. |
+| the disk *C:* is full / free up some space on *C:* | storage, volume, quota, out of space, write error | M-25, M-26, M-14. "Disk" is for space; "drive" is for something plugged in, or a whole drive (D-07). |
+| Photopher's own information (about your photos) | database, data, app data, catalogue, index, settings file | M-29. |
+| something went wrong (inside Photopher) | error, crash, exception, bug, failure, fault | M-27, M-28, D-15. |
+| had to close / had to stop | crashed, terminated, quit unexpectedly, aborted | M-27, M-28, D-15. |
+| repaired | restored from backup, recovered, corrupt, rolled back | M-29. "Backup" is not said to the user. |
 | damaged | corrupt, invalid, unreadable | "This file seems to be damaged." |
 | isn't allowed to open | permission denied, access denied | |
 | Please wait: Photopher is looking for … | scanning, indexing, processing | "Look" and "check" are used instead of "scan". |
@@ -1291,6 +1478,9 @@ Style rules:
 - Button labels say the action: **Delete album**, not **OK** / **Yes**.
 - Numbers use separators: "8,000".
 - Never blame the user, never show codes.
+- When something goes wrong inside Photopher (it stops work, has to close or repairs itself),
+  say that the user's photos on the computer are not affected or not changed (M-27, M-28, M-29,
+  D-15). Disk-full messages instead say what was or wasn't saved (M-25, M-26).
 
 ---
 
@@ -1313,6 +1503,7 @@ Style rules:
 | T-13 | The side bar is greyed out while editing ("Finish editing first") | Free movement while editing | Fewer ways to leave Edit means fewer places to lose unsaved changes; every remaining way out asks first. |
 | T-14 | In full window mode, **Leave full window** is always on screen, in words | A completely clean, photo-only screen | Required (REQ-BROWSE-10); recorded so the owner sees the cost. The way out is never hidden. |
 | T-15 | The first/last notice has an **OK** button and never fades on a timer | A lighter notice that vanishes by itself | Same rule as every message (T-04); a slow reader still sees it, and OK shows how to get rid of it. |
+| T-16 | After a full disk or an unexpected problem stops a scan, the notice tells the user to close and reopen Photopher; there is no **Try again** button (UX-31) | A one-click retry | No new control and no new kind of lock to learn; the startup check the user already knows does the work. |
 
 ---
 
@@ -1325,16 +1516,16 @@ covered elsewhere or it is about the build, code or tests.
 | Requirement | Flows | Screens / dialogs |
 |---|---|---|
 | REQ-SCAN-01 | UX-01, UX-04 | S-01, S-06, D-13, M-19 |
-| REQ-SCAN-02 | UX-01 | S-01 |
+| REQ-SCAN-02 (Pictures, Desktop, Downloads only; no OneDrive) | UX-01 | S-01 |
 | REQ-SCAN-03 | UX-04 | Top bar (3.1), S-06 |
 | REQ-SCAN-04 | UX-01, UX-04 (no whole-computer option exists anywhere) | S-01 |
-| REQ-SCAN-05 | UX-06 | S-02 |
+| REQ-SCAN-05 | UX-06, UX-04 (hidden and system folders skipped) | S-02, S-06 |
 | REQ-SCAN-06 | UX-02, UX-08 (wording: "JPEG, PNG and some other kinds") | S-02, S-03 |
 | REQ-SCAN-07 | UX-02, UX-10 | S-02, D-05 |
 | REQ-SCAN-08 | UX-03 | S-10 |
 | REQ-SCAN-09 | UX-18 | S-10 |
 | REQ-SCAN-10 | UX-18, UX-15, UX-19 | S-02, S-04 |
-| REQ-SCAN-11 | UX-20, UX-21, UX-29 | D-10, M-10, M-24 |
+| REQ-SCAN-11 | UX-20, UX-21, UX-29 (Photopher's own failures: UX-31) | D-10, M-10, M-24 |
 | REQ-SCAN-12 | UX-04, UX-05 | S-06, D-08 (nested variant), D-13 |
 | REQ-SCAN-13 | Not user-facing (no action offers it); UX-05 wording | — |
 | REQ-SCAN-14 (Stretch) | UX-02, UX-08 (RAW photos behave as photos) | S-02, S-03 |
@@ -1342,16 +1533,17 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-SCAN-16 | UX-01 | S-01 |
 | REQ-SCAN-17 | Not user-facing | — |
 | REQ-SCAN-18 | UX-19 (no "find it" action exists) | — |
-| REQ-SCAN-19 | UX-20 | M-05, D-10, S-06 |
+| REQ-SCAN-19 | UX-20 (hidden and system folders are not reported) | M-05, D-10, S-06 |
 | REQ-SCAN-20 | UX-10, UX-06 | S-02, D-05 |
 | REQ-SCAN-21 (albums not restored, photo choices remembered on re-adding) | UX-05 | S-06, D-08, M-16 |
-| REQ-SCAN-22 | UX-04 (OneDrive note) | S-06 |
+| REQ-SCAN-22 | Withdrawn. **Not used:** the OneDrive note in UX-04 and S-06 is kept, unused, in case the feature returns | — |
 | REQ-SCAN-23 | UX-19, UX-08, UX-09, UX-29 | M-08, M-09, M-24, S-06 |
-| REQ-SCAN-24 | UX-04 | D-07 |
+| REQ-SCAN-24 | UX-04 (D-07 says hidden and system folders are skipped) | D-07 |
 | REQ-SCAN-25 | UX-10 | D-05 |
 | REQ-SCAN-26 | UX-02, UX-03, UX-04, UX-18, UX-22, UX-26, UX-27, UX-29 (lock in full window mode); section 3.4 | S-10, S-11 |
-| REQ-SCAN-27 | UX-04, UX-05, UX-06 | S-02, D-08 |
+| REQ-SCAN-27 | UX-04, UX-05, UX-06 (including a chain at the top level) | S-02, D-08 |
 | REQ-SCAN-28 (Stretch) | UX-11 | D-06 |
+| REQ-SCAN-29 | UX-02, UX-04, UX-06, UX-20 | S-06 (intro line), D-07 |
 | REQ-BROWSE-01 | UX-06, UX-07 | S-02 |
 | REQ-BROWSE-02 | UX-08, UX-29 (removed photo in full window mode) | S-03 |
 | REQ-BROWSE-03 | UX-07 | S-02 |
@@ -1368,22 +1560,22 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-GROUP-01 | UX-06; section 3.2 | S-02 |
 | REQ-GROUP-02 | UX-06; section 4.1 | S-02 |
 | REQ-GROUP-03 | UX-07 | S-02 |
-| REQ-GROUP-04 | UX-06 | S-02 |
-| REQ-GROUP-05 | UX-06 | S-02 |
+| REQ-GROUP-04 | UX-06 (including "Combined chain at the top level" and hidden folders never shown) | S-02 |
+| REQ-GROUP-05 | UX-06 (at the top level too) | S-02 |
 | REQ-GROUP-06 | UX-07 | S-02 |
 | REQ-GROUP-07 | UX-07 | S-02 |
 | REQ-GROUP-08 (Should) | UX-07 | S-02 |
 | REQ-GROUP-09 | UX-07, UX-06 (copies tile in A to Z order) | S-02 |
 | REQ-GROUP-10 | Merged into REQ-GROUP-08 | — |
-| REQ-GROUP-11 | UX-06 | S-02 |
+| REQ-GROUP-11 | UX-06 (below and at the top level); section 3.1 (path) | S-02 |
 | REQ-GROUP-12 (Stretch) | UX-06, UX-26 | S-02 |
-| REQ-GROUP-13 (Should) | UX-06 | S-02 |
+| REQ-GROUP-13 (Should) | UX-06; section 3.2 (combined chain shows its last folder's place) | S-02 |
 | REQ-ALBUM-01 | UX-12, UX-13 | D-02, S-05, M-21 |
 | REQ-ALBUM-02 | UX-12 (no way to nest exists) | S-05 |
 | REQ-ALBUM-03 | UX-13 | D-01 |
 | REQ-ALBUM-04 | UX-15 | S-03, M-03 |
 | REQ-ALBUM-05 | UX-15 | S-04, S-05 |
-| REQ-ALBUM-06 | Not user-facing (albums are simply still there); UX-19 | S-04 |
+| REQ-ALBUM-06 | Not user-facing (albums are simply still there); UX-19; UX-31 D (after a repair, recent changes may be lost) | S-04, M-29 |
 | REQ-ALBUM-07 | UX-14; section 3.3 | Selection bar |
 | REQ-ALBUM-08 | UX-14 | D-01 |
 | REQ-ALBUM-09 | UX-16 | D-03 |
@@ -1399,8 +1591,8 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-EDIT-02 (Stretch) | UX-25 | S-09 |
 | REQ-EDIT-03 (Stretch) | UX-25, UX-18 | S-09, D-11 |
 | REQ-EDIT-04 (Stretch) | UX-25 | S-09 |
-| REQ-EDIT-05 (Stretch) | UX-27 | D-12, M-13, M-14, M-20 |
-| REQ-EDIT-06 (Stretch) | UX-26 | S-09, M-12 |
+| REQ-EDIT-05 (Stretch) | UX-27 (including "The hidden working file", never shown) | D-12, M-13, M-14, M-20 |
+| REQ-EDIT-06 (Stretch) | UX-26 (disk full: M-26) | S-09, M-12, M-26 |
 | REQ-AI-01 (Stretch) | UX-24 (no search box without AI) | Top bar |
 | REQ-AI-02 (Stretch) | UX-02, UX-24 | S-10, S-08 |
 | REQ-AI-03 (Stretch) | Not user-facing | — |
@@ -1413,12 +1605,12 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-NFR-PERF-01 to 05 | Not user-facing (targets); UX-02, UX-03 show progress during the slow parts; UX-10 (preview time) | S-10 |
 | REQ-NFR-DISK-01 | UX-22 (quality choice wording) | S-07 |
 | REQ-NFR-DISK-02 | Not user-facing | — |
-| REQ-NFR-OFF-01 | No flow uses the internet; Settings "About" says so | S-07 |
+| REQ-NFR-OFF-01 | No flow uses the internet; Settings "About" says so; nothing about a failure is sent (UX-31) | S-07 |
 | REQ-NFR-OFF-02 | Not user-facing | — |
 | REQ-NFR-PLAT-01 to 10 | Not user-facing | — |
 | REQ-NFR-USE-01 | All flows; section 7 | All |
 | REQ-NFR-USE-02 | UX-01, UX-04, UX-07, UX-08, UX-09, UX-12, UX-13, UX-14, UX-29 (Show in full window and Leave full window always visible; the arrow keys, told about in D-14, are the keyboard way between photos, per REQ-BROWSE-12) | All |
-| REQ-NFR-USE-03 | UX-05, UX-17, UX-27; section 2.2 (safe choice emphasised) | D-04, D-08, D-12 |
+| REQ-NFR-USE-03 | UX-05, UX-17, UX-27 (one hidden working file, never shown); UX-31 (Photopher's own failures told in plain words); section 2.2 (safe choice emphasised) | D-04, D-08, D-12, D-15, M-25 to M-29 |
 | REQ-NFR-USE-04 | Section 8 | — |
 | REQ-NFR-USE-05 (Stretch) | UX-27 | D-12 |
 | REQ-NFR-USE-06 | UX-02, UX-03, UX-18, UX-22, UX-29 (lock in full window mode); section 3.4 | S-10, S-11 |
@@ -1429,8 +1621,10 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-NFR-USE-11 | UX-23 (following the computer's own settings) | S-07, and every screen's appearance |
 | REQ-NFR-USE-12 | UX-08 ("Narrow window": second layout, button row always in view, only the area under the top bar scrolls); UX-29 (full window mode fits any window size, photo refitted on resize). Scrolling is allowed in content areas (group, album, search, Folders, Settings) and in the photo view below its top bar; the top bar, selection bar and full window controls do not scroll. No size in `ux.md` needs more than 1024 × 640; how the top bar and selection bar fit at that size is for the visual design | S-02 to S-11, all dialogs |
 | REQ-NFR-SAFE-01 | UX-05, UX-17, UX-27 (wording reassures) | — |
-| REQ-NFR-SAFE-02 | Not user-facing | — |
+| REQ-NFR-SAFE-02 | Not user-facing; UX-27 ("The hidden working file" is never shown in Photopher) | — |
 | REQ-NFR-SAFE-03 (Stretch) | UX-27 | M-14, M-20 |
+| REQ-NFR-REL-01 | UX-31 (A: disk full; B: a scan stopped; C: Photopher stopped, told at once where possible and always at the next start; D: information damaged); UX-02, UX-03, UX-04, UX-26 variations; sections 3.4, 3.5 | M-25, M-26, M-27, M-28, M-29, D-15 |
+| REQ-NFR-REL-02 | UX-31 D, UX-03 step 4. The case with no usable copy is not designed yet: it waits for OQ-44 | M-29 |
 
 ---
 

@@ -1,16 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Add a folder (UX-04)</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
-.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
 .wrap{padding:20px;max-width:900px}
-.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
-.btn.pri{background:#333;color:#fff}
 .picker{border:3px solid #777;background:#f4f4f4;padding:14px;max-width:620px}
 .picker .fake{background:#fff;border:1px solid #999;height:160px;margin:8px 0;padding:8px;color:#666}
-.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
-.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:9}.modal:target{display:flex}
-.box{background:#fff;border:3px solid #222;padding:20px;max-width:600px;width:92%}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 .msg{position:fixed;left:20px;right:20px;bottom:12px;background:#333;color:#fff;padding:12px;display:none;gap:10px;align-items:center}
 .msg:target{display:flex}.msg span{flex:1}.msg .btn{padding:6px 10px}
 </style></head><body>
@@ -36,7 +30,7 @@
   <h2>This is a whole drive</h2>
   <p>You picked <b>E:\</b>, which is a whole drive. Looking through a whole drive can take a long time, sometimes hours, and may find a lot of images.</p>
   <p>Do you want Photopher to look through all of <b>E:\</b>?</p>
-  <p style="color:#555">Nothing on the drive will be moved, changed or deleted.</p>
+  <p style="color:#555">Photopher skips hidden folders and the computer's own system folders, such as the Recycle Bin. Nothing on the drive will be moved, changed or deleted.</p>
   <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri" href="02-scanning.html">Yes, look through the whole drive</a></div>
 </div></div>
 

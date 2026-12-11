@@ -1,4 +1,4 @@
-# Photopher: UX decision log (Step 2 and Step 2b reviews)
+# Photopher: UX decision log (Step 2, Step 2b and Step 3 reviews)
 
 > **What this document is.** The owner's record of how the UX was decided: revision notes,
 > the decisions listed round by round for the owner to check, the closed open questions, and
@@ -28,6 +28,15 @@
 > and the arrow-key rule in REQ-BROWSE-06. The UX choices these needed are in section 3.7.
 > Q-18 (busy sign and video play/pause in full window mode) was answered by the owner; see
 > section 10.2.
+
+> **Revision (Step 3 review requirement changes).** Adds UX-31 (Photopher's own failures,
+> REQ-NFR-REL-01 and 02) with messages M-25 to M-29 and dialog D-15; hidden and system folders
+> skipped (REQ-SCAN-29) in UX-02, UX-04, UX-06, UX-20, D-07 and the Folders screen; folder
+> chains combined at the top level (REQ-GROUP-04, 05, 11) in UX-06 and section 3.1; the hidden
+> working file while changing an original (REQ-EDIT-05) in UX-27; OneDrive no longer suggested
+> (REQ-SCAN-02) in UX-01 and `01-welcome.html`. The "stored only online" design is kept but
+> marked "Not used: REQ-SCAN-22 withdrawn". New trade-off T-16. The UX choices these needed are
+> in section 6.
 
 (Section numbers in these notes refer to `ux.md` as it was then. Sections 3.6, 3.7, 10.1 and
 10.2 of `ux.md` now live in sections 2, 3 and 4 of this log.)
@@ -167,3 +176,39 @@ body of `ux.md`. The rules they were attached to are unchanged.
 | §9 coverage, REQ-SCAN-21, REQ-BROWSE-06, REQ-NFR-USE-07, REQ-NFR-USE-08 | "amended:" in the requirement column (REQ-BROWSE-06 now reads "including arrow keys") |
 | §10 Open questions | the closed-question tables (now section 4 of this log), replaced by one "Q-nn: closed, see ux-decisions.md" line each; "Still open" moved first |
 | §9 coverage, REQ-NFR-USE-11 and REQ-NFR-USE-12 | references to "section 3.7", now to UX-23 / UX-08 |
+| `mockups/01-welcome.html` note | "(owner decision)" after "No box is ticked to begin with" |
+| `mockups/11-folders.html` note | "The OneDrive line appears only for folders with files stored only online (owner decision)", replaced by the "Not used: REQ-SCAN-22 withdrawn" note |
+
+---
+
+## 6. UX decisions made for the Step 3 review requirement changes
+
+Each is described in place in `ux.md`. "Owner may want to check" marks the ones closest to the
+edge of the UX remit.
+
+| Decision | Where | Reason (one line) |
+|---|---|---|
+| Photopher's own failures reuse the message bar (notices that stay until OK) and one ordinary dialog; no new screen, banner or style | UX-31, 2.3, 2.2 | Familiar patterns; the visual style guide needs no change. |
+| Five messages: M-25 disk full (notice), M-26 a user's change not saved (action message), M-27 work stopped, M-28 stopped last time, M-29 repaired | 2.3, UX-31 | One message per situation the user must act on differently. |
+| A disk-full or unexpected stop of a scan ends the lock normally, keeps what was found, and tells the user to close and reopen Photopher; no **Try again** button (T-16) | 3.4, UX-31 A and B | The startup check already finishes the job; no new control or kind of lock. **Owner may want to check.** |
+| A user action that can't be saved because the disk is full is not made at all, and the screen shows things as before (M-26) | UX-31 A2 | Half-saved changes would be a surprise; "nothing was changed" is easy to understand. |
+| When D-05 / D-06 marks can't be saved, the dialog closes as usual and the marks are lost; the user marks again | UX-31 A2 | Rare; keeping a dialog open with an error inside it would add a new state. |
+| M-25 is shown at most once at a time; Photopher does not watch for space coming back | UX-31 A4 | Avoids a stack of identical notices; no background behaviour the user can't see. |
+| Disk named as the computer's file browser names it ("C:") | UX-31 | The user can find that disk on the computer to free space. |
+| M-25 and M-26 suggest emptying the Recycle Bin as the example of freeing space | 2.3 | A safe, familiar step that doesn't ask the user to choose files to delete. |
+| D-15 "Photopher has to close", one button **Close Photopher**, shown where Photopher can still say so, over anything including locks and full window mode; Escape does nothing in it | UX-31 C, 3.4, 4.2 | Disappearing without a word would be a surprise; no stray key closes the app. **Owner may want to check**: the requirement only asks for a notice at the next start, and whether D-15 can be shown is for the design. |
+| Damaged information found while open is handled by D-15, then repaired at the next start | UX-31 C1 | REQ-NFR-REL-02 repairs at start; this joins the two without a new flow. |
+| M-28 is shown at the next start after any unexpected stop, including after D-15 | UX-31 C3 | REQ-NFR-REL-01 asks for it; one wording fits both cases. |
+| M-29 replaces M-28 when both apply; M-20 is shown with M-28 when an original was being changed | UX-31 C3 | M-29 already says something went wrong; M-20 adds what is specific to the photo. |
+| Normal closing, even during a lock, is never "unexpected" | UX-31 C4 | Closing during a lock is allowed with no warning (UX-02). |
+| The repair happens with no question and no extra screen; the wait is under the usual startup heading; M-29 shows after the check | UX-31 D | Nothing for the user to decide; told once, when they can act. |
+| M-29 gives examples of what may be lost but no exact list, and never says "backup" | UX-31 D4, 7 | Photopher can't reliably know exactly; "backup" is not needed to understand it. |
+| New first group in the notice stacking order: Photopher's own problems | 3.5 | They can explain the notices below them, such as missing photos. |
+| Messages about something going wrong inside Photopher (M-27, M-28, M-29, D-15) say the user's photos on the computer are not affected; disk-full messages say what was or wasn't saved instead | 2.3, 7 | REQ-NFR-REL-01 says originals are never affected; saying so prevents worry, while for a full disk the useful news is what was saved. |
+| D-07 and the Folders screen say hidden folders and the computer's own system folders (such as the Recycle Bin) are skipped; nothing else mentions it | UX-04, S-06 | Reassures where the user would wonder (a whole drive); elsewhere it is deliberate and needs no message (REQ-SCAN-29). |
+| A hidden or system folder the user picks is looked in as usual; folders like it inside are skipped | UX-04 | REQ-SCAN-29 applies only to folders found inside. |
+| A top-level combined chain sorts A to Z by its full name, and the Folders screen keeps the chosen folder's own name | UX-06 | The tile shows the full name, so that is the name to sort by; the Folders list is about the folder the user chose. |
+| The hidden working file used while changing an original is never mentioned to the user, including in D-12 | UX-27 | Not something the user can see or act on, and it never outlives the action. |
+| Save as a copy failing for lack of space uses M-26's copy wording and keeps the user in Edit | UX-26 | Same as M-14 for changing the original: the changes are kept so they can try again. |
+| The "stored only online" design is kept, marked "Not used: REQ-SCAN-22 withdrawn"; the Folders mockup keeps the row, faded and dashed | UX-04, S-06, 7, 9, `11-folders.html` | Owner asked to keep it in case the feature returns, without it being built. |
+| Wireframes changed in this round (`01-welcome`, `07b-add-folder`, `11-folders`) now use the new shared `mockups/mockups.css` | mockups | Agent rule: move wireframes onto the shared stylesheet when they are next changed. |

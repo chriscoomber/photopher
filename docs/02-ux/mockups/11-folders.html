@@ -1,26 +1,16 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>S-06 Folders</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
-.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
-.app{display:flex;min-height:calc(100vh - 30px)}
-.side{width:210px;background:#eee;border-right:2px solid #999;padding:12px;display:flex;flex-direction:column;gap:6px}
-.side h4{margin:12px 0 2px;font-size:13px;color:#555;text-transform:uppercase}
-.side a{display:block;padding:10px;border:2px solid #aaa;background:#fff;color:#111;text-decoration:none}
-.side a.on{background:#333;color:#fff;border-color:#333}.side .grow{flex:1}
 .main{flex:1;padding:16px 20px 90px;max-width:900px}
-.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
-.btn.pri{background:#333;color:#fff}
 h1{margin:0 0 4px}
 .f{display:flex;gap:12px;align-items:center;border:2px solid #999;padding:12px;margin:8px 0}
 .f div{flex:1}.f b{font-size:20px}.f small{display:block;color:#666}.f .st{display:block;font-size:14px}
 .f.bad{border-color:#a33;background:#fde2e2}
 .f.fixed{background:#f4f4f4}
-.note{background:#fff3c4;border:2px solid #b90;padding:10px 12px;margin:14px 0}
 .banner{background:#fde2e2;border:2px solid #a33;padding:10px 12px;margin:10px 0}
-.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
-.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:9}.modal:target{display:flex}
-.box{background:#fff;border:3px solid #222;padding:20px;max-width:620px;width:92%}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.box{max-width:620px}
+.unused{border-style:dashed;opacity:.6}
 .warn{background:#fff3c4;border:2px solid #b90;padding:10px}
 .sk{border-bottom:1px solid #ccc;padding:8px 0}.sk small{display:block;color:#555}
 </style></head><body>
@@ -33,14 +23,15 @@ h1{margin:0 0 4px}
   </nav>
   <div class="main">
     <h1>Folders</h1>
-    <p>Photopher looks for photos in these folders, and in all the folders inside them. It never moves, changes or deletes anything in them.</p>
+    <p>Photopher looks for photos in these folders, and in all the folders inside them, except hidden folders and the computer's own system folders. It never moves, changes or deletes anything in them.</p>
     <a class="btn pri" href="07b-add-folder.html">+ Add a folder</a>
 
     <div class="banner"><b>The folder <i>Photos</i> (D:\Photos) can't be reached right now.</b> Its photos are shown faded. If it is on a drive that is unplugged, plug it back in. If you no longer have it, you can stop using it below.</div>
 
     <div class="f"><div><b>Desktop</b><small>C:\Users\Mum\Desktop</small><span class="st">146 photos</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
     <div class="f"><div><b>Downloads</b><small>C:\Users\Mum\Downloads</small><span class="st">0 photos · 31 images left out</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
-    <div class="f"><div><b>OneDrive</b><small>C:\Users\Mum\OneDrive</small><span class="st">412 photos · Some photos in OneDrive are only stored online, so Photopher doesn't show them.</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
+    <div class="f unused"><div><b>OneDrive</b><small>C:\Users\Mum\OneDrive</small><span class="st">412 photos · Some photos in OneDrive are only stored online, so Photopher doesn't show them.</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
+    <div class="mn"><b>Not used: REQ-SCAN-22 withdrawn.</b> The faded, dashed row above keeps the design of the "stored only online" note, in case the feature returns. Do not build it. Photopher works with local folders only.</div>
     <div class="f"><div><b>Pictures</b><small>C:\Users\Mum\Pictures</small><span class="st">6,920 photos</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
     <div class="f"><div><b>Holidays</b><small>C:\Users\Mum\Pictures\Holidays</small><span class="st">Inside <i>Pictures</i>, so its photos are already shown there.</span></div><a class="btn" href="#stopnested">Stop using this folder</a></div>
     <div class="f bad"><div><b>Photos</b><small>D:\Photos</small><span class="st"><b>Can't be reached right now.</b> 880 photos shown faded.</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
@@ -48,7 +39,7 @@ h1{margin:0 0 4px}
 
     <div class="note">Some items were skipped the last time Photopher checked your folders. <a class="btn" href="#skipped">See which</a></div>
 
-    <div class="mn">Folders listed A to Z. Photo counts include sub-folders. The OneDrive line appears only for folders with files stored only online (owner decision). "Photopher copies" is Stretch and has no button (it can't be removed); its place is decided in a later step. A scan lock started here (by "+ Add a folder") shows over this screen: the new row appears and its count goes up; the user stays here afterwards. All buttons are greyed out during a scan lock. This screen can't be opened while selecting. If no folders are chosen: "Photopher isn't looking in any folders yet." with "+ Add a folder".</div>
+    <div class="mn">Folders listed A to Z. Photo counts include sub-folders, apart from hidden and system folders, which are skipped and never reported. "Photopher copies" is Stretch and has no button (it can't be removed); its place is decided in a later step. A scan lock started here (by "+ Add a folder") shows over this screen: the new row appears and its count goes up; the user stays here afterwards. All buttons are greyed out during a scan lock. This screen can't be opened while selecting. If no folders are chosen: "Photopher isn't looking in any folders yet." with "+ Add a folder".</div>
   </div>
 </div>
 

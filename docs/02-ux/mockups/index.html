@@ -10,7 +10,9 @@ th{background:#eee}a{color:#036}.mn{border:2px dashed #36c;background:#eef4ff;pa
 <p class="mn"><b>How to read these.</b> Grey boxes are photos. Blue dashed boxes are notes for the reviewer, not part of the app.
 Buttons are clickable and go to the screen or dialog they open. Dialogs open over the screen; their buttons close them or move on.
 Screen (S-), dialog (D-), message (M-) and flow (UX-) IDs match <code>../ux.md</code>.
-Screens marked <b>Stretch</b> or <b>Should</b> are lower-priority features.</p>
+Screens marked <b>Stretch</b> or <b>Should</b> are lower-priority features.
+Photopher's own failures (full disk, repaired information, a stopped check, an unexpected close) use the existing message bar and dialog patterns and have no mockup of their own; their wording is in <code>../ux.md</code> (M-25 to M-29, D-15, UX-31).
+Shared wireframe styling is moving into <code>mockups.css</code> page by page.</p>
 
 <h2>Suggested walk-through</h2>
 <ol>
@@ -37,7 +39,7 @@ Screens marked <b>Stretch</b> or <b>Should</b> are lower-priority features.</p>
 <tr><td><a href="08-add-to-album.html">08-add-to-album</a></td><td>Add to album dialog; New album dialog (including a name already used); after adding</td><td>D-01, D-02, UX-12 to UX-14</td></tr>
 <tr><td><a href="09-album.html">09-album</a></td><td>An album (with photos, empty, while selecting); Rename and Delete dialogs</td><td>S-04, D-03, D-04, UX-15 to UX-17</td></tr>
 <tr><td><a href="10-review-left-out.html">10-review-left-out</a></td><td>Review left-out images; images marked not a photo (Stretch)</td><td>D-05, D-06, UX-10, UX-11</td></tr>
-<tr><td><a href="11-folders.html">11-folders</a></td><td>Folders list; Stop using dialog (normal and nested folder); skipped items</td><td>S-06, D-08, D-10, UX-05, UX-19, UX-20</td></tr>
+<tr><td><a href="11-folders.html">11-folders</a></td><td>Folders list (the faded OneDrive row is kept but not used: REQ-SCAN-22 withdrawn); Stop using dialog (normal and nested folder); skipped items</td><td>S-06, D-08, D-10, UX-05, UX-19, UX-20</td></tr>
 <tr><td><a href="12-settings.html">12-settings</a></td><td>Preview quality, Larger text, High contrast (starting from the computer's own settings); quality warning; Settings during the lock; Full window: <a href="12-settings.html#fwoff">Show the explanation again</a></td><td>S-07, D-09, UX-22, UX-23, UX-30</td></tr>
 <tr><td><a href="13-search.html">13-search</a></td><td>Search results (AI edition, Stretch)</td><td>S-08, UX-24</td></tr>
 <tr><td><a href="14-edit.html">14-edit</a></td><td>Edit photo (Stretch); leave, close and change-original dialogs</td><td>S-09, D-11, D-12, UX-25 to UX-27</td></tr>
