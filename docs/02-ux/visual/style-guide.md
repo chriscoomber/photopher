@@ -36,7 +36,7 @@
 > the narrow photo area no longer has a 3:2 limit (V-D23, V-T18; V-U03 withdrawn); the photo sits
 > at the bottom of its area so the button row is always directly under it (V-D31); the accepted
 > jump in photo size at the layout switch (V-T19); the search box rule corrected (7.4); the
-> smallest window recorded as a design target (V-D29); a note on the photo view path (13).
+> smallest window recorded (V-D29, now required by REQ-NFR-USE-12); a note on the photo view path (13).
 >
 > **Revision (round 5).** Adds **full window mode** (owner decision; ux.md S-11, D-14, M-23,
 > UX-29, UX-30): the new section 7.15, the **Show in full window** button in the photo view
@@ -408,7 +408,7 @@ Spacing does **not** change with Larger text; controls and text grow instead.
 | Full window: explanation (D-14) | 560 wide, never wider than the window less both edge strips; at most the window's height less 2 × 76, then its text scrolls | 680 wide; less 2 × 84 |
 | Full window: first / last notice (M-23) | up to 560 wide, 24 above the window's bottom edge; 12 / 16 padding | grows with text |
 | Full window: progress panel during a lock | 16 from the top and left, up to 720 wide, always ending 16 left of Leave full window | same |
-| Smallest window the layout is designed for (a **design target**, not a size the app enforces; V-D29) | 1024 × 640 (at that size the top bar wraps, and the photo view uses its narrow layout, 7.14). Below it nothing is cut off or hidden: rows keep wrapping, the content area scrolls, and the photo view's photo area stops at 160 tall, after which the area under the path row scrolls; but the layout is not designed or checked there. | same |
+| Smallest window the layout must work fully in (**REQ-NFR-USE-12**, normal and Larger text, no largest size; V-D29) | 1024 × 640 (at that size the top bar wraps, and the photo view uses its narrow layout, 7.14). Below it nothing is cut off or hidden: rows keep wrapping, the content area scrolls, and the photo view's photo area stops at 160 tall, after which the area under the path row scrolls; but the layout is not designed or checked there (REQ-NFR-USE-12 sets nothing below 1024 × 640). | same |
 
 ---
 
@@ -1138,6 +1138,7 @@ them.
 | REQ-NFR-USE-06 (busy sign, progress bar) | 7.1 scan-lock state, 7.11 busy sign and progress panel (both layouts), 7.9 (panel always on top), 9 motion (spinner always turns). |
 | REQ-NFR-USE-07 (larger text) | Larger column of the type scale (4.2), larger sizes (5.2), wrap rules so nothing is cut off (4.2, 7.4, 7.7, 7.8); the photo view switches to its narrow layout at a wider window with Larger text, so the photo doesn't shrink as the controls grow (7.14); `mockups/my-photos-large.html`, and `?large` on every mockup. |
 | REQ-NFR-USE-08 (high contrast) | Section 3, with ratios; dashed disabled edges and a unique focus colour; `mockups/my-photos-hc.html`, `?hc` on every mockup, and the high-contrast half of `components.html`. |
+| REQ-NFR-USE-12 (works fully at 1024 × 640, normal and Larger text; no largest size) | 5.2 smallest window row and V-D29; the top bar, selection bar and button rows wrap rather than cut off (7.7, 7.8, V-T10); the photo view's narrow layout and "keep buttons in view" rule (7.14), measured by `checks/measure.sh` at 1024 × 640 and up to 1920 × 1080 in both text sizes; every mockup rendered at 1024 × 700 and 1440 × 900. |
 | REQ-NFR-USE-11 (follow the computer's own text size and contrast settings) | The look is the same whether a mode was chosen by the user or by following the computer: one Larger size (4.2, V-D16), one high-contrast palette (3). Switching follows instantly with no animation or message (9). The Settings line under Text size and High contrast has its own style and is left out where the computer has no such setting (7.12, V-D17). |
 | REQ-NFR-USE-01, 09 (plain words, English) | No visual element carries words of its own; all words come from the UX wording guide. |
 | REQ-NFR-USE-10 (other languages later) | Buttons and tiles grow and wrap with their words; the search box is sized from its hint, not fixed (7.4); no fixed-width labels. |
@@ -1201,7 +1202,7 @@ Each is applied above; listed here with its one-line reason.
 | V-D26 | Narrow layout: a 1 px Edge line under the path row | Shows where the scrolling starts, so content sliding under the path row doesn't look cut off by mistake. |
 | V-D27 | Narrow Next's chevron goes after the word ("Next ›"), Previous's before ("‹ Previous") | Each arrow points the way it goes, as the wireframe shows; in the normal layout both sit above the word. |
 | V-D28 | "Keep buttons in view" is met by sizing the photo from the button row's real height, its reason line, and a one-row message bar's room (68 / 76), kept always; a taller bar takes more room only while it shows | Meets the owner's decision with and without a message, without the photo jumping when the usual one-row message appears. |
-| V-D29 | The layout is designed for windows down to **1024 × 640** (a design target, not an app minimum: the inputs set no minimum window size) | 1024 × 640 is a 1280 × 800 screen at 125% display scaling, and leaves room for the taskbar and title bar on a 1366 × 768 laptop, the smallest screens in common use. Below it things still wrap and scroll, but it isn't designed or checked. |
+| V-D29 | The layout is designed and checked for windows down to **1024 × 640**, in normal and Larger text, and at every larger size | Required by **REQ-NFR-USE-12** (owner decision, Step 2b review). 1024 × 640 is a 1280 × 800 screen at 125% display scaling, and leaves room for the taskbar and title bar on a 1366 × 768 laptop, the smallest screens in common use. Below it things still wrap and scroll, but it isn't designed or checked. |
 | V-D30 | The reason for greyed-out photo view buttons goes on its own line under the button row, and that line is always kept | The photo area, Previous and Next must not move from photo to photo (ux.md UX-08); a reason that sometimes appears beside the buttons and wraps would move them. |
 | V-D31 | The photo sits at the bottom of its area, centred across it | The button row is then always directly under the photo (ux.md "under the photo"), while the area and Previous / Next stay put. |
 | V-D32 | **Show in full window** is a plain Secondary button, 24 apart from the others (12 elsewhere), never greyed out except in a lock | "Set a little apart" (ux.md) without a divider line, which could read as the edge of something; it works even when the photo can't be shown, since full window shows the same message. |
