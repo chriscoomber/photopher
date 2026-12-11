@@ -41,7 +41,7 @@ requirements document now states them as plain facts in §1.2.
 | Owner's Step 1 review answers, 2026-12-10 (second round) | New: REQ-GROUP-13, REQ-SETTINGS-03. Withdrawn: REQ-SHARE-04. Changed: REQ-SCAN-01, 03, 07, 08, 09, 10, 14 (OQ-31 a), 20, 25, 26, 27; REQ-BROWSE-03, 04, 06; REQ-GROUP-02, 04, 05, 06, 07, 09, 11; REQ-ALBUM-06, 07; REQ-EDIT-05; REQ-AI-02, 04, 05; REQ-SETTINGS-01; REQ-NFR-PERF-01, 02, 03, 05; REQ-NFR-DISK-01; REQ-NFR-USE-06. |
 | Owner's Step 1 review answers, 2026-12-10 (third round) | New: REQ-SCAN-28 (OQ-40 b, Stretch), REQ-ALBUM-11 (OQ-42 b, Should). Changed: REQ-SCAN-09, 20, 26; REQ-BROWSE-02, 03; REQ-GROUP-02, 03, 07, 09; REQ-ALBUM-07; REQ-EDIT-03, 05, 06; REQ-SETTINGS-03; REQ-NFR-PERF-01, 02; REQ-NFR-USE-02; glossary ("Group", "Scan lock"); section 4. |
 | Owner's Step 1 review answers, 2026-12-10 (fourth round) | OQ-43 (1a, 2a); REQ-ALBUM-11 raised to Must; right-click no longer required; reviewer proposals 1 to 5 accepted (section 3 below). Changed: REQ-SCAN-07, 26, 28; REQ-BROWSE-02, 03; REQ-GROUP-04, 05, 06, 07, 09, 11; REQ-ALBUM-07, 11; REQ-SHARE-05; REQ-EDIT-03; REQ-SETTINGS-02; REQ-NFR-USE-02. |
-| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, REQ-NFR-REL-01, 02, OQ-44. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-02, 05, 11, 22 (note only), 24, 27; REQ-GROUP-04, 05, 11; REQ-EDIT-05; REQ-NFR-PERF-01, 05; REQ-NFR-DISK-02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03; REQ-NFR-SAFE-02, 03; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
+| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, REQ-NFR-REL-01, 02, OQ-44, OQ-45. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-02, 05, 10, 11, 22 (note only), 23, 24, 27; REQ-GROUP-04, 05, 11; REQ-ALBUM-06; REQ-EDIT-05; REQ-NFR-PERF-01, 05; REQ-NFR-DISK-02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03; REQ-NFR-SAFE-02, 03; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
 
 ---
 
@@ -77,8 +77,8 @@ added later. They came from conflicts between answers, or from gaps found in rev
 merged into OQ-16. The owner answered the remaining questions in a second, third and fourth
 round on the same day.
 
-**Still open:** OQ-44 (raised in the Step 3 review round; stated in full in section 6 of the
-requirements). **Proposals waiting for the owner to confirm:** none.
+**Still open:** OQ-44 and OQ-45 (raised in the Step 3 review round; stated in full in section 6
+of the requirements). **Proposals waiting for the owner to confirm:** none.
 
 ### OQ-01: Can a photo be in one album or in many? — **Answered**
 - **Answer.** Many albums (b).
@@ -653,11 +653,27 @@ these are cited as "Owner decision, Step 3 review".
     and its unused UX stays apart. REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 4, 5 and 5.1
     link to it; section 1.5 gains the term "File stored only online".
     - *Was:* after item 1, the app did not recognise files stored only online at all.
-    - The analyst decided: a photo that drops out behaves exactly as a deleted photo
-      (REQ-SCAN-10), so it leaves its albums, and comes back as a new photo if its contents
-      return to the computer; until the next check the app still never opens the file; the rule
+    - The analyst decided: until the next check the app still never opens the file; the rule
       also covers the copies folder; a file whose contents are on the computer is treated
-      normally.
+      normally. (The analyst's first reading, that a photo which drops out behaves exactly as a
+      deleted photo, was replaced by item 11.)
     - Read as: "no UX" means nothing that mentions files stored only online. The general
       handling of any photo that disappears still applies, including REQ-SCAN-26's plain-words
       explanation when an open or selected photo is removed. Flagged for the owner to confirm.
+11. **A photo stored only online keeps its albums.** Raised by the analyst after item 10.
+    While a photo is stored only online it is still not shown, opened, counted or reported,
+    including in its albums, which show only photos really on the computer. When its contents
+    come back to the computer at the same path it is the same photo again and reappears in the
+    albums it was in, as an unplugged drive's photos do. The user's choices about whether it is
+    a photo (REQ-SCAN-25, 28) are kept. REQ-SCAN-30 changed; REQ-SCAN-10, REQ-SCAN-23,
+    REQ-ALBUM-06 and the "File stored only online" term gained a pointer to it. REQ-SCAN-21
+    (stop tracking: photos leave their albums, with a warning) and REQ-SCAN-10 (deleted or
+    moved: leaves its albums) are unchanged.
+    - *Was:* (analyst's reading under item 10) a photo that became stored only online dropped
+      out exactly as a deleted photo, leaving its albums, and came back as a new photo.
+    - The analyst decided: dropping out of view counts as a removal for REQ-SCAN-26 (open photo
+      and selection), and the photo is not reselected when it comes back; a file deleted or
+      moved while stored only online is handled by REQ-SCAN-10 once noticed; stopping tracking
+      its folder is handled by REQ-SCAN-21.
+    - New open question OQ-45: whether REQ-SCAN-21's warning takes photos stored only online
+      into account.

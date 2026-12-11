@@ -37,7 +37,7 @@
 | 3.7 When the app itself goes wrong | REQ-NFR-REL-01 to 02 |
 | 4. Out of scope | none |
 | 5. Traceability summary (5.1 owner overrides of the brief) | none |
-| 6. Open questions | OQ-44 |
+| 6. Open questions | OQ-44 to 45 |
 
 ---
 
@@ -119,7 +119,7 @@ Unless a requirement says otherwise, it applies to **both** editions.
 | **Apply in place** | Writing a pending edit into the original file, after the user confirms. |
 | **Thumbnail** | A small preview picture of a photo that the app keeps so it can show many photos quickly. |
 | **Unavailable photo** | A photo in a tracked folder that cannot be reached right now (for example, an unplugged USB drive). See REQ-SCAN-23. |
-| **File stored only online** | A file that the computer's operating system marks as kept only with an online service (for example OneDrive), with no copy of its contents on this computer. Opening it would make the computer download it. Photopher treats such a file as if it were not there (REQ-SCAN-30). |
+| **File stored only online** | A file that the computer's operating system marks as kept only with an online service (for example OneDrive), with no copy of its contents on this computer. Opening it would make the computer download it. Photopher treats such a file as if it were not there (REQ-SCAN-30). A photo that becomes stored only online is hidden but not forgotten: it keeps its albums and comes back as the same photo when its contents return to the computer at the same path. |
 | **Selection** | A set of photos the user has picked to act on together. See REQ-ALBUM-07. |
 | **Tag** | In the AI edition, what the app has worked out about what is in a photo, so that the photo can be found by searching for a word or short phrase (for example "cat"). There is no fixed list of tag words. |
 
@@ -272,6 +272,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - A photo whose content is changed in place but which is not moved, including by Photopher's
     own apply in place (REQ-EDIT-05), is **the same photo**. It keeps its albums.
   - If a whole tracked folder cannot be reached, REQ-SCAN-23 applies instead.
+  - A photo that becomes stored only online is not deleted or moved. REQ-SCAN-30 applies
+    instead: it drops out of view but keeps its albums.
   - See also REQ-SCAN-18 (no attempt to find it).
 
 #### REQ-SCAN-11: Bad files do not stop the scan
@@ -418,6 +420,9 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     reached right now.
   - This is different from a deleted photo inside a reachable folder, which disappears
     (REQ-SCAN-10).
+  - It is also different from a photo that becomes stored only online (REQ-SCAN-30). That photo
+    likewise keeps its albums and comes back as the same photo, but while it is stored only
+    online it is not shown at all, not even marked as unavailable.
 
 #### REQ-SCAN-24: Warn before tracking a whole drive
 - **Statement.** If the user picks the top of a drive to track, the app shall warn them before
@@ -548,11 +553,26 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     the computer.
   - This holds whenever the app finds such a file, whether during the first scan, the startup
     rescan, scanning a folder added later, or taking in changes while running.
-  - A photo the app already knows that later becomes stored only online drops out at the next
-    check of its folder, exactly as a deleted photo does (REQ-SCAN-10). Until then, the app
-    still never opens that file, whatever the user does with the photo.
-  - If the file's contents come back to the computer later, it appears like any newly added
-    photo. Like a deleted photo, it is not back in the albums it was in before.
+  - A photo the app already knows that later becomes stored only online drops **out of view** at
+    the next check of its folder: from every group, album, count and search result, as a
+    deleted photo would. Until then, the app still never opens that file, whatever the user does
+    with the photo.
+  - **It is not forgotten, though.** Unlike a deleted photo (REQ-SCAN-10), it keeps its albums.
+    Albums show only photos that are really on the computer, so while the photo is stored only
+    online it is not shown or counted in them either.
+  - If the file's contents come back to the computer **at the same path**, it is the same photo
+    again, as with an unplugged drive plugged back in (REQ-SCAN-23). It reappears in every album
+    it was in. It is not a new photo.
+  - The user's choices about whether that image is a photo (REQ-SCAN-25, REQ-SCAN-28) are kept
+    too, and apply again when its contents come back.
+  - Dropping out of view counts as a change that removes a photo for REQ-SCAN-26: if it was open
+    large or selected, the open photo and selection are handled as that requirement says. When
+    it comes back, it is not selected again.
+  - If, while stored only online, the file is deleted or moved, REQ-SCAN-10 applies when the app
+    notices: it leaves its albums, and a moved file inside the tracked folders is a new photo.
+  - If the user stops tracking its folder, REQ-SCAN-21 applies: it leaves its albums and does
+    not go back to them if the folder is tracked again. Whether the warning in REQ-SCAN-21
+    takes such photos into account is an open question (OQ-45).
   - **Nothing is shown about it.** There is no message, label, count or suggestion about files
     stored only online. The user simply sees the photos that are really on the computer.
   - A file whose contents are on the computer is treated like any other file, even if an online
@@ -1044,7 +1064,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - After closing and reopening the app, every album and its photos are as the user left them.
   - The only exceptions are photos that have since gone missing (REQ-SCAN-10), moved
     (REQ-SCAN-10), or stopped being tracked (REQ-SCAN-21). Photos that are only unavailable
-    stay in their albums (REQ-SCAN-23).
+    stay in their albums (REQ-SCAN-23). Photos stored only online also stay in their albums,
+    though they are not shown until their contents are back on the computer (REQ-SCAN-30).
   - Photos whose content was changed in place (not moved), including by apply in place, stay in
     their albums.
 
@@ -1941,3 +1962,17 @@ steps.
   - (b) Keep more than one backup, so that an older one can be used.
   - (c) Something else (please say).
 - **Affects.** REQ-NFR-REL-01, REQ-NFR-REL-02.
+
+### OQ-45: When stopping tracking a folder, does the warning count photos stored only online?
+- **Why it matters.** A photo stored only online keeps its albums but is not shown or counted
+  (REQ-SCAN-30). If the user stops tracking its folder, it leaves its albums for good
+  (REQ-SCAN-21). REQ-SCAN-21 warns the user before photos in albums disappear. Counting photos
+  the user cannot see in that warning breaks "nothing is shown about it"; leaving them out means
+  the photos can lose their albums without a warning that mentions them.
+- **Options.**
+  - (a) The warning considers only photos really on the computer. Photos stored only online
+    leave their albums silently.
+  - (b) The warning counts them too, in the same words as the other photos, without saying they
+    are stored only online.
+  - (c) Something else (please say).
+- **Affects.** REQ-SCAN-21, REQ-SCAN-30.
