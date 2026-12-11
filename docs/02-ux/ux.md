@@ -108,7 +108,7 @@ The main window has a fixed frame:
 | S-08 | **Search results** (AI edition, Stretch) | Photos that are a good match for what the user typed, best first, with **Select** and **Back**. | REQ-AI-04, 05, REQ-ALBUM-07, 11 | `13-search.html` |
 | S-09 | **Edit photo** (Stretch) | Turn left/right, crop, **Undo changes**, **Save as a copy**, **Change the original…** (only for kinds of file where that is safe), **Back to photo**. | REQ-EDIT-01 to 06, REQ-SHARE-03, 06, REQ-NFR-USE-05 | `14-edit.html` |
 | S-10 | **Please wait** (scan lock state of any screen) | Not a separate screen: whatever screen is showing stays visible with its controls greyed out. A busy sign appears at once in the middle; after about a second it is replaced by the progress panel. New photos appear as they are found. | REQ-SCAN-08, 09, 26, REQ-NFR-USE-06, REQ-SETTINGS-01, REQ-EDIT-05, 06 | `02-scanning.html` (both stages), `12-settings.html#locked`, `16-full-window.html#locked` |
-| S-11 | **Full window mode** (entered from the photo view) | The photo (or video, Stretch) as large as the app's window allows, the whole photo, the right way up, on a plain background. Nothing else, except: **Leave full window** (always at the top right), the explanation D-14 on entry, **‹ Previous** / **Next ›** sliding in when the pointer nears the left or right edge, and the first/last notice M-23. Fills the app's window only: the window's own frame and the computer's taskbar stay visible, and the window's size does not change. The side bar, top bar, details, buttons and message bar are hidden. | REQ-BROWSE-10, 11, 12, 13, REQ-BROWSE-06 | `16-full-window.html` |
+| S-11 | **Full window mode** (entered from the photo view) | The photo (or video, Stretch) as large as the app's window allows, the whole photo, the right way up, on a plain background. Nothing else, except: **Leave full window** (always at the top right), the explanation D-14 on entry, **‹ Previous** / **Next ›** sliding in when the pointer nears the left or right edge, and the first/last notice M-23. Fills the app's window only: the window's own frame and the computer's taskbar stay visible, and the window's size does not change. The side bar, top bar, details, buttons and message bar are hidden. | REQ-BROWSE-10, 11, 12, 13, REQ-BROWSE-06, REQ-BROWSE-08 (Stretch), REQ-SCAN-26 | `16-full-window.html` |
 
 ### 2.2 Dialogs
 
@@ -434,7 +434,7 @@ Each is described in place; listed here so they are easy to review.
 | Opens scrolled to the top; Previous / Next keep the scroll position | UX-08 | The photo is seen first; repeated clicking stays on the same button. |
 | Keyboard and mouse extras unchanged in the narrow layout | UX-08, 4.2 rule 9 | One set of rules whatever the window size. |
 | Damaged photo reason: "Can't show this photo. The file may be damaged." ("this video" for a video) | UX-08, UX-09, M-24 | Same shape as "Can't reach this photo right now." and the same words as M-10, so the two places agree. |
-| The reason for greyed-out Copy / Edit goes on its own line under the button row, not beside the buttons | UX-08, UX-09, M-24 | Agreed with the visual design: nothing moves between photos when the reason comes and goes. |
+| The reason for greyed-out Copy / Edit goes on its own line under the button row, not beside the buttons | UX-08, UX-09, M-24 | Raised during the Step 2b review (so nothing moves between photos); adopted for the UX. On its own line, the reason can come and go without shifting the buttons or the photo. |
 
 **Full window mode (owner decision, Step 2b review).** The owner left these to the UX step.
 
@@ -1428,7 +1428,7 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-BROWSE-05 | UX-07 | S-02 |
 | REQ-BROWSE-06 (amended: arrow keys) | UX-08 ("Arrow keys"), UX-15, UX-24, UX-29; 4.2 rules 6 and 9 | S-03, S-11 |
 | REQ-BROWSE-07 | UX-08 | S-03 |
-| REQ-BROWSE-08 (Stretch) | UX-08 | S-03 |
+| REQ-BROWSE-08 (Stretch) | UX-08, UX-29 (play/pause in full window mode) | S-03, S-11 |
 | REQ-BROWSE-09 (Stretch) | UX-06 | S-02 |
 | REQ-BROWSE-10 | UX-08 (Show in full window), UX-29; section 3.1; 4.2 rule 6 | S-03, S-11 |
 | REQ-BROWSE-11 | UX-29 step 3, UX-30 | D-14 |
@@ -1490,7 +1490,7 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-NFR-USE-03 | UX-05, UX-17, UX-27; section 2.2 (safe choice emphasised) | D-04, D-08, D-12 |
 | REQ-NFR-USE-04 | Section 8 | — |
 | REQ-NFR-USE-05 (Stretch) | UX-27 | D-12 |
-| REQ-NFR-USE-06 | UX-02, UX-03, UX-18, UX-22; section 3.4 | S-10 |
+| REQ-NFR-USE-06 | UX-02, UX-03, UX-18, UX-22, UX-29 (lock in full window mode); section 3.4 | S-10, S-11 |
 | REQ-NFR-USE-07 (amended: starts and follows per REQ-NFR-USE-11) | UX-23 | S-07 |
 | REQ-NFR-USE-08 (amended: starts and follows per REQ-NFR-USE-11) | UX-23 | S-07 |
 | REQ-NFR-USE-09 | Section 7 | All |
