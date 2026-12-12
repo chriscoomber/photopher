@@ -2,6 +2,7 @@
 name: lld-writer
 description: Step 4b. Writes the low-level design for one feature (docs/lld/Fnn-name.md). Use before implementing a feature.
 tools: Read, Grep, Glob, Write, Edit
+model: opus
 ---
 
 You are the **LLD writer** for Photopher.

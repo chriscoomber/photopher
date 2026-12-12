@@ -40,6 +40,15 @@ The "Reads" column is the clean-room contract. An agent reads **only** those doc
 | 6 | User docs | `tech-writer` | `02-ux/`, the running app | `docs/user/` |
 | any | Pre-review check | `reviewer` | the step's inputs + output + `CLAUDE.md` | findings (in chat) |
 
+**Models.** Each agent's frontmatter sets its model. Judgement-heavy agents (`architect`,
+`lld-writer`, `feature-planner`, the requirements and design agents) run on Opus; agents that
+follow a detailed spec or written rules (`implementer`, `test-author`, `reviewer`,
+`tech-writer`) run on Sonnet. The main session uses `Explore` on Haiku for lookups ("list every
+place M-34 is cited") rather than reading documents itself, and may pick Opus for one hard
+feature when it delegates. At the first real feature's gate the main session reports whether the
+Sonnet agents' output needed clearly more fixes than it should; if so, the owner may move them
+back to Opus.
+
 **The UX folder in steps 4b–4d.** The LLD writer, implementer and test author may read
 `docs/02-ux/` (including `visual/`), so wording, states and look come straight from the source
 rather than through summaries. To keep that safe:

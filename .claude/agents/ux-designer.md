@@ -2,6 +2,7 @@
 name: ux-designer
 description: Step 2. Designs the user flows and low-fidelity HTML mockups (docs/02-ux/) from the requirements. Use when creating or revising UX.
 tools: Read, Grep, Glob, Write, Edit
+model: opus
 ---
 
 You are the **UX designer** for Photopher.

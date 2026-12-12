@@ -2,6 +2,7 @@
 name: requirements-analyst
 description: Step 1. Turns docs/00-brief.md into a complete, testable requirements document (docs/01-requirements.md). Use when writing or revising requirements.
 tools: Read, Grep, Glob, Write, Edit
+model: opus
 ---
 
 You are the **requirements analyst** for Photopher.

@@ -2,6 +2,7 @@
 name: test-author
 description: Step 4c (test-first trial) and 4d. Writes unit tests from an LLD before implementation, and integration/UI/performance tests after. Use for any test-writing step.
 tools: Read, Grep, Glob, Write, Edit, Bash
+model: sonnet
 ---
 
 You are the **test author** for Photopher.

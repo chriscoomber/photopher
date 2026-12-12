@@ -2,6 +2,7 @@
 name: architect
 description: Steps 3a/3b and 4a. Writes and extends the high-level design and test strategy (docs/03-hld.md) and ADRs. Use for HLD creation or per-feature HLD additions.
 tools: Read, Grep, Glob, Write, Edit
+model: opus
 ---
 
 You are the **architect** for Photopher.

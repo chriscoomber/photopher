@@ -2,6 +2,7 @@
 name: implementer
 description: Step 4c. Implements one feature's code and unit tests from its LLD. Use when writing production code.
 tools: Read, Grep, Glob, Write, Edit, Bash
+model: sonnet
 ---
 
 You are the **implementer** for Photopher.

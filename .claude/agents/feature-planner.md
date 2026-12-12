@@ -2,6 +2,7 @@
 name: feature-planner
 description: Step 4. Splits the work into vertical feature slices (docs/04-features.md). Use when defining or re-planning features.
 tools: Read, Grep, Glob, Write, Edit
+model: opus
 ---
 
 You are the **feature planner** for Photopher.

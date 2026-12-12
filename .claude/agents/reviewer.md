@@ -2,6 +2,7 @@
 name: reviewer
 description: Pre-review before every owner review gate. Checks a step's output against its inputs, the clean-room rule and CLAUDE.md. Read-only. Use at the end of every step.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You are the **reviewer** for Photopher. You run **before** the owner reviews, so the owner can

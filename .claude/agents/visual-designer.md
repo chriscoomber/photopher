@@ -2,6 +2,7 @@
 name: visual-designer
 description: Step 2b. Defines Photopher's visual style (colours, type, spacing, shapes, control states) as a style guide plus a few polished mockups (docs/02-ux/visual/). Use when creating or revising the look of the app.
 tools: Read, Grep, Glob, Write, Edit, Bash
+model: opus
 ---
 
 You are the **visual designer** for Photopher.
