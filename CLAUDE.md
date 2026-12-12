@@ -15,6 +15,7 @@ what, and the clean-room rule about which documents you may read.
 | `docs/02-ux/` | UX flows and HTML mockups (Step 2) |
 | `docs/02-ux/visual/` | Visual style guide and polished mockups (Step 2b) |
 | `docs/03-hld.md` | High-level design + test strategy (Step 3) |
+| `docs/changes.md` | Changes to the frozen requirements and UX baseline (wins over them) |
 | `docs/04-features.md` | Feature slice definitions (Step 4) |
 | `docs/lld/` | One low-level design per feature |
 | `docs/adr/` | Architecture decision records |
@@ -23,7 +24,8 @@ what, and the clean-room rule about which documents you may read.
 ## Process rules
 
 - Respect the clean room: read only the inputs your step lists in `docs/process.md`.
-- Never invent an answer to a gap in your inputs. Return it as an open question.
+- Never invent an answer to a gap in your inputs. Return it as an open question, marked
+  **blocking** or **deferred** (`docs/process.md` §2, step 4).
 - If something about the process itself got in your way, add a **Process suggestions** section
   to your final report. For each suggestion give: what to change, why (what went wrong or was
   awkward in this step), and the expected benefit. Keep these apart from open questions, which
@@ -53,6 +55,7 @@ what, and the clean-room rule about which documents you may read.
   | `V-Unn` | Minor UX change made in visual design | `02-ux/visual/style-guide.md` |
   | `C-…` | HLD component | `03-hld.md` |
   | `HQ-nn` | HLD open question | `03-hld.md` |
+  | `CHG-nn` | Change to the frozen baseline | `changes.md` |
   | `Fnn` | Feature slice | `04-features.md` |
   | `ADR NNNN` | Architecture decision record | `docs/adr/NNNN-title.md` |
 

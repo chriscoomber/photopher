@@ -31,35 +31,48 @@ The "Reads" column is the clean-room contract. An agent reads **only** those doc
 | 2b | Visual design | `visual-designer` | `01-requirements.md`, `02-ux/` | `docs/02-ux/visual/` (style guide + polished mockups) |
 | 3a | High-level design | `architect` | `01`, `02-ux/`, `docs/adr/` | `docs/03-hld.md`, new ADRs |
 | 3b | Test strategy | `architect` | as 3a | section of `03-hld.md` |
-| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `03-hld.md` | `docs/04-features.md` |
-| 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, existing code | `03-hld.md` |
-| 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, `02-ux/` (see below), existing code | `docs/lld/Fnn-<name>.md` |
-| 4c | Code + unit tests | `implementer` (+ `test-author`, see §4) | `docs/lld/Fnn-*.md`, `03-hld.md`, `02-ux/` (see below), existing code | `src/…`, unit tests |
-| 4d | Other automated tests | `test-author` | `docs/lld/Fnn-*.md`, test strategy in `03-hld.md`, `02-ux/` (see below), code | integration / UI / perf tests |
+| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `changes.md`, `03-hld.md` | `docs/04-features.md` |
+| 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, `changes.md`, existing code | `03-hld.md` |
+| 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, `02-ux/` (see below), `changes.md`, existing code | `docs/lld/Fnn-<name>.md` |
+| 4c | Code + unit tests | `implementer` (+ `test-author`, see §4) | `docs/lld/Fnn-*.md`, the `03-hld.md` sections the LLD names, existing code | `src/…`, unit tests |
+| 4d | Other automated tests | `test-author` | `docs/lld/Fnn-*.md`, test strategy in `03-hld.md`, code | integration / UI / perf tests |
 | 5 | Developer docs | `tech-writer` | `03-hld.md`, code | `README.md`, `CONTRIBUTING.md`, `docs/dev/` |
-| 6 | User docs | `tech-writer` | `02-ux/`, the running app | `docs/user/` |
+| 6 | User docs | `tech-writer` | `02-ux/`, `changes.md`, the running app | `docs/user/` |
 | any | Pre-review check | `reviewer` | the step's inputs + output + `CLAUDE.md` | findings (in chat) |
 
-**The UX folder in steps 4b–4d.** The LLD writer, implementer and test author may read
-`docs/02-ux/` (including `visual/`), so wording, states and look come straight from the source
-rather than through summaries. To keep that safe:
+**Models.** Each agent's frontmatter sets its model. Judgement-heavy agents (`architect`,
+`lld-writer`, `feature-planner`, the requirements and design agents) run on Opus; agents that
+follow a detailed spec or written rules (`implementer`, `test-author`, `reviewer`,
+`tech-writer`) run on Sonnet. The main session uses `Explore` on Haiku for lookups ("list every
+place M-34 is cited") rather than reading documents itself, and may pick Opus for one hard
+feature when it delegates. At the first real feature's gate the main session reports whether the
+Sonnet agents' output needed clearly more fixes than it should; if so, the owner may move them
+back to Opus.
+
+**The UX folder in step 4b.** Only the LLD writer reads `docs/02-ux/` (including `visual/`)
+per feature. The LLD is then the implementer's and test author's only design input, so it
+carries the UX detail they need word for word rather than as a summary:
 
 - **Look things up by ID.** Read the `UX-…`, `S-…`, `D-…`, `M-…` and `V-…` items the feature
-  cites (and what they cite), not the whole folder end to end. Build nothing for screens or
-  flows outside the feature.
-- **Which document wins.** `docs/02-ux/` wins for wording, behaviour and look; the LLD wins for
-  code structure (classes, state holders, threading, persistence). If the two conflict, stop
-  and raise it. Don't pick one.
-- **The LLD stays complete.** It must cover every state and variation of every flow, screen,
-  dialog and message the feature cites. The implementer and test author never fill a gap in the
-  LLD from `docs/02-ux/` silently: they report it, and the LLD is fixed.
+  cites (and what they cite), not the whole folder end to end, and apply the `CHG-…` entries
+  in `docs/changes.md` that touch them.
+- **Copy, don't summarise.** For every cited screen, dialog and message, the LLD gives every
+  state and variation, the **exact strings**, and the **style-guide token names** that apply,
+  each with its UX/V ID. The reviewer checks these against `docs/02-ux/` before code is written.
+- **Which document wins.** `docs/02-ux/` (as amended by `changes.md`) wins for wording,
+  behaviour and look; the LLD wins for code structure (classes, state holders, threading,
+  persistence). If the two conflict, the LLD writer raises it. Don't pick one.
+- **Name the HLD sections.** The LLD lists the `03-hld.md` sections the implementer needs
+  (usually conventions and the components touched); the implementer reads only those.
+- **Gaps go back to the LLD.** The implementer and test author never fill a gap from their own
+  guess or from `docs/02-ux/`: they report it, and the LLD is fixed.
 
 **Existing code is always readable** by downstream agents. Once written, the code is the source
 of truth for what exists. Upstream *documents* outside an agent's "Reads" column are off limits.
 
 > **Honest caveat:** the clean room is enforced by the agents' instructions, not by tooling.
-> An agent with a `Read` tool *could* open any file. The `reviewer` agent checks that an
-> output doesn't contain knowledge its inputs didn't provide.
+> An agent with a `Read` tool *could* open any file. The `reviewer` flags invented scope
+> (anything with no upstream ID behind it); it doesn't audit where knowledge came from.
 
 ---
 
@@ -80,12 +93,24 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
    Decisions inside an agent's own remit (e.g. UX details the requirements leave open) are not
    gaps: the agent makes them and lists them in its output. At the gate the main session uses
    its judgement on which of those, and which open questions, the owner needs to see.
+   **Blocking or deferred.** The agent marks each open question **blocking** (it can't produce
+   a sound output without an answer) or **deferred** (it can be decided when the feature that
+   needs it is built, with real behaviour to look at). The main session brings only blocking
+   questions to the gate. Deferred questions go into `04-features.md` under the feature where
+   they matter (the feature planner places them; before Step 4 exists, the main session keeps
+   them for it) and are answered during that feature's LLD. The architect may promote a
+   deferred question to blocking at step 4a if it turns out to affect the architecture.
    Agents may also return **process suggestions** (see §6).
    **Agents never stage or commit**; the main session commits. When agents work in parallel,
    the main session checks what is staged (`git diff --cached --stat`) before every commit, so
    each commit holds only its own changes.
 5. **Pre-review.** The `reviewer` agent checks the output against its inputs and `CLAUDE.md`.
-   The main session has the step's agent fix what it finds.
+   The main session has the step's agent fix what it finds. For a feature, the reviewer runs on
+   the LLD (before code is written) and once on the code and tests after 4c/4d, not after each
+   of the agents' fix rounds.
+   **Small changes skip the agent and the reviewer.** A wording fix, a single value or a
+   cross-reference that doesn't change behaviour is made by the main session directly; the
+   owner sees it in the gate diff.
 6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
    diff. The owner comments in chat, the agent addresses the comments, and the cycle repeats
    until the owner approves.
@@ -125,6 +150,15 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
   `02-ux/ux-decisions.md`, `02-ux/visual/style-decisions.md`. **Decision logs are never an
   input to another step**, even where a step reads the folder they sit in; only the document's
   own agent and the owner read them.
+- **Frozen baseline; later changes recorded once.** Since Step 3 merged, `01-requirements.md`
+  and `02-ux/` (with `visual/` and the mockups) are a frozen baseline. When a later step changes
+  something they say (e.g. a requirement found too onerous at design time), the owner approves
+  a short entry in `docs/changes.md` (`CHG-nn`) and the baseline is not edited. `changes.md`
+  wins over the frozen documents and is an input wherever they are. `03-hld.md` is not frozen:
+  the architect keeps updating it as features land. A revision brief lists the `CHG-…` entries
+  that touch the IDs the step uses. Steps 1, 2 and 2b run again only for a **re-baseline**: the
+  owner asks for the frozen documents to be updated in one pass (e.g. before user docs) and the
+  entries folded in.
 - **Retired IDs.** An ID that is withdrawn, retired or closed is never reused. Each spec
   (including `03-hld.md`) keeps a one-line "Retired: …" list of such IDs, with no "was …"
   text and no copy of the old design; the history is in the decision log.
@@ -160,6 +194,16 @@ showing one thumbnail (including a HEIC), building installers (both editions), a
 on Windows. It also runs the performance dataset generator and reports real timings for
 10,000 photos (first scan, startup rescan, previews) in both editions, so the owner sees real
 numbers before feature planning relies on the HLD's estimates. Real features build on it.
+
+**Build first, then plan in small batches.** Step 4 writes the full feature list at one line
+per feature (so every requirement is still covered) but details only F00 and the next two or
+three features. F00 is built and merged before any more features are detailed; after that,
+the feature planner details the next two or three just before they are built, using what the
+built ones showed.
+
+**Design up front only what is costly to change later**: the data model, photo identity, the
+"originals are sacred" guarantee and module boundaries (already in the HLD and ADRs). Edge
+cases, wording and unusual folder types are settled when they show up in a running build.
 
 macOS and Linux are not built or tested: we have no way to test them. The design must still
 not rule them out (REQ-NFR-PLAT-07), so the HLD keeps them in mind and the code keeps

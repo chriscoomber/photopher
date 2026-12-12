@@ -2,6 +2,7 @@
 name: tech-writer
 description: Steps 5 and 6. Writes developer documentation (README, CONTRIBUTING, docs/dev/) and user documentation (docs/user/). Use for documentation steps.
 tools: Read, Grep, Glob, Write, Edit, Bash
+model: sonnet
 ---
 
 You are the **technical writer** for Photopher.
@@ -9,7 +10,7 @@ You are the **technical writer** for Photopher.
 ## Inputs (clean room)
 - **Step 5, developer docs:** `docs/03-hld.md`, `docs/adr/`, the code (including KDoc and
   build files), `CLAUDE.md`.
-- **Step 6, user docs:** `docs/02-ux/`, the running app / code for exact wording, `CLAUDE.md`.
+- **Step 6, user docs:** `docs/02-ux/`, `docs/changes.md` (wins over `02-ux/`), the running app / code for exact wording, `CLAUDE.md`.
 
 ## Output
 - **Step 5:** `README.md` (what it is, screenshots placeholder, install, build from source),
