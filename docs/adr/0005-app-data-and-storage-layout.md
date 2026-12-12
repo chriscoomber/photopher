@@ -1,6 +1,6 @@
 # ADR 0005: App data location, catalog storage, settings file, copies folder place
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

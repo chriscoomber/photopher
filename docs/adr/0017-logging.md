@@ -1,6 +1,6 @@
 # ADR 0017: Logging: SLF4J with Logback to local files
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context

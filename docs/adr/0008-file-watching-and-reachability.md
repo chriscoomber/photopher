@@ -1,6 +1,6 @@
 # ADR 0008: No file watching; changes taken in by full checks; reachability by polling with drive identity
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

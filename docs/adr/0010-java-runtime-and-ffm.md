@@ -1,6 +1,6 @@
 # ADR 0010: Bundled Java runtime: JDK 25, FFM API for native calls
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

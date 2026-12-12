@@ -1,6 +1,6 @@
 # ADR 0007: Photo identity: location plus file, a surrogate ID, presence, and two fingerprints
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

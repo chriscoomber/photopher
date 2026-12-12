@@ -1,6 +1,6 @@
 # ADR 0009: Image decoding: Skia for JPEG, PNG, WebP; bundled decode-only libheif for HEIC
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context

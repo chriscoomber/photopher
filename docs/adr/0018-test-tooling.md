@@ -1,6 +1,6 @@
 # ADR 0018: Test tooling
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context

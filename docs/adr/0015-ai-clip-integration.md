@@ -1,6 +1,6 @@
 # ADR 0015: AI edition: CLIP ViT-B/32 int8 via ONNX Runtime, stored embeddings, cosine search
 
-- **Status:** Proposed (Stretch; search quality of the int8 variant confirmed when the AI feature
+- **Status:** Accepted (Stretch; search quality of the int8 variant confirmed when the AI feature
   is designed)
 - **Date:** 2026-12-12
 

@@ -1,6 +1,6 @@
 # ADR 0012: Scan lock as a serial work queue with an immutable library snapshot
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

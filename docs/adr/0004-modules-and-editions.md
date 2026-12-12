@@ -1,6 +1,6 @@
 # ADR 0004: Gradle modules and how the two editions are built
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context

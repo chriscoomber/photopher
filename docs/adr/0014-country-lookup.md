@@ -1,6 +1,6 @@
 # ADR 0014: Country lookup: Natural Earth boundaries with JTS
 
-- **Status:** Proposed (feature priority: Should)
+- **Status:** Accepted (feature priority: Should)
 - **Date:** 2026-12-11
 
 ## Context

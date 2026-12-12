@@ -1,6 +1,6 @@
 # ADR 0019: App data backup at clean start and automatic repair
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR 0011: Native folder picker: FileKit
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR 0013: UI kit on Compose Foundation with one token theme; strings in Compose resources
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context

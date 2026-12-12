@@ -1,6 +1,6 @@
 # ADR 0006: Previews as fixed-size square JPEGs in their own SQLite file
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context
