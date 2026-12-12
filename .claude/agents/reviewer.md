@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Pre-review before every owner review gate. Checks a step's output against its inputs, the clean-room rule and CLAUDE.md. Read-only. Use at the end of every step.
+description: Pre-review before every owner review gate. Checks a step's output against its inputs and CLAUDE.md. Read-only. Use at the end of every step.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -16,8 +16,8 @@ spend their time on design judgment rather than mechanical issues. You do not ed
 ## Check
 1. **Completeness against inputs.** Is everything upstream addressed? Use the ID coverage
    tables in documents.
-2. **Clean room.** Does the output contain decisions or knowledge its inputs don't support?
-   Flag invented scope.
+2. **Invented scope.** Flag behaviour, screens or features with no upstream ID behind them.
+   Don't audit where the author's knowledge came from.
 3. **Consistency.** No contradictions with the upstream documents or with ADRs.
 4. **For documents:** precise enough for the next agent to work from alone. Mark vague spots.
 5. **For code:** the `CLAUDE.md` coding rules (KDoc at boundaries, why-comments, single-role

@@ -71,8 +71,8 @@ carries the UX detail they need word for word rather than as a summary:
 of truth for what exists. Upstream *documents* outside an agent's "Reads" column are off limits.
 
 > **Honest caveat:** the clean room is enforced by the agents' instructions, not by tooling.
-> An agent with a `Read` tool *could* open any file. The `reviewer` agent checks that an
-> output doesn't contain knowledge its inputs didn't provide.
+> An agent with a `Read` tool *could* open any file. The `reviewer` flags invented scope
+> (anything with no upstream ID behind it); it doesn't audit where knowledge came from.
 
 ---
 
@@ -105,7 +105,12 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
    the main session checks what is staged (`git diff --cached --stat`) before every commit, so
    each commit holds only its own changes.
 5. **Pre-review.** The `reviewer` agent checks the output against its inputs and `CLAUDE.md`.
-   The main session has the step's agent fix what it finds.
+   The main session has the step's agent fix what it finds. For a feature, the reviewer runs on
+   the LLD (before code is written) and once on the code and tests after 4c/4d, not after each
+   of the agents' fix rounds.
+   **Small changes skip the agent and the reviewer.** A wording fix, a single value or a
+   cross-reference that doesn't change behaviour is made by the main session directly; the
+   owner sees it in the gate diff.
 6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
    diff. The owner comments in chat, the agent addresses the comments, and the cycle repeats
    until the owner approves.
