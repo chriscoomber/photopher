@@ -31,13 +31,13 @@ The "Reads" column is the clean-room contract. An agent reads **only** those doc
 | 2b | Visual design | `visual-designer` | `01-requirements.md`, `02-ux/` | `docs/02-ux/visual/` (style guide + polished mockups) |
 | 3a | High-level design | `architect` | `01`, `02-ux/`, `docs/adr/` | `docs/03-hld.md`, new ADRs |
 | 3b | Test strategy | `architect` | as 3a | section of `03-hld.md` |
-| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `03-hld.md` | `docs/04-features.md` |
-| 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, existing code | `03-hld.md` |
-| 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, `02-ux/` (see below), existing code | `docs/lld/Fnn-<name>.md` |
+| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `changes.md`, `03-hld.md` | `docs/04-features.md` |
+| 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, `changes.md`, existing code | `03-hld.md` |
+| 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, `02-ux/` (see below), `changes.md`, existing code | `docs/lld/Fnn-<name>.md` |
 | 4c | Code + unit tests | `implementer` (+ `test-author`, see §4) | `docs/lld/Fnn-*.md`, `03-hld.md`, `02-ux/` (see below), existing code | `src/…`, unit tests |
 | 4d | Other automated tests | `test-author` | `docs/lld/Fnn-*.md`, test strategy in `03-hld.md`, `02-ux/` (see below), code | integration / UI / perf tests |
 | 5 | Developer docs | `tech-writer` | `03-hld.md`, code | `README.md`, `CONTRIBUTING.md`, `docs/dev/` |
-| 6 | User docs | `tech-writer` | `02-ux/`, the running app | `docs/user/` |
+| 6 | User docs | `tech-writer` | `02-ux/`, `changes.md`, the running app | `docs/user/` |
 | any | Pre-review check | `reviewer` | the step's inputs + output + `CLAUDE.md` | findings (in chat) |
 
 **Models.** Each agent's frontmatter sets its model. Judgement-heavy agents (`architect`,
@@ -134,6 +134,15 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
   `02-ux/ux-decisions.md`, `02-ux/visual/style-decisions.md`. **Decision logs are never an
   input to another step**, even where a step reads the folder they sit in; only the document's
   own agent and the owner read them.
+- **Frozen baseline; later changes recorded once.** Since Step 3 merged, `01-requirements.md`
+  and `02-ux/` (with `visual/` and the mockups) are a frozen baseline. When a later step changes
+  something they say (e.g. a requirement found too onerous at design time), the owner approves
+  a short entry in `docs/changes.md` (`CHG-nn`) and the baseline is not edited. `changes.md`
+  wins over the frozen documents and is an input wherever they are. `03-hld.md` is not frozen:
+  the architect keeps updating it as features land. A revision brief lists the `CHG-…` entries
+  that touch the IDs the step uses. Steps 1, 2 and 2b run again only for a **re-baseline**: the
+  owner asks for the frozen documents to be updated in one pass (e.g. before user docs) and the
+  entries folded in.
 - **Retired IDs.** An ID that is withdrawn, retired or closed is never reused. Each spec
   (including `03-hld.md`) keeps a one-line "Retired: …" list of such IDs, with no "was …"
   text and no copy of the old design; the history is in the decision log.

@@ -12,6 +12,8 @@ You are the **LLD writer** for Photopher.
 - `docs/03-hld.md`
 - `docs/02-ux/` (including `visual/`): the items the feature cites by ID, under the rules in
   `docs/process.md` §1 ("The UX folder in steps 4b–4d")
+- `docs/changes.md`: apply every entry that touches an ID the feature cites; it wins over
+  `docs/02-ux/`
 - Existing code under `src/` (and the build files)
 - `CLAUDE.md`
 

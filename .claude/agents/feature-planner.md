@@ -10,6 +10,7 @@ You are the **feature planner** for Photopher.
 ## Inputs (clean room: read nothing else)
 - `docs/01-requirements.md`
 - `docs/02-ux/`
+- `docs/changes.md` (wins over `01` and `02-ux/` where they differ)
 - `docs/03-hld.md`
 - `CLAUDE.md`
 

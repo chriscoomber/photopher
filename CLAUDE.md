@@ -15,6 +15,7 @@ what, and the clean-room rule about which documents you may read.
 | `docs/02-ux/` | UX flows and HTML mockups (Step 2) |
 | `docs/02-ux/visual/` | Visual style guide and polished mockups (Step 2b) |
 | `docs/03-hld.md` | High-level design + test strategy (Step 3) |
+| `docs/changes.md` | Changes to the frozen requirements and UX baseline (wins over them) |
 | `docs/04-features.md` | Feature slice definitions (Step 4) |
 | `docs/lld/` | One low-level design per feature |
 | `docs/adr/` | Architecture decision records |
@@ -53,6 +54,7 @@ what, and the clean-room rule about which documents you may read.
   | `V-Unn` | Minor UX change made in visual design | `02-ux/visual/style-guide.md` |
   | `C-…` | HLD component | `03-hld.md` |
   | `HQ-nn` | HLD open question | `03-hld.md` |
+  | `CHG-nn` | Change to the frozen baseline | `changes.md` |
   | `Fnn` | Feature slice | `04-features.md` |
   | `ADR NNNN` | Architecture decision record | `docs/adr/NNNN-title.md` |
 
