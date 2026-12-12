@@ -9,7 +9,9 @@ be damaged, it must be restored automatically from a backup made when the app la
 ("a start where the app finds its data undamaged"), losing at most what changed since then
 (REQ-NFR-REL-02). Backups stay with the app data (REQ-NFR-DISK-02). The user is told afterwards in
 plain words (M-29). Damage found while running closes the app (D-15) and is repaired at the next
-start (UX-31 C, D). What happens with no usable backup is open (OQ-44).
+start (UX-31 C, D). With no usable backup, the app starts afresh as on first use and says so in
+plain words (REQ-NFR-REL-02, UX-31 D5). Any wait at startup is covered by the usual startup busy
+sign and panel (UX-31 D1).
 
 ## Decision
 - **What is backed up:** `catalog.db` and `settings.json`. Previews and embeddings are derived;
@@ -28,9 +30,12 @@ start (UX-31 C, D). What happens with no usable backup is open (OQ-44).
   location key and fingerprint no longer match a catalog row are pruned. Then M-29.
 - **Unexpected stop:** a `session.open` marker is created at start and removed on a normal close;
   if present at the next start, M-28 is due (M-29 replaces it when a repair also happened).
-- **Retention:** one backup. C-Backup's interface already returns "the latest usable backup", so
-  keeping several generations (OQ-44 option b) changes only its retention count; starting afresh
-  (option a) is the `NoUsableBackup` outcome.
+- **No usable backup** (damage found, and no backup or a damaged one): the damaged files are set
+  aside, an empty catalog and default settings are created, and the app starts as on first use
+  with UX-31 D5's notice (`NoUsableBackup`).
+- **The window opens first**, showing the startup busy sign and panel; the checks, backup, any
+  repair and migrations run behind it, followed by the startup check under the same lock.
+- **Retention:** one backup.
 
 ## Alternatives considered
 - **Copy the database file directly:** may copy a file mid-write (WAL); `VACUUM INTO` gives a
@@ -39,14 +44,20 @@ start (UX-31 C, D). What happens with no usable backup is open (OQ-44).
   in plain SQL.
 - **Backup on every change, or periodically:** loses less, but the requirement defines the backup
   point as the last clean start, and frequent backups cost disk writes during scans.
-- **Backing up previews:** large (up to 3 GB) and fully rebuildable.
+- **Backing up previews:** large (about 1 GB at 50,000 photos) and fully rebuildable.
+- **Keeping several backup generations:** not needed; with no usable backup the app starts afresh
+  (REQ-NFR-REL-02).
 
 ## Consequences
 - Extra disk use about the size of the compact catalog:
   - about 5 MB at 10,000 photos;
   - about 25 MB at 50,000;
   - plus about 0.5 KB for each remembered missing photo (ADR 0007).
-- Startup does one extra copy, a fraction of a second at these sizes.
+- Startup does an integrity check and one compacting copy before the startup check. Estimated on
+  the reference computer (2 cores, SSD): at 50,000 photos (catalog 25 to 50 MB), `quick_check`
+  about 0.5 to 1 s and `VACUUM INTO` about 1 to 3 s, so about 1.5 to 4 s in all; under 1 s at
+  10,000. To be confirmed in the walking skeleton. The user sees it as part of the startup busy
+  sign and panel.
 - After a repair, new rows may get IDs that rows made since the backup also used. Previews and
   embeddings store the location key and fingerprint beside the photo ID, so the stale ones can be
   found.

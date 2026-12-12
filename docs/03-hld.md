@@ -8,7 +8,8 @@
 >
 > **IDs.** Components are `C-…` (section 2). Other items are cited by their own IDs:
 > requirements (`REQ-…`), UX items (`UX-nn`, `S-nn`, `D-nn`, `M-nn`, `T-nn`), visual items (`V-…`)
-> and ADRs. Open questions are `HQ-nn` (section 11). An ID is never reused.
+> and ADRs. Open questions are `HQ-nn` (section 11). An ID is never reused; retired IDs are listed
+> in section 11. This document cites only the documents above it.
 
 ## Contents
 
@@ -252,7 +253,7 @@ Each component has one responsibility. Interfaces are indicative and settled in 
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
-| **C-Domain** | The shared vocabulary. | Value classes: `PhotoId`, `FolderId`, `TrackedFolderId`, `DriveId`, `AlbumId`, `PathKey` (3.2). `Location`. `PhotoSummary`. `FolderNode`. `ShowBy`. `GroupKey` (sealed). `Verdict` (Photo, LeftOut, NotPhoto). `Presence` (Present, Missing). `RootState` (Reachable, Unreachable(NotThere / OtherDrive)). `ReadResult` problems (sealed: Unreachable, Damaged, NotAllowed, Absent). `Appearance`. `LockKind`. `LockJob` (sealed). `AppFailure` (sealed) | — |
+| **C-Domain** | The shared vocabulary. | Value classes: `PhotoId`, `FolderId`, `TrackedFolderId`, `DriveId`, `AlbumId`, `PathKey` (3.2). `Location`. `PhotoSummary`. `FolderNode`. `ShowBy`. `GroupKey` (sealed). `Verdict` (Photo, LeftOut, NotPhoto). `Presence` (Present, Missing). `RootState` (Reachable, Unreachable). `ReadResult` problems (sealed: Unreachable, Damaged, NotAllowed, Absent). `Appearance`. `LockKind`. `LockJob` (sealed). `AppFailure` (sealed) | — |
 | **C-Classifier** | Decide whether an image file is a photo or a non-photo image (REQ-SCAN-07). Pure, best effort. | `classify(facts: ImageFacts): Verdict` | C-Domain |
 | **C-IdentityRule** | Decide whether a changed file at a known location is **the same photo, edited** or **a different photo** (REQ-SCAN-31, ADR 0007). It compares the stored and new date taken, camera make and camera model. An unrecorded date on either side means different. Pure. | `judge(before: IdentityDetails, now: IdentityDetails): SameOrDifferent` | C-Domain |
 | **C-NameRules** | The name rules for albums (REQ-ALBUM-01, 09) and tracked folders' friendly names (REQ-SCAN-33): drop end spaces, not empty, at most 40 characters, unique ignoring case and end spaces, not the copies group's name (Stretch). Gives each name its comparison key. Pure. | `checkFolderName(text, others, self?)`, `checkAlbumName(...)`: `NameCheck` (Ok, Empty, Taken, TooLong, Reserved); `nameKey(text)` | C-Domain |
@@ -271,6 +272,10 @@ It owns these rules:
 - chain combining at every level, including the top (REQ-SCAN-27). For example, a tracked
   `Phone backup` holding only `DCIM › Camera` is one top-level tile, "Phone backup › DCIM ›
   Camera";
+- which tracked folders are top-level groups: every tracked folder not covered by another, **plus
+  a tracked folder that sits inside a hidden or system folder of another tracked folder**
+  (REQ-SCAN-27, 29, REQ-GROUP-04). Such a folder's photos appear only under its own top-level
+  group, because the outer folder's scan never enters the hidden or system folder;
 - naming: top-level folder tiles and the first breadcrumb part use the tracked folder's friendly
   name; everything below uses real folder names (REQ-SCAN-33);
 - the copies-folder exception;
@@ -284,8 +289,8 @@ It owns these rules:
 | **C-Scanner** | Bring the catalog in line with the reachable tracked folders in a scope, applying ADR 0007's identity rule (details below the table). Idempotent and resumable. It is the `JobRunner` for FirstScan, StartupCheck, FolderAdded, LookForNewPhotos and ReachableAgain. | `reconcile(scope, progress): ScanResult` | ports: `FileSystemPort`, `MetadataReader`, `ThumbnailMaker`, `CountryLocator`, `CatalogReader`, `CatalogWriter`, `List<PhotoAnalyzer>`; C-Classifier, C-IdentityRule, C-Reachability (probe) |
 | **C-Reachability** | The **one owner of whether each tracked folder can be reached** (ADR 0008). Every 3 seconds it probes each tracked folder: the folder exists, and the drive there has the identity recorded when it was tracked. It publishes each tracked folder's `RootState`. When a folder goes from unreachable to reachable it sends ReachableAgain, unless a running job found the change. It also offers an on-demand probe. | `states: StateFlow<Map<TrackedFolderId, RootState>>`; `probe(root): RootState` | `FileSystemPort`, `DriveInfo` ports; `LockJobs`; `Clock` |
 | **C-GoneFile** | When a user action finds a photo's (or left-out image's) file gone or stored only online, it probes the tracked folder (details below the table). No lock, and no other file is checked (REQ-SCAN-09, UX-33). | `markGone(photoId): GoneResult` (MarkedMissing, FolderUnreachable) | C-Reachability, `CatalogWriter` |
-| **C-Library** | The in-memory, read-only **library snapshot**: every **present** photo's summary, the folder tree with per-folder photo counts, album memberships, the tracked folders with their friendly names and reachability, and the count of left-out images waiting for review. Missing photos are not in it. It is built from the catalog at startup, then changed only by applying the catalog writer's change sets and C-Reachability's states. It republishes at most every 300 ms during a lock, and at once otherwise. | `snapshot: StateFlow<LibrarySnapshot>` | `CatalogReader`, catalog change sets, C-Reachability |
-| **C-Tracking** | Which folders are tracked and what they are called (details below the table). | `suggestions()`, `checkAdd(path)`, `add(path, name)`, `rename(root, name)`, `stopImpact(root)`, `stop(root)` | `KnownFolders`, `FolderPicker`, `FileSystemPort`, `DriveInfo`, `CatalogWriter` ports; C-NameRules; `LockJobs`; C-WorkQueue (lock state); C-Library |
+| **C-Library** | The in-memory, read-only **library snapshot**: every **present** photo's summary, the folder tree with per-folder photo counts, album memberships, the tracked folders with their friendly names, reachability and "holds files stored only online" flag, and the count of left-out images waiting for review. Missing photos are not in it. It is built from the catalog at startup, then changed only by applying the catalog writer's change sets and C-Reachability's states. It republishes at most every 300 ms during a lock, and at once otherwise. | `snapshot: StateFlow<LibrarySnapshot>` | `CatalogReader`, catalog change sets, C-Reachability |
+| **C-Tracking** | Which folders are tracked and what they are called (details below the table). | `suggestions()`, `pick()`, `checkAdd(path)`, `add(path, name)`, `rename(root, name)`, `stopImpact(root)`, `stop(root)` | `KnownFolders`, `FolderPicker`, `FileSystemPort`, `DriveInfo`, `CatalogWriter` ports; C-NameRules; `LockJobs`; C-WorkQueue (lock state); C-Library |
 | **C-Albums** | Create, rename and delete albums; add photos and take them out; undo. | `create`, `rename`, `delete`, `add(photos, album): AddResult`, `takeOut`, `undo`, `checkName` | `CatalogWriter`; C-NameRules; C-Library |
 | **C-Review** | The left-out images review (S-12; REQ-SCAN-20, 25, 28; details below the table). | `leftOut(): ReviewList`, `notPhotos(): ReviewList` (Stretch), `markPhoto(id)`, `markNotPhoto(id)`, `markFolderNotPhotos(folder)`, `undo(mark)`, `show(id, maxSize)` | `CatalogReader`, `CatalogWriter`, `ThumbnailMaker`, `ImageDecoder`, C-GoneFile |
 | **C-PhotoAccess** | Load a photo for the large view, full window mode and the clipboard, the right way up, scaled to the size asked for, with plain results when it can't. It prefetches the previous and next photos. **The file is decoded as it is now**, so a file changed since the last check opens in its changed form, its orientation read from the file. A file found gone or stored only online goes to C-GoneFile, and the result is `Gone`. | `load(id, maxSize): ImageResult` (Loaded, Unreachable, Damaged, Gone); `prefetch(ids)` | `ImageDecoder`, C-Library, C-GoneFile |
@@ -304,7 +309,13 @@ C-Scanner, for each reachable tracked folder in the scope:
 - decides same-or-different for changed files with C-IdentityRule;
 - classifies, unless the user's choice or the copies folder decides;
 - makes previews and runs the edition's analyzers;
-- marks absent files **missing**.
+- marks absent files **missing**, except rows that another tracked folder covers through a path
+  this walk does not enter (a tracked folder inside a hidden or system folder of this one). Those
+  rows belong to that folder's own walk, so they never flip between missing and present;
+- records, per folder it lists, whether that folder directly holds any supported file stored only
+  online (`FOLDER.holds_online_only`). C-Library derives each tracked folder's flag from the
+  folders it covers, so a nested tracked folder has its own flag and the outer folder's flag
+  includes it. This drives the Folders line (REQ-SCAN-30); nothing else about those files is kept.
 
 C-GoneFile: if the tracked folder is reachable on its own drive, it marks that one row missing
 through the catalog writer. Otherwise it reports that the folder can't be reached (the photo is
@@ -312,20 +323,23 @@ unavailable, M-09).
 
 C-Tracking covers:
 - suggestions, with their names filled in (REQ-SCAN-02, 33);
-- add checks: already tracked, inside a tracked folder, the top of a drive (with its label), and
-  the same place on another drive (OQ-46);
+- add checks: already tracked (same drive and place), inside a tracked folder, the top of a drive
+  (with its label). The same place on a different drive is a separate tracked folder
+  (REQ-SCAN-01, 23);
 - adding, with the friendly name and the drive's identity recorded;
 - renaming, with no lock;
-- stopping: the impact report for D-08, then forgetting;
+- stopping: the impact report for D-08 (4.8), then forgetting;
 - the copies folder, always tracked (Stretch);
 - **holding a folder picked during a lock**, and continuing when the lock ends (ux.md 3.4).
 
 C-Review:
 - lists left-out images by folder, with headings of the friendly name plus real folder names;
-  ignored images too (Stretch);
+  ignored images too (Stretch). The list is read from the catalog through `CatalogReader` (the
+  snapshot holds only photos and the count), and re-read when a change set touches images;
 - marks an image as a photo or not a photo **at once, with no lock**, and makes a new photo's
   preview in the background;
-- **"None of these are photos"** for one folder: marks every image of that folder still waiting
+- **"None of these are photos"**, offered on every folder heading with at least one waiting
+  image, marks every image of that folder still waiting
   for review as not a photo, in **one catalog write and one change set**, with no lock. The mark
   records exactly which images it changed, so its Undo puts back only those;
 - offers undo of each mark (single or whole folder) while S-12 is open;
@@ -344,7 +358,7 @@ C-Failures shows:
 |---|---|---|---|
 | **C-AppDirs** | Where Photopher keeps its own files, and where the copies folder is (ADR 0005). | `appData`, `catalogFile`, `backupDir`, `previewFile`, `settingsFile`, `logDir`, `nativeDir`, `copiesFolder` (Stretch) | — |
 | **C-CatalogDb** | The SQLite catalog (SQLDelight; more below the table). It owns the schema and migrations, and implements `CatalogReader` and `CatalogWriter`. Disk-full and damaged-data SQLite errors come back as results. | SQLDelight queries behind the two ports; `changes: SharedFlow<ChangeSet>` | sqlite-jdbc, SQLDelight |
-| **C-Backup** | Keep the backup of the catalog and settings taken at each clean start, and give it back for a restore. It never replaces the last good backup until the new one is complete. | `takeBackup(): BackupResult`; `latestUsable(): Backup?` (ready to keep more than one, OQ-44) | sqlite-jdbc (`VACUUM INTO`), C-AppDirs |
+| **C-Backup** | Keep the backup of the catalog and settings taken at each clean start, and give it back for a restore. It never replaces the last good backup until the new one is complete. | `takeBackup(): BackupResult`; `latestUsable(): Backup?` | sqlite-jdbc (`VACUUM INTO`), C-AppDirs |
 | **C-SessionMarker** | Tell whether the last run ended unexpectedly: a marker file created at start and removed at a normal close. Also the "repair requested" marker, written when damage is found while running. | `startSession(): LastRun` (Normal, StoppedUnexpectedly, RepairRequested); `endSession()`; `requestRepair()` | file in app data |
 | **C-ThumbStore** | The preview store: one 240 px square JPEG per **present photo**, in its own SQLite file, through SQLDelight (ADR 0006). It follows the catalog's change sets: a preview is deleted when its photo is removed, becomes missing, or stops being a photo. | `get(id)`, `put(id, locationKey, fingerprint, bytes)`, `staleOrMissing(catalog)`, `pruneOrphans(catalog)` | SQLDelight, sqlite-jdbc |
 | **C-SettingsFile** | Read and write `settings.json` atomically (kotlinx.serialization). It reports a damaged file to C-Repair instead of silently using defaults. | `load(): SettingsLoad` (Ok, Missing, Damaged), `save(settings): SaveResult` | kotlinx.serialization |
@@ -376,16 +390,25 @@ Each is a port implementation. Windows has the real one; macOS and Linux have a 
 | **C-Files** | The **only** way the app reads the user's files (more below the table). No component opens a user file any other way. | `FileSystemPort`: `list(dir)`, `attributes(path)`, `read(path): ReadResult<Bytes>`, `openStream(path): ReadResult<Stream>`, `exists(path)` | JDK NIO, C-OnlineOnlyProbe |
 | **C-OnlineOnlyProbe** | Tell **from attributes only, never by opening** whether a file is stored only online. On Windows: `GetFileAttributesW` via FFM, checking `RECALL_ON_DATA_ACCESS`, `RECALL_ON_OPEN` and `OFFLINE`. This is the one identified place for this Windows-specific rule. On other platforms: always "on this computer". | `isOnlineOnly(path): Boolean` | JDK FFM (Windows) |
 | **C-Drives** | Drive details for a place on the computer: the drive's **identity** and **label**, and whether a path is the top of a drive (ADR 0008). On Windows: `GetVolumePathNameW` and `GetVolumeInformationW` via FFM (the volume serial number and the volume label). This is the one identified place for drive details (REQ-NFR-PLAT-07). | `DriveInfo`: `driveAt(path): DriveDetails?` (identity, label?), `isDriveTop(path)` | JDK FFM (Windows) |
-| **C-KnownFolders** | Find the Pictures, Desktop and Downloads folders that exist, including redirected ones (Windows `SHGetKnownFolderPath` via FFM). | `KnownFolders.suggested()`, `pictures()` | JDK FFM (Windows) |
+| **C-KnownFolders** | Find the Pictures, Desktop and Downloads folders that exist, including redirected ones, such as those inside OneDrive, which are still suggested (Windows `SHGetKnownFolderPath` via FFM). | `KnownFolders.suggested()`, `pictures()` | JDK FFM (Windows) |
 | **C-SystemLook** | The computer's own appearance settings and their changes. On Windows: the `win.highContrast.on` desktop property, the accessibility text scale and client-area animations. | `SystemAppearance.current: StateFlow<SystemLook>` | AWT, JDK FFM (Windows) |
 | **C-FolderPicker** | The computer's own folder picker (ADR 0011). | `pickFolder(): Path?` | FileKit |
 | **C-Clipboard** | Put a picture (Stretch: a file) on the clipboard. | `putImage`, `putFile` | AWT clipboard |
-| **C-Instance** | Only one Photopher at a time. A second launch brings the running window to the front (ADR 0016; HQ-06). | `acquireOrSignal()`, `activationRequests` | file lock and wake file |
+| **C-Instance** | Only one Photopher at a time. A second launch brings the running window to the front, with no message (ADR 0016). | `acquireOrSignal()`, `activationRequests` | file lock and wake file |
 
 C-Files:
 - **lists directories** without following links or junctions, giving each entry's size, modified
-  time, hidden and system flags, and online-only flag;
-- **reads attributes**;
+  time, hidden and system flags, reparse tag and online-only flag, all from the listing's own data
+  (on Windows, `FindFirstFileExW` / `FindNextFileW` via FFM);
+- **tells links from files by reparse tag**, not by NIO's `isRegularFile` / `isOther`:
+  - `IO_REPARSE_TAG_SYMLINK` and `IO_REPARSE_TAG_MOUNT_POINT` (symbolic links and junctions) are
+    never followed or read;
+  - cloud-file reparse points (OneDrive and similar), even when their contents are on the
+    computer, are **ordinary files** when C-OnlineOnlyProbe says their contents are local, and
+    absent otherwise;
+- **reads attributes** without opening anything: from the listing's data, or with
+  `NOFOLLOW_LINKS` (on Windows, `GetFileAttributesExW`), never through a call that follows or
+  opens the file;
 - **opens files for reading, and guards every open**:
   - it refuses paths outside the allowed places: tracked folders, the copies folder and app data,
     plus existence checks of suggested folders;
@@ -412,7 +435,7 @@ C-Files:
 | **C-PhotoUi** | S-03, both layouts (UX-08, UX-09). | screen + state holder | C-PhotoAccess, C-Share, C-Albums, C-Nav, C-AfterChange |
 | **C-FullWindowUi** | S-11 with D-14 and M-23 (UX-29). | screen + state holder | C-PhotoAccess, C-Prefs, C-Nav, C-AfterChange |
 | **C-AlbumUi** | S-04, S-05, D-01 to D-04 (UX-12 to UX-17). | screens + state holders | C-Albums, C-Selection |
-| **C-FoldersUi** | S-06; D-07 (whole drive, with naming), D-08 (every variant, including a folder that can't be reached), D-10, D-13, D-16, D-17 (UX-04, UX-05, UX-19, UX-20, UX-32); M-30. | screen + state holder | C-Tracking, C-Library |
+| **C-FoldersUi** | S-06; D-07 (whole drive, with naming), D-08 (every variant, including a folder that can't be reached), D-10, D-13, D-16, D-17 (UX-04, UX-05, UX-19, UX-20, UX-32); M-30; the one-line note on a row whose tracked folder holds files stored only online (REQ-SCAN-30, from the snapshot's flag). | screen + state holder | C-Tracking, C-Library |
 | **C-SettingsUi** | S-07 (UX-23, UX-30). | screen + state holder | C-Prefs, C-Appearance |
 | **C-ReviewUi** | S-12 (UX-10, UX-11): the list by folder, the picture area, row marks with **Undo** (M-04). | screen + state holder | C-Review, C-AfterChange |
 | **C-Dialogs** | One dialog at a time over a scrim; freezing during a lock; D-11 and D-15 as the only dialogs that open during a lock; D-15 above everything, including full window mode. | `DialogHost` | C-WorkQueue, C-Kit |
@@ -515,6 +538,7 @@ erDiagram
         text name "friendly name, null for the copies folder"
         text name_key UK "comparison key of the name"
         text kind "USER or COPIES"
+        int reached_by_outer "0 or 1, set by the walk of a containing tracked folder"
         int added_at
     }
     FOLDER {
@@ -523,6 +547,7 @@ erDiagram
         text path
         text path_key "unique with drive_id"
         int parent_id FK "null at the top of a tracked tree"
+        int holds_online_only "0 or 1, set at each walk"
     }
     IMAGE_FILE {
         int id PK "PhotoId, AUTOINCREMENT"
@@ -584,10 +609,20 @@ The rules the model carries are below (ADR 0007, ADR 0008).
   user's choice (`user_verdict`), the preview and the embedding.
 - **The location** is the folder row plus the file name key, unique together. A folder row is
   unique by drive and path key, so a location belongs to its drive. A tracked folder is unique by
-  drive and path key too (OQ-46 fits either answer, 3.4).
+  drive and path key too, so the same place on a different drive is a separate tracked folder
+  (REQ-SCAN-01, 23), and their locations never collide.
 - **Nested tracked folders on the same drive share rows**, so each file has one row however
-  tracked folders overlap (REQ-SCAN-12). A row is **covered** by a tracked folder on the same drive
-  whose path key is a prefix of the row's folder path key.
+  tracked folders overlap (REQ-SCAN-12).
+- **Covered.** A tracked folder **covers** a row when both are on the same drive, the row's folder
+  path key starts with the tracked folder's path key **followed by a separator, or is equal to
+  it** (so `C:\PICS` does not cover `C:\PICSOLD`), and the tracked folder's walk reaches it, that
+  is, no hidden or system folder lies between them (REQ-SCAN-29).
+  - Each walk records, for every tracked folder inside it, whether it reached that folder
+    (`TRACKED_FOLDER.reached_by_outer`). A tracked folder inside a hidden or system folder of
+    another is not reached: it covers its own rows alone, and it is its own top-level group
+    (REQ-SCAN-27, REQ-GROUP-04).
+  - "Covered" decides top-level groups, which rows stopping tracking keeps (4.8), and which rows a
+    walk may mark missing (4.2).
 - **Path keys** are computed in Kotlin by C-Domain's `PathKey` policy, not by SQLite's `NOCASE`
   (which folds only ASCII).
   - On Windows, every UTF-16 unit is mapped with `Character.toUpperCase(char)` (simple case
@@ -651,18 +686,15 @@ stateDiagram-v2
 row is made in the same transaction. A photo moved inside the tracked folders is a new photo at
 its new place, and the old one becomes missing (REQ-SCAN-10).
 
-### 3.4 How either answer to OQ-46 fits
+### 3.4 The same place on two drives
 
-OQ-46 asks whether the user can track a folder in the same place as a tracked folder on another
-drive.
-- **Tracked folders are unique by drive plus path**, so the catalog already allows two tracked
-  folders with the same path on different drives. Their locations never collide, because folders
-  are keyed by drive.
-- **(a) Allow it:** C-Tracking's `checkAdd` returns `Ok` for a different drive. Each folder is
-  reachable only when its own drive is in place.
-- **(b) Don't allow it:** `checkAdd` returns `SamePlaceOtherDrive(existing)`, and the UX's message
-  is shown.
-- Either way only C-Tracking and one UX message change.
+The same place on a different drive can be a separate tracked folder (REQ-SCAN-01, 23).
+- Tracked folders are unique by drive plus path, and folders are keyed by drive, so the two never
+  share rows.
+- C-Tracking's `checkAdd` treats the same path on a different drive as a new folder (D-16), named
+  like any other. The two need different friendly names (REQ-SCAN-33).
+- Each is reachable only when its own drive is in place. Both appear as top-level groups under
+  their own names.
 
 ### 3.5 In-memory state that is not persisted
 
@@ -705,30 +737,46 @@ sequenceDiagram
     end
     Root->>Sess: startSession()
     Sess-->>Root: last run Normal, StoppedUnexpectedly or RepairRequested
-    Root->>Rep: checkAndRepair()
+    Root->>Root: read appearance from settings, or the computer's own if unreadable
+    Root->>Shell: open window in the starting state, busy sign now, panel after about 1 s, startup heading
+    Root->>Rep: checkAndRepair(), on IO
     alt catalog or settings damaged, or repair requested
         Rep->>Bak: latestUsable()
         Rep->>Rep: set damaged files aside, put backup in place
-        Rep-->>Root: Repaired (or NoUsableBackup, see OQ-44)
+        Rep-->>Root: Repaired
+    else no usable backup
+        Rep->>Rep: set damaged files aside, start afresh as on first use
+        Rep-->>Root: NoUsableBackup
     else undamaged (a clean start)
         Rep->>Bak: takeBackup()
         Rep-->>Root: Clean
     end
-    Root->>Root: migrate schema, load settings, start appearance
+    Root->>Root: migrate schema, load settings
     Root->>Reach: probe every tracked folder once, no jobs sent
     Root->>Lib: load snapshot from catalog, present photos only
-    Root->>Shell: open window, Welcome if not completed, else My photos at the top level
+    Root->>Shell: show Welcome if not completed, else My photos at the top level, still under the busy sign
     Root->>WQ: send StartupCheck (if any folder is tracked)
     Root->>Reach: start polling every 3 s
     WQ->>Shell: lock on (busy sign now, panel after about 1 s)
     WQ->>WQ: run the scanner over every reachable tracked folder
     WQ-->>Shell: lock off, outcome
-    Root->>Fail: report M-29 if Repaired, else M-28 if StoppedUnexpectedly
+    Root->>Fail: report the UX-31 D5 notice if NoUsableBackup, M-29 if Repaired, else M-28 if StoppedUnexpectedly
 ```
 
-The window opens before the check, so the user sees their photos at once, greyed out under the
-lock (UX-03). Missing photos are already hidden, because presence is stored. Notices after the
-check follow ux.md 3.5's order: M-29 instead of M-28, then M-08, M-05 and M-20.
+- **The window opens first**, in a starting state that looks like the startup check's lock: the
+  busy sign at once, the panel after about a second, under the startup heading (UX-31 D1). The
+  integrity check, any repair, the backup and migrations run behind it, then the startup check
+  continues under the same lock, so the user sees one wait.
+- **How long the wait before the check is** (estimate for the reference computer, to confirm in
+  the walking skeleton): at 50,000 photos the catalog is 25 to 50 MB. `quick_check` reads every
+  page, about 0.5 to 1 s from the SSD; `VACUUM INTO` writes a compacted copy of about 25 MB, about
+  1 to 3 s. Together about **1.5 to 4 s**, well under 1 s at 10,000 photos. A repair adds one copy
+  of the backup, about 1 s.
+- **Missing photos are already hidden**, because presence is stored. Notices after the check follow
+  ux.md 3.5's order: the UX-31 D5 notice or M-29 (instead of M-28), then M-08, M-05 and M-20.
+- **No usable backup** (REQ-NFR-REL-02): the damaged files are set aside, an empty catalog and
+  default settings are created, and the app starts as on first use (Welcome), with UX-31 D5's
+  notice.
 
 ### 4.2 Checking a scope (first scan, startup check, folder added, look for new photos, reachable again)
 
@@ -749,7 +797,7 @@ sequenceDiagram
     WQ->>Scan: reconcile(scope)
     loop each tracked folder in scope
         Scan->>Reach: probe(root)
-        alt unreachable or another drive
+        alt unreachable
             Scan->>Scan: leave its rows as they are, note it for M-31
         else reachable
             par walker on IO
@@ -778,7 +826,8 @@ sequenceDiagram
             end
             Scan->>Reach: probe(root) again
             opt still reachable on its own drive
-                Scan->>W: mark absent rows MISSING, mark returning rows PRESENT
+                Scan->>W: mark absent rows MISSING, except rows under a tracked folder this walk did not reach
+                Scan->>W: mark returning rows PRESENT, record reached_by_outer and holds_online_only
             end
         end
     end
@@ -799,8 +848,15 @@ Notes:
   - **Different:** one transaction deletes the old row (its albums and choice go with it) and
     inserts a new one. The change set says "replaced", so the UI treats the old photo as removed
     (REQ-SCAN-26).
-- **The root the user picked is always scanned**, even if hidden (REQ-SCAN-29).
-- **If a read fails, the tracked folder is probed again.**
+- **The root the user picked is always scanned**, even if hidden or inside a hidden or system
+  folder of another tracked folder (REQ-SCAN-29).
+- **Rows under a tracked folder this walk did not reach** (one inside a hidden or system folder of
+  this root) are never marked missing by this walk. Only that tracked folder's own walk changes
+  them, so they never flip between missing and present.
+- **A read that returns `Absent`** (the file went, or became stored only online, between the listing
+  and the read) makes the row missing, as if the listing had not shown it. It is not a skipped
+  item.
+- **If a read fails for another reason, the tracked folder is probed again.**
   - If the folder has gone, for example a drive pulled out during the check, the scanner stops on
     that folder with no skipped items and nothing marked missing.
   - Otherwise the file becomes a skipped item (REQ-SCAN-11).
@@ -856,13 +912,10 @@ sequenceDiagram
         Reach->>Drives: driveAt(R)
         Reach->>Reach: compare identity with the one recorded for R
     end
-    alt R gone
-        Reach->>Lib: R Unreachable(NotThere)
+    alt R gone, or another drive where R's drive was
+        Reach->>Lib: R Unreachable
         Lib->>Lib: R's photos shown faded, banner M-08
-    else another drive where R's drive was
-        Reach->>Lib: R Unreachable(OtherDrive)
-        Lib->>Lib: R's photos shown faded, M-08 says a different drive is in its place
-        Note over Reach,Lib: nothing on the other drive is read as R's
+        Note over Reach,Lib: nothing on another drive is read as R's
     else R reachable again on its own drive
         Reach->>Lib: R Reachable
         Reach->>WQ: send ReachableAgain(R), queued ones merge
@@ -870,6 +923,9 @@ sequenceDiagram
     end
 ```
 
+- **One state, one wording.** A folder that is gone and a folder with another drive in its place
+  are both just `Unreachable`; M-08 has one wording whatever the reason (REQ-SCAN-23). The
+  drive-identity check stays, because it is what stops another drive's files being taken in.
 - **No lock** is needed to show a folder as unreachable, and nothing is added or removed.
 - **No handle is held** on any drive, so "Safely remove" works.
 - **A drive under a new letter** is not looked for: its tracked folder stays unreachable
@@ -943,11 +999,9 @@ sequenceDiagram
     Track->>Track: checkAdd(path)
     alt AlreadyTracked
         UI->>User: D-13 with its friendly name, no lock
-    else SamePlaceOtherDrive
-        UI->>User: depends on OQ-46 (3.4)
     else WholeDrive
         UI->>User: D-07, name filled with the drive label if it has one
-    else Ok
+    else Ok, including the same place on a different drive (3.4)
         UI->>User: D-16, name filled with the folder's own name, first 40 characters
     end
     User->>UI: types or accepts a name, M-30 explains any rule broken
@@ -967,11 +1021,14 @@ sequenceDiagram
 
 ### 4.8 Stopping using a folder
 
-1. **Impact.** C-Tracking computes the impact for D-08's variants from the snapshot:
-   - photos that would disappear, counting unavailable photos but not missing ones;
-   - the albums they are in;
-   - whether the user made choices about the folder's images;
-   - nested folders.
+1. **Impact.** C-Tracking computes the impact for D-08's variants:
+   - from the snapshot: photos that would disappear, counting unavailable photos but not missing
+     ones; the albums they are in; nested tracked folders;
+   - from the catalog, through `CatalogReader` (the snapshot holds only present photos and no
+     left-out or ignored images): whether the user made a photo / not-a-photo choice about any
+     image that would be forgotten. Like the album count, this counts only **present** images,
+     including unavailable ones. Choices on missing images are forgotten too, but don't make the
+     box appear, because REQ-SCAN-21's warning speaks only of what the user can see.
 
    This works while the folder can't be reached.
 2. **On confirm, one writer transaction:**
@@ -998,7 +1055,7 @@ sequenceDiagram
     participant Gone as C-GoneFile
     participant TM as C-ThumbMaker
     participant W as C-CatalogDb writer
-    R->>Rev: leftOut(), grouped by folder, headings by friendly name
+    R->>Rev: leftOut(), read from the catalog, grouped by folder, headings by friendly name
     R->>Rev: show(id) on Show
     Rev->>Dec: decode(path, fit picture area), not stored, guarded read
     alt file gone or stored only online
@@ -1014,14 +1071,17 @@ sequenceDiagram
 ```
 
 - **Not a photo** stores `NOT_PHOTO` in the same way.
-- **None of these are photos** (one folder heading): `markFolderNotPhotos(folder)` stores
+- **None of these are photos** (on every folder heading with at least one waiting image):
+  `markFolderNotPhotos(folder)` stores
   `NOT_PHOTO` for every waiting image directly in that folder in one transaction, so one change set
   updates the count once. The returned mark lists the image IDs it changed; Undo clears the choice
   on exactly those in one transaction. A full disk changes nothing and gives M-26.
 - **The way in** shows the left-out count from the snapshot: present images whose effective verdict
   is left out, including those in unreachable folders.
+- **The list itself** comes from the catalog, not the snapshot: C-Review re-reads it when a change
+  set touches images (during a lock, at most as often as the snapshot is republished).
 - **During a lock** the screen is greyed out like any other. Rows with **Undo** keep it, and the
-  list follows the snapshot.
+  list follows the change sets.
 
 ### 4.10 Opening a photo, stepping, full window mode, and a file that has gone
 
@@ -1220,7 +1280,7 @@ not cancel siblings.
 | Unexpected exception in a user action or background service outside a lock | service boundary, coroutine exception handler | D-15 (its state can't be trusted) | **Yes** |
 | App data found damaged while running (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) | C-CatalogDb result | D-15; `repair.requested` written; repaired at the next start, then M-29 | **Yes** |
 | Anything else (see below) | The uncaught exception handler logs it if it can, and the process ends | Nothing at the time; M-28 (or M-29) at the next start, because `session.open` is still there | **No** |
-| App data found damaged at start | C-Repair | Repaired silently under the startup panel, then M-29 | Not needed |
+| App data found damaged at start | C-Repair | Repaired silently under the startup busy sign and panel, then M-29; with no usable backup, a fresh start and UX-31 D5's notice | Not needed |
 
 "Anything else" covers:
 - an exception while drawing the UI or handling a UI event;
@@ -1255,8 +1315,10 @@ Further rules:
   backup. Settings are copied the same way. The previous backup is replaced only once the new one
   is complete, so there is always one usable backup after the first clean start.
 - **Disk use**: about the catalog's size, compacted. That is about 5 MB at 10,000 photos and
-  25 MB at 50,000, plus about 0.5 KB for each remembered missing photo. One backup is kept
-  (C-Backup can keep more; see OQ-44).
+  25 MB at 50,000, plus about 0.5 KB for each remembered missing photo. One backup is kept.
+- **Time**: the check and the backup run behind the startup busy sign (4.1): about 1.5 to 4 s at
+  50,000 photos on the reference computer, well under 1 s at 10,000 (estimate, to confirm in the
+  walking skeleton).
 - **Damage detection at start**: any of these means damage:
   - the catalog fails to open;
   - `quick_check` is not "ok";
@@ -1271,15 +1333,11 @@ Further rules:
 
   The startup check brings presence up to date, so photos that went missing since the backup are
   hidden again by the time the lock ends.
-- **No usable backup** (the first start, or the backup is damaged too) gives
-  `RepairOutcome.NoUsableBackup`. This is **OQ-44**, still open with the owner. The design fits
-  either answer:
-  - (a) Start afresh as on first use: the damaged files are set aside, an empty catalog is created
-    and the Welcome screen shows, with a notice to be designed by UX.
-  - (b) C-Backup keeps several generations, and C-Repair tries them newest first before falling
-    back to (a).
-
-  Only C-Backup's retention count and one UX notice change.
+- **No usable backup** (damage found, and no backup yet or the backup damaged too) gives
+  `RepairOutcome.NoUsableBackup` (REQ-NFR-REL-02): the damaged files are set aside, an empty
+  catalog and default settings are created, the app starts as on first use with the Welcome
+  screen, and UX-31 D5's notice is shown. A first start with no app data at all is simply a first
+  start, not damage.
 - **Unexpected stop detection**: `session.open` is created at start and removed at a normal close
   (including closing during a lock). If it is present at the next start, M-28 is due (or M-29,
   which covers both).
@@ -1306,7 +1364,7 @@ and an atomic move.
 | Full window explanation | Show, DontShow | Show | REQ-BROWSE-11, REQ-SETTINGS-04 |
 | Welcome completed | true / false | false | UX-01 |
 
-There is no preview quality setting (REQ-SETTINGS-01 and 03 are withdrawn).
+Previews have one fixed quality, with no setting (6.6, REQ-NFR-DISK-01).
 
 Tracked folders, their friendly names and albums are in the catalog. A setting that can't be saved
 (disk full) is not changed on screen, and M-26 is shown (UX-31 A2).
@@ -1431,10 +1489,20 @@ The style guide's values become **one theme** that every screen uses (ADR 0013).
   Windows attribute rule. C-Files consults it:
   - (a) **for every listed file on every walk**, so the scanner treats online-only files as absent
     (not shown, counted or reported);
-  - (b) **immediately before every open**, whoever asks, returning `Absent`. The callers are the
-    scanner, C-PhotoAccess, C-Share, C-Review, C-Decoder, C-Heif, C-Metadata and C-Edit.
+  - (b) **immediately before every open**, whoever asks, returning `Absent`. Only three components
+    open user files through C-Files: C-Scanner (bytes for C-Metadata and C-Classifier), C-Decoder
+    (for previews, the photo view, the clipboard and S-12, on behalf of C-ThumbMaker,
+    C-PhotoAccess, C-Share and C-Review) and C-Edit (Stretch). C-Metadata and C-Heif work only on
+    bytes they are given.
 
   There is no other way to open a user file.
+- **Cloud files that are on the computer** are reparse points with a cloud tag. C-Files treats them
+  as ordinary files when their contents are local; only symbolic links and junctions are
+  excluded, by reparse tag (2.3).
+- **The Folders line** (REQ-SCAN-30): the walk records which folders directly hold files stored
+  only online (3.2). C-FoldersUi shows one plain line for a tracked folder whose covered folders
+  include any. It updates at each check, and goes when there are none. Nothing else is shown,
+  counted or opened.
 - **A known photo that becomes online-only** is never opened. It becomes **missing** (not
   forgotten):
   - at the next check of its folder; or
@@ -1442,7 +1510,8 @@ The style guide's values become **one theme** that every screen uses (ADR 0013).
 
   It keeps its albums and choice. When its contents come back, it is the same photo, because the
   fingerprint is unchanged, or a changed fingerprint matches by identity.
-- Nothing in the UX mentions any of this. The copies folder is covered the same way.
+- Apart from the Folders line, nothing in the UX mentions any of this. The copies folder is covered
+  the same way.
 
 ### 6.11 Safety of originals
 
@@ -1476,7 +1545,8 @@ project's equipment (REQ-NFR-PLAT-06, 08, 10 are Stretch). REQ-NFR-PLAT-07 still
 | C-OnlineOnlyProbe | `GetFileAttributesW` recall and offline bits | macOS: iCloud's `NSURLUbiquitousItemDownloadingStatusKey`. Linux: no common equivalent, so treat files as local. |
 | C-Drives (identity, label, drive top) | `GetVolumePathNameW`, `GetVolumeInformationW`: volume serial and label | macOS: the volume UUID and name from `URL` resource values. Linux: the file system UUID and label of the mount (`/dev/disk/by-uuid`, `/dev/disk/by-label`), with mount points from `/proc/mounts`. |
 | C-Reachability | Portable code over C-Files and C-Drives | The same. |
-| Hidden and system folders | DOS hidden or system attribute (documented `DosFileAttributes`) | Name starts with "." (REQ-SCAN-29). macOS can also read the hidden flag. |
+| Hidden and system folders | Hidden or system attribute bits from the directory listing's own data | Name starts with "." (REQ-SCAN-29). macOS can also read the hidden flag. |
+| Links and junctions (C-Files) | Reparse tag from the listing: `IO_REPARSE_TAG_SYMLINK`, `IO_REPARSE_TAG_MOUNT_POINT` excluded; cloud tags treated as files | `lstat` with `NOFOLLOW_LINKS`: symbolic links excluded. |
 | C-KnownFolders | `SHGetKnownFolderPath` | `~/Pictures`, `~/Desktop`, `~/Downloads`; XDG user dirs on Linux. |
 | C-SystemLook | `win.highContrast.on`, text scale, animation setting | macOS `NSWorkspace` accessibility options; GNOME `org.gnome.desktop.a11y.interface` keys. |
 | Path keys | Upper-case per UTF-16 unit | Path unchanged (case-sensitive file systems). macOS's default case-insensitive volumes could use the Windows rule. |
@@ -1518,14 +1588,14 @@ All automated tests run on Windows 11 only (7.6).
 | C-Classifier | Each rule, with facts tables | Expected verdicts on the fixture corpus |
 | C-IdentityRule | Same date and camera gives Same; changed date, make or model gives Different; make or model unrecorded on both sides counts as a match; no date before, now or both gives Different | — (pure) |
 | C-NameRules | End spaces dropped; empty and spaces-only; 40 characters; taken, ignoring case and end spaces; a folder's own current name is not "taken"; the copies group's name is reserved; album rules | — (pure) |
-| C-Grouping | Ordering; date, camera and country levels; loose photos; the hide rule; chain combining, including a top-level chain; friendly names at the top level and in the first breadcrumb part only; nested tracked folders under real names; the copies folder; **left-out images never change folder groups**; counts include unavailable photos and exclude missing ones; collages; `nearestExisting`; sequences | — (pure) |
+| C-Grouping | Ordering; date, camera and country levels; loose photos; the hide rule; chain combining, including a top-level chain; friendly names at the top level and in the first breadcrumb part only; nested tracked folders under real names; **a tracked folder inside a hidden or system folder of another is its own top-level group under its friendly name**; the copies folder; **left-out images never change folder groups**; counts include unavailable photos and exclude missing ones; collages; `nearestExisting`; sequences | — (pure) |
 | C-Scanner | Identity and missing (list below the table); other cases (list below the table) | Temp trees (list below the table) |
-| C-Reachability | Reachable, `NotThere`, `OtherDrive` from a fake `DriveInfo`; **a different drive under the same letter is unreachable and nothing on it is read**; back on its own drive sends one ReachableAgain; several at once merge; a change found by a job's probe sends nothing; polling interval in virtual time | Real temp folder deleted and recreated (stands in for unplugging); the real C-Drives reads the identity of the temp folder's drive |
+| C-Reachability | Reachable and Unreachable from a fake `DriveInfo` (folder gone, or another identity at the place); **a different drive under the same letter is unreachable and nothing on it is read**; back on its own drive sends one ReachableAgain; several at once merge; a change found by a job's probe sends nothing; polling interval in virtual time | Real temp folder deleted and recreated (stands in for unplugging); the real C-Drives reads the identity of the temp folder's drive |
 | C-GoneFile | Gone file in a reachable folder is marked missing, with no lock and no other file read; unreachable folder gives FolderUnreachable and changes nothing | With real SQLite: the photo leaves the snapshot and its preview is deleted |
 | C-WorkQueue | One job at a time; ReachableAgain merging; lock state timing (virtual time); `JobStopped` outcome on disk full or exception; the M-31 summary | With C-Scanner and real SQLite |
-| C-Files, C-OnlineOnlyProbe, C-Drives | Allowed-places guard; probe consulted before every read; decision from attribute bits | Windows: attributes of a real file; a recording fake proves every open goes through the guard; the drive top and label of the system drive |
-| C-Library | Applying each kind of change set and reachability state; missing photos never in the snapshot; left-out count; publication throttling | Load from a real catalog with missing rows |
-| C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive; rename with no lock; stop impact counts unavailable but not missing photos; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
+| C-Files, C-OnlineOnlyProbe, C-Drives | Allowed-places guard; probe consulted before every read; decision from attribute bits; link versus file decided by reparse tag | Windows: attributes of a real file; **a reparse-point file that is not a link (made with a custom reparse tag, standing in for a cloud file kept locally) is listed and read as an ordinary file, while a symbolic link and a junction are not followed**; attribute reads never open the file (a recording fake); every open goes through the guard; the drive top and label of the system drive |
+| C-Library | Applying each kind of change set and reachability state; missing photos never in the snapshot; left-out count; a tracked folder's online-only flag derived from its covered folders, nested folders included; publication throttling | Load from a real catalog with missing rows |
+| C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (added as a separate folder); rename with no lock; stop impact counts unavailable but not missing photos, and the choices box comes from the catalog, counting present images only; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
 | C-Albums, C-Review, C-Prefs | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores the waiting state; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades; settings round trip |
 | C-Appearance | Every combination of user choice, computer setting and "no such setting", while running | — |
 | C-Failures | Classification of exceptions and SQLite codes; routing to M-25, M-26, M-27, D-15, M-28 and M-29; one M-25 at a time | — |
@@ -1554,6 +1624,12 @@ All automated tests run on Windows 11 only (7.6).
 
 **C-Scanner unit tests: other cases:**
 - overlapping tracked folders give one row;
+- **a tracked folder inside a hidden folder of another**: the outer walk never marks its rows
+  missing, so two checks in a row leave them present; its own walk marks them missing when they
+  go;
+- the covered rule stops at folder boundaries (`C:\PICS` does not cover `C:\PICSOLD`);
+- a read that returns `Absent` makes the row missing, not a skipped item;
+- the online-only flag is set for the folder that holds such a file, and cleared when none remain;
 - an unreachable tracked folder is untouched;
 - **a tracked folder that disappears mid-scan has nothing marked missing**;
 - hidden and system folders below the root are skipped; the picked root is scanned even if hidden;
@@ -1565,7 +1641,8 @@ All automated tests run on Windows 11 only (7.6).
 - subfolders and nested tracked folders;
 - a folder without read permission (ACL);
 - a hidden folder and a system folder;
-- a symbolic link and a junction (not followed);
+- a symbolic link and a junction (not followed), and a non-link reparse-point file (scanned);
+- a tracked folder inside a hidden folder of another tracked folder;
 - damaged and mislabelled files;
 - mixed extension case;
 - a file replaced by another between two checks;
@@ -1655,11 +1732,13 @@ On the reference computer:
 2. REQ-SHARE-01: paste into Outlook (or Mail), Word and a chat app.
 3. REQ-NFR-OFF-01: every feature with network activity watched, and with the network unplugged.
 4. REQ-SCAN-30: a folder with a file made online-only by its sync client: it is never downloaded
-   and never shown; making it local again brings it back in its albums.
+   and never shown; the Folders line appears after the next check and goes once no such file
+   remains; a locally kept OneDrive file is shown like any other; making an online-only file local
+   again brings it back in its albums.
 5. REQ-SCAN-23 and ADR 0008:
    - a USB drive unplugged and plugged back in, while running and while closed;
-   - **a different USB drive under the same letter stays "can't be reached"**, with M-08's
-     different-drive wording;
+   - **a different USB drive under the same letter stays "can't be reached"** (M-08), and nothing
+     on it is shown;
    - "Safely remove" works while Photopher runs;
    - whether polling keeps a sleeping external hard disk awake.
 6. REQ-SCAN-32: delete a photo that is in an album, press Look for new photos, restore it from the
@@ -1690,7 +1769,8 @@ Windows.
 
 ## 8. Traceability: requirements to components
 
-Every requirement maps to at least one component, or is marked not applicable with the reason.
+Every current requirement maps to at least one component, or is marked not applicable with the
+reason. Requirements retired upstream have no rows.
 
 ### 8.1 SCAN
 
@@ -1717,15 +1797,14 @@ Every requirement maps to at least one component, or is marked not applicable wi
 | REQ-SCAN-19 | C-Scanner, C-CatalogDb (skipped items), C-Messages, C-FoldersUi |
 | REQ-SCAN-20 | C-Review, C-ReviewUi, C-Shell (count), C-Library (count), C-Grouping (photos only) |
 | REQ-SCAN-21 | C-Tracking, C-CatalogDb, C-ThumbStore, C-EmbeddingDb, C-FoldersUi |
-| REQ-SCAN-22 | Not applicable: withdrawn (see REQ-SCAN-30) |
 | REQ-SCAN-23 | C-Reachability, C-Drives, C-Tracking (drive recorded), C-Library, C-Scanner, C-PhotoAccess, C-GoneFile, C-BrowseUi, C-PhotoUi, C-FoldersUi |
 | REQ-SCAN-24 | C-Drives (drive top, label), C-Tracking, C-FoldersUi, C-Scanner (hidden and system folders skipped) |
 | REQ-SCAN-25 | C-Review, C-ThumbMaker, C-CatalogDb |
 | REQ-SCAN-26 | C-WorkQueue, C-Shell, C-InputGate, C-Dialogs, C-AfterChange, C-Library, C-GoneFile, C-Kit |
-| REQ-SCAN-27 | C-Grouping |
+| REQ-SCAN-27 | C-Grouping, C-Scanner (reached_by_outer) |
 | REQ-SCAN-28 (Stretch) | C-Review, C-ReviewUi |
-| REQ-SCAN-29 | C-Files (hidden and system flags), C-Scanner |
-| REQ-SCAN-30 | C-OnlineOnlyProbe, C-Files (guard on every open, flag on every walk), C-Scanner, C-GoneFile, C-PhotoAccess |
+| REQ-SCAN-29 | C-Files (hidden and system flags), C-Scanner, C-Grouping (tracked folder inside a skipped folder) |
+| REQ-SCAN-30 | C-OnlineOnlyProbe, C-Files (guard on every open, flag on every walk), C-Scanner (per-folder flag), C-Library, C-FoldersUi (one line), C-GoneFile, C-PhotoAccess |
 | REQ-SCAN-31 | C-IdentityRule, C-Scanner, C-CatalogDb (surrogate ID, fingerprints), C-Edit (Stretch, keeps identity) |
 | REQ-SCAN-32 | C-CatalogDb (presence), C-Scanner, C-GoneFile, C-Library, C-ThumbStore, C-EmbeddingDb |
 | REQ-SCAN-33 | C-NameRules, C-Tracking, C-Drives (label), C-CatalogDb, C-Grouping, C-FoldersUi, C-WelcomeUi, C-ReviewUi, C-Messages |
@@ -1755,13 +1834,12 @@ Every requirement maps to at least one component, or is marked not applicable wi
 | REQ-GROUP-01 | C-Grouping, C-Kit, C-BrowseUi |
 | REQ-GROUP-02 | C-Nav, C-Grouping, C-BrowseUi |
 | REQ-GROUP-03 | C-Grouping, C-Metadata |
-| REQ-GROUP-04 | C-Grouping (friendly names, photos only), C-CatalogDb |
+| REQ-GROUP-04 | C-Grouping (friendly names, photos only, tracked folders inside skipped folders as top-level groups), C-CatalogDb |
 | REQ-GROUP-05 | C-Grouping |
 | REQ-GROUP-06 | C-Grouping, C-Metadata |
 | REQ-GROUP-07 | C-Grouping, C-BrowseUi, C-Library (missing photos excluded) |
 | REQ-GROUP-08 (Should) | C-Country, C-Scanner, C-Grouping |
 | REQ-GROUP-09 | C-Grouping |
-| REQ-GROUP-10 | Not applicable: merged into REQ-GROUP-08 |
 | REQ-GROUP-11 | C-Grouping, C-Nav |
 | REQ-GROUP-12 (Stretch) | C-Grouping, C-Tracking, C-AppDirs, C-NameRules (reserved name) |
 | REQ-GROUP-13 (Should) | C-Kit, C-BrowseUi |
@@ -1787,9 +1865,7 @@ Every requirement maps to at least one component, or is marked not applicable wi
 | Requirement | Components |
 |---|---|
 | REQ-SHARE-01 | C-Share, C-PhotoAccess, C-Clipboard, C-PhotoUi |
-| REQ-SHARE-02 | Not applicable: withdrawn |
 | REQ-SHARE-03 (Stretch) | C-Edit, C-AppDirs |
-| REQ-SHARE-04 | Not applicable: withdrawn |
 | REQ-SHARE-05 (Stretch) | C-Tracking, C-CatalogDb, C-Grouping |
 | REQ-SHARE-06 (Stretch) | C-Edit, C-Albums |
 
@@ -1818,9 +1894,7 @@ Every requirement maps to at least one component, or is marked not applicable wi
 
 | Requirement | Components |
 |---|---|
-| REQ-SETTINGS-01 | Not applicable: withdrawn. Previews have one fixed quality (6.6, ADR 0006) |
 | REQ-SETTINGS-02 | C-Prefs, C-SettingsFile, C-CatalogDb (tracked folders and friendly names), C-Backup |
-| REQ-SETTINGS-03 | Not applicable: withdrawn with REQ-SETTINGS-01 |
 | REQ-SETTINGS-04 | C-Prefs, C-SettingsUi |
 
 ### 8.9 Non-functional
@@ -1862,7 +1936,7 @@ Every requirement maps to at least one component, or is marked not applicable wi
 | REQ-NFR-SAFE-02 | C-Files, C-AppDirs, C-Edit (one temporary file) |
 | REQ-NFR-SAFE-03 (Stretch) | C-Edit |
 | REQ-NFR-REL-01 | C-Failures, C-SessionMarker, C-Messages, C-Dialogs, C-Logging |
-| REQ-NFR-REL-02 | C-Repair, C-Backup, C-SessionMarker, C-SettingsFile |
+| REQ-NFR-REL-02 | C-Repair (including a fresh start with no usable backup), C-Backup, C-SessionMarker, C-SettingsFile, C-Root (window first, 4.1) |
 
 ---
 
@@ -1918,10 +1992,6 @@ What is fixed now for EDIT:
 
 ## 11. Open questions
 
-| ID | Question | IDs involved | Options | Recommendation |
-|---|---|---|---|---|
-| HQ-06 | **Starting Photopher a second time** (for the UX step). Only one Photopher can run at a time, because both editions share their data. When the user starts it again while it is running, the design brings the running window to the front. This is user-visible behaviour that the UX does not describe. | ADR 0016, C-Instance, REQ-NFR-USE-03 | (a) Bring the running window to the front, with no message. (b) Also show a short notice in it. (c) Something else. | (a): it is what most desktop apps do, and it says nothing technical. |
+None.
 
-Two questions are open with the owner in the requirements. The design fits either answer to each:
-- **OQ-44** (damaged data with no usable backup): see 6.2.
-- **OQ-46** (tracking the same place on another drive): see 3.4.
+**Retired:** HQ-01 to HQ-06.

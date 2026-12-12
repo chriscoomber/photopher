@@ -46,9 +46,10 @@ platform-specific (REQ-NFR-PLAT-07).
     reference them.
 - **Reachability by polling.** Every 3 seconds, C-Reachability probes each tracked folder. It is
   **reachable** only if the folder exists and the drive there has the recorded identity.
-  Otherwise it is `Unreachable(NotThere)` or `Unreachable(OtherDrive)`; the second gives M-08's
-  "a different drive is plugged in" wording.
-  - Changes are runtime state, published through the catalog writer's change sets. No lock.
+  Otherwise it is **unreachable**, whatever the reason: the UX has one "can't be reached" wording
+  (REQ-SCAN-23, M-08), so the state has only these two values.
+  - Changes are runtime state, not stored. C-Reachability publishes them as a state flow, which
+    C-Library takes as a second input beside the catalog's change sets. No lock.
   - A change from unreachable to reachable sends a **ReachableAgain** lock job for that folder.
     Queued ReachableAgain jobs merge into one.
   - Scans probe each tracked folder before walking it, and again before marking anything missing.
@@ -65,8 +66,15 @@ platform-specific (REQ-NFR-PLAT-07).
   - needs device notifications to release handles so drives can be ejected.
 - **OS device-arrival notifications instead of polling:** quicker to notice a drive, but needs a
   Windows message window and its own thread. A 3-second poll is simple and fast enough.
-- **Volume GUID path as drive identity:** also works on Windows. The serial is what the
-  requirements name, and it comes from the same call as the label.
+- **Volume GUID path as drive identity:** also works on Windows, but it is assigned by each
+  computer's mount manager, so its meaning is tied to this computer's records and it has no
+  portable counterpart. The volume serial is chosen on its own merits:
+  - it is written into the file system when the drive is formatted, so it travels with the drive
+    between computers and letters, and changes on reformatting, which REQ-SCAN-23 allows;
+  - it is readable without administrator rights, from the same documented call that gives the
+    label, so one call serves both needs;
+  - every file system Windows mounts for a user's drives (NTFS, exFAT, FAT32) has one;
+  - its one weakness, cloned drives sharing a serial, is rare and accepted below.
 - **Disk hardware serial number:** needs WMI or administrator rights.
 - **No drive identity, path only:** would take in another drive's files as the tracked folder's
   photos, against REQ-SCAN-23.
@@ -81,7 +89,6 @@ platform-specific (REQ-NFR-PLAT-07).
   skeleton:** whether probing keeps a sleeping external hard disk awake. If it does, the probe for
   such drives checks only that the drive letter is present and its identity, and leaves out the
   folder check until the drive is in use.
-- OQ-46 (tracking the same place on another drive) fits either answer:
-  - tracked folders are unique by drive plus path, so (a) "allow" needs no change;
-  - (b) "don't allow" is one more add check.
+- The same place on a different drive can be a separate tracked folder (REQ-SCAN-01, 23).
+  Tracked folders are unique by drive plus path, so this needs no extra rule.
 - On macOS and Linux, drive identity would be the volume UUID (HLD 6.12).

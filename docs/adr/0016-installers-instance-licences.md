@@ -32,7 +32,7 @@ tested (REQ-NFR-PLAT-06, 08, 10).
 - **Single instance:** an exclusive file lock on `instance.lock` in app data.
   - A second launch touches a `wake` file and exits.
   - The running app checks that file's modified time once a second, and brings its window to the
-    front when it changes. HLD HQ-06 asks the UX step to confirm this behaviour.
+    front when it changes, with no message (owner decision at the Step 3 review).
   - No loopback TCP or other sockets, and no file watching (ADR 0008).
 
 ## Alternatives considered

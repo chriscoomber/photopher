@@ -1,12 +1,13 @@
 # ADR 0010: Bundled Java runtime: JDK 25, FFM API for native calls
 
 - **Status:** Proposed
-- **Date:** 2026-12-11
+- **Date:** 2026-12-12
 
 ## Context
 ADR 0001 bundles a Java runtime. Photopher needs a few native calls: libheif (ADR 0009), and
-Windows APIs for file attributes (files stored only online, REQ-SCAN-30), known folders,
-accessibility settings and device-removal notifications (ADR 0008). The JDK's Foreign Function &
+Windows APIs for directory listings with reparse tags and file attributes (links, and files stored
+only online, REQ-SCAN-17, 30), drive identity and label (`GetVolumePathNameW`,
+`GetVolumeInformationW`; ADR 0008), known folders and accessibility settings. The JDK's Foreign Function &
 Memory (FFM) API is final from JDK 22; JDK 25 is the current long-term-support release.
 
 ## Decision

@@ -71,7 +71,20 @@ out.
   their identity.
 - **Moves are not followed.** The surrogate ID leaves room for a later rule that re-points an
   existing row to a new location, instead of deleting it and making a new one.
-- Symbolic links and junctions are not followed.
+- **Covered.** A tracked folder covers a row on the same drive when the row's folder path key
+  equals its path key or starts with it followed by a separator (so `C:\PICS` does not cover
+  `C:\PICSOLD`), and its walk reaches the row without passing through a hidden or system folder.
+  A walk marks missing only rows it covers: rows of a tracked folder inside a hidden or system
+  folder of this one belong to that folder's own walk, so they never flip between missing and
+  present.
+- **Links, junctions and cloud files.** Symbolic links and junctions are not followed. They are
+  told apart by reparse tag (`IO_REPARSE_TAG_SYMLINK`, `IO_REPARSE_TAG_MOUNT_POINT`), not by NIO's
+  `isRegularFile` / `isOther`, because cloud files (for example OneDrive) are also reparse points:
+  when their contents are on the computer they are ordinary files with an identity like any other.
+  Every attribute read comes from the directory listing or uses `NOFOLLOW_LINKS`, so reading a
+  fingerprint never opens a file.
+- **A read that finds the file gone** (or newly stored only online) between listing and reading
+  makes the row missing, not a skipped item.
 
 ## Alternatives considered
 - **Identity by path (the location alone):**

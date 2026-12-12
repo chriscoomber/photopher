@@ -27,8 +27,8 @@ REQ-SCAN-30).
 - For JPEG, PNG and WebP, orientation comes from the photo's details (metadata-extractor).
 - **RAW (Stretch)** is decided with that feature (embedded JPEG preview, or LibRaw, LGPL).
 - **Patents:** bundling libde265 means Photopher ships an HEVC decoder, which is patent-encumbered
-  in some countries. **The owner has accepted bundling libheif and libde265, and this patent
-  position (Step 3 review).**
+  in some countries. **Bundling libheif and libde265, and this patent position, were accepted by
+  the owner at the Step 3 review.**
 
 ## Alternatives considered
 - **ImageIO + TwelveMonkeys:** pure Java, but several times slower than libjpeg-turbo on 12 MP

@@ -47,8 +47,8 @@ Two kinds of change happen with no lock:
   - the photos and folders removed, made missing or replaced;
   - skipped items;
   - the folder-added summary (M-19);
-  - the look-for-new-photos summary (M-31: photos that appeared, images left out, folders that
-    couldn't be reached);
+  - the look-for-new-photos summary (M-31: new photos, new left-out images, folders that couldn't
+    be reached);
   - or `JobStopped(DiskFull | Unexpected)`.
 - **The snapshot.** The UI groups from an **immutable `LibrarySnapshot`**. There is one update
   path, used by locks and by changes with no lock alike:
