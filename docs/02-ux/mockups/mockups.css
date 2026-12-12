@@ -35,3 +35,9 @@ body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
 .box{background:#fff;border:3px solid #222;padding:20px;max-width:600px;width:92%}
 .box h2{margin-top:0}
 .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+
+/* Name boxes in dialogs (album names, folder names) and the line that says why a name can't be used */
+input.name{font-size:20px;padding:10px;border:2px solid #333;width:100%;font-family:inherit}
+.place{color:#666;font-size:14px;margin:4px 0 0}
+.err{color:#a33;font-weight:bold}
+.hint{color:#555}

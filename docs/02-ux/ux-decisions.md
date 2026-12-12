@@ -38,6 +38,18 @@
 > marked "Not used: REQ-SCAN-22 withdrawn". New trade-off T-16. The UX choices these needed are
 > in section 6.
 
+> **Revision (Step 3 review, second round: folder names, photo identity, drives).** Adds folder
+> names (REQ-SCAN-33): D-16 "Name this folder", D-07 now also names the drive, D-17 "Change
+> name", reason line M-30, flow UX-32, and names used in tiles, the path, M-08, M-09, M-16,
+> M-19, D-08, D-10, D-13 and progress headings. Updates the "Stop using" dialog D-08 for
+> REQ-SCAN-21 (forgets everything; folder that can't be reached). Adds the plug-in check
+> (REQ-SCAN-23) to UX-19 and section 6, and the different-drive case. Removable drives are not
+> watched live (REQ-SCAN-09): UX-18, UX-04, UX-19 and a line on Folders rows. M-06, M-07, M-18
+> reworded for replaced photos (REQ-SCAN-31) without mentioning why a photo went; nothing is
+> shown about photos that are no longer there (REQ-SCAN-30, 32). New trade-offs T-17, T-18.
+> Mockups `01-welcome`, `03-browse-folders`, `06-photo-view`, `07b-add-folder`, `11-folders`,
+> `15-empty-states` updated and moved onto `mockups.css`. The UX choices are in section 7.
+
 (Section numbers in these notes refer to `ux.md` as it was then. Sections 3.6, 3.7, 10.1 and
 10.2 of `ux.md` now live in sections 2, 3 and 4 of this log.)
 
@@ -212,3 +224,36 @@ edge of the UX remit.
 | Save as a copy failing for lack of space uses M-26's copy wording and keeps the user in Edit | UX-26 | Same as M-14 for changing the original: the changes are kept so they can try again. |
 | The "stored only online" design is kept, marked "Not used: REQ-SCAN-22 withdrawn"; the Folders mockup keeps the row, faded and dashed | UX-04, S-06, 7, 9, `11-folders.html` | Owner asked to keep it in case the feature returns, without it being built. |
 | Wireframes changed in this round (`01-welcome`, `07b-add-folder`, `11-folders`) now use the new shared `mockups/mockups.css` | mockups | Agent rule: move wireframes onto the shared stylesheet when they are next changed. |
+
+---
+
+## 7. UX decisions made for the Step 3 review, second round (folder names, photo identity, drives)
+
+| Decision | Where | Reason (one line) |
+|---|---|---|
+| On screen the friendly name is "the folder's name in Photopher"; the buttons say **Name this folder** and **Change name**, never "Rename" or "friendly name" | 7, D-16, D-17 | "Rename" could suggest the real folder is renamed; the dialogs say it keeps its own name. |
+| Naming is a dialog (D-16) straight after the folder picker, reusing the album name box pattern; main button **Add folder** | UX-04 | Same pattern the user already knows from albums; the picker can't be extended. |
+| The filled-in name is selected, so typing replaces it; Enter adds the folder | UX-04 | Accepting the name is one click or one key; changing it needs no deleting. |
+| The whole-drive warning and naming are one dialog (D-07); the warning doesn't name the drive (T-18) | UX-04 | One step instead of two; before naming there is no name in Photopher to use. **Owner may want to check.** |
+| The folder's place is shown in small grey text in D-16, D-17, D-07 and D-13 | UX-04, UX-32 | The user can see which folder they are naming; the name stays the main label. |
+| Drive with no name: empty box with the pale example "For example: Holiday photos drive", and "Type a name for this drive to carry on." | UX-04 | REQ-SCAN-33 asks for an example hint; the line says why the button is greyed out. |
+| Reason line (M-30) under the box, like M-21: empty is said in plain grey text, other problems in the warning style; the button is greyed out except at 40 letters | UX-04, M-30 | An empty box at the start isn't a mistake; REQ-SCAN-33 asks the app to say why a name can't be used. |
+| At 40 letters the box takes no more (pasted names are cut) and says why; a folder name longer than 40 is filled in with its first 40 | UX-04 | Simplest way to keep to the limit without an error to fix. |
+| A filled-in name that is already used is not changed automatically (no "Photos 2"); the reason line shows at once | UX-04 | REQ-SCAN-33 says the user must change it; an invented name could confuse. |
+| Welcome screen: names are not editable there; picked folders are named in D-16 with the button **Add to the list**, checked against every row in the list | UX-01 | Nothing to type on first run; names can be changed later (UX-32); avoids a clash when ticking later. **Owner may want to check.** |
+| Folders screen rows: name large, place small and grey, **Change name** beside **Stop using this folder**; A to Z by name | S-06 | REQ-SCAN-33 makes the name the main label; the place helps tell folders apart. |
+| Changing a name shows no message and no Undo, like renaming an album | UX-32 | The new name is visible at once where the user is looking. |
+| A photo's details and D-12 give the folder by real folder names from the chosen folder down | UX-08, UX-27 | REQ-SCAN-33: a photo's details use real names. |
+| D-10 gives where a skipped item is as "in *name* › real folders" | UX-20 | REQ-SCAN-33 lists "where skipped items were"; matches the "where am I" path. |
+| D-13 names the existing folder by its name in Photopher and shows its place | UX-04 | The user may have given it a different name and need to recognise it. |
+| D-08: two separate yellow boxes, one for albums ("for good"), one for forgotten choices; neither when they don't apply; no general "starts afresh" line | UX-05 | Says exactly what the user loses that they made; no extra worry otherwise. |
+| D-08 for a folder that can't be reached starts "*name* can't be reached right now, but you can still stop using it." | UX-05 | Reassures that stopping is allowed while the drive is away. |
+| Plug-in check heading "Please wait: Photopher is checking *name*." with "It can be reached again."; several folders in one lock, "and 1 other folder" | UX-19, 6 | Says why the window locked without the user doing anything. |
+| The plug-in check behaves like a "changes noticed" lock (stay put, dialogs frozen, full window kept) and shows no "finished" message | UX-19, 3.4 | The user didn't start it; the banner going away shows it is done. |
+| Different drive in the folder's place: M-08 says so "where Photopher can tell", otherwise the normal can't-be-reached words | UX-19, M-08 | REQ-SCAN-23 names this case; whether the app can tell is for the design. |
+| Folders rows for a folder on a drive you can unplug carry "On a drive you can unplug. Photopher checks it when the drive is plugged in and when Photopher starts." (T-17) | S-06, UX-04, UX-19 | Explains why photos copied onto a plugged-in stick don't appear; no other place says so. **Owner may want to check.** |
+| M-06, M-07, M-18 say "removed, moved or replaced by another program" and never why | 2.3, UX-18 | Covers replaced files (REQ-SCAN-31) and files that became stored only online, which must not be mentioned (REQ-SCAN-30). |
+| M-06's album line now reads "It is no longer shown in your album *Holiday* either." | 2.3 | The photo isn't forgotten from the album (REQ-SCAN-32); "gone" would be untrue if it comes back. |
+| Photos that come back unchanged reappear with no message | UX-03, UX-15, UX-18 | REQ-SCAN-32: nothing is shown about missing photos. |
+| The "stored only online" design stays kept and marked "Not used", even though the coordinator asked that nothing in the UX mention online-only files | UX-04, S-06, `11-folders.html` | The owner asked earlier to keep it, unused; it is clearly marked so nothing is built. **Owner may want to check** whether to delete it now. |
+| `03-browse-folders`, `06-photo-view` and `15-empty-states` moved onto `mockups.css` when their wording changed | mockups | Agent rule; page rules kept as overrides so they look the same. |

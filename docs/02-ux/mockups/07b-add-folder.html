@@ -8,36 +8,84 @@
 .msg{position:fixed;left:20px;right:20px;bottom:12px;background:#333;color:#fff;padding:12px;display:none;gap:10px;align-items:center}
 .msg:target{display:flex}.msg span{flex:1}.msg .btn{padding:6px 10px}
 </style></head><body>
-<div class="mk">Photopher mockup · Add a folder (UX-04): D-07, D-13 · <a href="index.html">All screens</a></div>
+<div class="mk">Photopher mockup · Add a folder (UX-04): <a href="#name">D-16 Name this folder</a> · <a href="#taken">name already used</a> · <a href="#drive">D-07 whole drive</a> · <a href="#nolabel">drive with no name</a> · <a href="#already">D-13</a> · <a href="index.html">All screens</a></div>
 <div class="wrap">
   <h2>After pressing "+ Add a folder"</h2>
   <div class="picker">
     <b>The computer's own folder picker</b> (not designed by Photopher)
-    <div class="fake">Pictures<br>&nbsp;&nbsp;Holidays<br>&nbsp;&nbsp;Christmas 2019<br>This PC<br>&nbsp;&nbsp;Local Disk (C:)<br>&nbsp;&nbsp;USB Drive (E:)</div>
+    <div class="fake">Pictures<br>&nbsp;&nbsp;Holidays<br>&nbsp;&nbsp;Christmas 2019<br>This PC<br>&nbsp;&nbsp;Local Disk (C:)<br>&nbsp;&nbsp;Holiday SSD (E:)<br>&nbsp;&nbsp;USB Drive (F:)</div>
     Pick an outcome:
     <p>
-      <a class="btn pri" href="02-scanning.html">A normal folder → please wait</a>
-      <a class="btn" href="#drive">The top of a drive (E:\)</a>
+      <a class="btn pri" href="#name">A normal folder → name it</a>
+      <a class="btn" href="#drive">The top of a drive with a name (E:\)</a>
+      <a class="btn" href="#nolabel">The top of a drive with no name (F:\)</a>
       <a class="btn" href="#already">A folder already added</a>
-      <a class="btn" href="#inside">A folder inside one already added</a>
+      <a class="btn" href="#insidename">A folder inside one already added</a>
       <a class="btn" href="03-browse-folders.html">Cancel</a>
     </p>
   </div>
-  <div class="mn">The user never types a folder path. "+ Add a folder" is greyed out during a scan lock; it stays available while selecting (the selection survives the lock). After a folder is picked (including one inside a folder already added), a scan lock runs on the same screen the user is on; the view does not switch. The heading reads "Please wait: Photopher is looking for photos in <i>Holidays</i>." Afterwards the user is still on the same screen, and the message bar says "Finished looking in <i>Holidays</i>. 340 photos found." with <b>Show them</b> (goes to that folder's group in My photos) and OK (<a href="#found">see it</a>). On the Folders screen, the new row appears and its count goes up during the lock. Other endings: <a href="#leftonly">only left-out images</a>, <a href="#nothing">nothing found</a>. "Show them" / "Show the folder" switch Show by to Folder on purpose (the folder is only a group there), and that choice is remembered. If the picker is still open when an unrelated lock starts, the chosen folder is added once the lock ends.</div>
+  <div class="mn">The user never types a folder path. After picking, the user always names the folder (D-16, or D-07 for the top of a drive) before anything is tracked; the name is filled in for them. "+ Add a folder" is greyed out during a scan lock; it stays available while selecting (the selection survives the lock). After naming, a scan lock runs on the same screen the user is on; the view does not switch. The heading uses the name: "Please wait: Photopher is looking for photos in <i>Holidays</i>." Afterwards the message bar says "Finished looking in <i>Holidays</i>. 340 photos found." with <b>Show them</b> and OK (<a href="#found">see it</a>). Other endings: <a href="#leftonly">only left-out images</a>, <a href="#nothing">nothing found</a>. "Show them" / "Show the folder" switch Show by to Folder on purpose, and that choice is remembered. If the picker is still open when an unrelated lock starts, the naming dialog opens once the lock ends.</div>
 </div>
+
+<div id="name" class="modal"><div class="box">
+  <h2>Name this folder</h2>
+  <p>What would you like to call this folder in Photopher?</p>
+  <input class="name" value="Holidays">
+  <p class="place">C:\Users\Mum\Pictures\Holidays</p>
+  <p class="hint">This is only the name Photopher shows. The folder on your computer keeps its own name. You can change it later.</p>
+  <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri" href="02-scanning.html">Add folder</a></div>
+  <div class="mn">Filled in with the folder's own name, already selected so typing replaces it. Rules (UX-04, M-30): not empty, at most 40 letters, not the same as another folder's name in Photopher (letter case and spaces at the ends don't count). "Add folder" is greyed out while the name can't be used, with the reason under the box: <a href="#taken">name already used</a>. Cancel tracks nothing.</div>
+</div></div>
+
+<div id="taken" class="modal"><div class="box">
+  <h2>Name this folder</h2>
+  <p>What would you like to call this folder in Photopher?</p>
+  <input class="name" value="Photos">
+  <p class="place">D:\Backup\Photos</p>
+  <p class="err">You already have a folder called "Photos" in Photopher. Please type a different name.</p>
+  <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri off">Add folder</a></div>
+  <div class="mn">Shown as soon as the dialog opens when the filled-in name is already used, and whenever the typed name matches another folder's name. Other reasons, on the same line: empty box "Type a name for this folder to carry on." (grey, not red); at 40 letters the box takes no more and the line says "A name can't be longer than 40 letters." (the button still works); Stretch: "<i>Photopher copies</i> is the name Photopher uses for the copies you make. Please type a different name."</div>
+</div></div>
 
 <div id="drive" class="modal"><div class="box">
   <h2>This is a whole drive</h2>
-  <p>You picked <b>E:\</b>, which is a whole drive. Looking through a whole drive can take a long time, sometimes hours, and may find a lot of images.</p>
-  <p>Do you want Photopher to look through all of <b>E:\</b>?</p>
-  <p style="color:#555">Photopher skips hidden folders and the computer's own system folders, such as the Recycle Bin. Nothing on the drive will be moved, changed or deleted.</p>
+  <p>You picked a whole drive. Looking through a whole drive can take a long time, sometimes hours, and may find a lot of images.</p>
+  <p>What would you like to call this drive in Photopher?</p>
+  <input class="name" value="Holiday SSD">
+  <p class="place">E:\</p>
+  <p class="hint">Photopher skips hidden folders and the computer's own system folders, such as the Recycle Bin. Nothing on the drive will be moved, changed or deleted.</p>
   <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri" href="02-scanning.html">Yes, look through the whole drive</a></div>
+  <div class="mn">The whole-drive warning and the naming step are one dialog. The name is filled in with the drive's own name (here "Holiday SSD"); the drive letter is never filled in. Same name rules and reason line as <a href="#name">D-16</a>. Drive with no name: <a href="#nolabel">see it</a>.</div>
+</div></div>
+
+<div id="nolabel" class="modal"><div class="box">
+  <h2>This is a whole drive</h2>
+  <p>You picked a whole drive. Looking through a whole drive can take a long time, sometimes hours, and may find a lot of images.</p>
+  <p>What would you like to call this drive in Photopher?</p>
+  <input class="name" value="" placeholder="For example: Holiday photos drive">
+  <p class="place">F:\</p>
+  <p class="hint">Type a name for this drive to carry on.</p>
+  <p class="hint">Photopher skips hidden folders and the computer's own system folders, such as the Recycle Bin. Nothing on the drive will be moved, changed or deleted.</p>
+  <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri off">Yes, look through the whole drive</a></div>
+  <div class="mn">The drive has no name of its own, so the box starts empty with the example in pale text inside it. The example disappears when the user types. The main button is greyed out until there is a name.</div>
 </div></div>
 
 <div id="already" class="modal"><div class="box">
   <h2>Already in Photopher</h2>
-  <p><b>Holidays</b> is already one of the folders Photopher looks in. There is nothing more to do.</p>
+  <p>This folder is already one of the folders Photopher looks in, as <b>Holiday snaps</b>. There is nothing more to do.</p>
+  <p class="place">D:\Photos</p>
   <div class="acts"><a class="btn pri" href="#">OK</a></div>
+  <div class="mn">No naming step and no lock. To change the name, use "Change name" on the Folders screen.</div>
+</div></div>
+
+<div id="insidename" class="modal"><div class="box">
+  <h2>Name this folder</h2>
+  <p>What would you like to call this folder in Photopher?</p>
+  <input class="name" value="Holidays">
+  <p class="place">C:\Users\Mum\Pictures\Holidays</p>
+  <p class="hint">This is only the name Photopher shows. The folder on your computer keeps its own name. You can change it later.</p>
+  <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri" href="#inside">Add folder</a></div>
+  <div class="mn">A folder inside one already added is named like any other. Its name appears on the Folders screen and in messages about it; in My photos it is still shown under its real folder name, inside <i>Pictures</i>.</div>
 </div></div>
 
 <div id="inside" class="msg"><span>(After a short lock, usually just the busy sign.) <i>Holidays</i> has been added. Its photos were already in Photopher, inside <i>Pictures</i>.</span><a class="btn" href="#">OK</a></div>

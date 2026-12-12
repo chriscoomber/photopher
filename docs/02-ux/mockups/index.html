@@ -12,7 +12,8 @@ Buttons are clickable and go to the screen or dialog they open. Dialogs open ove
 Screen (S-), dialog (D-), message (M-) and flow (UX-) IDs match <code>../ux.md</code>.
 Screens marked <b>Stretch</b> or <b>Should</b> are lower-priority features.
 Photopher's own failures (full disk, repaired information, a stopped check, an unexpected close) use the existing message bar and dialog patterns and have no mockup of their own; their wording is in <code>../ux.md</code> (M-25 to M-29, D-15, UX-31).
-Shared wireframe styling is moving into <code>mockups.css</code> page by page.</p>
+Shared wireframe styling is moving into <code>mockups.css</code> page by page.
+Folder names: each folder the user chose has a name in Photopher ("Holiday snaps" for <i>D:\Photos</i> in these pages); see UX-04 and UX-32 in <code>../ux.md</code>.</p>
 
 <h2>Suggested walk-through</h2>
 <ol>
@@ -29,17 +30,17 @@ Shared wireframe styling is moving into <code>mockups.css</code> page by page.</
 <tr><th>File</th><th>What it shows</th><th>IDs</th></tr>
 <tr><td><a href="01-welcome.html">01-welcome</a></td><td>First run: suggested folders</td><td>S-01, UX-01</td></tr>
 <tr><td><a href="02-scanning.html">02-scanning</a></td><td>Please wait (scan lock): stage 1 busy sign, stage 2 progress panel; other lock headings</td><td>S-10, UX-02, UX-03, UX-18</td></tr>
-<tr><td><a href="03-browse-folders.html">03-browse-folders</a></td><td>My photos, top level, Show by Folder; unreachable-folder banner; left-out-only tile</td><td>S-02, UX-06, UX-19</td></tr>
+<tr><td><a href="03-browse-folders.html">03-browse-folders</a></td><td>My photos, top level, Show by Folder: tiles named by the folders' names in Photopher, a combined chain at the top level; unreachable-folder banner; left-out-only tile</td><td>S-02, UX-06, UX-19</td></tr>
 <tr><td><a href="04-browse-inside-folder.html">04-browse-inside-folder</a></td><td>Inside a folder: sub-folders, combined chain, left-out note, photos</td><td>S-02, UX-06, UX-10</td></tr>
 <tr><td><a href="05-browse-date.html">05-browse-date</a></td><td>Show by Date taken, with "Date not known"</td><td>S-02, UX-07</td></tr>
 <tr><td><a href="05b-browse-camera.html">05b-browse-camera</a></td><td>Show by Camera, inside a make and a model, with "Model not known"</td><td>S-02, UX-07</td></tr>
 <tr><td><a href="06-photo-view.html">06-photo-view</a></td><td>One photo large, details, Previous/Next, Copy picture; album, unreachable, damaged and video variants; <a href="06-photo-view.html#narrow">narrow window</a> layout; Show in full window button; reason line under the buttons</td><td>S-03, M-24, UX-08, UX-09</td></tr>
 <tr><td><a href="07-selecting.html">07-selecting</a></td><td>Selecting photos (selection bar; Folders and Settings greyed out)</td><td>UX-14</td></tr>
-<tr><td><a href="07b-add-folder.html">07b-add-folder</a></td><td>Add a folder: whole-drive warning, already-added message, nested folder, "Finished looking in…"</td><td>D-07, D-13, UX-04</td></tr>
+<tr><td><a href="07b-add-folder.html">07b-add-folder</a></td><td>Add a folder: naming it (filled-in name, name already used), whole-drive warning with naming (drive with and without its own name), already-added message, nested folder, "Finished looking in…"</td><td>D-16, D-07, D-13, M-30, UX-04</td></tr>
 <tr><td><a href="08-add-to-album.html">08-add-to-album</a></td><td>Add to album dialog; New album dialog (including a name already used); after adding</td><td>D-01, D-02, UX-12 to UX-14</td></tr>
 <tr><td><a href="09-album.html">09-album</a></td><td>An album (with photos, empty, while selecting); Rename and Delete dialogs</td><td>S-04, D-03, D-04, UX-15 to UX-17</td></tr>
 <tr><td><a href="10-review-left-out.html">10-review-left-out</a></td><td>Review left-out images; images marked not a photo (Stretch)</td><td>D-05, D-06, UX-10, UX-11</td></tr>
-<tr><td><a href="11-folders.html">11-folders</a></td><td>Folders list (the faded OneDrive row is kept but not used: REQ-SCAN-22 withdrawn); Stop using dialog (normal and nested folder); skipped items</td><td>S-06, D-08, D-10, UX-05, UX-19, UX-20</td></tr>
+<tr><td><a href="11-folders.html">11-folders</a></td><td>Folders list by name, with Change name (the faded OneDrive row is kept but not used: REQ-SCAN-22 withdrawn); Change name dialog; Stop using dialog (normal, can't be reached, nested folder); skipped items</td><td>S-06, D-17, D-08, D-10, UX-05, UX-19, UX-20, UX-32</td></tr>
 <tr><td><a href="12-settings.html">12-settings</a></td><td>Preview quality, Larger text, High contrast (starting from the computer's own settings); quality warning; Settings during the lock; Full window: <a href="12-settings.html#fwoff">Show the explanation again</a></td><td>S-07, D-09, UX-22, UX-23, UX-30</td></tr>
 <tr><td><a href="13-search.html">13-search</a></td><td>Search results (AI edition, Stretch)</td><td>S-08, UX-24</td></tr>
 <tr><td><a href="14-edit.html">14-edit</a></td><td>Edit photo (Stretch); leave, close and change-original dialogs</td><td>S-09, D-11, D-12, UX-25 to UX-27</td></tr>

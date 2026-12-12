@@ -1,11 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Empty states and messages (UX-28, UX-18)</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
-.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
 .wrap{padding:16px 20px 60px;max-width:1000px}
-.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
-.btn.pri{background:#333;color:#fff}
 .frame{border:3px solid #999;margin:18px 0;padding:0}
 .frame:target{border-color:#36c;box-shadow:0 0 0 4px #9bf}
 .frame > h2{margin:0;background:#eee;padding:8px 12px;font-size:16px;border-bottom:2px solid #999}
@@ -17,7 +14,6 @@
 h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
 .grid{display:flex;flex-wrap:wrap;gap:8px}.ph{width:120px;height:120px;background:#bbb;display:block}
 .msg{background:#333;color:#fff;padding:12px;display:flex;gap:10px;align-items:center;margin:8px 0}.msg span{flex:1}.msg .btn{padding:6px 10px}
-.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
 </style></head><body>
 <div class="mk">Photopher mockup · Empty states and messages · <a href="index.html">All screens</a></div>
 <div class="wrap">
@@ -75,23 +71,23 @@ h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
 </div></div>
 
 <div class="frame" id="after"><h2>After a scan lock: things that changed under the user (UX-18)</h2><div class="in">
-  <p><b>The photo open large was deleted or moved by another program (M-06).</b> The user is back in the photo's group:</p>
-  <div class="msg"><span>The photo you were looking at, <i>IMG_1234.jpg</i>, has been deleted or moved by another program, so it is no longer in Photopher.</span><a class="btn" href="#">OK</a></div>
-  <p>If it was being edited, the message adds: "Your unsaved changes to it are gone."</p>
+  <p><b>The photo open large was removed, moved or replaced by another program (M-06).</b> The user is back where they opened it from:</p>
+  <div class="msg"><span>The photo you were looking at, <i>IMG_1234.jpg</i>, has been removed, moved or replaced by another program, so Photopher no longer shows it.</span><a class="btn" href="#">OK</a></div>
+  <p>If it was being edited, the message adds: "Your unsaved changes to it are gone." If it was opened from an album: "It is no longer shown in your album <i>Holiday</i> either."</p>
   <p><b>Selected photos were removed (M-07):</b></p>
-  <div class="msg"><span>2 of the photos you had selected have been deleted or moved by another program, so they are no longer selected.</span><a class="btn" href="#">OK</a></div>
-  <p><b>The group the user was in no longer exists (M-18, owner decision):</b> the user is taken up to the nearest level that still exists.</p>
-  <div class="msg"><span>The group you were looking at is now empty, because its photos were deleted or moved by another program.</span><a class="btn" href="#">OK</a></div>
+  <div class="msg"><span>2 of the photos you had selected have been removed, moved or replaced by another program, so they are no longer selected.</span><a class="btn" href="#">OK</a></div>
+  <p><b>The group the user was in no longer exists (M-18):</b> the user is taken up to the nearest level that still exists.</p>
+  <div class="msg"><span>The group you were looking at is now empty, because its photos were removed or moved by another program.</span><a class="btn" href="#">OK</a></div>
   <p><b>Some files or folders could not be read (M-05):</b></p>
   <div class="msg"><span>Finished. Some files or folders could not be read, so they are not shown.</span><a class="btn" href="11-folders.html#skipped">See which</a><a class="btn" href="#">OK</a></div>
 </div></div>
 
 <div class="frame" id="stack"><h2>Several notices at once (section 3.5)</h2><div class="in">
   <p>Notices are stacked, one row each, in a fixed order, and each stays until its own OK is pressed. An action message (with Undo) would sit below them; only one action message is shown at a time.</p>
-  <div class="msg"><span>The photo you were looking at, <i>IMG_1234.jpg</i>, has been deleted or moved by another program, so it is no longer in Photopher.</span><a class="btn" href="#">OK</a></div>
-  <div class="msg"><span>2 of the photos you had selected have been deleted or moved by another program, so they are no longer selected.</span><a class="btn" href="#">OK</a></div>
+  <div class="msg"><span>The photo you were looking at, <i>IMG_1234.jpg</i>, has been removed, moved or replaced by another program, so Photopher no longer shows it.</span><a class="btn" href="#">OK</a></div>
+  <div class="msg"><span>2 of the photos you had selected have been removed, moved or replaced by another program, so they are no longer selected.</span><a class="btn" href="#">OK</a></div>
   <div class="msg"><span>Finished. Some files or folders could not be read, so they are not shown.</span><a class="btn" href="11-folders.html#skipped">See which</a><a class="btn" href="#">OK</a></div>
-  <div class="mn">Order: what happened to what you were doing (M-06, M-18 / M-22, M-07); then what you asked for (M-19); then problems (M-05, M-20).</div>
+  <div class="mn">Order (ux.md section 3.5): problems in Photopher itself (M-29, M-28, M-25, M-27); then what happened to what you were doing (M-06, M-18 / M-22, M-07); then what you asked for (M-19); then problems found in your files (M-05, M-20).</div>
 </div></div>
 
 <div class="frame" id="frozen"><h2>A dialog that was open when a lock started (section 3.4)</h2><div class="in">
