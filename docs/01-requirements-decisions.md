@@ -41,7 +41,7 @@ requirements document now states them as plain facts in §1.2.
 | Owner's Step 1 review answers, 2026-12-10 (second round) | New: REQ-GROUP-13, REQ-SETTINGS-03. Withdrawn: REQ-SHARE-04. Changed: REQ-SCAN-01, 03, 07, 08, 09, 10, 14 (OQ-31 a), 20, 25, 26, 27; REQ-BROWSE-03, 04, 06; REQ-GROUP-02, 04, 05, 06, 07, 09, 11; REQ-ALBUM-06, 07; REQ-EDIT-05; REQ-AI-02, 04, 05; REQ-SETTINGS-01; REQ-NFR-PERF-01, 02, 03, 05; REQ-NFR-DISK-01; REQ-NFR-USE-06. |
 | Owner's Step 1 review answers, 2026-12-10 (third round) | New: REQ-SCAN-28 (OQ-40 b, Stretch), REQ-ALBUM-11 (OQ-42 b, Should). Changed: REQ-SCAN-09, 20, 26; REQ-BROWSE-02, 03; REQ-GROUP-02, 03, 07, 09; REQ-ALBUM-07; REQ-EDIT-03, 05, 06; REQ-SETTINGS-03; REQ-NFR-PERF-01, 02; REQ-NFR-USE-02; glossary ("Group", "Scan lock"); section 4. |
 | Owner's Step 1 review answers, 2026-12-10 (fourth round) | OQ-43 (1a, 2a); REQ-ALBUM-11 raised to Must; right-click no longer required; reviewer proposals 1 to 5 accepted (section 3 below). Changed: REQ-SCAN-07, 26, 28; REQ-BROWSE-02, 03; REQ-GROUP-04, 05, 06, 07, 09, 11; REQ-ALBUM-07, 11; REQ-SHARE-05; REQ-EDIT-03; REQ-SETTINGS-02; REQ-NFR-USE-02. |
-| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, 31, 32, 33, REQ-NFR-REL-01, 02, OQ-44, OQ-45 (since closed), OQ-46. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-01, 02, 05, 08, 09, 10, 11, 12, 20, 21, 22 (note only), 23, 24, 25, 26, 27; REQ-GROUP-04, 05, 07, 11; REQ-ALBUM-06; REQ-EDIT-05; REQ-AI-02; REQ-NFR-PERF-01, 02, 05; REQ-NFR-DISK-01, 02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03, 06; REQ-NFR-SAFE-01, 02, 03; REQ-SCAN-28; REQ-GROUP-01; REQ-EDIT-06; REQ-NFR-PERF-03; REQ-SETTINGS-02; withdrawn later in the round: REQ-SETTINGS-01, 03; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
+| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, 31, 32, 33, REQ-NFR-REL-01, 02, OQ-44, OQ-45, OQ-46 (all three since closed). Stub entries for retired IDs removed (item 29). Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-01, 02, 05, 08, 09, 10, 11, 12, 20, 21, 22 (note only), 23, 24, 25, 26, 27; REQ-GROUP-04, 05, 07, 11; REQ-ALBUM-06; REQ-EDIT-05; REQ-AI-02; REQ-NFR-PERF-01, 02, 05; REQ-NFR-DISK-01, 02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03, 06; REQ-NFR-SAFE-01, 02, 03; REQ-SCAN-28; REQ-GROUP-01; REQ-EDIT-06; REQ-NFR-PERF-03; REQ-SETTINGS-02; withdrawn later in the round: REQ-SETTINGS-01, 03; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
 
 ---
 
@@ -77,8 +77,8 @@ added later. They came from conflicts between answers, or from gaps found in rev
 merged into OQ-16. The owner answered the remaining questions in a second, third and fourth
 round on the same day.
 
-**Still open:** OQ-44 and OQ-46 (raised in the Step 3 review round; stated in full in section 6
-of the requirements). OQ-45, raised in the same round, is closed (entry after OQ-43). **Proposals waiting for the owner to confirm:** none.
+**Still open:** none. OQ-44, OQ-45 and OQ-46 were raised and closed in the Step 3 review round
+(entries after OQ-43). **Proposals waiting for the owner to confirm:** none.
 
 ### OQ-01: Can a photo be in one album or in many? — **Answered**
 - **Answer.** Many albums (b).
@@ -537,6 +537,28 @@ of the requirements). OQ-45, raised in the same round, is closed (entry after OQ
   all missing photos (REQ-SCAN-32), not just those stored only online, are left out.
 - **Now affects.** REQ-SCAN-21, REQ-SCAN-30.
 
+### OQ-44: What happens if the app's data is damaged and no usable backup exists? — **Answered (Step 3 review)**
+- **Raised in.** The Step 3 review round (item 5 below), with REQ-NFR-REL-02.
+- **Why it mattered.** There may be no usable backup (for example, the backup is damaged too).
+  The app's data includes the tracked folders, albums, filter corrections and settings, so
+  starting afresh would lose all of them.
+- **Options offered.** (a) Start afresh, as on first use, and tell the user in plain words.
+  (b) Keep more than one backup. (c) Something else.
+- **Answer.** (a). The app starts afresh as on first use, with a plain-words message that it
+  couldn't repair its information and had to start again, that the user's photos are safe, and
+  that the folders need adding again.
+- **Now affects.** REQ-NFR-REL-02.
+
+### OQ-46: Can the user track a folder in the same place as a tracked folder on another drive? — **Answered (Step 3 review)**
+- **Raised in.** The Step 3 review round (item 15 below).
+- **Why it mattered.** With `E:\Photos` tracked from drive "Foo", and drive "Bar" now `E:`, the
+  user might pick `E:\Photos` on "Bar": two tracked folders at the same location on different
+  drives, only one reachable at a time. The same arises after reformatting a drive.
+- **Options offered.** (a) Allow it, as separate tracked folders. (b) Refuse, and tell the user
+  to stop tracking the old one first. (c) Something else.
+- **Answer.** (a). They are separate tracked folders (with different friendly names).
+- **Now affects.** REQ-SCAN-01, REQ-SCAN-23.
+
 ## Step 2 review changes
 
 ### Short scan locks — **Owner decision (Step 2 review)**
@@ -883,3 +905,52 @@ for the user.
       ("It's a photo" / "Not a photo") an Undo until the user leaves the review, so REQ-SCAN-20
       now says a single mark can be undone straight away, at least until the user leaves the
       left-out images review.
+24. **A plain note about files stored only online.** Partly reverses "nothing is shown" in
+    REQ-SCAN-30 (items 10 and 11). Reason given by the owner: on many Windows 11 computers,
+    OneDrive folder backup moves Pictures and Desktop into OneDrive, so most of the user's photos
+    may be online only and silently missing, which breaks "no surprises". When a tracked folder
+    holds files stored only online, the list of tracked folders shows one plain line for that
+    folder saying some of its photos are kept only online, so Photopher can't show them. No
+    counts, no file list, no other mention. Everything else in REQ-SCAN-30 stands; local folders
+    only stands; Pictures, Desktop and Downloads are still suggested inside OneDrive. REQ-SCAN-01,
+    02, 30, 32, 33, section 1.1, the "File stored only online" term, section 4 and section 5.1
+    updated.
+    - *Was:* no message, label, count or suggestion about such files anywhere.
+    - The analyst decided: the note appears when the folder holds any supported image file
+      stored only online (the app can't tell whether it is a photo without opening it), in the
+      folder or any scanned sub-folder; it is brought up to date at each check and goes away when
+      there are none; a tracked folder inside another gets its own note, and the outer folder's
+      note covers it too; the copies folder has no note (it is not in the list).
+25. **A tracked folder inside a hidden or system folder** of another tracked folder (for example
+    `Pictures\Private\Holidays`, where `Private` is hidden and `Pictures` is also tracked) is its
+    own top-level group, under its friendly name. REQ-SCAN-27, REQ-SCAN-29, REQ-GROUP-04,
+    REQ-SCAN-20 (how its left-out images are labelled), REQ-SCAN-33 and the "Tracked folder" term
+    updated.
+    - *Was:* not covered; a tracked folder inside another was never a top-level group.
+26. **OQ-44 answered (a).** If the app's data is damaged and there is no usable backup, it starts
+    afresh as on first use, with a plain-words message. REQ-NFR-REL-02 updated. OQ-44 closed.
+27. **OQ-46 answered (a).** The user may track a folder at the same place on a different drive;
+    they are separate tracked folders. REQ-SCAN-01 and REQ-SCAN-23 updated (the reformatted-drive
+    case now says the user can add the folder again as a new tracked folder, and can stop
+    tracking the old one). OQ-46 closed.
+28. **No separate "a different drive is in its place" wording.** A different drive under the
+    same letter makes the folder count as can't be reached, with the same message as an
+    unplugged drive. REQ-SCAN-23 and REQ-SCAN-33 updated.
+    - *Was:* REQ-SCAN-33 listed "a different drive is in its place" as a reason the message could
+      name.
+29. **Tidy-up under the new process rules** (`docs/process.md` §3: retired IDs; traceability runs
+    upstream).
+    - The stub entries for REQ-SCAN-22, REQ-GROUP-10, REQ-SHARE-02, REQ-SHARE-04,
+      REQ-SETTINGS-01 and REQ-SETTINGS-03 were removed from the requirements, with every
+      reference to them. A one-line "Retired:" list below the contents now names them and OQ-01
+      to OQ-46. Current facts the stubs carried were kept elsewhere: the clipboard as the only way
+      to share (REQ-SHARE-01 source line, section 2.5 intro, section 4), opening the copies folder
+      (section 4), one fixed thumbnail quality and its brief override (REQ-NFR-DISK-01, section
+      5.1).
+    - Section 6 now says there are no open questions; the closed OQ-44, 45 and 46 text moved here.
+    - Section 5's long "Owner decisions in later reviews" row was trimmed to what traceability
+      needs (source lines name the review; section 5.1 lists overrides; the requirements that
+      come only from later reviews). The per-decision history is in this log.
+    - "Withdrawn", "merged", "closed" and "former" wording was removed from the requirements.
+    - No downstream IDs (UX-…, S-…, D-…, M-…) were cited in the requirements; none needed
+      removing.
