@@ -14,4 +14,11 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 
 ## Entries
 
-*(none yet)*
+### CHG-01: No continuous integration
+
+- **Date.** 2026-12-12
+- **Change.** The project has no CI. Builds, automated tests and installers run on the
+  development machine only.
+- **Retires.** REQ-NFR-PLAT-02 (builds on Windows in CI) and REQ-NFR-PLAT-09 (automated tests
+  pass on Windows in CI), with nothing in their place.
+- **Approved.** Owner, Step 4 review (2026-12-12).
