@@ -67,6 +67,24 @@
 > T-19, T-20. Mockups `02`, `03`, `04`, `10` (rewritten as S-12), `11`, `12`, `15`, `16`
 > updated, and every side bar gained the two entries; `02`, `04`, `05`, `05b`, `07`, `09`,
 > `10`, `12`, `13`, `14`, `16` moved onto `mockups.css`. The UX choices are in section 8.
+>
+> **Step 3 review, final UX round.** Retired designs deleted from `ux.md` and the wireframes,
+> their IDs kept in one "Retired:" line at the top of `ux.md`: D-05, D-06 (replaced by S-12),
+> D-09 and UX-22 (preview quality), T-17 (drive line), the earlier online-only note, and the
+> closed question stubs Q-01 to Q-19. §10 now says there are no open questions. New: M-33
+> (Photopher had to start again, a box on the Welcome screen; UX-31 D5, REQ-NFR-REL-02 with
+> OQ-44 settled) and M-34 (one line on a Folders row for files kept only online; REQ-SCAN-30).
+> Changed: UX-04 designs the same place on a different drive (REQ-SCAN-01, 23, OQ-46 settled)
+> and a chosen folder inside a hidden or system folder of another (its own top-level group;
+> REQ-SCAN-27, 29, REQ-GROUP-04, REQ-SCAN-33), and UX-05, UX-06 and UX-10 step 2 follow; M-08
+> has one wording whatever the reason (REQ-SCAN-23), and UX-19 lost its different-drive
+> wording; **None of these are photos** is on every heading with at least one image waiting,
+> with the singular "1 image marked as not a photo."; M-30's 40-letter line is plain text;
+> S-12 has one picture area for both lists; UX-03 says what happens when Photopher is started
+> while already open; UX-01 suggests Pictures, Desktop and Downloads inside OneDrive. Coverage
+> rows for retired requirements removed. Mockups `01` (`#fresh`), `02`, `07b` (`#otherdrive`),
+> `10`, `11`, `15` and `index` updated; `index` now lists the one example data set and moved
+> onto `mockups.css`. The UX choices are in section 9.
 
 (Section numbers in these notes refer to `ux.md` as it was then. Sections 3.6, 3.7, 10.1 and
 10.2 of `ux.md` now live in sections 2, 3 and 4 of this log.)
@@ -293,7 +311,7 @@ edge of the UX remit.
 | An image whose file has gone, found on Show, drops out with a line in the picture area | UX-10 | Same rule as for photos (REQ-SCAN-09), without a message-bar notice for a minor case. |
 | Stretch: images said not to be photos are a second, grey section under the list, shown with **Show images you said are not photos (5)**, hidden again each visit | UX-11 | Same place, clearly told apart (REQ-SCAN-28), and out of the way unless asked for. |
 | No "all of these" button per folder; raised as Q-19 | UX-10, 10 | Marking many at once would add to REQ-SCAN-20. (Superseded below: Q-19 agreed.) |
-| **Q-19 closed, agreed** (REQ-SCAN-20 now asks for it): **None of these are photos** on each folder heading with two or more images waiting; no "are you sure?"; no lock; affected rows say "Marked as not a photo." with no Undo of their own; the heading says "4 images marked as not photos." with one **Undo** that puts exactly those back, until the user leaves S-12 | UX-10 step 7, M-04, `10-review-left-out.html` | One action, one Undo, where the action was; with one image, the row's own button does the same. |
+| **Q-19 closed, agreed** (REQ-SCAN-20 now asks for it): **None of these are photos** on each folder heading with two or more images waiting; no "are you sure?"; no lock; affected rows say "Marked as not a photo." with no Undo of their own; the heading says "4 images marked as not photos." with one **Undo** that puts exactly those back, until the user leaves S-12 | UX-10 step 7, M-04, `10-review-left-out.html` | One action, one Undo, where the action was; with one image, the row's own button does the same. (Changed in section 9: on every heading with at least one image waiting.) |
 | M-31 counts only new photos, including a different file now at a known place; a photo that comes back is shown again but not counted, so "No new photos were found." stays true | M-31, UX-18 | Matches REQ-SCAN-31 and 32; a returning photo isn't new and is never mentioned. |
 | M-19 for a folder with only left-out images offers **Check them** (opens S-12) instead of **Show the folder** | UX-04 | The folder has no tile any more. |
 | The "nothing found" empty state adds a left-out line with **Check them** when images were left out | UX-02, UX-28 | Without tiles for such folders, the user needs another visible way to them at that moment. |
@@ -312,3 +330,32 @@ edge of the UX remit.
 | Frozen dialogs now only arise from the plug-in check; their line reads "Please wait: Photopher is checking a folder. You can carry on in a moment." | 3.4 | It is the only lock that starts by itself. |
 | M-25 and M-27 use the same words for every kind of lock | UX-31 | The preview-quality lock is gone, so no variant is needed. |
 | `02`, `04`, `05`, `05b`, `07`, `09`, `10`, `12`, `13`, `14`, `16` moved onto `mockups.css` when their side bars changed; `.side a.act` added for the action button | mockups | Agent rule; page rules kept as overrides. |
+
+---
+
+## 9. UX decisions made for the Step 3 review, final UX round
+
+Owner decisions adopted as given (not UX choices): the heading button on every folder with at
+least one image waiting, with a singular wording; starting Photopher while it is open brings the
+open window to the front with no message; retired designs deleted; M-30's 40-letter line plain;
+one picture area on S-12.
+
+| Decision | Where | Reason (one line) |
+|---|---|---|
+| Retired IDs are listed in one line at the top of `ux.md`; §10 says "None" and points there | header, 10 | Process rule: no "was …" text and no copy of the old design in the spec. |
+| M-34 wording: "Some of its photos are kept only online, so Photopher can't show them."; plain grey line under the count, no button | S-06, M-34 | Says what and why in everyday words; "kept" avoids "stored", "synced" and "cloud". |
+| M-34 is the only place such files are mentioned (no word in M-19, M-31, the empty states or S-12) | UX-04, 7 | REQ-SCAN-30 asks for one line and nothing elsewhere. |
+| The start-again message M-33 is a box at the top of the Welcome screen, not a message-bar notice | S-01, UX-31 D5, M-33 | The user must choose folders again, and Welcome is where that is explained; the message sits where they act. |
+| M-33 has no button; it goes when the user leaves Welcome, and shows again if the window is closed on Welcome | UX-31 D5 | Leaving Welcome is the acknowledgement; closing early means the user hasn't acted yet. |
+| M-33 says albums and folder names couldn't be kept, and no M-28 or M-29 is shown with it | UX-31 D5 | One message, and the user isn't surprised later by missing albums. **Owner may want to check** that naming the loss of albums is wanted. |
+| After starting again, every setting is back to new (Show by Folder, full window explanation shown again, text size and contrast following the computer) | UX-31 D5 | REQ-NFR-REL-02 says "as on first use"; half-kept settings would be confusing. |
+| Same place on a different drive: not D-13; D-16 opens with an extra line naming the other folder and saying this one is separate | UX-04, D-16, `07b-add-folder.html#otherdrive` | The two look identical in the file browser, so the user needs to know why there's no "already added". |
+| When two folders share a place, each Folders row adds "· on the drive *Foo*" after the place; a drive with no name adds nothing | S-06, UX-04 | The only way to tell the two rows apart besides their names; kept small and grey. **Owner may want to check.** |
+| M-08 on the Folders screen always adds "If you no longer have it, you can stop using it below." | M-08, UX-19 | One wording whatever the reason (REQ-SCAN-23) means the hint can't depend on the reason. |
+| A chosen folder inside a hidden or system folder of another is added like any new folder: normal M-19 with **Show them**, normal D-08, its own top-level tile that changes with its name | UX-04, UX-05, UX-06 | Its photos weren't in Photopher before, so nothing about it is "nested". |
+| S-12 heading for such a folder starts with its own name ("Wedding › Reception") | UX-10 step 2 | REQ-SCAN-20 and 33: label by the tracked folder whose top-level group it belongs to. |
+| The heading button goes once every image under it has been marked one by one; the heading stays | UX-10 step 7 | Nothing left for it to do; the heading keeps the marked rows in place. |
+| Stretch section headings have no **None of these are photos** | UX-11 | Those images are already marked not photos. |
+| When Photopher is started while open, a minimised window is restored as well as brought to the front | UX-03 | Bringing a minimised window "to the front" would otherwise show nothing. |
+| `index.html` lists the one example data set; scanning page counts aligned to it (Holidays 3,410; 9 left out during the first scan; Downloads 4) | mockups | Agent rule: one data set, numbers change in one place. |
+| `index.html` moved onto `mockups.css` | mockups | Agent rule; its notes now carry the "Mockup note:" prefix. |

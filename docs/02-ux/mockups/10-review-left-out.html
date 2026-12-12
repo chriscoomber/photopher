@@ -53,7 +53,7 @@
       <div class="ign">
         <h2 style="margin:6px 0 2px">Images you said are not photos</h2>
         <p style="margin:0">Photopher doesn't count these or list them above. If one of them is a photo after all, press <b>It's a photo</b>.</p>
-        <div class="split">
+        <div>
           <div class="list">
             <div class="fh">Downloads<small>C:\Users\Mum\Downloads</small></div>
             <div class="row shown"><span class="fn">button.png</span><a class="btn" href="#ignored">Show</a><a class="btn" href="#ignored">It's a photo</a></div>
@@ -63,10 +63,9 @@
             <div class="row"><span class="fn">sticker-01.webp</span><a class="btn" href="#ignored">Show</a><a class="btn" href="#ignored">It's a photo</a></div>
             <div class="row"><span class="fn">sticker-02.webp</span><a class="btn" href="#ignored">Show</a><a class="btn" href="#ignored">It's a photo</a></div>
           </div>
-          <div class="pic"><div class="img">(image)</div><b>button.png</b></div>
         </div>
       </div>
-      <div class="mn">Stretch (REQ-SCAN-28). Shown only when the user asks, and hidden again each time Images left out is opened. Listed by folder and file name exactly like the first list, but set apart by its heading and grey background (how it is told apart is for the visual design) and with only Show and It's a photo. These images are never in the side bar count.</div>
+      <div class="mn">Stretch (REQ-SCAN-28). There is only one picture area on this screen, beside the first list: <b>Show</b> on a row here (button.png is being shown) uses that same picture area, which stays in view as the list scrolls. Headings in this section have no "None of these are photos". Shown only when the user asks, and hidden again each time Images left out is opened. Listed by folder and file name exactly like the first list, but set apart by its heading and grey background (how it is told apart is for the visual design) and with only Show and It's a photo. These images are never in the side bar count.</div>
     </div>
   </div>
 </div></div>
@@ -90,8 +89,8 @@
           <div class="row" data-r data-f="dl"><span class="fn">header-bg.webp</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
           <div class="row" data-r data-f="dl"><span class="fn">icon_32.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
           <div class="row" data-r data-f="dl"><span class="fn">Screenshot 2024-03-02.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
-          <div class="fh">Holiday snaps <span style="font-weight:normal">(can't be reached right now)</span><small>D:\Photos</small></div>
-          <div class="row" data-r><span class="fn">map.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
+          <div class="fh"><span class="fa" data-f="hs" data-extra="0"><a class="btn">None of these are photos</a></span>Holiday snaps <span style="font-weight:normal">(can't be reached right now)</span><small>D:\Photos</small></div>
+          <div class="row" data-r data-f="hs"><span class="fn">map.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
           <div class="fh"><span class="fa" data-f="wa" data-extra="6"><a class="btn">None of these are photos</a></span>Pictures › WhatsApp › Sent<small>C:\Users\Mum\Pictures\WhatsApp\Sent</small></div>
           <div class="row" data-r data-f="wa"><span class="fn">IMG-20240102-WA0001.jpg</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
           <div class="row" id="wamore"><span class="fn" style="color:#666">… 6 more in this folder</span></div>
@@ -99,7 +98,7 @@
         <div class="pic"><div class="img">(image, shown only after pressing Show)</div><b>grandma-scan.png</b></div>
       </div>
       <p style="margin-top:20px"><a class="btn" href="#ignored">Show images you said are not photos (5)</a> <i>(Stretch)</i></p>
-      <div class="mn">Try It's a photo, Not a photo and Undo: the row changes, and the side bar count and the count line go down (or back up) at once. Try <b>None of these are photos</b> on a folder heading: every image still waiting in that folder (not ones already marked, and not sub-folders, which have their own headings) is marked as not a photo at once, with no "are you sure?" and no lock; one Undo on the heading puts exactly those back. The button is shown only on folders with two or more images waiting (so not on Holiday snaps here). Folders are listed A to Z by the name shown: the folder's name in Photopher, then real folder names ("Pictures › WhatsApp › Sent"), with the place in small grey text. Images are A to Z by file name. No previews are kept: an image is shown only when the user presses Show. There is no "are you sure?" for Not a photo; Undo stays on the row until the user leaves this screen. Marking makes no scan lock. Images in a folder that can't be reached can still be marked; Show says the image can't be reached right now. A damaged image: "This image can't be shown. The file may be damaged." One whose file has gone since Photopher last looked drops out when Show is pressed, with a line in the picture area. In a narrow window the picture shows under its row instead of beside the list. The list may be long; the whole screen scrolls.</div>
+      <div class="mn">Try It's a photo, Not a photo and Undo: the row changes, and the side bar count and the count line go down (or back up) at once. Try <b>None of these are photos</b> on a folder heading: every image still waiting in that folder (not ones already marked, and not sub-folders, which have their own headings) is marked as not a photo at once, with no "are you sure?" and no lock; one Undo on the heading puts exactly those back. The button is on every folder heading with at least one image still waiting (try it on Holiday snaps: "1 image marked as not a photo."); it goes from a heading once every image under it has been marked one by one. Folders are listed A to Z by the name shown: the folder's name in Photopher, then real folder names ("Pictures › WhatsApp › Sent"), with the place in small grey text. Images are A to Z by file name. No previews are kept: an image is shown only when the user presses Show. There is no "are you sure?" for Not a photo; Undo stays on the row until the user leaves this screen. Marking makes no scan lock. Images in a folder that can't be reached can still be marked; Show says the image can't be reached right now. A damaged image: "This image can't be shown. The file may be damaged." One whose file has gone since Photopher last looked drops out when Show is pressed, with a line in the picture area. In a narrow window the picture shows under its row instead of beside the list. The list may be long; the whole screen scrolls.</div>
       <div class="mn">There is no up or back button: the user leaves by anything in the side bar. The entry is greyed out (still showing its count) during a scan lock, while selecting and while editing.</div>
     </div>
   </div>
@@ -126,13 +125,21 @@ document.querySelectorAll('[data-r]').forEach(function(row){
       b.style.cursor = 'pointer';
       b.onclick = function(){
         mark(row, b.dataset.m, true);
-        waiting--; show();
-        row.querySelector('.btn').onclick = function(){ row.reset(); waiting++; show(); };
+        waiting--; show(); headings();
+        row.querySelector('.btn').onclick = function(){ row.reset(); waiting++; show(); headings(); };
       };
     });
   }
   wire();
 });
+// The heading button shows only while its folder has an image still waiting.
+function headings(){
+  document.querySelectorAll('.fa').forEach(function(fa){
+    if (!fa.querySelector('.btn') || fa.textContent.indexOf('Undo') >= 0) return;
+    var left = document.querySelectorAll('[data-r][data-f="' + fa.dataset.f + '"]:not(.done)').length + parseInt(fa.dataset.extra, 10);
+    fa.style.display = left ? '' : 'none';
+  });
+}
 // "None of these are photos": marks every waiting image in that folder; one Undo on the heading puts exactly those back.
 document.querySelectorAll('.fa').forEach(function(fa){
   var buttonHtml = fa.innerHTML;
@@ -143,7 +150,7 @@ document.querySelectorAll('.fa').forEach(function(fa){
       rows.forEach(function(r){ mark(r, 'Marked as not a photo.', false); });
       var more = document.getElementById('wamore'); if (extra && more) more.firstChild.textContent = '… 6 more in this folder, also marked as not photos';
       waiting -= n; show();
-      fa.innerHTML = n + ' images marked as not photos. <a class="btn">Undo</a>';
+      fa.innerHTML = (n === 1 ? '1 image marked as not a photo.' : n + ' images marked as not photos.') + ' <a class="btn">Undo</a>';
       fa.querySelector('.btn').onclick = function(){
         rows.forEach(function(r){ r.reset(); });
         if (extra && more) more.firstChild.textContent = '… 6 more in this folder';

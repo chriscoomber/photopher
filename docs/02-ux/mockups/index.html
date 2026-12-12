@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Photopher mockups: index</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-body{margin:0;font:16px/1.5 Arial,sans-serif;color:#111;padding:20px 30px;max-width:900px}
+body{line-height:1.5;padding:20px 30px;max-width:900px}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}
-th{background:#eee}a{color:#036}.mn{border:2px dashed #36c;background:#eef4ff;padding:8px 10px;font-size:14px}
+th{background:#eee}a{color:#036}
 </style></head><body>
 <h1>Photopher: low-fidelity mockups</h1>
 <p class="mn"><b>Emphasis is a placeholder.</b> Which button is filled in, colours and sizes in these wireframes are placeholders for the visual designer, not UX decisions, unless <code>../ux.md</code> says otherwise (for example, the emphasis in the risky confirmation dialogs, section 2.2).</p>
@@ -11,10 +12,24 @@ th{background:#eee}a{color:#036}.mn{border:2px dashed #36c;background:#eef4ff;pa
 Buttons are clickable and go to the screen or dialog they open. Dialogs open over the screen; their buttons close them or move on.
 Screen (S-), dialog (D-), message (M-) and flow (UX-) IDs match <code>../ux.md</code>.
 Screens marked <b>Stretch</b> or <b>Should</b> are lower-priority features.
-Photopher's own failures (full disk, repaired information, a stopped check, an unexpected close) use the existing message bar and dialog patterns and have no mockup of their own; their wording is in <code>../ux.md</code> (M-25 to M-29, D-15, UX-31).
+Photopher's own failures (full disk, repaired information, a stopped check, an unexpected close) use the existing message bar and dialog patterns and have no mockup of their own; their wording is in <code>../ux.md</code> (M-25 to M-29, D-15, UX-31). The one exception is when Photopher has had to start again: <a href="01-welcome.html#fresh">the Welcome screen with M-33</a>.
 Shared wireframe styling is in <code>mockups.css</code>; every page uses it except <code>08-add-to-album</code>, which moves onto it the next time it changes.
 The side bar on every screen ends with <b>Look for new photos</b> (UX-18) and the left-out count, "12 images left out", which opens <a href="10-review-left-out.html">Images left out</a> (UX-10). The dashed border on Look for new photos only marks it as an action rather than a place; how it looks is for the visual design.
 Folder names: each folder the user chose has a name in Photopher ("Holiday snaps" for <i>D:\Photos</i> in these pages); see UX-04 and UX-32 in <code>../ux.md</code>.</p>
+
+<h2>Example data set</h2>
+<p>Every wireframe, and every example in <code>../ux.md</code>, uses this one set of folders, counts and file names. Change a number here first, then in the pages that show it.</p>
+<table>
+<tr><th>Folder (name in Photopher)</th><th>Place on the computer</th><th>Photos</th><th>Notes</th></tr>
+<tr><td>Pictures</td><td>C:\Users\Mum\Pictures</td><td>6,920</td><td>Inside: Christmas 2019 (212), Holidays (3,410), Scans › Family (2,980, a combined chain), WhatsApp › Sent (no photos: 7 images left out). Some of its files are kept only online (OneDrive), so its Folders row has the M-34 line. While Look for new photos runs, a new folder, Phone March 2025 (500), appears inside it.</td></tr>
+<tr><td>Desktop</td><td>C:\Users\Mum\Desktop</td><td>146</td><td></td></tr>
+<tr><td>Downloads</td><td>C:\Users\Mum\Downloads</td><td>0</td><td>4 images left out: grandma-scan.png, header-bg.webp, icon_32.png, Screenshot 2024-03-02.png. No tile in My photos.</td></tr>
+<tr><td>Holiday snaps</td><td>D:\Photos (USB drive "Foo")</td><td>880</td><td>Can't be reached right now (unplugged); photos shown faded. 1 image left out: map.png. The same place on another drive ("Bar") can be added as a separate folder, "Photos".</td></tr>
+<tr><td>Holidays</td><td>C:\Users\Mum\Pictures\Holidays</td><td>(inside Pictures)</td><td>Also chosen on its own: a nested folder, so its photos are already shown under Pictures.</td></tr>
+<tr><td>Phone backup › DCIM › Camera</td><td>C:\Users\Mum\Phone backup\DCIM\Camera</td><td>1,204</td><td>A combined chain at the top level.</td></tr>
+<tr><td>Photopher copies (Stretch)</td><td>the app's own place</td><td>3</td><td>Always included; no buttons.</td></tr>
+</table>
+<p>Also: albums <b>Family</b> and <b>Holiday</b>; <b>12 images left out</b> in total (Downloads 4, Holiday snaps 1, Pictures › WhatsApp › Sent 7), in 3 folders; <b>5 images</b> the user said are not photos (Stretch: button.png, IMG_0099.PNG, logo-small.png, sticker-01.webp, sticker-02.webp); example photo <b>IMG_1234.jpg</b>; example folders for empty and skipped cases: <b>Empty folder</b>, <b>Old scans</b>. Where only <i>Downloads</i> is chosen (an empty-state example), the side bar says "4 images left out".</p>
 
 <h2>Suggested walk-through</h2>
 <ol>
@@ -30,7 +45,7 @@ Folder names: each folder the user chose has a name in Photopher ("Holiday snaps
 <h2>All screens</h2>
 <table>
 <tr><th>File</th><th>What it shows</th><th>IDs</th></tr>
-<tr><td><a href="01-welcome.html">01-welcome</a></td><td>First run: suggested folders</td><td>S-01, UX-01</td></tr>
+<tr><td><a href="01-welcome.html">01-welcome</a></td><td>First run: suggested folders; <a href="01-welcome.html#fresh">after Photopher had to start again</a></td><td>S-01, M-33, UX-01, UX-31</td></tr>
 <tr><td><a href="02-scanning.html">02-scanning</a></td><td>Please wait (scan lock): stage 1 busy sign, stage 2 progress panel; other lock headings; <a href="02-scanning.html#look">Look for new photos</a> and its <a href="02-scanning.html#lookdone">finished message</a></td><td>S-10, M-31, UX-02, UX-03, UX-18</td></tr>
 <tr><td><a href="03-browse-folders.html">03-browse-folders</a></td><td>My photos, top level, Show by Folder: tiles named by the folders' names in Photopher, a combined chain at the top level; unreachable-folder banner; no tile for a folder with no photos; side bar with Look for new photos and the left-out count</td><td>S-02, UX-06, UX-19</td></tr>
 <tr><td><a href="04-browse-inside-folder.html">04-browse-inside-folder</a></td><td>Inside a folder: sub-folders, combined chain, photos (nothing about left-out images)</td><td>S-02, UX-06</td></tr>
@@ -38,11 +53,11 @@ Folder names: each folder the user chose has a name in Photopher ("Holiday snaps
 <tr><td><a href="05b-browse-camera.html">05b-browse-camera</a></td><td>Show by Camera, inside a make and a model, with "Model not known"</td><td>S-02, UX-07</td></tr>
 <tr><td><a href="06-photo-view.html">06-photo-view</a></td><td>One photo large, details, Previous/Next, Copy picture; album, unreachable, damaged and video variants; <a href="06-photo-view.html#narrow">narrow window</a> layout; Show in full window button; reason line under the buttons</td><td>S-03, M-24, UX-08, UX-09</td></tr>
 <tr><td><a href="07-selecting.html">07-selecting</a></td><td>Selecting photos (selection bar; Images left out, Folders and Settings greyed out; Look for new photos still available)</td><td>UX-14</td></tr>
-<tr><td><a href="07b-add-folder.html">07b-add-folder</a></td><td>Add a folder: naming it (filled-in name, name already used), whole-drive warning with naming (drive with and without its own name), already-added message, nested folder, "Finished looking in…"</td><td>D-16, D-07, D-13, M-30, UX-04</td></tr>
+<tr><td><a href="07b-add-folder.html">07b-add-folder</a></td><td>Add a folder: naming it (filled-in name, name already used), whole-drive warning with naming (drive with and without its own name), already-added message, nested folder, <a href="07b-add-folder.html#otherdrive">the same place on another drive</a>, "Finished looking in…"</td><td>D-16, D-07, D-13, M-30, UX-04</td></tr>
 <tr><td><a href="08-add-to-album.html">08-add-to-album</a></td><td>Add to album dialog; New album dialog (including a name already used); after adding</td><td>D-01, D-02, UX-12 to UX-14</td></tr>
 <tr><td><a href="09-album.html">09-album</a></td><td>An album (with photos, empty, while selecting); Rename and Delete dialogs</td><td>S-04, D-03, D-04, UX-15 to UX-17</td></tr>
-<tr><td><a href="10-review-left-out.html">10-review-left-out</a></td><td>Images left out: every left-out image, by folder, with Show, It's a photo, Not a photo and Undo (interactive count); <a href="10-review-left-out.html#none">nothing waiting</a>; <a href="10-review-left-out.html#ignored">images you said are not photos</a> (Stretch)</td><td>S-12, M-04, UX-10, UX-11</td></tr>
-<tr><td><a href="11-folders.html">11-folders</a></td><td>Folders list by name, with Change name; the line about Look for new photos; a folder with 0 photos still listed (the faded OneDrive row is kept but not used: REQ-SCAN-22 withdrawn); Change name dialog; Stop using dialog (normal, can't be reached, nested folder); skipped items</td><td>S-06, D-17, D-08, D-10, UX-05, UX-19, UX-20, UX-32</td></tr>
+<tr><td><a href="10-review-left-out.html">10-review-left-out</a></td><td>Images left out: every left-out image, by folder, with Show, It's a photo, Not a photo and Undo, and None of these are photos on each folder heading (interactive count); <a href="10-review-left-out.html#none">nothing waiting</a>; <a href="10-review-left-out.html#ignored">images you said are not photos</a> (Stretch)</td><td>S-12, M-04, UX-10, UX-11</td></tr>
+<tr><td><a href="11-folders.html">11-folders</a></td><td>Folders list by name, with Change name; the line about Look for new photos; a folder with 0 photos still listed; the one line for a folder holding files kept only online (M-34); Change name dialog; Stop using dialog (normal, can't be reached, nested folder); skipped items</td><td>S-06, M-34, D-17, D-08, D-10, UX-05, UX-19, UX-20, UX-32</td></tr>
 <tr><td><a href="12-settings.html">12-settings</a></td><td>Larger text, High contrast (starting from the computer's own settings); Settings during a lock; Full window: <a href="12-settings.html#fwoff">Show the explanation again</a>. No preview quality choice.</td><td>S-07, UX-23, UX-30</td></tr>
 <tr><td><a href="13-search.html">13-search</a></td><td>Search results (AI edition, Stretch)</td><td>S-08, UX-24</td></tr>
 <tr><td><a href="14-edit.html">14-edit</a></td><td>Edit photo (Stretch); leave, close and change-original dialogs</td><td>S-09, D-11, D-12, UX-25 to UX-27</td></tr>

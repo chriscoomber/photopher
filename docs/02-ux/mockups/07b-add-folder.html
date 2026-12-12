@@ -8,7 +8,7 @@
 .msg{position:fixed;left:20px;right:20px;bottom:12px;background:#333;color:#fff;padding:12px;display:none;gap:10px;align-items:center}
 .msg:target{display:flex}.msg span{flex:1}.msg .btn{padding:6px 10px}
 </style></head><body>
-<div class="mk">Photopher mockup · Add a folder (UX-04): <a href="#name">D-16 Name this folder</a> · <a href="#taken">name already used</a> · <a href="#drive">D-07 whole drive</a> · <a href="#nolabel">drive with no name</a> · <a href="#already">D-13</a> · <a href="index.html">All screens</a></div>
+<div class="mk">Photopher mockup · Add a folder (UX-04): <a href="#name">D-16 Name this folder</a> · <a href="#taken">name already used</a> · <a href="#drive">D-07 whole drive</a> · <a href="#nolabel">drive with no name</a> · <a href="#already">D-13</a> · <a href="#otherdrive">same place, another drive</a> · <a href="index.html">All screens</a></div>
 <div class="wrap">
   <h2>After pressing "+ Add a folder"</h2>
   <div class="picker">
@@ -21,6 +21,8 @@
       <a class="btn" href="#nolabel">The top of a drive with no name (F:\)</a>
       <a class="btn" href="#already">A folder already added</a>
       <a class="btn" href="#insidename">A folder inside one already added</a>
+      <a class="btn" href="#otherdrive">The same place as an added folder, on another drive</a>
+      <a class="btn" href="#name">A folder inside a hidden folder of one already added (named and looked in like any new folder; its own top-level group)</a>
       <a class="btn" href="03-browse-folders.html">Cancel</a>
     </p>
   </div>
@@ -37,6 +39,17 @@
   <div class="mn">Filled in with the folder's own name, already selected so typing replaces it. Rules (UX-04, M-30): not empty, at most 40 letters, not the same as another folder's name in Photopher (letter case and spaces at the ends don't count). "Add folder" is greyed out while the name can't be used, with the reason under the box: <a href="#taken">name already used</a>. Cancel tracks nothing.</div>
 </div></div>
 
+<div id="otherdrive" class="modal"><div class="box">
+  <h2>Name this folder</h2>
+  <p>What would you like to call this folder in Photopher?</p>
+  <input class="name" value="Photos">
+  <p class="place">D:\Photos</p>
+  <p class="hint">Photopher already looks in a folder at this place on another drive: <i>Holiday snaps</i>, which can't be reached right now. This one will be a separate folder, with its own name.</p>
+  <p class="hint">This is only the name Photopher shows. The folder on your computer keeps its own name. You can change it later.</p>
+  <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri" href="02-scanning.html">Add folder</a></div>
+  <div class="mn">UX-04 "The same place, but on a different drive". <i>Holiday snaps</i> is <i>D:\Photos</i> on the unplugged USB drive "Foo"; the user plugged in another drive, "Bar", which also shows up as D: and has a <i>Photos</i> folder, and picked it. Not D-13: it is a new, separate folder. On the Folders screen both rows add their drive's own name to the grey place ("D:\Photos · on the drive Foo" / "… Bar"). Whichever drive is plugged in, its folder can be reached and the other shows the usual "can't be reached" banner. D-07 gets the same extra line for the top of a drive.</div>
+</div></div>
+
 <div id="taken" class="modal"><div class="box">
   <h2>Name this folder</h2>
   <p>What would you like to call this folder in Photopher?</p>
@@ -44,7 +57,7 @@
   <p class="place">D:\Backup\Photos</p>
   <p class="err">You already have a folder called "Photos" in Photopher. Please type a different name.</p>
   <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri off">Add folder</a></div>
-  <div class="mn">Shown as soon as the dialog opens when the filled-in name is already used, and whenever the typed name matches another folder's name. Other reasons, on the same line: empty box "Type a name for this folder to carry on." (grey, not red); at 40 letters the box takes no more and the line says "A name can't be longer than 40 letters." (the button still works); Stretch: "<i>Photopher copies</i> is the name Photopher uses for the copies you make. Please type a different name."</div>
+  <div class="mn">Shown as soon as the dialog opens when the filled-in name is already used, and whenever the typed name matches another folder's name. Other reasons, on the same line: empty box "Type a name for this folder to carry on." (grey, not red); at 40 letters the box takes no more and the line says "A name can't be longer than 40 letters." in plain grey, not red, because the button still works; Stretch: "<i>Photopher copies</i> is the name Photopher uses for the copies you make. Please type a different name."</div>
 </div></div>
 
 <div id="drive" class="modal"><div class="box">
@@ -89,7 +102,7 @@
 </div></div>
 
 <div id="inside" class="msg"><span>(After a short lock, usually just the busy sign.) <i>Holidays</i> has been added. Its photos were already in Photopher, inside <i>Pictures</i>.</span><a class="btn" href="#">OK</a></div>
-<div id="leftonly" class="msg"><span>Finished looking in <i>Downloads</i>. No photos were found, but 31 images were left out because they don't look like photos.</span><a class="btn" href="10-review-left-out.html">Check them</a><a class="btn" href="#">OK</a></div>
+<div id="leftonly" class="msg"><span>Finished looking in <i>Downloads</i>. No photos were found, but 4 images were left out because they don't look like photos.</span><a class="btn" href="10-review-left-out.html">Check them</a><a class="btn" href="#">OK</a></div>
 <div id="nothing" class="msg"><span>Finished looking in <i>Empty folder</i>. No photos or images were found in it.</span><a class="btn" href="#">OK</a></div>
 <div id="found" class="msg"><span>Finished looking in <i>Holidays</i>. 340 photos found.</span><a class="btn" href="04-browse-inside-folder.html">Show them</a><a class="btn" href="#">OK</a></div>
 </body></html>
