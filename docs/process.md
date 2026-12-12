@@ -31,9 +31,9 @@ The "Reads" column is the clean-room contract. An agent reads **only** those doc
 | 2b | Visual design | `visual-designer` | `01-requirements.md`, `02-ux/` | `docs/02-ux/visual/` (style guide + polished mockups) |
 | 3a | High-level design | `architect` | `01`, `02-ux/`, `docs/adr/` | `docs/03-hld.md`, new ADRs |
 | 3b | Test strategy | `architect` | as 3a | section of `03-hld.md` |
-| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `changes.md`, `03-hld.md` | `docs/04-features.md` |
-| 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, `changes.md`, existing code | `03-hld.md` |
-| 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, `02-ux/` (see below), `changes.md`, existing code | `docs/lld/Fnn-<name>.md` |
+| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `changes.md`, `03-hld.md`, `docs/adr/` | `docs/04-features.md` |
+| 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, `changes.md`, `docs/adr/`, existing code | `03-hld.md` |
+| 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, `docs/adr/`, `02-ux/` (see below), `changes.md`, existing code | `docs/lld/Fnn-<name>.md` |
 | 4c | Code + unit tests | `implementer` (+ `test-author`, see §4) | `docs/lld/Fnn-*.md`, the `03-hld.md` sections the LLD names, existing code | `src/…`, unit tests |
 | 4d | Other automated tests | `test-author` | `docs/lld/Fnn-*.md`, test strategy in `03-hld.md`, code | integration / UI / perf tests |
 | 5 | Developer docs | `tech-writer` | `03-hld.md`, code | `README.md`, `CONTRIBUTING.md`, `docs/dev/` |
@@ -203,14 +203,17 @@ feature, the owner decides whether to keep this for later features.
 
 The first feature slice is a **walking skeleton**: the smallest end-to-end app that proves
 the toolchain on Windows. It includes a window, the database, reading one photo's metadata,
-showing one thumbnail (including a HEIC), building installers (both editions), and CI green
-on Windows. It also runs the performance dataset generator and reports real timings for
-10,000 photos (first scan, startup rescan, previews) in both editions, so the owner sees real
-numbers before feature planning relies on the HLD's estimates. Real features build on it.
+showing one thumbnail (including a HEIC), and building installers (both editions). There is no
+CI: the build, tests and installers run on the development machine.
+
+The second slice is the **performance baseline**. It runs the performance dataset generator and
+reports real timings for 10,000 photos (first scan, startup rescan, previews) in both editions,
+so the owner sees real numbers before feature planning relies on the HLD's estimates. Real
+features build on both.
 
 **Build first, then plan in small batches.** Step 4 writes the full feature list at one line
 per feature (so every requirement is still covered) but details only F00 and the next two or
-three features. F00 is built and merged before any more features are detailed; after that,
+three features. F00 and F01 are built and merged before any more features are detailed; after that,
 the feature planner details the next two or three just before they are built, using what the
 built ones showed.
 
