@@ -27,7 +27,7 @@
 | 2.5 SHARE: the clipboard and the copies folder | REQ-SHARE-01 to 06 |
 | 2.6 EDIT: rotate and crop (stretch) | REQ-EDIT-01 to 06 |
 | 2.7 AI: offline tagging and search (stretch) | REQ-AI-01 to 05 |
-| 2.8 SETTINGS | REQ-SETTINGS-01 to 04 |
+| 2.8 SETTINGS | REQ-SETTINGS-01 to 04 (01 and 03 withdrawn) |
 | 3.1 Performance and scale | REQ-NFR-PERF-01 to 05 |
 | 3.2 Disk use | REQ-NFR-DISK-01 to 02 |
 | 3.3 Offline | REQ-NFR-OFF-01 to 02 |
@@ -108,15 +108,16 @@ Unless a requirement says otherwise, it applies to **both** editions.
 | **Photo** | A supported image file inside a tracked folder that the app judges to be a photograph (REQ-SCAN-07), or that the user has marked as a photo (REQ-SCAN-25). Where a requirement says "photo", it also covers videos once the video stretch feature exists, unless it says otherwise. A photo is **its location plus its file**: the same file at another location, or a different file at the same location, is a different photo. A file edited by another program stays the same photo if its recorded date taken and camera are unchanged (REQ-SCAN-31). |
 | **Missing photo** | A photo the app remembers that is not there any more, inside a tracked folder that can be reached: it was deleted, moved away, or became stored only online. It is not shown anywhere, but keeps its albums, choices and tags in case it comes back (REQ-SCAN-32). Different from an unavailable photo. |
 | **Non-photo image** | An image file that is not a photograph, such as an icon, a piece of app or web graphics, or a screenshot. |
-| **Filtered-out image** | A supported image file in a tracked folder that the app has judged to be a non-photo image. Also called a "left-out image". |
+| **Filtered-out image** | A supported image file in a tracked folder that the app has judged to be a non-photo image. Also called a "left-out image". Left-out images are not shown in the groups; the user reviews them all in one place, the left-out images review (REQ-SCAN-20). |
+| **Left-out images review** | The one place in the app where the user can see how many images were left out, review them all, listed by folder, and mark any as a photo or ignore it (REQ-SCAN-20). Its name and look are left to the UX step. |
 | **Ignored image** | A filtered-out image that the user has confirmed is not a photo (REQ-SCAN-20). |
 | **Original** | The user's own file on disk, in the place it already was. |
 | **Group** | A set of photos that share a value of the detail the user is grouping by (for example "2019", one folder, or one camera make). A group can contain its own photos and smaller groups (sub-groups). The top level of any grouping is the **root** group. Photos that belong to no group for the current grouping (for example, unknown date) sit loose at the top level, after all the top-level groups (REQ-GROUP-07). |
 | **Album** | A named, user-made collection of photos. Albums are flat (no albums inside albums). A photo can be in many albums. |
 | **Copies folder** | A folder in a fixed place, managed by Photopher, where every copy it makes is saved. Copies are made only by editing, so the copies folder exists only once the EDIT stretch feature does. It is always tracked, separately from the user's tracked folders. |
 | **First scan** | The scan of the user's first tracked folders, the first time the app is used. If the user declines every suggestion, the first scan is the scan of the first folder they add later. |
-| **Scan lock** | The time during which browsing is locked and a progress bar is shown (REQ-SCAN-26): the first scan, the startup rescan, scanning a folder added later, taking in changes noticed while running (including changes Photopher makes itself, such as applying an edit or saving an edited copy), checking a folder on a drive that has been plugged in or become reachable again (REQ-SCAN-23), and remaking thumbnails after a quality change. |
-| **Removable drive** | A drive that can be unplugged, such as a USB stick, a memory card or an external drive. Tracked folders on one are not watched for changes while the app is running (REQ-SCAN-09); they are checked when the drive is plugged in and at startup (REQ-SCAN-23, REQ-SCAN-08). |
+| **Scan lock** | The time during which browsing is locked and a progress bar is shown (REQ-SCAN-26): the first scan, the startup rescan, scanning a folder added later, looking for new photos when the user asks (REQ-SCAN-09), checking a folder that has become reachable again (REQ-SCAN-23), and taking in changes Photopher makes itself, such as applying an edit or saving an edited copy. |
+| **Looking for new photos** | The plain, always-available action with which the user asks the app to check every reachable tracked folder for added, changed and removed photos (REQ-SCAN-09). The app does not notice such changes on its own while it is running. Its wording is left to the UX step. |
 | **Copy** | A new file that Photopher made in the copies folder from an edited photo. Once made, it is a separate photo in its own right. |
 | **Pending edit** | A rotate or crop the user has made in Photopher that has not been written to any file yet. Pending edits do not need to last beyond the editing session. |
 | **Apply in place** | Writing a pending edit into the original file, after the user confirms. |
@@ -252,32 +253,50 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     or a different photo, as REQ-SCAN-31 says.
   - A photo deleted while the app was closed is remembered as a missing photo (REQ-SCAN-32).
 
-#### REQ-SCAN-09: Notice changes while running
-- **Statement.** While running, the app shall notice photos being added to, changed in, or
-  removed from tracked folders that are not on a removable drive, and update what it shows
-  without the user doing anything.
+#### REQ-SCAN-09: Look for new photos when asked
+- **Statement.** While running, the app shall take in photos added to, changed in or removed
+  from tracked folders only at set times: when the user asks it to look for new photos, and when
+  a tracked folder becomes reachable again. It shall not notice such changes on its own.
 - **Priority.** Must · **Source.** Brief §2.3; Owner decision (OQ-05, OQ-10, OQ-26, OQ-41);
-  Owner decision, Step 3 review (removable drives are not watched live)
+  Owner decision, Step 3 review (no live watching of folders), which **overrides** brief §2.3
+  "watch tracked folders live"
 - **Acceptance criteria.**
-  - **Not for removable drives.** Everything below applies only to tracked folders that are not
-    on a removable drive (section 1.5). For a tracked folder on a removable drive, the app does
-    not notice changes while it is running and the drive stays plugged in. A change made there
-    while the app is open shows the next time the drive is plugged in or becomes reachable again
-    (REQ-SCAN-23), or the next time the app starts (REQ-SCAN-08). (Reason: watching a removable
-    drive live can stop the computer ejecting it safely.)
-  - Changes Photopher makes itself on a removable drive (applying an edit in place, REQ-EDIT-05)
-    are still shown straight away (priority follows REQ-EDIT-05, Stretch).
-  - A photo copied into a tracked folder while the app is open appears without a restart and
-    without the user asking for a refresh.
-  - A photo changed by another program while the app is open is shown in its changed form.
-  - A photo deleted while the app is open disappears from the app.
-  - A photo changed in place while the app is open is the same photo, keeping its albums, or a
-    different photo, as REQ-SCAN-31 says.
-  - Each change is shown within **10 seconds per photo** (manual test, section 1.7). A large
-    batch (for example 500 photos copied from a phone) may take longer, with the progress bar
-    showing how far it has got.
-  - While these changes are taken in, browsing is locked and progress is shown
-    (REQ-SCAN-26).
+  - **No live watching.** While the app is running, a change another program makes in a tracked
+    folder (a photo copied in, changed or deleted) is **not** shown on its own. It is shown after
+    the next of:
+    - the user asking the app to look for new photos (below);
+    - the folder becoming reachable again, for example its drive being plugged in
+      (REQ-SCAN-23);
+    - the next start of the app (REQ-SCAN-08).
+  - **Looking for new photos.** The user can ask the app to look for new photos at any time they
+    can browse. The action is visible, in plain words, and always available, without going into
+    a settings or advanced area (wording left to the UX step).
+  - It checks every tracked folder that can be reached, fully, as the startup rescan does. After
+    it:
+    - a photo copied into a tracked folder appears;
+    - a photo changed by another program is shown in its changed form, and is the same photo or
+      a different one, as REQ-SCAN-31 says;
+    - a photo deleted or moved away disappears and is remembered as a missing photo
+      (REQ-SCAN-10, REQ-SCAN-32).
+  - Looking for new photos is a scan lock (REQ-SCAN-26), with the same time limit as the startup
+    rescan (REQ-NFR-PERF-03).
+  - **Changes Photopher makes itself** (applying an edit in place, REQ-EDIT-05, and saving an
+    edited copy, REQ-EDIT-06; Stretch) are still taken in straight away, without the user
+    asking.
+  - **A photo whose file has gone since the last check.** If the user tries something that needs
+    a photo's file (for example opening it large, copying it to the clipboard or editing it) and
+    the file is no longer there, or is now stored only online (REQ-SCAN-30), the app treats that
+    photo as removed straight away, without waiting for the next check:
+    - it becomes a missing photo and drops out of view (REQ-SCAN-32);
+    - the removed-photo rules of REQ-SCAN-26 apply: the user is returned to the group it was
+      in, it leaves the selection, any pending edit on it is dropped, and the app explains what
+      happened in plain words;
+    - this does not start a scan lock, and no other photo is checked.
+  - If the photo's whole folder cannot be reached, REQ-SCAN-23 applies instead (the photo is
+    marked as unavailable).
+  - A photo whose file has changed since the last check is shown as the file now is when opened
+    large. Whether it is still the same photo (REQ-SCAN-31), and its preview and details, are
+    brought up to date at the next check.
 
 #### REQ-SCAN-10: Missing photos simply disappear
 - **Statement.** When a photo is deleted, or moved outside all tracked folders, the app shall
@@ -384,20 +403,28 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     can find out that some items were skipped.
   - The message uses plain words, with no technical error codes.
 
-#### REQ-SCAN-20: Review filtered-out images
-- **Statement.** The app shall let the user review the images in a folder that the filter left
-  out.
+#### REQ-SCAN-20: Review left-out images in one place
+- **Statement.** The app shall offer one place, the left-out images review (section 1.5), where
+  the user can review every image in the tracked folders that the filter left out.
 - **Priority.** Must (priority follows REQ-SCAN-07) · **Source.** Owner decision (OQ-03,
-  OQ-06, OQ-37)
+  OQ-06, OQ-37); Owner decision, Step 3 review (one central place)
 - **Acceptance criteria.**
-  - When grouping by folder, each folder group that directly holds filtered-out images says
-    how many were left out, in plain words (for example "12 images left out"), with a way to
-    review them.
-  - Every filtered-out image in a tracked folder can be reached for review. A folder that
-    directly holds any left-out images is always shown as a folder group, even if it holds no
-    photos, and is never skipped (REQ-GROUP-04, REQ-GROUP-05).
+  - **Always reachable.** The way into the left-out images review can be seen from the app's
+    normal browsing state, whatever the grouping and wherever the user is, without hovering,
+    right-clicking or going into a settings or advanced area. Like everything else, it cannot be
+    used during a scan lock (REQ-SCAN-26).
+  - **Says how many.** Next to the way in, the app says in plain words how many images are
+    waiting for review (for example "12 images left out"), so the user can find out that images
+    were left out without going in. When there are none, it says so in plain words, and the
+    review stays reachable.
+  - Every left-out image in a tracked folder is listed there. Left-out images never appear in
+    the groups, and folder groups depend only on photos (REQ-GROUP-04).
+  - **Listed by folder.** Images are listed under the folder that directly holds them. Each
+    folder is shown by the friendly name of its outermost tracked folder (REQ-SCAN-33), followed
+    by the real folder names below it, for example "Pictures › WhatsApp › Sent". Folders are in
+    alphabetical order of these names, and the images in each folder by file name, A to Z.
   - Screenshots are among the images listed here (REQ-SCAN-07).
-  - Reviewing shows a list of those images by file name.
+  - Each image is listed by file name.
   - For each image in the list, the user can see the image itself on request.
   - The app does not store thumbnails for filtered-out images. An image is only shown when
     the user asks to see it.
@@ -406,7 +433,9 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     and this is remembered across scans. There is no extra confirmation step before ignoring.
   - Like every choice about an image, "ignore" stays with that image only while it keeps its
     identity (REQ-SCAN-31) and its folder stays tracked (REQ-SCAN-21).
-  - Ignored images can be seen again, per folder, and marked as a photo (REQ-SCAN-28,
+  - After an image is marked as a photo or ignored, the count of images waiting for review goes
+    down at once.
+  - Ignored images can be seen again in the same place and marked as a photo (REQ-SCAN-28,
     Stretch).
 
 #### REQ-SCAN-21: Stop tracking a folder
@@ -453,16 +482,17 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When a tracked folder cannot be reached (for example, its USB drive is
   unplugged), the app shall keep showing its photos, marked as unavailable.
 - **Priority.** Must · **Source.** Owner decision (OQ-09); Owner decision, Step 3 review (a
-  different drive in the same place is not the tracked folder; removable drives are checked
-  when they become reachable)
+  different drive in the same place is not the tracked folder; a folder is checked when it
+  becomes reachable again)
 - **Acceptance criteria.**
   - After unplugging a USB drive that holds a tracked folder, that folder's photos stay in
     their groups and albums, each clearly marked as unavailable.
   - **Checking when it comes back.** Whenever a tracked folder's drive is plugged in, or the
     folder otherwise becomes reachable again, the app checks that folder fully, as it does at
-    startup (REQ-SCAN-08), without the user asking. This check is a scan lock (REQ-SCAN-26). For a
-    folder on a removable drive, this check and the startup rescan are the only times changes on
-    it are noticed (REQ-SCAN-09).
+    startup (REQ-SCAN-08), without the user asking. This check is a scan lock (REQ-SCAN-26). It is
+    one of the set times at which changes are taken in (REQ-SCAN-09).
+  - Noticing that a folder has become unreachable or reachable again is not watching the folder
+    for changes; the app does it without the user asking.
   - Plugging the drive back in makes the photos normal again, still in the same albums. A photo
     that was changed, deleted or moved while the drive was away is then handled as REQ-SCAN-10,
     REQ-SCAN-31 and REQ-SCAN-32 say.
@@ -525,12 +555,11 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     - the first scan (as defined in section 1.5);
     - the startup rescan;
     - scanning a folder the user adds later;
-    - taking in changes noticed while the app is running (REQ-SCAN-09), **including changes
-      Photopher makes itself**: applying an edit in place (REQ-EDIT-05) and saving an edited
-      copy (REQ-EDIT-06);
+    - looking for new photos when the user asks (REQ-SCAN-09);
     - checking a tracked folder whose drive has been plugged in or has become reachable again
       (REQ-SCAN-23);
-    - remaking all thumbnails after a thumbnail quality change (REQ-SETTINGS-01).
+    - taking in **changes Photopher makes itself**: applying an edit in place (REQ-EDIT-05) and
+      saving an edited copy (REQ-EDIT-06).
   - During a scan lock, photos appear on screen as they are found, and the app shows that it is
     busy: at once with a busy sign, then after about a second with a progress bar showing how
     far the work has got (REQ-NFR-USE-06).
@@ -538,12 +567,14 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     - go into groups, open photos, change the grouping, select photos or use albums;
     - copy to the clipboard;
     - add or remove a folder, or change a folder's friendly name (REQ-SCAN-33);
-    - change any setting, including thumbnail quality, larger text and high contrast.
+    - review left-out images (REQ-SCAN-20) or look for new photos (REQ-SCAN-09);
+    - change any setting, including larger text and high contrast.
   - The scan includes everything the app needs to do for the photos it finds: bringing its list
     of photos up to date, making thumbnails, and (in the AI edition) working out tags.
   - When the work finishes, the progress bar goes away and all browsing works.
   - The time limits are in REQ-NFR-PERF-01 (first scan of 10,000 photos), REQ-NFR-PERF-03
-    (startup rescan) and REQ-NFR-PERF-05 (first scan of 50,000 photos).
+    (startup rescan, and looking for new photos when asked) and REQ-NFR-PERF-05 (first scan of
+    50,000 photos).
   - Locking browsing during the startup rescan (up to 5 minutes) is acceptable.
   - **Work in progress survives a lock.** After a lock ends, the user is back where they were,
     with all three of these as they were:
@@ -562,6 +593,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - A photo replaced by a different file at the same location (REQ-SCAN-31) counts as removed
     here. The different file is a new photo: it is not opened in its place and not selected.
   - A missing photo that comes back (REQ-SCAN-32) is not selected again.
+  - The same removed-photo rules apply, without a scan lock, when the app finds that a photo's
+    file has gone as the user tries to open, copy or edit it (REQ-SCAN-09).
 
 #### REQ-SCAN-27: Tracking decides only the top folder groups
 - **Statement.** The app shall let the choice of tracked folders decide which photos are found
@@ -578,21 +611,21 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     no difference to the groups. Only the outer tracked folder is a top-level group.
 
 #### REQ-SCAN-28: See ignored images again
-- **Statement.** The app shall let the user see again the images they have ignored in a folder,
-  and mark any of them as a photo.
-- **Priority.** Stretch · **Source.** Owner decision (OQ-40)
+- **Statement.** The app shall let the user see again, in the left-out images review
+  (REQ-SCAN-20), the images they have ignored, and mark any of them as a photo.
+- **Priority.** Stretch · **Source.** Owner decision (OQ-40); Owner decision, Step 3 review
+  (one central place)
 - **Acceptance criteria.**
-  - For a folder that directly holds images the user ignored (REQ-SCAN-20), the user can ask to
-    see the ignored images for that folder.
-  - This lists every image in that folder that the user ignored, by file name. The user can see
-    each image itself on request, as in REQ-SCAN-20.
-  - Any image in the list can be marked as a photo. It then behaves exactly as in REQ-SCAN-25.
+  - In the left-out images review, the user can ask to see the images they have ignored as well.
+  - Ignored images are listed by folder and by file name in the same way as left-out images
+    (REQ-SCAN-20), and are clearly told apart from images still waiting for review. The user can
+    see each image itself on request.
+  - Every ignored image in a tracked folder can be reached this way.
+  - Any ignored image can be marked as a photo. It then behaves exactly as in REQ-SCAN-25.
   - Images the user leaves alone stay ignored.
-  - Ignored images still do not count towards the "N images left out" note (REQ-SCAN-20).
-  - Every ignored image can be reached. When grouping by folder, a folder that directly holds
-    ignored images is always shown as a group, even with no photos in it. It is never skipped,
-    though it may be the last folder of a combined chain (REQ-GROUP-04, REQ-GROUP-05,
-    REQ-GROUP-11).
+  - Ignored images do not count towards the number of images waiting for review
+    (REQ-SCAN-20).
+  - Folder groups do not depend on ignored images (REQ-GROUP-04).
 
 #### REQ-SCAN-29: Hidden and system folders are skipped
 - **Statement.** When scanning a tracked folder, the app shall skip the hidden and system
@@ -626,10 +659,12 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     could not be read (REQ-SCAN-19). For folder groups, a folder counts only what is really on
     the computer.
   - This holds whenever the app finds such a file, whether during the first scan, the startup
-    rescan, scanning a folder added later, or taking in changes while running.
+    rescan, scanning a folder added later, looking for new photos when asked (REQ-SCAN-09), or
+    checking a folder that has become reachable again (REQ-SCAN-23).
   - A photo the app already knows that later becomes stored only online drops **out of view** at
-    the next check of its folder: from every group, album, count and search result, as a
-    deleted photo would. Until then, the app still never opens that file, whatever the user does
+    the next check of its folder, or as soon as the user tries something that needs its file
+    (REQ-SCAN-09): from every group, album, count and search result, as a deleted photo would.
+    Until then, the app still never opens that file, whatever the user does
     with the photo.
   - **It is not forgotten, though.** Like a deleted photo, it becomes a missing photo
     (REQ-SCAN-32): it keeps its albums, choices and tags. Albums show only photos that are
@@ -770,6 +805,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     - the folder's top-level group when grouping by folder, including the first part of a
       combined chain at the top level, for example "Phone backup › DCIM › Camera"
       (REQ-GROUP-04, REQ-GROUP-11), and the "where am I" display (REQ-GROUP-02);
+    - the first part of each folder's name in the left-out images review (REQ-SCAN-20);
     - saying that a folder cannot be reached, for example because its drive is not plugged in
       or a different drive is in its place (REQ-SCAN-23);
     - the warnings about stopping tracking a folder (REQ-SCAN-21) and tracking a whole drive
@@ -993,16 +1029,16 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 #### REQ-GROUP-01: Groups are shown as tiles with a mini-collage
 - **Statement.** The app shall show each group as a tile with the group's name and a
   mini-collage of photos from that group.
-- **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-37)
+- **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-37); Owner decision, Step 3
+  review (left-out images reviewed in one place)
 - **Acceptance criteria.**
   - Every group tile shows a name in plain words (for example "2019", "March", "Holidays",
     "Canon").
-  - Every group tile that holds photos (directly or in its sub-groups) shows a small collage made
-    from photos that are in that group.
+  - Every group holds at least one photo (directly or in its sub-groups), and its tile shows a
+    small collage made from photos that are in that group.
   - A group's collage never includes a photo that is not in that group.
-  - **Exception:** a folder group that holds only left-out images has no photos to make a
-    collage from. Its tile shows only the "N images left out" note. How that tile looks is left
-    to the UX step.
+  - Group tiles say nothing about left-out images; those are reviewed in one place
+    (REQ-SCAN-20).
 
 #### REQ-GROUP-02: Go into a group, and back out
 - **Statement.** The app shall let the user go into a group by clicking it, and go back out
@@ -1037,7 +1073,7 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   following the real folder structure on disk.
 - **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-34, OQ-37, OQ-38); Owner
   decision, Step 1 review; Owner decision, Step 3 review (chains at the top level; friendly
-  names)
+  names; left-out images reviewed in one place)
 - **Acceptance criteria.**
   - **Top level:** one group per tracked folder, named by its friendly name (REQ-SCAN-33). With
     the filled-in names left unchanged, `C:\Users\Mum\Pictures` and `D:\Photos` give "Pictures"
@@ -1060,18 +1096,16 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     (REQ-SCAN-27).
   - Going into a folder group shows its sub-folders that are shown under the rule below, as
     group tiles, and then the photos directly in it (REQ-GROUP-02).
-  - A folder is hidden only if, at any depth inside it, it holds **neither** photos **nor**
-    left-out images still waiting for review (REQ-SCAN-20) **nor**, where REQ-SCAN-28 is
-    provided, images the user has ignored. A folder that directly holds such left-out images is
-    shown as a group even with no photos in it, and its tile shows only the "N images left
-    out" note.
-  - Where REQ-SCAN-28 is provided, a folder that directly holds ignored images is likewise
-    shown as a group even with no photos and no left-out images in it, so its ignored images
-    can always be reached. How its tile looks is left to the UX step.
+  - **Folder groups depend only on photos.** A folder is shown as a group only if it holds
+    photos, directly or at any depth inside it. Left-out and ignored images make no difference
+    to which folder groups are shown, skipped or combined; they are reviewed in one place
+    (REQ-SCAN-20, REQ-SCAN-28).
   - Example: in `Pictures\WhatsApp\Sent`, only `Sent` holds images, and all of them were left
-    out. `Sent` is shown, so `WhatsApp` is not hidden either. Because `WhatsApp` holds nothing
-    directly and has exactly one sub-group, it is combined with `Sent` into one group,
-    "WhatsApp › Sent" (REQ-GROUP-05, REQ-GROUP-11), which opens `Sent`'s review note.
+    out. Neither `WhatsApp` nor `Sent` is shown as a group. Its images are listed in the
+    left-out images review under "Pictures › WhatsApp › Sent" (REQ-SCAN-20).
+  - The same holds at the top level: a tracked folder that holds no photos is not shown as a
+    group, though it is still in the list of tracked folders (REQ-SCAN-01). A tracked folder
+    that cannot be reached still shows its photos, marked as unavailable (REQ-SCAN-23).
   - Hidden and system folders are skipped when scanning (REQ-SCAN-29), so they are never shown
     as groups.
   - Below the top level, group names are the folder names as the user would see them in their
@@ -1082,10 +1116,10 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 
 #### REQ-GROUP-05: Skip boring folder levels
 - **Statement.** When grouping by folder location, the app shall not show a folder level on
-  its own when that folder directly holds no photos, no left-out images waiting for review and
-  (where REQ-SCAN-28 is provided) no ignored images, and has exactly one sub-group.
+  its own when that folder directly holds no photos and has exactly one sub-group.
 - **Priority.** Must · **Source.** Brief §2.6; Owner decision (OQ-15, OQ-37); Owner decision,
-  Step 1 review; Owner decision, Step 3 review (chains at the top level)
+  Step 1 review; Owner decision, Step 3 review (chains at the top level; left-out images
+  reviewed in one place)
 - **Acceptance criteria.**
   - Given `Phone backup › DCIM › Camera`, where only `Camera` holds photos and each level has
     only one sub-folder with photos in it, the user never sees a `Phone backup` group or a
@@ -1093,14 +1127,11 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - This applies at the top level too. If `Phone backup` is itself the tracked folder, the
     top-level group is "Phone backup › DCIM › Camera" (REQ-GROUP-04).
   - A folder that holds photos of its own is never skipped, even if it has only one sub-group.
-  - A folder that directly holds left-out images waiting for review is never skipped
-    (REQ-SCAN-20).
-  - Where REQ-SCAN-28 is provided, a folder that directly holds ignored images is never skipped
-    either.
   - A folder with two or more sub-groups is never skipped.
-  - Here a "sub-group" is any sub-folder that is shown under REQ-GROUP-04: one that holds photos,
-    left-out images waiting for review or (where REQ-SCAN-28 is provided) ignored images, at
-    any depth.
+  - Here a "sub-group" is any sub-folder that is shown under REQ-GROUP-04: one that holds photos
+    at any depth.
+  - Left-out and ignored images make no difference to skipping (REQ-GROUP-04). A folder that
+    holds only left-out images and one sub-group is skipped like an empty one.
 
 #### REQ-GROUP-06: Group by camera
 - **Statement.** When grouping by camera, the app shall group photos by camera make, then by
@@ -1183,19 +1214,17 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When grouping by folder location, the app shall show a chain of skipped folder
   levels and the folder they lead to as a single group.
 - **Priority.** Must (priority follows REQ-GROUP-05) · **Source.** Owner decision (OQ-15,
-  OQ-38); Owner decision, Step 1 review; Owner decision, Step 3 review (chains at the top level)
+  OQ-38); Owner decision, Step 1 review; Owner decision, Step 3 review (chains at the top level;
+  left-out images reviewed in one place)
 - **Acceptance criteria.**
   - Given `foo › bar`, where `foo` holds no photos directly and its only sub-group is `bar`,
     the user sees one group named for the whole chain (for example "foo › bar").
   - The chain may start at a tracked folder. Tracking `Phone backup`, which holds only
     `DCIM › Camera`, shows one top-level group, "Phone backup › DCIM › Camera" (REQ-GROUP-04).
   - This repeats down the chain. `foo › bar › baz › bat` is one group if each level above `bat`
-    holds no photos, no left-out images and (where REQ-SCAN-28 is provided) no ignored images
-    directly, and has exactly one sub-group (REQ-GROUP-05).
-  - The last folder in a chain may hold only left-out images. The combined group then shows only
-    the "N images left out" note (REQ-GROUP-04).
-  - Where REQ-SCAN-28 is provided, the last folder in a chain may hold only ignored images. The
-    combined group then gives the way to see them (REQ-GROUP-04).
+    holds no photos directly and has exactly one sub-group (REQ-GROUP-05).
+  - Left-out and ignored images make no difference to chains: the last folder in a chain always
+    holds photos, directly or in sub-groups (REQ-GROUP-04).
   - Going into the combined group shows the contents of its last folder (`bat`).
   - The "where am I" display (REQ-GROUP-02) shows the combined name.
   - Long combined names are acceptable. The full folder path is also available on hover
@@ -1488,8 +1517,8 @@ All EDIT requirements are part of one stretch feature (brief §1 item 5, §2.8).
     folder (REQ-NFR-SAFE-02).
   - After applying, it is still the same photo, whatever the change did to its recorded
     details: it keeps its albums and the user's choices (REQ-SCAN-31).
-  - Applying in place starts a scan lock, like any other change to a tracked photo
-    (REQ-SCAN-26).
+  - Applying in place is taken in straight away, without the user asking to look for new photos
+    (REQ-SCAN-09), and starts a scan lock (REQ-SCAN-26).
 
 #### REQ-EDIT-06: Save an edited copy
 - **Statement.** The app shall let the user save a copy of a photo with its pending edit
@@ -1503,8 +1532,8 @@ All EDIT requirements are part of one stretch feature (brief §1 item 5, §2.8).
     original's albums).
   - After saving, the app tells the user in plain words that the copy has been made and that it
     is in the copies group (REQ-GROUP-12).
-  - Saving an edited copy starts a scan lock, like any other new photo found while the app is
-    running (REQ-SCAN-26).
+  - The copy is taken in straight away, without the user asking to look for new photos
+    (REQ-SCAN-09), and saving it starts a scan lock (REQ-SCAN-26).
 
 ### 2.7 AI: offline tagging and search (stretch)
 
@@ -1575,46 +1604,32 @@ the **Photopher with AI** edition, except REQ-AI-01.
 
 ### 2.8 SETTINGS
 
-#### REQ-SETTINGS-01: Thumbnail quality
-- **Statement.** The app shall let the user choose the quality of its thumbnails, trading disk
-  space for sharpness.
-- **Priority.** Must · **Source.** Brief §2.5; Owner decision (OQ-27)
-- **Acceptance criteria.**
-  - There are exactly three choices: **low**, **default** and **high**, each described in plain
-    words that make the trade-off clear (for example "Smaller, uses less space" and "Sharper,
-    uses more space").
-  - "Default" is selected when the app is first used.
-  - Choosing a lower quality makes the app use less disk space for thumbnails of the same
-    photos. Choosing a higher quality makes thumbnails visibly sharper.
-  - A change applies to all photos. Every thumbnail is remade at the new quality.
-  - While the thumbnails are remade, browsing is locked and the progress bar is shown
-    (REQ-SCAN-26, REQ-NFR-USE-06).
-  - Before the change starts, the user is warned (REQ-SETTINGS-03).
-  - Disk space limits are in REQ-NFR-DISK-01.
+#### REQ-SETTINGS-01: Thumbnail quality *(Withdrawn)*
+- **Status.** Withdrawn (Owner decision, Step 3 review), which **overrides** brief §2.5 "Offer
+  the user a setting for thumbnail quality". Thumbnails have one fixed quality, chosen at design
+  time to stay within the disk budget in REQ-NFR-DISK-01 while looking sharp on the reference
+  computer (section 1.7). The user cannot change it. REQ-SETTINGS-03 (the warning before a
+  quality change) is withdrawn with it. This ID is kept so earlier references still make sense.
 
 #### REQ-SETTINGS-02: Tracked folders and settings are kept
 - **Statement.** The app shall remember the user's tracked folders and settings between uses.
-- **Priority.** Must · **Source.** Brief §2.3, §2.5; Owner decision, Step 1 review; Owner decision,
-  Step 2b review
+- **Priority.** Must · **Source.** Brief §2.3; Owner decision, Step 1 review; Owner decision,
+  Step 2b review; Owner decision, Step 3 review (friendly names; no thumbnail quality setting)
 - **Acceptance criteria.**
   - After closing and reopening the app, the same folders are tracked, with the same friendly
-    names (REQ-SCAN-33), and the same thumbnail quality is in use, with no need to set them up
-    again.
+    names (REQ-SCAN-33), with no need to set them up again.
+  - After closing and reopening the app, larger text and high contrast are as the user set them
+    (REQ-NFR-USE-07, 08, 11).
   - After closing and reopening the app, the photos are grouped by the same detail the user
     last chose (for example, date taken) (REQ-BROWSE-03).
   - After closing and reopening the app, a "don't show again" choice for the full window mode
     explanation is still in effect (REQ-BROWSE-11), until the user undoes it (REQ-SETTINGS-04).
   - Removing a tracked folder is covered by REQ-SCAN-21.
 
-#### REQ-SETTINGS-03: Warn that a quality change takes a while
-- **Statement.** Before changing the thumbnail quality, the app shall warn the user, in plain
-  words, that the change will take a while.
-- **Priority.** Must · **Source.** Owner decision (OQ-27)
-- **Acceptance criteria.**
-  - Choosing a different thumbnail quality shows a plain-words warning that the change will
-    take a while, and that browsing will wait until it has finished (REQ-SCAN-26).
-  - The user can go ahead or cancel. If they cancel, the quality stays as it was and nothing is
-    remade.
+#### REQ-SETTINGS-03: Warn that a quality change takes a while *(Withdrawn)*
+- **Status.** Withdrawn (Owner decision, Step 3 review), together with REQ-SETTINGS-01: there is
+  no thumbnail quality setting, so there is nothing to warn about. This ID is kept so earlier
+  references still make sense.
 
 #### REQ-SETTINGS-04: Show the full window mode explanation again
 - **Statement.** The app shall let the user, from the settings, have the full window mode
@@ -1661,25 +1676,25 @@ assess and report back to the owner.
 - **Statement.** The app shall let the user browse groups and photos without noticeable
   waiting.
 - **Priority.** Must · **Source.** Brief §1 ("quickly find and sort"); Owner decision (OQ-26,
-  OQ-41); Owner decision, Step 3 review (removable drives are not watched live)
+  OQ-41); Owner decision, Step 3 review (no live watching of folders)
 - **Acceptance criteria** (manual, on the reference computer):
   - Going into a group, going back, changing the grouping, and scrolling through photos show
     no lag the owner can notice.
   - Thumbnails appear within **5 seconds** of coming into view.
   - Opening a photo large shows it within **10 seconds**.
-  - A change noticed while the app is running is shown within **10 seconds per photo**
-    (REQ-SCAN-09). A batch may take longer, with the progress bar showing how far it has got.
-    This does not apply to tracked folders on a removable drive, which are not watched while
-    the app is running (REQ-SCAN-09); their changes show when the drive is next plugged in or
-    the app next starts (REQ-SCAN-23, REQ-SCAN-08).
+  - There is no time limit for showing changes made by other programs, because the app does not
+    notice them on its own (REQ-SCAN-09). Looking for new photos when asked has the startup
+    rescan's time limit (REQ-NFR-PERF-03).
 
 #### REQ-NFR-PERF-03: Startup rescan time
-- **Statement.** The app shall finish a startup rescan of a library with few changes in under
-  5 minutes.
-- **Priority.** Must · **Source.** Brief §2.3, §2.5; Owner decision (OQ-05, OQ-26)
+- **Statement.** The app shall finish a startup rescan, or looking for new photos when asked, of
+  a library with few changes in under 5 minutes.
+- **Priority.** Must · **Source.** Brief §2.3, §2.5; Owner decision (OQ-05, OQ-26); Owner
+  decision, Step 3 review (looking for new photos has the same time limit)
 - **Acceptance criteria** (manual, on the reference computer):
   - A startup rescan of a library with few changes since last time finishes in **under 5
     minutes**, at the library size being tested (REQ-NFR-PERF-01, REQ-NFR-PERF-04).
+  - The same limit applies when the user asks the app to look for new photos (REQ-SCAN-09).
   - Browsing is locked for this time (REQ-SCAN-26).
 
 #### REQ-NFR-PERF-04: Target library size
@@ -1705,17 +1720,16 @@ assess and report back to the owner.
 ### 3.2 Disk use
 
 #### REQ-NFR-DISK-01: Thumbnail storage stays within a budget
-- **Statement.** The disk space used by the app's thumbnails shall stay within a limit set for
-  each thumbnail quality choice.
+- **Statement.** The disk space used by the app's thumbnails shall stay within a fixed limit.
 - **Priority.** Must · **Source.** Brief §2.5 ("the cost the owner cares about is the thumbnail
   cache's disk use"); Owner decision (OQ-27); Owner decision, Step 3 review (missing photos are
-  remembered)
+  remembered; one fixed thumbnail quality)
 - **Acceptance criteria.**
-  - Limits are averages per photo, so that they can be checked with 10,000 photos as well as
-    50,000. They come from the owner's totals for 50,000 photos, taking 1 GB as 1,024 MB:
-    - **default:** at most **21 KB per photo** on average (under 1 GB for 50,000);
-    - **low:** at most **10.5 KB per photo** on average (under 0.5 GB for 50,000);
-    - **high:** at most **63 KB per photo** on average (under 3 GB for 50,000).
+  - Thumbnails have one fixed quality (REQ-SETTINGS-01, withdrawn), chosen at design time to
+    stay within this limit while looking sharp on the reference computer (section 1.7).
+  - The limit is an average per photo, so that it can be checked with 10,000 photos as well as
+    50,000: at most **21 KB per photo** on average (under 1 GB for 50,000, taking 1 GB as
+    1,024 MB). This is the limit the owner set for the former "default" quality.
   - The average is taken over the photos the app shows. Anything kept for missing photos
     (REQ-SCAN-32) counts within the same limit.
 
@@ -1822,8 +1836,8 @@ assess and report back to the owner.
   - Windows-only behaviour (for example, suggesting Windows-specific folders, telling which
     folders are hidden or system folders, REQ-SCAN-29, telling which files are stored only
     online, REQ-SCAN-30, telling which drive a tracked folder is on and its label, REQ-SCAN-23
-    and REQ-SCAN-33, or telling whether a drive is removable and when one is plugged in,
-    REQ-SCAN-09 and REQ-SCAN-23) is kept to
+    and REQ-SCAN-33, or telling when a tracked folder's drive is plugged in or a folder becomes
+    reachable again, REQ-SCAN-23) is kept to
     clearly identified places,
     and is never assumed by the rest of the app.
   - This stays a Must even though macOS and Linux cannot be tested with the project's current
@@ -1925,9 +1939,9 @@ assess and report back to the owner.
     screen, and the controls that are locked look unavailable.
   - Once the lock has lasted about a second, the busy sign is replaced by the progress bar. A
     lock that ends sooner shows only the busy sign, so very short locks do not flash a panel.
-  - During each kind of scan lock (first scan, startup rescan, a folder added later, changes
-    noticed while running, remaking thumbnails) that lasts longer than about a second, a
-    progress bar is visible and moves forward as the work goes on.
+  - During each kind of scan lock (first scan, startup rescan, a folder added later, looking for
+    new photos when asked, a folder reachable again, changes Photopher makes itself) that lasts
+    longer than about a second, a progress bar is visible and moves forward as the work goes on.
   - Next to it, plain words say that browsing will be available when the work finishes.
   - When the work finishes, the progress bar goes away.
 
@@ -2011,7 +2025,7 @@ assess and report back to the owner.
 - **Acceptance criteria.**
   - Every original file has exactly the same content, name, location and date modified as
     before, after any of these:
-    - scanning and live watching;
+    - scanning, including looking for new photos when asked;
     - browsing and grouping;
     - album changes;
     - copying to the clipboard;
@@ -2112,9 +2126,14 @@ elsewhere:
 - **Relocating moved files.** A photo moved outside the tracked folders simply disappears. A
   photo moved within them is treated as a new photo (REQ-SCAN-10). Keeping a photo's identity
   when it moves is not required, though not ruled out (REQ-SCAN-31).
-- **Noticing changes on a removable drive while the app is running.** Tracked folders on a
-  removable drive are checked when the drive is plugged in and at startup instead
-  (REQ-SCAN-09, REQ-SCAN-23).
+- **Watching tracked folders for changes while the app is running.** Changes made by other
+  programs are taken in at startup, when a folder becomes reachable again, and when the user
+  asks the app to look for new photos (REQ-SCAN-09).
+- **A thumbnail quality setting.** Thumbnails have one fixed quality (REQ-SETTINGS-01 and 03,
+  withdrawn; REQ-NFR-DISK-01).
+- **Left-out images in the groups.** No "N images left out" note on folder groups, and no
+  folder group just for left-out or ignored images. They are reviewed in one place
+  (REQ-SCAN-20, REQ-GROUP-04).
 - **Finding a tracked folder's drive under a different drive letter.** Not required, though not
   ruled out. Until its own drive is back in the same place, the folder is unavailable
   (REQ-SCAN-23).
@@ -2164,9 +2183,9 @@ elsewhere:
 | Brief §1 "Conditions on the code" | Covered by CLAUDE.md (coding and testing rules). These are rules for how the code is written, not product requirements, so there are no REQ IDs for them. |
 | Brief §2.1 Non-technical user, clarity | REQ-NFR-USE-01 to 12, REQ-SCAN-19, REQ-NFR-REL-01, 02 |
 | Brief §2.2 Platform, distribution, licence | REQ-NFR-PLAT-01 to 10, REQ-NFR-OFF-01. CI build and test on Windows still stands (REQ-NFR-PLAT-02, 09). **Override:** CI for macOS and Linux (see 5.1). |
-| Brief §2.3 Scanning and tracking | REQ-SCAN-01 to 33 (22 withdrawn). **Overrides:** phone-backup and OneDrive suggestions (REQ-SCAN-02), whole drives (REQ-SCAN-24). |
+| Brief §2.3 Scanning and tracking | REQ-SCAN-01 to 33 (22 withdrawn). **Overrides:** phone-backup and OneDrive suggestions (REQ-SCAN-02), whole drives (REQ-SCAN-24), no live watching (REQ-SCAN-09). |
 | Brief §2.4 Missing files | REQ-SCAN-10, 18, 23, 31, 32 |
-| Brief §2.5 Scale, thumbnail quality | REQ-NFR-PERF-01 to 05, REQ-NFR-DISK-01, REQ-SETTINGS-01 |
+| Brief §2.5 Scale, thumbnail quality | REQ-NFR-PERF-01 to 05, REQ-NFR-DISK-01. **Override:** no thumbnail quality setting (REQ-SETTINGS-01 and 03, withdrawn). |
 | Brief §2.6 Browsing, grouping, albums, country | REQ-BROWSE-*, REQ-GROUP-*, REQ-ALBUM-* |
 | Brief §2.7 Sharing, copies folder | REQ-SHARE-*, REQ-NFR-SAFE-02 |
 | Brief §2.8 Editing | REQ-EDIT-*, REQ-NFR-SAFE-03 |
@@ -2174,7 +2193,7 @@ elsewhere:
 | Brief §2.10 Out of scope | Section 4. **Override:** whole-drive scanning when the user picks a drive (REQ-SCAN-24). |
 | Brief §3 Open questions 1 to 5 | All decided: REQ-ALBUM-03 (Q1), REQ-SHARE-03 (Q2), REQ-SCAN-07 (Q3), REQ-EDIT-05 (Q4), REQ-SCAN-26 (Q5). |
 | Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision (OQ-nn)", "Owner decision (platforms)" or "Owner decision, Step 1 review". |
-| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Where an owner decision from a later review overrides the brief, section 5.1 lists it. Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). Step 3 review: local folders only, and folders kept in sync with an online service are not supported (REQ-SCAN-22 withdrawn; REQ-SCAN-02, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.2 and 4); as a safety net with nothing shown to the user, files stored only online are never opened and are treated as if they were not there (REQ-SCAN-30, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.5 and 4); hidden and system folders are skipped (REQ-SCAN-29, REQ-SCAN-05, 24, REQ-GROUP-04); folder chains combine at the top level too (REQ-GROUP-04, 05, 11, REQ-SCAN-27); one temporary file while changing an original (REQ-EDIT-05, REQ-NFR-SAFE-02, 03, REQ-NFR-DISK-02, REQ-NFR-USE-03); the app's own failures and damaged app data (REQ-NFR-REL-01, 02); reference computer has 2 CPU cores (sections 1.7, 3.1); AI edition first-scan limits doubled (REQ-NFR-PERF-01, 05); allowed licences listed in ADR 0003 (REQ-NFR-PLAT-05); macOS and Linux cannot be tested with current equipment (REQ-NFR-PLAT-06, 07, 08, 10); what a photo is: its location plus its file, told apart from an edit by its recorded date taken and camera (REQ-SCAN-31; REQ-SCAN-08, 09, 10, 20, 25, 26, REQ-ALBUM-06, REQ-EDIT-05, section 1.5); missing photos remembered while their folder is tracked (REQ-SCAN-32; REQ-SCAN-10, 30, REQ-GROUP-07, REQ-ALBUM-06, REQ-NFR-DISK-01, section 1.5); stopping tracking forgets the folder completely, and its warning counts only photos the user can see (REQ-SCAN-21, 30; OQ-45 closed); a different drive in the same place is not the tracked folder (REQ-SCAN-23, REQ-NFR-PLAT-07, sections 1.5 and 4); tags belong to the photo's identity (REQ-AI-02); every tracked folder has a friendly name, used instead of a path or drive letter wherever the app refers to that folder (REQ-SCAN-33; REQ-SCAN-01, 02, 12, 23, 24, 26, REQ-GROUP-04, REQ-SETTINGS-02, section 1.5), filled in from the drive's label for the top of a drive (REQ-SCAN-33, 24); removable drives are not watched while running, but checked when plugged in or reachable again and at startup (REQ-SCAN-09, 23, 26, REQ-NFR-PERF-02, REQ-NFR-PLAT-07, sections 1.5 and 4). |
+| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Where an owner decision from a later review overrides the brief, section 5.1 lists it. Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). Step 3 review: local folders only, and folders kept in sync with an online service are not supported (REQ-SCAN-22 withdrawn; REQ-SCAN-02, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.2 and 4); as a safety net with nothing shown to the user, files stored only online are never opened and are treated as if they were not there (REQ-SCAN-30, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.5 and 4); hidden and system folders are skipped (REQ-SCAN-29, REQ-SCAN-05, 24, REQ-GROUP-04); folder chains combine at the top level too (REQ-GROUP-04, 05, 11, REQ-SCAN-27); one temporary file while changing an original (REQ-EDIT-05, REQ-NFR-SAFE-02, 03, REQ-NFR-DISK-02, REQ-NFR-USE-03); the app's own failures and damaged app data (REQ-NFR-REL-01, 02); reference computer has 2 CPU cores (sections 1.7, 3.1); AI edition first-scan limits doubled (REQ-NFR-PERF-01, 05); allowed licences listed in ADR 0003 (REQ-NFR-PLAT-05); macOS and Linux cannot be tested with current equipment (REQ-NFR-PLAT-06, 07, 08, 10); what a photo is: its location plus its file, told apart from an edit by its recorded date taken and camera (REQ-SCAN-31; REQ-SCAN-08, 09, 10, 20, 25, 26, REQ-ALBUM-06, REQ-EDIT-05, section 1.5); missing photos remembered while their folder is tracked (REQ-SCAN-32; REQ-SCAN-10, 30, REQ-GROUP-07, REQ-ALBUM-06, REQ-NFR-DISK-01, section 1.5); stopping tracking forgets the folder completely, and its warning counts only photos the user can see (REQ-SCAN-21, 30; OQ-45 closed); a different drive in the same place is not the tracked folder (REQ-SCAN-23, REQ-NFR-PLAT-07, sections 1.5 and 4); tags belong to the photo's identity (REQ-AI-02); every tracked folder has a friendly name, used instead of a path or drive letter wherever the app refers to that folder (REQ-SCAN-33; REQ-SCAN-01, 02, 12, 23, 24, 26, REQ-GROUP-04, REQ-SETTINGS-02, section 1.5), filled in from the drive's label for the top of a drive (REQ-SCAN-33, 24); a folder is checked when it becomes reachable again (REQ-SCAN-23, 26, REQ-NFR-PLAT-07); no live watching of folders: changes are taken in at startup, when a folder becomes reachable again, and when the user asks to look for new photos, and a photo found gone when used is removed at once (REQ-SCAN-09, 26, 30, REQ-EDIT-05, 06, REQ-NFR-PERF-02, 03, REQ-NFR-USE-06, REQ-NFR-SAFE-01, sections 1.5, 4 and 5.1); no thumbnail quality setting (REQ-SETTINGS-01 and 03 withdrawn; REQ-SCAN-26, REQ-SETTINGS-02, REQ-NFR-DISK-01, sections 1.5, 4 and 5.1); left-out images reviewed in one place, and folder groups depend only on photos (REQ-SCAN-20, 28, REQ-GROUP-01, 04, 05, 11, sections 1.5 and 4). |
 
 ### 5.1 Where owner decisions override the brief
 
@@ -2186,6 +2205,8 @@ elsewhere:
 | §2.3: suggest "OneDrive" | Local folders only. OneDrive is not suggested, and folders kept in sync with an online service are not supported. As a safety net only, the app never opens a file stored only online and treats it as if it were not there, with nothing shown to the user. | REQ-SCAN-02, REQ-SCAN-22 (withdrawn), REQ-SCAN-30, section 1.1, section 4 |
 | §2.3 "Never scan whole drives", §2.10 "Whole-drive scanning" | The user may pick a drive's top folder, after a warning. The app still never does so by itself. | REQ-SCAN-04, REQ-SCAN-24 |
 | §2.2 "CI builds and tests all three" | Still Must for Windows. Building and testing on macOS and Linux is Stretch, and CI is not required to run on them: they cannot be tested with the project's current equipment. | REQ-NFR-PLAT-02, 09 (Windows, Must); REQ-NFR-PLAT-07; REQ-NFR-PLAT-08, 10 (macOS and Linux, Stretch) |
+| §2.3 "While running: watch tracked folders live for added, changed and removed files" | No live watching. Changes are taken in at startup, when a folder becomes reachable again, and when the user asks the app to look for new photos. Changes Photopher makes itself are taken in straight away. | REQ-SCAN-09, REQ-NFR-PERF-02, 03 |
+| §2.5 "Offer the user a setting for thumbnail quality" | No setting. Thumbnails have one fixed quality within the disk budget. | REQ-SETTINGS-01, 03 (withdrawn), REQ-NFR-DISK-01 |
 | §2.5 "Target: 50,000 photos" | 50,000 is a stretch goal. 10,000 stays the minimum. | REQ-NFR-PERF-01, 04, 05 |
 
 ---

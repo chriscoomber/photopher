@@ -41,7 +41,7 @@ requirements document now states them as plain facts in §1.2.
 | Owner's Step 1 review answers, 2026-12-10 (second round) | New: REQ-GROUP-13, REQ-SETTINGS-03. Withdrawn: REQ-SHARE-04. Changed: REQ-SCAN-01, 03, 07, 08, 09, 10, 14 (OQ-31 a), 20, 25, 26, 27; REQ-BROWSE-03, 04, 06; REQ-GROUP-02, 04, 05, 06, 07, 09, 11; REQ-ALBUM-06, 07; REQ-EDIT-05; REQ-AI-02, 04, 05; REQ-SETTINGS-01; REQ-NFR-PERF-01, 02, 03, 05; REQ-NFR-DISK-01; REQ-NFR-USE-06. |
 | Owner's Step 1 review answers, 2026-12-10 (third round) | New: REQ-SCAN-28 (OQ-40 b, Stretch), REQ-ALBUM-11 (OQ-42 b, Should). Changed: REQ-SCAN-09, 20, 26; REQ-BROWSE-02, 03; REQ-GROUP-02, 03, 07, 09; REQ-ALBUM-07; REQ-EDIT-03, 05, 06; REQ-SETTINGS-03; REQ-NFR-PERF-01, 02; REQ-NFR-USE-02; glossary ("Group", "Scan lock"); section 4. |
 | Owner's Step 1 review answers, 2026-12-10 (fourth round) | OQ-43 (1a, 2a); REQ-ALBUM-11 raised to Must; right-click no longer required; reviewer proposals 1 to 5 accepted (section 3 below). Changed: REQ-SCAN-07, 26, 28; REQ-BROWSE-02, 03; REQ-GROUP-04, 05, 06, 07, 09, 11; REQ-ALBUM-07, 11; REQ-SHARE-05; REQ-EDIT-03; REQ-SETTINGS-02; REQ-NFR-USE-02. |
-| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, 31, 32, 33, REQ-NFR-REL-01, 02, OQ-44, OQ-45 (since closed), OQ-46. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-01, 02, 05, 08, 09, 10, 11, 12, 20, 21, 22 (note only), 23, 24, 25, 26, 27; REQ-GROUP-04, 05, 07, 11; REQ-ALBUM-06; REQ-EDIT-05; REQ-AI-02; REQ-NFR-PERF-01, 02, 05; REQ-NFR-DISK-01, 02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03; REQ-NFR-SAFE-02, 03; REQ-SETTINGS-02; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
+| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, 31, 32, 33, REQ-NFR-REL-01, 02, OQ-44, OQ-45 (since closed), OQ-46. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-01, 02, 05, 08, 09, 10, 11, 12, 20, 21, 22 (note only), 23, 24, 25, 26, 27; REQ-GROUP-04, 05, 07, 11; REQ-ALBUM-06; REQ-EDIT-05; REQ-AI-02; REQ-NFR-PERF-01, 02, 05; REQ-NFR-DISK-01, 02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03, 06; REQ-NFR-SAFE-01, 02, 03; REQ-SCAN-28; REQ-GROUP-01; REQ-EDIT-06; REQ-NFR-PERF-03; REQ-SETTINGS-02; withdrawn later in the round: REQ-SETTINGS-01, 03; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
 
 ---
 
@@ -333,6 +333,8 @@ of the requirements). OQ-45, raised in the same round, is closed (entry after OQ
 - **Now affects.** REQ-NFR-PERF-01 to 05, REQ-SCAN-09.
 
 ### OQ-27: Thumbnail quality: how many choices, which default, and how much disk space? — **Answered (third round)**
+- **Superseded in the Step 3 review (item 20 there).** There is no longer a quality setting;
+  one fixed quality uses the former default budget.
 - **Answered.** Three choices: low, default and high. Default should use under 1 GB for 50,000
   photos. This is written as about 20 KB per photo on average, so it can be checked with
   10,000 photos too (REQ-NFR-DISK-01).
@@ -402,6 +404,8 @@ of the requirements). OQ-45, raised in the same round, is closed (entry after OQ
   answer became **loose at the top level**, after all the top-level groups (REQ-GROUP-07).
 
 ### OQ-37: Where do counts of left-out images appear for folders that are not shown as groups? — **Answered**
+- **Superseded in the Step 3 review (item 21 there).** Left-out images are now reviewed in one
+  central place, and folder groups depend only on photos.
 - **Why it was asked.** Some folders are never shown as a group of their own: a folder whose
   images were all left out, and a level that is skipped or combined into a chain. Their
   left-out images could otherwise never be reviewed.
@@ -803,3 +807,63 @@ these are cited as "Owner decision, Step 3 review".
       startup rescan; changes Photopher itself makes on a removable drive (apply in place,
       Stretch) are still shown straight away; telling whether a drive is removable, and when one
       is plugged in, are platform-specific places (REQ-NFR-PLAT-07).
+    - The removable-drive special case was later replaced by item 22.
+
+Items 20 to 22 are **simplifications**: the owner chose them to cut complexity with little loss
+for the user.
+
+20. **No thumbnail quality setting.** REQ-SETTINGS-01 and REQ-SETTINGS-03 withdrawn; this
+    overrides brief §2.5 "Offer the user a setting for thumbnail quality" (added to section 5.1).
+    Thumbnails have one fixed quality, chosen at design time to stay within REQ-NFR-DISK-01's
+    budget while looking sharp on the reference computer. Remaking thumbnails after a quality
+    change removed from the scan locks (REQ-SCAN-26, REQ-NFR-USE-06, "Scan lock" term).
+    REQ-SETTINGS-02 and REQ-NFR-DISK-01 updated; section 4 lists the setting as out of scope.
+    - *Was:* three choices, low / default / high, with a warning before a change and a scan lock
+      while thumbnails were remade (OQ-27).
+    - The analyst decided: the fixed budget is the former "default" limit, **21 KB per photo** on
+      average (under 1 GB for 50,000); REQ-SETTINGS-02 now gives larger text and high contrast as
+      its examples of kept settings.
+21. **Left-out images are reviewed in one central place.** REQ-SCAN-20 rewritten: one place,
+    the left-out images review, lists every left-out image by folder (the outermost tracked
+    folder's friendly name, then the real folder names), with the same actions: see the image
+    on request, mark it as a photo, or ignore it; no stored thumbnails. Folder groups depend only
+    on photos: REQ-GROUP-01, 04, 05 and 11 lose their left-out and ignored-image exceptions.
+    REQ-SCAN-28 (Stretch) now shows ignored images in the same place. New term "Left-out images
+    review"; "Filtered-out image" term, REQ-SCAN-33 and section 4 updated.
+    - *Was:* each folder group said "N images left out" with a way to review them, and folders
+      holding only left-out (or ignored) images were always shown as groups and never skipped
+      (OQ-37; Step 1 review proposal 1).
+    - The analyst decided how plainly the user finds out: the way into the review can be seen
+      from the normal browsing state wherever the user is, without hovering, right-clicking or
+      going into settings, and the number of images waiting is shown next to it in plain words
+      ("12 images left out"); with none, it says so and stays reachable. Also: folders listed in
+      alphabetical order of their shown names, images by file name A to Z; the count goes down
+      at once after marking or ignoring; ignored images (REQ-SCAN-28) are clearly told apart from
+      those waiting; a tracked folder with no photos is not shown as a group but stays in the
+      list of tracked folders; REQ-SCAN-07 needed no change.
+22. **No live watching of folders.** REQ-SCAN-09 rewritten ("Look for new photos when asked");
+    this overrides brief §2.3 "watch tracked folders live" (added to section 5.1). Changes made
+    by other programs are taken in at the startup rescan, when a folder becomes reachable again
+    (REQ-SCAN-23, unchanged), and when the user uses a plain, always-available action to look
+    for new photos, which checks every reachable tracked folder as a scan lock with the startup
+    rescan's time limit (REQ-NFR-PERF-03). Changes Photopher makes itself (REQ-EDIT-05, 06) are
+    still taken in straight away. REQ-NFR-PERF-02 drops "within 10 seconds per photo".
+    REQ-SCAN-26, REQ-SCAN-30, REQ-EDIT-05, 06, REQ-NFR-USE-06, REQ-NFR-SAFE-01, REQ-NFR-PLAT-07,
+    the "Scan lock" term, a new term "Looking for new photos", and sections 4 and 5 updated. The
+    removable-drive special case (item 19) and the term "Removable drive" are removed, as the
+    general rule covers them.
+    - *Was:* every tracked folder (latest: every one not on a removable drive) was watched while
+      the app ran, with each change shown within 10 seconds per photo.
+    - The analyst decided:
+      - **A photo whose file has gone since the last check.** If the user tries to open, copy
+        or edit a photo and its file is no longer there (or is now stored only online), the app
+        treats it as removed at once: it becomes a missing photo, and REQ-SCAN-26's
+        removed-photo rules apply (back to its group, out of the selection, pending edit
+        dropped, plain-words explanation). No scan lock, and no other photo is checked. If the
+        whole folder cannot be reached, REQ-SCAN-23 applies instead.
+      - A photo whose file has changed (not gone) since the last check is shown as it now is
+        when opened large; its identity, preview and details are brought up to date at the next
+        check.
+      - Noticing that a folder has become unreachable or reachable again is not "watching" and
+        still happens on its own.
+      - The action to look for new photos cannot be used during a scan lock.
