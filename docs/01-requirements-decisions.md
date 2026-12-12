@@ -867,3 +867,19 @@ for the user.
       - Noticing that a folder has become unreachable or reachable again is not "watching" and
         still happens on its own.
       - The action to look for new photos cannot be used during a scan lock.
+23. **Ignore a whole folder at once.** REQ-SCAN-20: in the left-out images review, each folder
+    has an action that marks all of its images still waiting for review as not photos in one go,
+    the same as ignoring each one. Reason given by the owner: after adding a big folder or a
+    whole drive there may be hundreds of images to mark one at a time. Like single marks it takes
+    effect at once with no scan lock, and the user can undo it. Wording and undo design are left
+    to the UX step. The "Left-out images review" term and section 5 updated.
+    - The analyst decided: it affects only the folder's own waiting images, not images already
+      marked as photos and not sub-folders (each listed as its own folder); undo puts exactly
+      those images back to waiting; the undo is part of REQ-SCAN-20 (Must) and does not rely on
+      REQ-SCAN-28 (Stretch).
+    - **Consistency fix (no new owner decision).** The analyst noted that a single mark had no
+      undo of its own in the Must requirements (only through REQ-SCAN-28, Stretch), so the bulk
+      action was easier to undo than a single ignore. The UX already gives every single mark
+      ("It's a photo" / "Not a photo") an Undo until the user leaves the review, so REQ-SCAN-20
+      now says a single mark can be undone straight away, at least until the user leaves the
+      left-out images review.
