@@ -28,3 +28,8 @@ photo details (HLD 7.4) without real user photos. CI runs on Windows only.
 
 ## Consequences
 - The perf dataset generator is a small dev tool with its own unit tests.
+
+## Amended (CHG-01, 2026-12-12)
+There is no CI. The tests run on the development machine, on Windows only (HLD 7.6). The generated
+library is JPEG only for now, because none of the allowed libraries writes HEIC; HEIC is timed
+separately later (HLD 7.4, HQ-07). The tooling choices stand.

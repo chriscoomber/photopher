@@ -496,9 +496,8 @@ C-AfterChange applies:
 |---|---|---|
 | **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. | everything |
 | **C-Logging** | Local rotating logs; uncaught exception handlers feeding C-Failures (ADR 0017). | SLF4J, Logback |
-| **C-Build** | Gradle build of both editions and their Windows installers. The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016). | Gradle, Compose plugin |
+| **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016). | Gradle, Compose plugin, vcpkg |
 | **C-Licences** | Lists every bundled part with its licence, and fails the build on a licence outside ADR 0003. Checks that the bundled native files match the curated list exactly, and that the standard edition contains no AI parts (ADR 0016). | gradle-license-report |
-| **C-CI** | Windows continuous integration (7.6). | — |
 | **C-PerfData** | Dev-only generator of the large test library (7.4). | Apache Commons Imaging |
 
 ### 2.4 Ports
@@ -506,8 +505,8 @@ C-AfterChange applies:
 | Port | Implemented by | Why it is a port |
 |---|---|---|
 | `FileSystemPort` | C-Files | Temp folders and a recording fake in tests. The allowed-places and online-only guards live behind it. |
-| `OnlineOnlyProbe` | C-OnlineOnlyProbe | Online-only files can't be made in CI. A fake marks files as online only. |
-| `DriveInfo` | C-Drives | Drives can't be swapped in CI. A fake gives any identity and label for any place, so "a different drive under the same letter" is tested. |
+| `OnlineOnlyProbe` | C-OnlineOnlyProbe | Online-only files can't be made by automated tests. A fake marks files as online only. |
+| `DriveInfo` | C-Drives | Drives can't be swapped by automated tests. A fake gives any identity and label for any place, so "a different drive under the same letter" is tested. |
 | `LockJobs` | the send side of the lock-job channel (C-Root) | Components that start lock jobs don't depend on the work queue. |
 | `JobRunner` | C-Scanner, C-Edit (Stretch) | The work queue sequences jobs without knowing how each works. |
 | `MetadataReader`, `ImageDecoder`, `ThumbnailMaker` | C-Metadata, C-Decoder, C-ThumbMaker | Library and native boundaries. |
@@ -812,7 +811,7 @@ sequenceDiagram
   integrity check, any repair, the backup and migrations run behind it, then the startup check
   continues under the same lock, so the user sees one wait.
 - **How long the wait before the check is** (estimate for the reference computer, to confirm in
-  the walking skeleton): at 50,000 photos the catalog is 25 to 50 MB. `quick_check` reads every
+  the performance baseline): at 50,000 photos the catalog is 25 to 50 MB. `quick_check` reads every
   page, about 0.5 to 1 s from the SSD; `VACUUM INTO` writes a compacted copy of about 25 MB, about
   1 to 3 s. Together about **1.5 to 4 s**, well under 1 s at 10,000 photos. A repair adds one copy
   of the backup, about 1 s.
@@ -1375,7 +1374,7 @@ Further rules:
   25 MB at 50,000, plus about 0.5 KB for each remembered missing photo. One backup is kept.
 - **Time**: the check and the backup run behind the startup busy sign (4.1): about 1.5 to 4 s at
   50,000 photos on the reference computer, well under 1 s at 10,000 (estimate, to confirm in the
-  walking skeleton).
+  performance baseline).
 - **Damage detection at start**, per part:
   - the catalog is damaged if it fails to open, or `quick_check` is not "ok". A `repair.requested`
     marker (written when damage was met while running) does not by itself mean damage: it makes
@@ -1441,13 +1440,15 @@ with Welcome. A setting that can't be saved
 ### 6.5 Performance
 
 The reference computer is a mid-range laptop about 10 years old with **2 cores (4 threads)**, an
-SSD and Windows 11. These are **estimates, to be confirmed in the walking skeleton** with the
-generated library (7.4). "CPU ms" is time on one core. With 3 worker threads on 2 cores with
+SSD and Windows 11. These are **estimates, to be confirmed in the performance baseline** with the
+generated library (7.4). The generated library is JPEG only for now, so the baseline confirms the
+JPEG figures; HEIC figures stay estimates until HEIC is timed separately (HQ-07). "CPU ms" is time
+on one core. With 3 worker threads on 2 cores with
 hyper-threading, about 2.3 cores' worth of work runs in parallel.
 
 | Target | Design | Estimate | Assessment |
 |---|---|---|---|
-| Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo); HEIC embedded thumbnails where large enough; 3 CPU workers | JPEG 12 MP about 150 CPU ms (decode, scale, encode, details), HEIC about 500. With 10% HEIC, about 185 CPU ms, which is about **80 ms per photo** wall | **Achievable**, with about 1.8× margin. Risk: 24 to 48 MP phone photos decode 2 to 4× slower. libjpeg-turbo scaled decoding, if Skiko exposes it, removes most of that (to check in the walking skeleton). |
+| Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo); HEIC embedded thumbnails where large enough; 3 CPU workers | JPEG 12 MP about 150 CPU ms (decode, scale, encode, details), HEIC about 500. With 10% HEIC, about 185 CPU ms, which is about **80 ms per photo** wall | **Achievable**, with about 1.8× margin. Risk: 24 to 48 MP phone photos decode 2 to 4× slower. libjpeg-turbo scaled decoding, if Skiko exposes it, removes most of that (to check in the performance baseline). HEIC's share is not measured yet (HQ-07). |
 | AI first scan: 10,000 in 48 min, 50,000 in 4 h = **288 ms per photo** | As above, plus CLIP ViT-B/32 int8 sharing the CPU | Plus about 80 to 125 CPU ms: about **115 to 135 ms per photo** wall | **Achievable**, with about 2× margin. |
 | Startup check, and **Look for new photos**, with few changes: under 5 min (REQ-NFR-PERF-03) | Walk plus attributes (including the online-only flag) only. Unchanged files are not opened. Changed files are opened once for the identity check | 50,000 files: about **15 to 45 s**, plus about 0.1 s per changed photo | **Achievable.** |
 | No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms** | **Achievable.** |
@@ -1464,7 +1465,7 @@ at the set times (REQ-SCAN-09, REQ-NFR-PERF-02).
 Previews have **one fixed quality** (ADR 0006).
 - They are square, centre-cropped JPEGs, **240 × 240 pixels**, twice the 120 px photo tile, so
   they stay sharp up to a 200% display scale.
-- The JPEG quality starts at 80. It is fixed once in the walking skeleton, at the highest value
+- The JPEG quality starts at 80. It is fixed once in the performance baseline, at the highest value
   that keeps the realistic set's average at or under **19 KB** (10% under REQ-NFR-DISK-01's
   21 KB).
 - The expected average is about 12 to 18 KB, so `previews.db` is about 0.6 to 0.9 GB at 50,000
@@ -1622,7 +1623,7 @@ project's equipment (REQ-NFR-PLAT-06, 08, 10 are Stretch). REQ-NFR-PLAT-07 still
 | C-KnownFolders | `SHGetKnownFolderPath` | `~/Pictures`, `~/Desktop`, `~/Downloads`; XDG user dirs on Linux. |
 | C-SystemLook | `win.highContrast.on`, text scale, animation setting | macOS `NSWorkspace` accessibility options; GNOME `org.gnome.desktop.a11y.interface` keys. |
 | Path keys | Upper-case per UTF-16 unit | Path unchanged (case-sensitive file systems). macOS's default case-insensitive volumes could use the Windows rule. |
-| Native libraries (libheif, libde265, sqlite-jdbc, ONNX Runtime) | Bundled DLLs, built in CI | The same libraries exist as `.dylib` and `.so`. |
+| Native libraries (libheif, libde265, sqlite-jdbc, ONNX Runtime) | Bundled DLLs; libheif and libde265 built on the development machine (7.6) | The same libraries exist as `.dylib` and `.so`. |
 | C-FolderPicker | FileKit (IFileOpenDialog) | FileKit (NSOpenPanel, XDG portal). |
 | Fonts | Segoe UI Variable / Segoe UI | System font / desktop sans-serif (style guide). |
 
@@ -1643,15 +1644,16 @@ project's equipment (REQ-NFR-PLAT-06, 08, 10 are Stretch). REQ-NFR-PLAT-07 still
 
 | Level | What it proves | Where | Runs |
 |---|---|---|---|
-| Unit | Logic in every class with logic (CLAUDE.md) | `src/test` of each module | Every change |
-| Integration | Real SQLite, real files in temp folders, real decoders and native libraries, real settings and backup files | `src/integrationTest` of `services`, `data`, `media`, `platform`, `ai` | Every change |
-| UI | Screens and flows against fake services: wording, states, keyboard, lock gating, layout fit at 1024 × 640 | `src/uiTest` of `ui` | Every change |
-| End to end | The wired app on a temp library: first run to browsing in both editions; Look for new photos after files change; repair after a damaged catalog | `app-standard`, `app-ai` | Every change |
-| Build checks | Licences, exact native file set, edition contents, installer builds | Gradle tasks | Every change; installers on main and nightly |
+| Unit | Logic in every class with logic (CLAUDE.md) | `src/test` of each module | Gradle `check` |
+| Integration | Real SQLite, real files in temp folders, real decoders and native libraries, real settings and backup files | `src/integrationTest` of `services`, `data`, `media`, `platform`, `ai` | Gradle `check` |
+| UI | Screens and flows against fake services: wording, states, keyboard, lock gating, layout fit at 1024 × 640 | `src/uiTest` of `ui` | Gradle `check` |
+| End to end | The wired app on a temp library: first run to browsing in both editions; Look for new photos after files change; repair after a damaged catalog | `app-standard`, `app-ai` | Gradle `check` |
+| Build checks | Licences, exact native file set, edition contents | Gradle tasks | Gradle `check` |
+| Installers | Both editions' `.msi` build | Compose packaging tasks | When an installer is wanted |
 | Performance | **Not automated** (requirements section 3.1). `perfReport` prints timings on the generated library for the owner. | `tools:perf-dataset` | On demand |
 | Manual | Owner's release checks (7.5) | Checklist | Before each release |
 
-All automated tests run on Windows 11 only (7.6).
+Everything runs on the development machine, on Windows 11 only (7.6).
 
 ### 7.2 Unit and integration tests by area
 
@@ -1789,14 +1791,17 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
 The generated large library:
 - **Folder tree:** realistic, with years, events, phone backups, chains, a few huge folders and
   some hidden folders.
-- **Mix:** about 85% JPEG at 12 MP with varied EXIF (20 years of dates, 15 makes and models, GPS
-  for 60%, all orientations); 8% HEIC; 5% non-photos (icons, screenshots); 1% undated; 0.1%
-  damaged.
+- **Mix:** about 94% JPEG at 12 MP with varied EXIF (20 years of dates, 15 makes and models, GPS
+  for 60%, all orientations); 5% non-photos (icons, screenshots); 1% undated; 0.1% damaged.
+- **No HEIC for now.** The allowed libraries can't write HEIC files, so the library is timed with
+  JPEG only, and HEIC is timed separately later (HQ-07). HEIC test fixtures (above) are
+  unaffected.
 - **Pictures:** synthetic, each unique, and they decode at real cost.
 - **Size:** about 40 GB at 50,000; `--count 10000` gives the minimum library.
 - **Changes:** a `--mutate` option changes, deletes, replaces and restores a given share of files,
   for timing Look for new photos.
-- **Not used by CI.**
+- **Not used by automated tests**; it is made on demand for the performance baseline and the
+  owner's checks.
 
 Tests never touch real user folders.
 
@@ -1805,7 +1810,8 @@ Tests never touch real user folders.
 On the reference computer:
 
 1. REQ-NFR-PERF-01 to 05 with the generated 10,000 and 50,000 libraries, in both editions,
-   including Look for new photos after `--mutate` (`perfReport` gives supporting numbers). How
+   including Look for new photos after `--mutate` (`perfReport` gives supporting numbers). These
+   libraries are JPEG only; HEIC is timed separately (HQ-07). How
    sharp previews look on the reference computer's screen.
 2. REQ-SHARE-01: paste into Outlook (or Mail), Word and a chat app.
 3. REQ-NFR-OFF-01: every feature with network activity watched, and with the network unplugged.
@@ -1827,28 +1833,39 @@ On the reference computer:
    start); a deliberately damaged catalog (repaired, M-29).
 10. Installers: install, upgrade and uninstall, for both editions, on a standard user account.
 
-### 7.6 CI
+### 7.6 Running the build locally
 
-Windows 11 only. macOS and Linux are not built or tested (owner decision; REQ-NFR-PLAT-06, 08,
-10). Section 6.12 keeps them possible.
+There is no continuous integration (CHG-01). The build, the automated tests and the installers run
+on the development machine, Windows 11 only. macOS and Linux are not built or tested (owner
+decision; REQ-NFR-PLAT-06, 08, 10). Section 6.12 keeps them possible.
 
-| Job | When |
+| Gradle task (indicative) | What it does |
 |---|---|
-| Build both editions | Every change |
-| Unit, integration (with native libheif), UI and end-to-end tests | Every change |
-| Licence check, exact native file set, edition contents | Every change |
-| Installers (`.msi`, both editions) | Main branch and nightly |
-| Native libraries (libheif and libde265 decode-only, via vcpkg) | A separate cached job, rebuilt when its recipe changes |
+| `check` (root) | Builds both editions; runs unit, integration (with the native libheif), UI and end-to-end tests; runs the licence check, the exact native file set check and the edition contents check |
+| The Compose MSI packaging task in `app-standard` and `app-ai` | Builds each edition's `.msi` |
+| The native libraries task (C-Build) | Builds libheif and libde265 decode-only with vcpkg (below) |
+| `generatePerfLibrary`, `perfReport` (`tools:perf-dataset`) | The generated library and its timings (7.4), on demand |
 
-JDK 25 is the build and bundled runtime (ADR 0010). The walking skeleton proves this pipeline on
-Windows.
+**Native libraries** (ADR 0009):
+- vcpkg builds libheif and libde265 on the development machine from a manifest in the repository
+  that pins the versions (a vcpkg baseline) and the decode-only feature set.
+- The built DLLs are kept in a local cache outside the build folders, so `clean` does not rebuild
+  them; they are rebuilt only when the manifest changes. They are not committed to Git: the pinned
+  manifest is enough to make them again on a new machine.
+- The development machine needs vcpkg and the Visual C++ build tools. Neither is shipped.
+- The packaging and integration tests take the DLLs from the cache, and the native file set check
+  compares them with the curated list (ADR 0016).
+
+JDK 25 is the build and bundled runtime (ADR 0010). The walking skeleton proves this whole local
+build on Windows: both editions, the native libraries, and both installers.
 
 ---
 
 ## 8. Traceability: requirements to components
 
 Every current requirement maps to at least one component, or is marked not applicable with the
-reason. Requirements retired upstream have no rows.
+reason. Requirements retired upstream (including REQ-NFR-PLAT-02 and 09, retired by CHG-01) have
+no rows.
 
 ### 8.1 SCAN
 
@@ -1989,15 +2006,13 @@ reason. Requirements retired upstream have no rows.
 | REQ-NFR-OFF-01 | All (no networking); C-Instance; C-Licences; C-OnlineOnlyProbe |
 | REQ-NFR-OFF-02 | C-Build |
 | REQ-NFR-PLAT-01 | All; Windows implementations in `platform` |
-| REQ-NFR-PLAT-02 | C-CI |
 | REQ-NFR-PLAT-03 | C-Build |
 | REQ-NFR-PLAT-04 | C-Build |
 | REQ-NFR-PLAT-05 | C-Licences |
 | REQ-NFR-PLAT-06 (Stretch) | Not built: no macOS or Linux installer can be tested. C-Build's configuration is where they would go (6.12) |
 | REQ-NFR-PLAT-07 | `platform` module ports and stubs (C-OnlineOnlyProbe, C-Drives and others), library choices (6.12) |
-| REQ-NFR-PLAT-08 (Stretch) | Not built: C-CI is Windows only (7.6) |
-| REQ-NFR-PLAT-09 | C-CI |
-| REQ-NFR-PLAT-10 (Stretch) | Not built: C-CI is Windows only (7.6) |
+| REQ-NFR-PLAT-08 (Stretch) | Not built: only Windows is built and tested (7.6) |
+| REQ-NFR-PLAT-10 (Stretch) | Not built: only Windows is built and tested (7.6) |
 | REQ-NFR-USE-01 | C-Strings |
 | REQ-NFR-USE-02 | C-Kit, C-Theme |
 | REQ-NFR-USE-03 | C-Files, C-Edit, C-Failures |
@@ -2070,6 +2085,13 @@ What is fixed now for EDIT:
 
 ## 11. Open questions
 
-None.
+- **HQ-07 (deferred): how HEIC is timed.** The generated library is JPEG only (7.4), because the
+  allowed libraries can't write HEIC. The owner chose to time HEIC separately later. Still open:
+  where the HEIC photos come from (for example the owner's own phone photos copied into a temp
+  library, or an encoding tool, which would need an ADR), and what mix they are timed in. Why it
+  matters: the estimate of about 500 CPU ms per HEIC (6.5) is the largest unconfirmed figure. At
+  that figure a library that is all HEIC (an iPhone user's) would take about 217 ms per photo of
+  wall time (500 CPU ms over about 2.3 cores), above the standard edition's 144 ms budget. If the
+  measurement confirms this, ADR 0009's HEIC route is reopened for the owner to decide.
 
 **Retired:** HQ-01 to HQ-06.

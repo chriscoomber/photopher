@@ -65,7 +65,8 @@ sign and panel (UX-31 D1).
 - Startup does an integrity check and one compacting copy before the startup check. Estimated on
   the reference computer (2 cores, SSD): at 50,000 photos (catalog 25 to 50 MB), `quick_check`
   about 0.5 to 1 s and `VACUUM INTO` about 1 to 3 s, so about 1.5 to 4 s in all; under 1 s at
-  10,000. To be confirmed in the walking skeleton. The user sees it as part of the startup busy
+  10,000. To be confirmed in the performance baseline (amended 2026-12-12: the walking skeleton
+  was split, and timings moved to the performance baseline slice). The user sees it as part of the startup busy
   sign and panel.
 - After a repair, new rows may get IDs that rows made since the backup also used. Previews and
   embeddings store the location key and fingerprint beside the photo ID, so the stale ones can be

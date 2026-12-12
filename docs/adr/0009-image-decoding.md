@@ -44,3 +44,10 @@ REQ-SCAN-30).
 - A malformed file that crashes libheif ends the process; that is reported as "stopped
   unexpectedly" at the next start (REQ-NFR-REL-01, M-28).
 - Skiko's codec API is used as documented, behind the `ImageDecoder` port.
+
+## Amended (CHG-01, 2026-12-12)
+There is no CI. The decode-only libheif and libde265 are built **on the development machine** by
+vcpkg, from a manifest in the repository that pins the versions and the decode-only feature set.
+The result is cached locally outside the build folders and rebuilt only when the manifest changes;
+the DLLs are not committed (HLD 7.6). The development machine needs vcpkg and the Visual C++ build
+tools; neither is shipped. Everything else in this ADR stands.

@@ -25,7 +25,9 @@ seconds of coming into view (REQ-NFR-PERF-02). Left-out images never get preview
 - **Why 240 pixels.** It is twice the 120 px tile, so tiles stay sharp up to a 200% display scale,
   which covers the reference laptop's likely 100% to 150%. There is no per-scale sizing and no
   remaking when the display scale changes.
-- **The JPEG quality starts at 80.** It is fixed once in the walking skeleton, at the highest value
+- **The JPEG quality starts at 80.** It is fixed once in the performance baseline (amended
+  2026-12-12: the walking skeleton was split, and the measurement moved to the performance
+  baseline slice), at the highest value
   that keeps the realistic fixture set's average at or under **19 KB** (a 10% margin under 21 KB).
   It never changes at runtime.
 - **Storage.** Previews are stored in **`previews.db`**, a separate SQLite file accessed through
