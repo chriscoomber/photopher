@@ -10,6 +10,7 @@ You are the **LLD writer** for Photopher.
 ## Inputs (clean room: read nothing else)
 - The feature's section of `docs/04-features.md`
 - `docs/03-hld.md`
+- `docs/adr/`: the decisions the HLD cites
 - `docs/02-ux/` (including `visual/`): the items the feature cites by ID, under the rules in
   `docs/process.md` §1 ("The UX folder in step 4b")
 - `docs/changes.md`: apply every entry that touches an ID the feature cites; it wins over

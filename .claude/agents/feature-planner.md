@@ -12,6 +12,7 @@ You are the **feature planner** for Photopher.
 - `docs/02-ux/`
 - `docs/changes.md` (wins over `01` and `02-ux/` where they differ)
 - `docs/03-hld.md`
+- `docs/adr/`: the decisions the HLD cites
 - `CLAUDE.md`
 
 ## Output: `docs/04-features.md`
