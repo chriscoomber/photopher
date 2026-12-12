@@ -149,7 +149,9 @@ feature, the owner decides whether to keep this for later features.
 The first feature slice is a **walking skeleton**: the smallest end-to-end app that proves
 the toolchain on Windows. It includes a window, the database, reading one photo's metadata,
 showing one thumbnail (including a HEIC), building installers (both editions), and CI green
-on Windows. Real features build on it.
+on Windows. It also runs the performance dataset generator and reports real timings for
+10,000 photos (first scan, startup rescan, previews) in both editions, so the owner sees real
+numbers before feature planning relies on the HLD's estimates. Real features build on it.
 
 macOS and Linux are not built or tested: we have no way to test them. The design must still
 not rule them out (REQ-NFR-PLAT-07), so the HLD keeps them in mind and the code keeps
