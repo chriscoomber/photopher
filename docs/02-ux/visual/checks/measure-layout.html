@@ -1,0 +1,72 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Layout checks</title></head><body><pre id="o">running</pre><script>
+/* Named pass/fail checks for the size and position rules added with the Images left out screen, the side bar's
+   new entries and the naming dialogs (style guide 5.2, 7.5, 7.9, 7.16). Each page is loaded in a frame of an exact
+   window size (the app's own area, without the mockup strip), in normal and larger text.
+   - "side bar": with 30 albums, the pinned group (Look for new photos, the left-out entry, Folders, Settings and any
+     line under them) is fully in view, the side bar itself doesn't scroll, and the album list scrolls instead.
+   - "dialog buttons": every dialog's buttons are fully inside the window, and so is its title (except a frozen
+     dialog's, which the progress panel may cover: V-T16).
+   - "name box stays put": in D-16, typing so that the reason line comes and goes (empty, already used, 40 letters,
+     a good name) never moves the name box, and the buttons stay in view.
+   - "S-12 layout": the screen uses the wide layout from a window of 1260 (1458 with larger text) and the narrow one
+     below; in the wide layout a row's buttons sit beside its file name and the picture area is fully in view when
+     the screen opens and after scrolling to the end; in the narrow layout, after Show, the row and its picture are
+     both fully in view.
+   Opened by measure.sh; the results are read from the page text. */
+var out=[],pending=0,fails=0;
+function frame(src,w,h,cb){var f=document.createElement("iframe");pending++;f.style.cssText="border:0;display:block;width:"+w+"px;height:"+h+"px";
+  f.onload=function(){setTimeout(function(){try{cb(f.contentDocument,f.contentWindow)}catch(e){line("ERROR "+src+" "+e)}f.remove();if(--pending===0)done()},400)};
+  f.src="../mockups/"+src;document.body.appendChild(f);}
+function line(s){out.push(s)}
+function verdict(ok){if(!ok)fails++;return ok?"ok  ":"FAIL"}
+function pad(s,n){s=String(s);while(s.length<n)s+=" ";return s}
+function r(e){return e.getBoundingClientRect()}
+var texts=[["normal",""],["large","&large"]];
+// 1. side bar
+["my-photos.html","my-photos-selecting.html","my-photos-locked.html","images-left-out.html","photo-view.html","dialog-stop-using.html#none"].forEach(function(p){
+  [[1024,640],[1440,900]].forEach(function(s){texts.forEach(function(t){
+    var src=p.replace(/(#.*)?$/,function(h){return "?shot"+t[1]+(h||"")});
+    frame(src,s[0],s[1],function(d){
+      var side=d.querySelector(".side"),al=side.querySelector(".albums"),pin=side.querySelector(".pinned");
+      for(var i=0;i<30;i++){var a=d.createElement("a");a.className="item";a.textContent="Album "+(i+1);al.insertBefore(a,al.lastElementChild)}
+      var sr=r(side),pr=r(pin),ok=pr.top>=sr.top&&pr.bottom<=sr.bottom+0.5&&side.scrollHeight<=side.clientHeight+1&&al.scrollHeight>al.clientHeight;
+      line("side bar     "+verdict(ok)+" "+pad(p,28)+pad(s[0]+"x"+s[1],10)+pad(t[0],7)+"pinned group "+Math.round(pr.top)+".."+Math.round(pr.bottom)+" of "+Math.round(sr.bottom)+", album list "+al.clientHeight+" tall and scrolls="+(al.scrollHeight>al.clientHeight));
+    });})});});
+// 2. dialog buttons
+["","#frozen","#stopaway","#stopnested","#name","#taken","#otherdrive","#nolabel","#drive","#rename","#dup","#mustclose"].forEach(function(h){
+  [[1024,640],[1024,700],[1440,900]].forEach(function(s){texts.forEach(function(t){
+    frame("dialog-stop-using.html?shot"+t[1]+h,s[0],s[1],function(d,win){
+      var dl=d.querySelector(h?h+" .dialog":".scrim.default .dialog"),a=r(dl.querySelector(".acts")),ti=r(dl.querySelector(".title")),
+          ok=a.bottom<=win.innerHeight&&a.top>=0&&(h==="#frozen"||ti.top>=0);
+      line("dialog       "+verdict(ok)+" "+pad(h||"D-08 default",28)+pad(s[0]+"x"+s[1],10)+pad(t[0],7)+"title top "+Math.round(ti.top)+", buttons "+Math.round(a.top)+".."+Math.round(a.bottom)+" of "+win.innerHeight);
+    });})});});
+// 3. name box stays put
+[[1024,640],[1440,900]].forEach(function(s){texts.forEach(function(t){
+  frame("dialog-stop-using.html?shot"+t[1]+"#name",s[0],s[1],function(d,win){
+    var box=d.querySelector("#name .namebox"),acts=d.querySelector("#name .acts"),tops=[],bad=0,
+        vals=["Christmas 2019","","Pictures","Photos from the old laptop in the attic 1","Christmas 2019"];
+    vals.forEach(function(v){box.value=v;box.dispatchEvent(new win.Event("input"));tops.push(Math.round(r(box).top));if(r(acts).bottom>win.innerHeight)bad++});
+    var ok=tops.every(function(x){return x===tops[0]})&&!bad;
+    line("name box     "+verdict(ok)+" "+pad("D-16, typing",28)+pad(s[0]+"x"+s[1],10)+pad(t[0],7)+"box top for a name / empty / used / 40 letters / a name: "+tops.join(" / ")+(bad?", buttons out of view "+bad+" times":", buttons in view"));
+  });})});
+// 4. S-12 layout
+[[1024,640],[1024,700],[1259,800],[1260,800],[1366,768],[1440,900],[1457,900],[1458,900],[1920,1080]].forEach(function(s){texts.forEach(function(t){
+  frame("images-left-out.html?shot"+t[1],s[0],s[1],function(d,win){
+    var lo=d.getElementById("lo"),main=d.getElementById("main"),narrow=lo.classList.contains("narrow"),
+        want=s[0]<(t[0]==="large"?1458:1260),mr=r(main),msg=[],ok=narrow===want;
+    msg.push("layout="+(narrow?"narrow":"wide")+(narrow===want?"":" (rule says "+(want?"narrow":"wide")+")"));
+    if(!narrow){
+      var row=d.querySelectorAll(".lrow")[2],fn=r(row.querySelector(".fn")),bt=r(row.querySelector(".btn")),beside=Math.abs(fn.top+fn.height/2-(bt.top+bt.height/2))<4;
+      var p=d.getElementById("pic"),p0=r(p),inv0=p0.top>=mr.top&&p0.bottom<=mr.bottom;
+      main.scrollTop=main.scrollHeight;var p1=r(p),inv1=p1.top>=mr.top&&p1.bottom<=mr.bottom;
+      ok=ok&&beside&&inv0&&inv1;
+      msg.push("buttons beside the name="+beside,"picture area "+Math.round(p0.width)+"x"+Math.round(p0.height)+" in view at open="+inv0+", at the end="+inv1);
+    }else{
+      var rows=d.querySelectorAll(".lrow"),row2=rows[2];row2.querySelector(".btn").click();
+      var rr=r(row2),pp=r(d.querySelector(".lpic.on")),inv=rr.top>=mr.top&&pp.bottom<=mr.bottom;ok=ok&&inv;
+      msg.push("after Show: row "+Math.round(rr.top)+", picture "+Math.round(pp.top)+".."+Math.round(pp.bottom)+" ("+Math.round(pp.width)+" wide) of "+Math.round(mr.bottom)+", both in view="+inv);
+    }
+    line("S-12 layout  "+verdict(ok)+" "+pad("images-left-out",28)+pad(s[0]+"x"+s[1],10)+pad(t[0],7)+msg.join(", "));
+  });})});
+function done(){out.sort();out.push("",out.length+" checks, "+fails+" failed");document.getElementById("o").textContent=out.join("\n")}
+</script></body></html>

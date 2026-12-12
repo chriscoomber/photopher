@@ -1,11 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Empty states and messages (UX-28, UX-18)</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
-.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
 .wrap{padding:16px 20px 60px;max-width:1000px}
-.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
-.btn.pri{background:#333;color:#fff}
 .frame{border:3px solid #999;margin:18px 0;padding:0}
 .frame:target{border-color:#36c;box-shadow:0 0 0 4px #9bf}
 .frame > h2{margin:0;background:#eee;padding:8px 12px;font-size:16px;border-bottom:2px solid #999}
@@ -17,7 +14,6 @@
 h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
 .grid{display:flex;flex-wrap:wrap;gap:8px}.ph{width:120px;height:120px;background:#bbb;display:block}
 .msg{background:#333;color:#fff;padding:12px;display:flex;gap:10px;align-items:center;margin:8px 0}.msg span{flex:1}.msg .btn{padding:6px 10px}
-.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
 </style></head><body>
 <div class="mk">Photopher mockup · Empty states and messages · <a href="index.html">All screens</a></div>
 <div class="wrap">
@@ -30,15 +26,19 @@ h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
 </div></div>
 
 <div class="frame" id="nothing"><h2>My photos: folders chosen, but nothing found at all</h2><div class="in">
-  <div class="emptybox"><b>We didn't find any photos in your folders.</b><br>Photopher only shows photos (JPEG, PNG and some other kinds), not icons or screenshots.<br><br><a class="btn pri" href="07b-add-folder.html">+ Add another folder</a></div>
-  <div class="mn">Shown only when there is nothing at all to show. If images were left out, their folder tiles are shown instead, so they can be checked.</div>
+  <div class="emptybox"><b>We didn't find any photos in your folders.</b><br>Photopher only shows photos (JPEG, PNG and some other kinds), not icons or screenshots.<br>If you add photos to your folders while Photopher is open, press <b>Look for new photos</b>.<br><br><a class="btn pri" href="07b-add-folder.html">+ Add another folder</a></div>
+  <div class="mn">Shown when no folder holds any photos. If images were left out, the next state is shown instead.</div>
 </div></div>
 
-<div class="frame" id="onlyleftout"><h2>Inside a folder that only holds left-out images</h2><div class="in">
-  <div class="path"><a class="btn" href="04-browse-inside-folder.html">‹ Up to Pictures</a> My photos › Pictures › <b style="border:1px solid #999;background:#f4f4f4;padding:0 6px">WhatsApp › Sent</b></div>
-  <div class="note"><b>40 images in this folder were left out</b> because they don't look like photos (for example icons or screenshots). <a class="btn" href="10-review-left-out.html">Check them</a></div>
-  <p>There are no photos in this folder.</p>
-  <div class="mn">Its tile in the parent folder: <span class="empty" style="display:inline-flex;vertical-align:middle">No photos here</span> with the name and a yellow strip "40 images left out".</div>
+<div class="frame" id="onlyleftout"><h2>My photos: folders chosen, no photos, but some images left out</h2><div class="in">
+  <div class="emptybox"><b>We didn't find any photos in your folders.</b><br>Photopher only shows photos (JPEG, PNG and some other kinds), not icons or screenshots.<br>If you add photos to your folders while Photopher is open, press <b>Look for new photos</b>.<br>4 images were left out because they don't look like photos. You can check them. <a class="btn" href="10-review-left-out.html">Check them</a><br><br><a class="btn pri" href="07b-add-folder.html">+ Add another folder</a></div>
+  <div class="mn">Folder groups depend only on photos, so a folder holding only left-out images has no tile, at the top level or inside another folder (for example <i>Pictures › WhatsApp › Sent</i>). Its images are counted in the side bar ("4 images left out" here, where only <i>Downloads</i> is chosen) and listed in <a href="10-review-left-out.html">Images left out</a>. Nothing inside My photos mentions them otherwise.</div>
+</div></div>
+
+<div class="frame" id="noleftout"><h2>Images left out: nothing waiting to be checked</h2><div class="in">
+  <p>Side bar entry: <span class="btn">No images left out</span></p>
+  <div class="emptybox"><b>Images left out</b><br>There are no images waiting to be checked. When Photopher leaves out an image because it doesn't look like a photo, you'll find it here.</div>
+  <div class="mn">See it in place on <a href="10-review-left-out.html#none">the Images left out page</a>.</div>
 </div></div>
 
 <div class="frame" id="copies"><h2>Inside "Photopher copies" (Stretch)</h2><div class="in">
@@ -46,7 +46,7 @@ h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
   <p class="why">Copies of your photos that you saved after editing them.</p>
   <h3>Photos in this folder</h3>
   <div class="grid"><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a><a class="ph" href="06-photo-view.html"></a></div>
-  <div class="mn">Works like any folder group. It never has a left-out note (copies are always photos). Its photos don't appear in any other folder group, but they are in the same albums as the photo they were made from.</div>
+  <div class="mn">Works like any folder group. Copies are always photos, never left out. Its photos don't appear in any other folder group, but they are in the same albums as the photo they were made from.</div>
 </div></div>
 
 <div class="frame" id="interrupted"><h2>After the startup check, if Photopher was closed while changing an original (M-20, Stretch)</h2><div class="in">
@@ -75,33 +75,40 @@ h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
 </div></div>
 
 <div class="frame" id="after"><h2>After a scan lock: things that changed under the user (UX-18)</h2><div class="in">
-  <p><b>The photo open large was deleted or moved by another program (M-06).</b> The user is back in the photo's group:</p>
-  <div class="msg"><span>The photo you were looking at, <i>IMG_1234.jpg</i>, has been deleted or moved by another program, so it is no longer in Photopher.</span><a class="btn" href="#">OK</a></div>
-  <p>If it was being edited, the message adds: "Your unsaved changes to it are gone."</p>
+  <p><b>The photo open large was removed, moved or replaced by another program (M-06).</b> The user is back where they opened it from:</p>
+  <div class="msg"><span>The photo you were looking at, <i>IMG_1234.jpg</i>, has been removed, moved or replaced by another program, so Photopher no longer shows it.</span><a class="btn" href="#">OK</a></div>
+  <p>If it was being edited, the message adds: "Your unsaved changes to it are gone." If it was opened from an album: "It is no longer shown in your album <i>Holiday</i> either."</p>
   <p><b>Selected photos were removed (M-07):</b></p>
-  <div class="msg"><span>2 of the photos you had selected have been deleted or moved by another program, so they are no longer selected.</span><a class="btn" href="#">OK</a></div>
-  <p><b>The group the user was in no longer exists (M-18, owner decision):</b> the user is taken up to the nearest level that still exists.</p>
-  <div class="msg"><span>The group you were looking at is now empty, because its photos were deleted or moved by another program.</span><a class="btn" href="#">OK</a></div>
+  <div class="msg"><span>2 of the photos you had selected have been removed, moved or replaced by another program, so they are no longer selected.</span><a class="btn" href="#">OK</a></div>
+  <p><b>The group the user was in no longer exists (M-18):</b> the user is taken up to the nearest level that still exists.</p>
+  <div class="msg"><span>The group you were looking at is now empty, because its photos were removed or moved by another program.</span><a class="btn" href="#">OK</a></div>
   <p><b>Some files or folders could not be read (M-05):</b></p>
   <div class="msg"><span>Finished. Some files or folders could not be read, so they are not shown.</span><a class="btn" href="11-folders.html#skipped">See which</a><a class="btn" href="#">OK</a></div>
+  <p><b>After Look for new photos (M-31):</b> see <a href="02-scanning.html#lookdone">the scanning page</a>.</p>
+</div></div>
+
+<div class="frame" id="gone"><h2>A photo's file had gone when the user tried to open, copy or edit it (M-32, UX-33)</h2><div class="in">
+  <p>The user clicked a photo in <i>Christmas 2019</i>; another program had deleted the file since Photopher last looked. No lock, no other photo checked. The photo view doesn't open; the tile disappears; the user stays in the group:</p>
+  <div class="msg"><span>Photopher couldn't open <i>IMG_1234.jpg</i>, because it has been removed or moved by another program since Photopher last looked. It is no longer shown.</span><a class="btn" href="#">OK</a></div>
+  <p>"couldn't show" when stepping to it with Previous / Next or the arrow keys (the photo view, or full window mode, closes and the user is back in the group); "couldn't copy" for Copy picture or Ctrl+C; "couldn't edit" for Edit; "couldn't save your changes to" for Save as a copy or Change the original (Stretch), which adds "Your unsaved changes to it are gone." Adds "It is no longer shown in your album <i>Holiday</i> either." if opened from an album, and "It is no longer selected." if it was selected. If it was the last photo in its group, M-18 shows too and the user goes up a level. A file that is there but has changed simply opens as it now is.</p>
 </div></div>
 
 <div class="frame" id="stack"><h2>Several notices at once (section 3.5)</h2><div class="in">
   <p>Notices are stacked, one row each, in a fixed order, and each stays until its own OK is pressed. An action message (with Undo) would sit below them; only one action message is shown at a time.</p>
-  <div class="msg"><span>The photo you were looking at, <i>IMG_1234.jpg</i>, has been deleted or moved by another program, so it is no longer in Photopher.</span><a class="btn" href="#">OK</a></div>
-  <div class="msg"><span>2 of the photos you had selected have been deleted or moved by another program, so they are no longer selected.</span><a class="btn" href="#">OK</a></div>
+  <div class="msg"><span>The photo you were looking at, <i>IMG_1234.jpg</i>, has been removed, moved or replaced by another program, so Photopher no longer shows it.</span><a class="btn" href="#">OK</a></div>
+  <div class="msg"><span>2 of the photos you had selected have been removed, moved or replaced by another program, so they are no longer selected.</span><a class="btn" href="#">OK</a></div>
   <div class="msg"><span>Finished. Some files or folders could not be read, so they are not shown.</span><a class="btn" href="11-folders.html#skipped">See which</a><a class="btn" href="#">OK</a></div>
-  <div class="mn">Order: what happened to what you were doing (M-06, M-18 / M-22, M-07); then what you asked for (M-19); then problems (M-05, M-20).</div>
+  <div class="mn">Order (ux.md section 3.5): problems in Photopher itself (M-29, M-28, M-25, M-27); then what happened to what you were doing (M-06, M-32, M-18 / M-22, M-07); then what you asked for (M-19, M-31); then problems found in your files (M-05, M-20).</div>
 </div></div>
 
 <div class="frame" id="frozen"><h2>A dialog that was open when a lock started (section 3.4)</h2><div class="in">
   <div style="border:3px solid #222;padding:16px;max-width:560px;opacity:.6">
-    <p style="background:#fff3c4;border:2px solid #b90;padding:6px;opacity:1"><b>Please wait: Photopher is taking in changes. You can carry on in a moment.</b></p>
+    <p style="background:#fff3c4;border:2px solid #b90;padding:6px;opacity:1"><b>Please wait: Photopher is checking a folder. You can carry on in a moment.</b></p>
     <h2 style="margin-top:0">Change your original photo?</h2>
     <p>This will change the photo file <b>IMG_1234.JPG</b> on your computer…</p>
     <p><span style="border:2px solid #333;padding:8px">Cancel</span> <span style="border:2px solid #333;padding:8px">Change my original</span></p>
   </div>
-  <div class="mn">The dialog is frozen and greyed, not closed. Nothing in it can be pressed, so nothing can be confirmed by accident. Whatever the user had done in it (a half-typed album name, marks in the left-out list) is kept. When the lock ends it works again, brought up to date; if the change removed the photo or folder it is about, it closes and a notice explains why.</div>
+  <div class="mn">In practice this happens when a drive is plugged in while a dialog is open (the plug-in check starts by itself). The dialog is frozen and greyed, not closed. Nothing in it can be pressed, so nothing can be confirmed by accident. Whatever the user had done in it (for example a half-typed album or folder name) is kept. When the lock ends it works again, brought up to date; if the change removed the photo it is about, it closes and a notice explains why.</div>
 </div></div>
 
 </div>

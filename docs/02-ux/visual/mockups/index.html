@@ -11,12 +11,12 @@
 
   <h2 class="title">1. My photos, Show by Folder, inside a folder (S-02)</h2>
   <ul>
-    <li><a href="my-photos.html">Normal</a>: top bar, can't-reach banner, path with Up, yellow note, group tiles (including a combined chain and a left-out-only folder), photos (with a video and previews still loading), and an action message.</li>
+    <li><a href="my-photos.html">Normal</a>: top bar, can't-reach banner (naming the folder by its name in Photopher), path with Up, group tiles (names in Photopher, and a combined chain), photos (with a video and previews still loading), an action message, and the side bar with <b>Look for new photos</b> and the left-out count pinned at the bottom.</li>
     <li><a href="my-photos-hc.html">High contrast</a></li>
     <li><a href="my-photos-large.html">Larger text</a></li>
     <li><a href="my-photos-hc-large.html">High contrast and Larger text together</a></li>
     <li><a href="my-photos-selecting.html">While selecting</a> (selection bar, Show by in the path row, greyed side bar items). Click photos to tick them.</li>
-    <li><a href="my-photos-locked.html">During a scan lock</a> (<a href="my-photos-locked.html#busy">busy sign</a>, then the progress panel for <a href="my-photos-locked.html">a folder added</a> or <a href="my-photos-locked.html#first">the first scan</a>; everything greyed out under the veil).</li>
+    <li><a href="my-photos-locked.html">During a scan lock</a> (<a href="my-photos-locked.html#busy">busy sign</a>, then the progress panel for <a href="my-photos-locked.html">Look for new photos</a> (inside Pictures, a new folder filling in), <a href="my-photos-locked.html#added">a folder added</a> or <a href="my-photos-locked.html#first">the first scan</a>; everything greyed out under the veil, the left-out count still showing).</li>
   </ul>
 
   <h2 class="title">2. Photo view (S-03)</h2>
@@ -33,16 +33,23 @@
     <li><a href="full-window.html?hc#edges">High contrast</a>, <a href="full-window.html?large#explain">Larger text</a>, <a href="full-window.html?hc&amp;large#first">both</a>.</li>
   </ul>
 
-  <h2 class="title">4. Dialogs</h2>
+  <h2 class="title">4. Images left out (S-12)</h2>
   <ul>
-    <li><a href="dialog-stop-using.html">D-08 Stop using this folder</a>, a risky dialog over the Folders screen (safe button filled, action in red outline).</li>
-    <li><a href="dialog-stop-using.html#frozen">D-08 frozen during a scan lock</a></li>
-    <li><a href="dialog-stop-using.html#dup">D-02 New album, name already used</a> (M-21)</li>
+    <li><a href="images-left-out.html">Wide layout</a>: 12 images in 3 folders, folder headings with <b>None of these are photos</b>, rows, one row shown (try the buttons, and Undo). The page picks the wide or narrow layout from the window's width, as the app does (style guide 7.16).</li>
+    <li><a href="images-left-out.html#marked">one row marked, with Undo</a> · <a href="images-left-out.html#nonefolder">after None of these are photos</a> on one folder (one Undo on its heading) · <a href="images-left-out.html#notphotos">Images you said are not photos</a> (Stretch grey panel) · <a href="images-left-out.html#damaged">an image that can't be shown</a> · <a href="images-left-out.html#none">nothing waiting</a> · <a href="images-left-out.html#locked">during a scan lock</a>.</li>
+    <li><a href="images-left-out.html?narrow">Narrow layout</a> (the picture under its row) · <a href="images-left-out.html?hc#notphotos">high contrast</a> · <a href="images-left-out.html?large">Larger text</a> · <a href="images-left-out.html?hc&amp;large">both</a>.</li>
   </ul>
 
-  <h2 class="title">5. Every control in every state</h2>
+  <h2 class="title">5. Dialogs (over the Folders screen)</h2>
   <ul>
-    <li><a href="components.html">Components and states</a>, normal and high contrast side by side, with a Larger text switch. Includes the Settings sections with the line about the computer's own setting, the Settings Full window section, the Welcome and empty-state glow, and the full-window controls.</li>
+    <li><a href="dialog-stop-using.html">D-08 Stop using this folder</a>, a risky dialog (safe button filled, action in red outline) with both yellow boxes · <a href="dialog-stop-using.html#stopaway">for a folder that can't be reached</a> · <a href="dialog-stop-using.html#stopnested">with a folder inside it</a> · <a href="dialog-stop-using.html#frozen">frozen during a scan lock</a>.</li>
+    <li><a href="dialog-stop-using.html#name">D-16 Name this folder</a> (type to see the reason line change) · <a href="dialog-stop-using.html#taken">name already used</a> · <a href="dialog-stop-using.html#otherdrive">the same place on another drive</a> · <a href="dialog-stop-using.html#nolabel">D-07 a drive with no name (pale example)</a> · <a href="dialog-stop-using.html#drive">D-07 a named drive</a> · <a href="dialog-stop-using.html#rename">D-17 Change name</a>.</li>
+    <li><a href="dialog-stop-using.html#dup">D-02 New album, name already used</a> (M-21) · <a href="dialog-stop-using.html#mustclose">D-15 Photopher has to close</a> · <a href="dialog-stop-using.html#none">the Folders screen alone</a> (with the online-only line on Pictures).</li>
+  </ul>
+
+  <h2 class="title">6. Every control in every state</h2>
+  <ul>
+    <li><a href="components.html">Components and states</a>, normal and high contrast side by side, with a Larger text switch. Includes the Settings sections with the line about the computer's own setting, the Settings Full window section, the Welcome and empty-state glow with the start-again box (M-33), Folders rows with the online-only line and drive names, and the full-window controls.</li>
   </ul>
   <p class="muted" style="margin-top:24px">The side bar's lavender tint and the glow behind the Welcome screen and empty states are the colour polish the owner chose (style guide 2.3). Most pages also have "Toggle high contrast" and "Toggle larger text" links in their top strip. Adding <b>?hc</b>, <b>?large</b> or <b>?hc&amp;large</b> to any page's address opens that version directly.</p>
 </div>

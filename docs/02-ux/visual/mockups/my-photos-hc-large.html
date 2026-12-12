@@ -6,14 +6,19 @@
 <div class="mk"><b>Mockup</b> S-02 My photos, Show by Folder, inside Pictures · Versions: <a href="my-photos.html">Normal</a> · <a href="my-photos-hc.html">High contrast</a> · <a href="my-photos-large.html">Larger text</a> · <b>High contrast + Larger text</b> · <a href="index.html">All mockups</a></div>
 <div class="app">
   <nav class="side" aria-label="Main">
-    <a class="item current" href="#">My photos</a>
-    <div class="group">Albums</div>
-    <a class="item" href="#">Family</a>
-    <a class="item" href="#">Holiday</a>
-    <a class="item" href="#"><span class="i i-plus"></span>New album</a>
-    <div class="grow"></div>
-    <a class="item" href="#">Folders</a>
-    <a class="item" href="#">Settings</a>
+    <a class="item current" href="my-photos-hc-large.html">My photos</a>
+    <div class="albums">
+      <div class="group">Albums</div>
+      <a class="item" href="#">Family</a>
+      <a class="item" href="#">Holiday</a>
+      <a class="item" href="#"><span class="i i-plus"></span>New album</a>
+    </div>
+    <div class="pinned">
+      <a class="item act" href="my-photos-locked.html"><span class="i i-look"></span>Look for new photos</a>
+      <a class="item leftout" href="images-left-out.html"><span class="i i-warn"></span>12 images left out</a>
+      <a class="item" href="dialog-stop-using.html">Folders</a>
+      <a class="item" href="#">Settings</a>
+    </div>
   </nav>
 
   <div class="main">
@@ -21,12 +26,12 @@
       <span class="seg"><span class="lbl">Show by:</span><button class="btn chosen"><span class="i i-check"></span>Folder</button><button class="btn">Date taken</button><button class="btn">Camera</button><button class="btn">Country</button></span>
       <span class="tools">
         <span class="search"><input class="input" placeholder="Search, for example: cat, beach, birthday cake"><button class="btn">Search</button></span>
-        <a class="btn" href="#">Select</a>
+        <a class="btn" href="my-photos-selecting.html">Select</a>
         <button class="btn primary"><span class="i i-plus"></span>Add a folder</button>
       </span>
     </div>
 
-    <div class="banner"><span class="i i-alert"></span><span class="txt"><span class="strong">The folder Photos (D:\Photos) can't be reached right now.</span> Its photos are shown faded. If it is on a drive that is unplugged, plug it back in.</span><a class="btn" href="#">Go to Folders</a></div>
+    <div class="banner"><span class="i i-alert"></span><span class="txt"><span class="strong">Holiday snaps can't be reached right now.</span> Its photos are shown faded. If it's on a drive, plug that drive in.</span><a class="btn" href="dialog-stop-using.html">Go to Folders</a></div>
 
     <div class="path">
       <a class="btn" href="#"><span class="i i-left"></span>Up to My photos</a>
@@ -35,20 +40,18 @@
     </div>
 
     <div class="content">
-      <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">12 images in this folder were left out</span> because they don't look like photos (for example icons or screenshots).</span><a class="btn" href="#">Check them</a></div>
-
       <div class="tiles">
-        <a class="tile" href="#"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Christmas 2019</span><span class="count">212 photos</span></a>
-        <a class="tile" href="#"><span class="collage b"><i></i><i></i><i></i><i></i></span><span class="name">Holidays</span><span class="count">3,410 photos</span></a>
-        <a class="tile" href="#"><span class="collage c"><i></i><i></i><i></i><i></i></span><span class="name">Phone backup › DCIM › Camera</span><span class="count">2,980 photos</span><span class="strip"><span class="i i-warn"></span>3 images left out</span></a>
-        <a class="tile" href="#"><span class="nophotos">No photos here</span><span class="name">WhatsApp › Sent</span><span class="strip"><span class="i i-warn"></span>40 images left out</span></a>
+        <a class="tile" href="#" title="C:\Users\Mum\Pictures\Christmas 2019"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Christmas 2019</span><span class="count">212 photos</span></a>
+        <a class="tile" href="#" title="C:\Users\Mum\Pictures\Holidays"><span class="collage b"><i></i><i></i><i></i><i></i></span><span class="name">Holidays</span><span class="count">3,410 photos</span></a>
+        <a class="tile" href="#" title="C:\Users\Mum\Pictures\Scans\Family"><span class="collage c"><i></i><i></i><i></i><i></i></span><span class="name">Scans › Family</span><span class="count">2,980 photos</span></a>
       </div>
 
       <h2 class="section-h">Photos in this folder</h2>
       <div class="grid">
         <a class="ph" href="#"></a><a class="ph" href="#"></a><a class="ph" href="#"></a><a class="ph" href="#"></a>
         <a class="ph" href="#"></a><a class="ph" href="#"><span class="chip video"><span class="i i-play"></span>Video</span></a><a class="ph" href="#"></a><a class="ph" href="#"></a>
-        <a class="ph loading" href="#"></a><a class="ph loading" href="#"></a>
+        <a class="ph" href="#"></a><a class="ph" href="#"></a><a class="ph" href="#"></a><a class="ph" href="#"></a>
+        <a class="ph" href="#"></a><a class="ph loading" href="#"></a><a class="ph loading" href="#"></a><a class="ph loading" href="#"></a>
       </div>
     </div>
   </div>

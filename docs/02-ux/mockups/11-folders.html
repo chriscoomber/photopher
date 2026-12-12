@@ -1,64 +1,73 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>S-06 Folders</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
-.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
-.app{display:flex;min-height:calc(100vh - 30px)}
-.side{width:210px;background:#eee;border-right:2px solid #999;padding:12px;display:flex;flex-direction:column;gap:6px}
-.side h4{margin:12px 0 2px;font-size:13px;color:#555;text-transform:uppercase}
-.side a{display:block;padding:10px;border:2px solid #aaa;background:#fff;color:#111;text-decoration:none}
-.side a.on{background:#333;color:#fff;border-color:#333}.side .grow{flex:1}
 .main{flex:1;padding:16px 20px 90px;max-width:900px}
-.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
-.btn.pri{background:#333;color:#fff}
 h1{margin:0 0 4px}
 .f{display:flex;gap:12px;align-items:center;border:2px solid #999;padding:12px;margin:8px 0}
 .f div{flex:1}.f b{font-size:20px}.f small{display:block;color:#666}.f .st{display:block;font-size:14px}
 .f.bad{border-color:#a33;background:#fde2e2}
 .f.fixed{background:#f4f4f4}
-.note{background:#fff3c4;border:2px solid #b90;padding:10px 12px;margin:14px 0}
 .banner{background:#fde2e2;border:2px solid #a33;padding:10px 12px;margin:10px 0}
-.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
-.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:9}.modal:target{display:flex}
-.box{background:#fff;border:3px solid #222;padding:20px;max-width:620px;width:92%}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.box{max-width:620px}
+.f .online{color:#444}
 .warn{background:#fff3c4;border:2px solid #b90;padding:10px}
 .sk{border-bottom:1px solid #ccc;padding:8px 0}.sk small{display:block;color:#555}
 </style></head><body>
-<div class="mk">Photopher mockup · S-06 Folders · dialogs: <a href="#stop">D-08 Stop using</a> · <a href="#stopnested">D-08 nested folder</a> ·<a href="#skipped">D-10 Skipped items</a> · <a href="index.html">All screens</a></div>
+<div class="mk">Photopher mockup · S-06 Folders · dialogs: <a href="#rename">D-17 Change name</a> · <a href="#stop">D-08 Stop using</a> · <a href="#stopnested">D-08 nested folder</a> · <a href="#stopaway">D-08 folder that can't be reached</a> · <a href="#skipped">D-10 Skipped items</a> · <a href="index.html">All screens</a></div>
 <div class="app">
   <nav class="side">
     <a href="03-browse-folders.html">My photos</a>
     <h4>Albums</h4><a href="09-album.html">Family</a><a href="09-album.html">Holiday</a><a href="08-add-to-album.html#new">+ New album</a>
-    <div class="grow"></div><a class="on" href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
+    <div class="grow"></div><a class="act" href="02-scanning.html#look">Look for new photos</a><a href="10-review-left-out.html">12 images left out</a><a class="on" href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
   </nav>
   <div class="main">
     <h1>Folders</h1>
-    <p>Photopher looks for photos in these folders, and in all the folders inside them. It never moves, changes or deletes anything in them.</p>
+    <p>Photopher looks for photos in these folders, and in all the folders inside them, except hidden folders and the computer's own system folders. It never moves, changes or deletes anything in them.</p>
+    <p>Photopher checks these folders each time it starts. If you add, change or delete photos while Photopher is open, press <b>Look for new photos</b>.</p>
     <a class="btn pri" href="07b-add-folder.html">+ Add a folder</a>
 
-    <div class="banner"><b>The folder <i>Photos</i> (D:\Photos) can't be reached right now.</b> Its photos are shown faded. If it is on a drive that is unplugged, plug it back in. If you no longer have it, you can stop using it below.</div>
+    <div class="banner"><b><i>Holiday snaps</i> can't be reached right now.</b> Its photos are shown faded. If it's on a drive, plug that drive in. If you no longer have it, you can stop using it below.</div>
 
-    <div class="f"><div><b>Desktop</b><small>C:\Users\Mum\Desktop</small><span class="st">146 photos</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
-    <div class="f"><div><b>Downloads</b><small>C:\Users\Mum\Downloads</small><span class="st">0 photos · 31 images left out</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
-    <div class="f"><div><b>OneDrive</b><small>C:\Users\Mum\OneDrive</small><span class="st">412 photos · Some photos in OneDrive are only stored online, so Photopher doesn't show them.</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
-    <div class="f"><div><b>Pictures</b><small>C:\Users\Mum\Pictures</small><span class="st">6,920 photos</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
-    <div class="f"><div><b>Holidays</b><small>C:\Users\Mum\Pictures\Holidays</small><span class="st">Inside <i>Pictures</i>, so its photos are already shown there.</span></div><a class="btn" href="#stopnested">Stop using this folder</a></div>
-    <div class="f bad"><div><b>Photos</b><small>D:\Photos</small><span class="st"><b>Can't be reached right now.</b> 880 photos shown faded.</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
+    <div class="f"><div><b>Desktop</b><small>C:\Users\Mum\Desktop</small><span class="st">146 photos</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stop">Stop using this folder</a></div>
+    <div class="f"><div><b>Downloads</b><small>C:\Users\Mum\Downloads</small><span class="st">0 photos</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stop">Stop using this folder</a></div>
+    <div class="f bad"><div><b>Holiday snaps</b><small>D:\Photos</small><span class="st"><b>Can't be reached right now.</b> 880 photos shown faded.</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopaway">Stop using this folder</a></div>
+    <div class="f"><div><b>Holidays</b><small>C:\Users\Mum\Pictures\Holidays</small><span class="st">Inside <i>Pictures</i>, so its photos are already shown there.</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopnested">Stop using this folder</a></div>
     <div class="f fixed"><div><b>Photopher copies</b><small>‹the place Photopher keeps its copies, decided later›</small><span class="st">Copies you made by editing. Always included.</span></div></div>
+    <div class="f"><div><b>Pictures</b><small>C:\Users\Mum\Pictures</small><span class="st">6,920 photos</span><span class="st online">Some or all of its photos are kept only online, so Photopher can't show them.</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stop">Stop using this folder</a></div>
 
     <div class="note">Some items were skipped the last time Photopher checked your folders. <a class="btn" href="#skipped">See which</a></div>
 
-    <div class="mn">Folders listed A to Z. Photo counts include sub-folders. The OneDrive line appears only for folders with files stored only online (owner decision). "Photopher copies" is Stretch and has no button (it can't be removed); its place is decided in a later step. A scan lock started here (by "+ Add a folder") shows over this screen: the new row appears and its count goes up; the user stays here afterwards. All buttons are greyed out during a scan lock. This screen can't be opened while selecting. If no folders are chosen: "Photopher isn't looking in any folders yet." with "+ Add a folder".</div>
+    <div class="mn">Each folder is shown by the name it has in Photopher (big), with its place on the computer in small grey text. Listed A to Z by that name. Photo counts include sub-folders and photos that can't be reached right now. They leave out hidden and system folders, which are skipped and never reported. Rows say nothing about left-out images: <i>Downloads</i> holds only left-out images, so it shows "0 photos" and has no tile in My photos, but stays listed here; its images are in <a href="10-review-left-out.html">Images left out</a>. Every folder, on a USB drive or not, is checked when Photopher starts, when the user presses Look for new photos, and when it can be reached again (for example its drive is plugged in); the second line at the top says so (T-19). The banner uses the same words whatever the reason the folder can't be reached (unplugged, a different drive in its place, deleted or renamed). If the user adds the folder at the same place on another drive, both rows add their drive's own name to the grey place, for example "D:\Photos · on the drive Foo" (<a href="07b-add-folder.html#otherdrive">see the naming step</a>). <b>Kept only online:</b> the line on the <i>Pictures</i> row (M-34) appears only when the folder holds files or folders stored only online (Pictures backed up by OneDrive, here), or is itself kept only online; such a folder's row shows only its name, its place and this line (no photo count, no "can't be reached"). Two folders at the same place on drives with the same name (or none) add no drive name: their names in Photopher tell them apart. No count, no list, no button; it is updated at each check and goes when there are none. A folder inside another one (like <i>Holidays</i>) gets its own line if it holds such files. "Photopher copies" never has one, and nothing else in the app mentions such files. "Photopher copies" is Stretch and has no buttons (it can't be renamed or removed). A scan lock started here (by "+ Add a folder") shows over this screen: the new row appears and its count goes up; the user stays here afterwards. All buttons are greyed out during a scan lock. This screen can't be opened while selecting. If no folders are chosen: "Photopher isn't looking in any folders yet." with "+ Add a folder".</div>
   </div>
 </div>
 
+<div id="rename" class="modal"><div class="box">
+  <h2>Change name</h2>
+  <p>What would you like to call this folder in Photopher?</p>
+  <input class="name" value="Holiday snaps">
+  <p class="place">D:\Photos</p>
+  <p class="hint">This changes only the name Photopher shows. The folder on your computer keeps its own name.</p>
+  <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri" href="#">Change name</a></div>
+  <div class="mn">Same box, rules and reason line as naming a new folder (D-16, M-30). Keeping the same name is allowed (the button just closes the dialog). No scan lock; the new name shows at once here, in My photos and in messages. Works for a folder that can't be reached.</div>
+</div></div>
+
 <div id="stop" class="modal"><div class="box">
   <h2>Stop using "Pictures"?</h2>
-  <p>Its photos will no longer be shown in Photopher. <b>Nothing on your computer will be moved, changed or deleted.</b> If you add it again later, Photopher will remember which images you said are photos or not photos.</p>
-  <p class="warn"><b>37 of its photos are in your albums</b> (Holiday, Family). They will be taken out of those albums, and won't go back in if you add the folder again.</p>
+  <p>Its photos will no longer be shown in Photopher. <b>Nothing on your computer will be moved, changed or deleted.</b></p>
+  <p class="warn"><b>37 of its photos are in your albums</b> (Holiday, Family). They will be taken out of those albums for good. If you add this folder again later, they won't go back in.</p>
+  <p class="warn">Photopher will also forget which of its images you said are photos or not photos.</p>
   <p>Photos in <i>Holidays</i> will stay, because you also chose that folder.</p>
   <div class="acts"><a class="btn pri" href="#">Cancel</a><a class="btn" href="15-empty-states.html#stopped">Stop using this folder</a></div>
-  <div class="mn">The yellow box appears only if some photos that would go are in albums. The last line appears only if a folder inside it is also in the list. For a folder that is itself inside another folder in the list, see the <a href="#stopnested">nested variant</a>.</div>
+  <div class="mn">The first yellow box appears only if some photos that would go are in albums; it counts only photos the user can see (including ones that can't be reached right now). The second appears only if the user has said any of the folder's images are, or are not, photos. The last line appears only if a folder inside it is also in the list. For a folder that is itself inside another folder in the list, see the <a href="#stopnested">nested variant</a>.</div>
+</div></div>
+
+<div id="stopaway" class="modal"><div class="box">
+  <h2>Stop using "Holiday snaps"?</h2>
+  <p><i>Holiday snaps</i> can't be reached right now, but you can still stop using it. Its photos will no longer be shown in Photopher. <b>Nothing on your computer will be moved, changed or deleted.</b></p>
+  <p class="warn"><b>12 of its photos are in your albums</b> (Holiday). They will be taken out of those albums for good. If you add this folder again later, they won't go back in.</p>
+  <div class="acts"><a class="btn pri" href="#">Cancel</a><a class="btn" href="#">Stop using this folder</a></div>
+  <div class="mn">Same rules as the <a href="#stop">normal dialog</a>; the first line adds that the folder can't be reached.</div>
 </div></div>
 
 <div id="stopnested" class="modal"><div class="box">
@@ -66,16 +75,17 @@ h1{margin:0 0 4px}
   <p>Its photos will still be shown, because <i>Holidays</i> is inside <i>Pictures</i>, which Photopher also looks in.</p>
   <p>Nothing in My photos or your albums will change, and <b>nothing on your computer will be changed.</b></p>
   <div class="acts"><a class="btn pri" href="#">Cancel</a><a class="btn" href="#">Stop using this folder</a></div>
-  <div class="mn">No album warning: no photo disappears. Afterwards <i>Holidays</i> simply leaves the list.</div>
+  <div class="mn">No album or forgetting warning: no photo disappears and nothing is forgotten. Afterwards <i>Holidays</i> simply leaves the list.</div>
 </div></div>
 
 <div id="skipped" class="modal"><div class="box">
   <h2>Some items were skipped</h2>
   <p>Photopher couldn't read these, so they are not shown:</p>
-  <div class="sk"><b>scan-01.jpg</b><small>in C:\Users\Mum\Pictures\Old</small>This file seems to be damaged.</div>
-  <div class="sk"><b>scan-07.jpg</b><small>in C:\Users\Mum\Pictures\Old</small>This file seems to be damaged.</div>
-  <div class="sk"><b>Private</b> (folder)<small>in C:\Users\Mum\Pictures</small>Photopher isn't allowed to open this folder.</div>
+  <div class="sk"><b>scan-01.jpg</b><small>in Pictures › Old</small>This file seems to be damaged.</div>
+  <div class="sk"><b>scan-07.jpg</b><small>in Pictures › Old</small>This file seems to be damaged.</div>
+  <div class="sk"><b>Private</b> (folder)<small>in Pictures</small>Photopher isn't allowed to open this folder.</div>
   <p>Nothing has been changed. If you fix these, Photopher will find them next time it checks your folders.</p>
   <div class="acts"><a class="btn pri" href="#">OK</a></div>
+  <div class="mn">"In" starts with the name the folder has in Photopher, then the real folder names below it, as in the "where am I" path.</div>
 </div></div>
 </body></html>

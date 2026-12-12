@@ -16,14 +16,15 @@
 >
 > **IDs.** Visual decisions are `V-Dnn` (section 12), trade-offs `V-Tnn` (section 10) and minor
 > UX changes `V-Unn` (section 13), so they don't clash with the UX's `D-nn` dialogs or `T-nn`
-> trade-offs.
+> trade-offs. IDs are never reused. This guide cites only requirement and UX IDs, and its own.
+>
+> **Retired:** V-U03, V-U04, V-U05, V-U06.
 >
 > **Checks.** The contrast ratios, text widths and photo view sizes in this guide were computed,
 > and every mockup page was rendered and looked at, with the scripts in
 > `docs/02-ux/visual/checks/` (see its `README.md`). Anyone can re-run them from the project root.
 >
-> This guide states the current design only. How it was decided, round by round, is the owner's
-> record in `style-decisions.md`, which is not an input to later steps.
+> This guide states the current design only.
 
 ## Contents
 
@@ -50,7 +51,7 @@ white cards and bars, near-black text, and one strong blue that always means "th
 that is on or chosen". Everything that can be clicked looks like a button, with a visible edge
 and words on it. Nothing relies on colour alone, a hover, or a faint shade to show what it is or
 what state it is in. Colour is kept for meaning: **blue** for chosen and selected, **yellow** for
-"have a look at this" (images left out), **red** for "something is wrong or can't be undone",
+"have a look at this" (images left out, and what stopping using a folder loses), **red** for "something is wrong or can't be undone",
 and **dark** bars for the two things the user must never miss (the selection bar and messages).
 The photos themselves bring the colour; the only other colour is a soft blue-to-lavender
 tint in two quiet places, the side bar and the Welcome and empty screens, which makes the app
@@ -69,18 +70,18 @@ predictable, so the same look always means the same thing.
 | **Background** | `#F4F5F7` | The window behind everything: content area, path row, photo view stage, side bar item fill. |
 | **Surface** | `#FFFFFF` | Things that sit on the background: top bar, group tiles, details panel, dialogs, cards, progress panel, secondary buttons, text boxes. |
 | **Text** | `#1A1D21` | All normal text, icons next to words, the keyboard focus ring, the edge of an empty tick box. |
-| **Muted text** | `#50565E` | Secondary text only: full places on the computer, photo counts, "photo 2 of 212", reasons under headings, explanations and the "your computer's own setting" line in Settings, field names in the details panel, hint text in text boxes. Never for anything the user must read to act. |
+| **Muted text** | `#50565E` | Secondary text only: full places on the computer (also the place under a name box in dialogs), photo counts, "photo 2 of 212", reasons under headings, explanations and the "your computer's own setting" line in Settings, field names in the details panel, hint text in text boxes (including the pale example in an empty name box), the plain grey reason line under a name box (M-30), the explanation under a name box, the picture area's start line in Images left out. Never for anything the user must read to act. |
 | **Accent** | `#1A56B8` | Primary button fill, the edge of chosen choices, the current side bar item's bar, progress bar fill, busy sign arc, progress panel edge, focused text box edge. |
 | Accent hover | `#164A9E` | Primary button when hovered. |
 | Accent pressed | `#123D82` | Primary button while pressed. |
-| **Chosen** | `#DCE8FB` | Fill of a chosen choice (Show by, Settings choices, current side bar item, a ticked Welcome row, the shown row in the review list). |
+| **Chosen** | `#DCE8FB` | Fill of a chosen choice (Show by, Settings choices, current side bar item, a ticked Welcome row, the row being shown in Images left out). |
 | Hover | `#E8EEF7` | Fill of a secondary button, side bar item or tile when hovered. |
 | Pressed | `#D5DFEE` | Fill of a secondary button or side bar item while pressed. |
-| **Border** | `#7A828C` | The 2 px edge of every control (buttons, text boxes, progress bar track, dashed "No photos here" box), and the hover ring on photos. Meets 3:1 so controls can be found. |
+| **Border** | `#7A828C` | The 2 px edge of every control (buttons, text boxes, progress bar track, the Images left out grey panel), and the hover ring on photos. Meets 3:1 so controls can be found. |
 | Edge | `#C3C8CF` | Card and bar edges that are not controls on their own: tile edges, side bar and top bar dividers, details panel, spinner track. (Side bar items' edges are Border on tint, 7.5.) |
-| **Warning** fill | `#FFF3C4` | "Have a look at this": the "N images left out" strip and note, the album warning box in D-08. |
-| Warning edge | `#8A6100` | Edge and left bar of warning fills, warning icon. |
-| **Error** | `#B42318` | Caution buttons (words and edge), the left bar of the "can't be reached" banner and Folders row, error text under a name box (M-21), alert icon. |
+| **Warning** fill | `#FFF3C4` | "Have a look at this": the yellow boxes in D-08 (up to two in one dialog). |
+| Warning edge | `#8A6100` | Edge and left bar of warning fills, warning icon (in yellow boxes, and on the side bar's left-out entry while images are waiting). |
+| **Error** | `#B42318` | Caution buttons (words and edge), the left bar of the "can't be reached" banner and Folders row, the reason line under a name box when the name can't be used (M-21, M-30), alert icon. |
 | Error fill | `#FDECEA` | The "can't be reached" banner (M-08); caution button hover. |
 | Error pressed | `#F9D3CF` | Caution button while pressed. |
 | **Selection** | `#1A56B8` | The frame and filled tick of a selected photo. The same blue as Accent on purpose: one colour means "chosen" everywhere. |
@@ -97,6 +98,7 @@ predictable, so the same look always means the same thing.
 | Veil | Background at 60% | Laid over the window during a scan lock, under the busy sign and progress panel. |
 | Scrim | Text at 50% | Dims the window behind a dialog. |
 | **Border on tint** | `#6E7480` | The 2 px edge of controls that sit on one of the two tints (2.3): side bar items, and the buttons, Welcome rows and text boxes on the Welcome screen and in empty states. Border would fall to 2.96:1 at the side bar's lavender end and 2.78:1 at the glow's; this keeps 3:1 everywhere. |
+| **Aside** | `#E5E8ED` | Fill of the Stretch panel "Images you said are not photos" in Images left out (7.16), with a 2 px Border edge and a 6 px Border left bar. Used nowhere else, and never on a control, so it can't be mistaken for greyed out. |
 | **Stage** | `#16191D` | The plain background around the photo in full window mode (7.15). |
 | Side bar tint | gradient, see 2.3 | The side bar's fill. |
 | Glow | gradient, see 2.3 | Behind the Welcome screen and inside empty-state blocks. |
@@ -117,16 +119,16 @@ normal-size text.
 | Text | Chosen `#DCE8FB` | 13.67:1 | Chosen choices, current side bar item |
 | Text | Hover `#E8EEF7` | 14.50:1 | Hovered buttons |
 | Text | Pressed `#D5DFEE` | 12.57:1 | Pressed buttons |
-| Text | Warning fill `#FFF3C4` | 15.19:1 | Left-out strip and note |
+| Text | Warning fill `#FFF3C4` | 15.19:1 | Yellow boxes in D-08 |
 | Text | Error fill `#FDECEA` | 14.78:1 | "Can't be reached" banner |
-| Muted `#50565E` | Surface | 7.41:1 | Counts, places on tiles and in panels, hint text in text boxes |
+| Muted `#50565E` | Surface | 7.41:1 | Counts, places on tiles, in panels and under name boxes, hint text in text boxes, the grey reason line (M-30), the S-12 start line |
 | Muted | Background | 6.79:1 | Place under the path, reasons, "photo 2 of 212", Settings explanations and the "your computer's own setting" line |
 | Muted | Warning fill | 6.65:1 | (allowed, not used today) |
 | White | Accent `#1A56B8` | 6.84:1 | Primary buttons, tick in selected photo |
 | White | Accent hover `#164A9E` | 8.37:1 | Primary hover |
 | White | Accent pressed `#123D82` | 10.41:1 | Primary pressed |
 | Accent | Surface | 6.84:1 | (allowed for text, not used for text today) |
-| Error `#B42318` | Surface | 6.57:1 | Caution buttons, M-21 error line |
+| Error `#B42318` | Surface | 6.57:1 | Caution buttons, the M-21 / M-30 problem line |
 | Error | Error fill | 5.74:1 | Caution button hover |
 | Error | Error pressed `#F9D3CF` | 4.77:1 | Caution button pressed |
 | Disabled text `#646B73` | Disabled fill `#ECEEF1` | 4.64:1 | Every greyed-out control: buttons, side bar items, text boxes, choices |
@@ -135,6 +137,8 @@ normal-size text.
 | Ink | White | 15.04:1 | Count chip and "Add to album…" on the selection bar, OK on messages |
 | Ink muted `#C9D1DB` | Ink | 9.75:1 | Selection bar helper line |
 | White | Ink hover `#36404D` | 10.51:1 | Hovered and pressed buttons on Ink |
+| Text | Aside `#E5E8ED` | 13.76:1 | Heading, explanation and folder headings in the S-12 grey panel |
+| Muted | Aside | 6.03:1 | Places under folder headings in the grey panel |
 | Ink disabled text `#A9B2BD` | Ink | 7.01:1 | Greyed-out "Add to album…" at 0 selected; buttons on Ink during a lock |
 
 Edges and shapes that identify a control or a state (WCAG 1.4.11 needs 3:1):
@@ -149,6 +153,8 @@ Edges and shapes that identify a control or a state (WCAG 1.4.11 needs 3:1):
 | Focus ring (Text) | Surface / Background | 16.91:1 / 15.50:1 |
 | Focus ring on Ink (white) | Ink | 15.04:1 |
 | Ink line `#747E8A` | Ink | 3.64:1 |
+| Border (grey panel edge and left bar) | Aside / Background | 3.16:1 / 3.56:1 |
+| Warning edge (left-out entry's warning icon) | Background / Chosen / Hover / Pressed | 5.07:1 / 4.47:1 / 4.74:1 / 4.12:1 |
 
 Edge `#C3C8CF` is below 3:1 on purpose (1.68:1 on Surface, 1.54:1 on Background): it only
 outlines cards whose content (a collage, a name) already identifies them. Every *control* uses
@@ -253,6 +259,8 @@ value in `mockups/style.css`.
 | Photo whose preview isn't ready | Black with a 2 px dashed `#A6A6A6` edge | Otherwise it would vanish into the black background. |
 | Hover text | White box, black words, 2 px black outline | Follows the inverted Ink. |
 | "Can't reach" chip | fill `#FFFFFF`, words and 1 px edge `#000000` | |
+| Aside (S-12 grey panel) | `#000000`, 2 px `#FFFFFF` edge and 6 px `#FFFFFF` left bar | The edge and bar, with the panel's heading, set it apart. |
+| Left-out entry's warning icon | `#FFE600` on black; black when the entry is current (on cyan); cyan when hovered | |
 | Side bar tint, Glow | `#000000` (flat) | No gradients in high contrast (2.3). Empty-state blocks get a 2 px white edge. |
 | Border on tint | `#FFFFFF` | Same as Border. |
 | Stage (full window) | `#000000` | |
@@ -294,7 +302,11 @@ on the Folders screen while scanning) use **equal-width digits** so they don't j
 dialog text, notes and banners, for example "Added 12 photos to **Holiday**." or "(**Holiday**,
 **Family**)". Where the UX writes a name in italics (*Holidays*), it is shown Semibold, never
 italic. In text that is already Semibold (titles, headings, the progress panel heading, the
-M-21 error line, labels), the name takes no extra mark: the whole line is already Semibold.
+M-21 / M-30 problem line, labels), the name takes no extra mark: the whole line is already Semibold.
+
+**Words the UX marks bold** in running text are Semibold too: button names quoted in a sentence
+("press **It's a photo**", "press **Look for new photos**"), the first clause of a yellow box,
+and reassurance sentences.
 
 ### 4.2 Scale
 
@@ -304,11 +316,11 @@ Line heights are fixed values, not multiples, so a developer can match them exac
 |---|---|---|---|
 | **Display** | 32 / 40 / 600 | 40 / 50 / 600 | Welcome title only. |
 | **Title** | 24 / 32 / 600 | 30 / 40 / 600 | Screen headings ("Settings", "Folders", "Album: Holiday", "Photos of "cat""), dialog titles, empty-state headings. |
-| **Heading** | 20 / 28 / 600 | 25 / 34 / 600 | The "where am I" path (also in the photo view), section headings ("Photos in this folder", "Date not known", Settings sections), the progress panel heading, "Selecting photos" and the count in the selection bar, folder names on the Folders screen, "Please wait" in the busy sign, the first sentence of the photo view's message box, "Editing IMG_1234.JPG". |
-| **Tile name** | 18 / 24 / 600 | 22 / 30 / 600 | Group tile names; album names in D-01; folder names in Welcome rows. |
+| **Heading** | 20 / 28 / 600 | 25 / 34 / 600 | The "where am I" path (also in the photo view), section headings ("Photos in this folder", "Date not known", Settings sections, "Images you said are not photos"), the progress panel heading, "Selecting photos" and the count in the selection bar, folder names on the Folders screen, "Please wait" in the busy sign, the first sentence of the photo view's message box, "Editing IMG_1234.JPG". |
+| **Tile name** | 18 / 24 / 600 | 22 / 30 / 600 | Group tile names; album names in D-01; folder names in Welcome rows; folder headings in Images left out. |
 | **Body** | 16 / 24 / 400 | 20 / 30 / 400 | All other text: messages, notes, banners, dialog text, details panel values, Settings explanations and choice descriptions, the progress panel's other lines, side bar items (in 600). |
 | **Label** | 16 / 20 / 600 | 20 / 26 / 600 | Words on buttons and choices. Greyed-out buttons drop to 400. |
-| **Small** | 14 / 20 / 400 (600 where marked) | 18 / 26 / 400 | Full places on the computer, photo counts on tiles, strips on tiles ("12 images left out", 600), "Can't reach" and "Video" chips (600), details panel field names (600), "Albums" heading in the side bar (600), selection bar helper line, hover text. Nothing in the app is smaller than this. |
+| **Small** | 14 / 20 / 400 (600 where marked) | 18 / 26 / 400 | Full places on the computer, photo counts on tiles, the copies strip on its tile, the place under a name box in dialogs, the smaller last paragraph of D-07, "Can't reach" and "Video" chips (600), details panel field names (600), "Albums" heading in the side bar (600), "Not available while selecting" and "Add a folder first" in the side bar, selection bar helper line, hover text. Nothing in the app is smaller than this. |
 
 **Larger text** multiplies every step by about 1.25 (owner decision: one larger size). It
 applies to all text in the app at once, including dialogs, messages and the Welcome screen.
@@ -356,12 +368,12 @@ Spacing does **not** change with Larger text; controls and text grow instead.
 | Icon next to words | 20 × 20 | 24 × 24 |
 | Tick box (Welcome rows, photo tiles while selecting) | 28 × 28 (the whole row or photo is the click target) | 32 × 32 |
 | **Group tile** | 180 wide: 8 padding, a 160 × 160 collage (2 × 2, 2 px gaps, each cell 79 × 79), then name and count. Height follows the text. | Same width; text wraps, tile grows taller. |
-| "No photos here" box (left-out-only or not-a-photo-only tiles) | 160 × 160, in place of the collage | Same |
 | **Photo tile** | 120 × 120, square crop | 120 × 120 (photos don't grow with text) |
 | Gap between group tiles / between photos | 16 / 8 | 16 / 8 |
 | **Side bar** | 232 wide, full window height | 272 wide |
 | **Top bar** | at least 64 tall (44 controls + 10 above and below); wraps to more rows as 7.7 says | at least 76 |
 | Selection bar | at least 64 tall for the controls row, plus the helper line; wraps as 7.8 says | grows with text |
+| Side bar: pinned group (7.5) | Look for new photos (at least 44, padding 8 left and right), 16, the left-out entry, Folders, Settings, 8 apart | at least 52 each |
 | Path row | at least 56 tall | grows with text |
 | Text boxes | 44 tall | 52 tall |
 | **Search box** | **360 wide**: never narrower than its whole hint (see 7.4 for the rule) | **440 wide** |
@@ -374,9 +386,13 @@ Spacing does **not** change with Larger text; controls and text grow instead.
 | Photo view, both layouts: room kept for the message bar | one bar row, 68, + 16 below it + 12 above it | 76 + 16 + 12 |
 | Photo view, narrow layout: details panel | fills the space between Previous and Next (12 from each); two columns when each can be at least 240 wide | two columns when each can be at least 300 wide |
 | Message bar | at least 68 tall per row; 16 from the content area's left, right and bottom edges; never covers the side bar | grows with text |
-| Dialog | 560 wide (shrinks to fit a small window, never below 360); at most 90% of the window's height, then its content scrolls | 680 wide |
+| Dialog | 560 wide (shrinks to fit a small window, never below 360); at most 90% of the window's height, then the text between its title and its buttons scrolls (7.9) | 680 wide |
 | Progress bar | 24 tall, full width of the panel | 28 tall |
 | Busy sign | spinner 40 × 40 with a 5 px ring, "Please wait" under it, in a card with 20 / 32 padding | same spinner, larger words |
+| **Images left out (7.16)**: layout switch | Wide layout (list beside the picture area) when the content area is at least **1028** wide (window at least **1260**); narrow layout below | at least **1186** (window at least **1458**) |
+| Images left out: list column (wide layout) | **624** wide | **740** wide |
+| Images left out: picture area (wide layout) | the rest of the width, at least **320**; 24 from the list | at least **360** |
+| Images left out: row | at least 56 tall (44 buttons + 6 above and below), 12 left / right padding | at least 64 |
 | Settings choice card | at least 200 wide (at most 280) and 64 tall | grows with text |
 | Scroll bars | 12 wide, always shown while something can scroll | 14 wide |
 | Photo view: **Show in full window** | Secondary, last in the button row, **24** from the button before it (other buttons are 12 apart) | same |
@@ -397,7 +413,7 @@ Spacing does **not** change with Larger text; controls and text grow instead.
 | Radius | Used on | Not used on |
 |---|---|---|
 | 12 | Dialogs, the busy sign card | |
-| 8 | Group tiles, progress panel, details panel, Folders rows, message bar, cards, Welcome rows, Settings choice cards | |
+| 8 | Group tiles, progress panel, details panel, Folders rows, message bar, cards, Welcome rows, Settings choice cards, the Images left out row cards, picture area and grey panel | |
 | 6 | Buttons, side bar items, text boxes, notes, banners, the count chip | Joined Show by buttons: only the outer corners of the group are rounded |
 | 4 | Photo tiles, collages, tick boxes, chips on photos, strips on tiles, progress bar, hover text | |
 | 0 | The side bar, top bar and selection bar (they run edge to edge) | |
@@ -413,9 +429,11 @@ read as tags.
 | 2 px Text, solid | Empty tick boxes. |
 | 2 px Edge | Group tiles, details panel, Folders rows, busy sign card. |
 | 2 px Border on tint, solid | Side bar items at rest; controls on the Welcome screen and in empty states (2.3). |
-| 1 px Edge (2 px in high contrast) | Dividers: side bar's right edge, top bar's bottom edge, lines between review rows and D-10 items. |
+| 1 px Edge (2 px in high contrast) | Dividers: side bar's right edge, top bar's bottom edge, lines between Images left out rows and D-10 items. |
+| 2 px Edge | The Images left out row cards and picture area. |
+| 2 px Border **plus a 6 px left bar** | The Images left out grey panel (Aside fill). |
 | 1 px coloured edge **plus a 6 px left bar** in the same colour | Notes (Warning), grey notes (Border), banners (Error), the "can't be reached" Folders row (Error, left bar only), the current side bar item (Accent, left bar inside the chosen fill). The thick left bar is how the eye finds them. |
-| 2 px **dashed** Border | The "No photos here" box on tiles; the photo view's message box ("This photo can't be reached right now", "Loading…"). Dashed means "there is no picture here", never "you can click this". |
+| 2 px **dashed** Border | The photo view's message box, and the same box in the Images left out picture area ("This photo can't be reached right now", "Loading…"). Dashed means "there is no picture here", never "you can click this". |
 | 2 px dashed Disabled edge | Greyed-out controls in **high contrast only**. |
 
 ### 6.3 Shadows
@@ -450,8 +468,8 @@ panel, photo view or full window mode. None in high contrast.
 | **Focused (keyboard)** | A **3 px Focus ring** (Text colour; white on Ink bars; magenta in high contrast, black on the white bars) drawn **2 px outside** the control's edge, following its corner radius. Shown only when the user moves with the keyboard, never on mouse click. Focus and hover can show together. |
 | **Chosen** (one of a set is on) | Chosen fill + 2 px Accent edge + a **tick icon before the words**. Words stay Semibold. |
 | **Selected** (photos while selecting) | See 7.6. |
-| **Greyed out** | Disabled fill, Disabled edge, Disabled text, words drop to Regular, icons Disabled text colour. No hover, press or hand pointer. **The words are still readable** (4.64:1). In high contrast the edge is dashed. A chosen choice that is greyed out keeps its tick icon but takes the Disabled look. Where the UX gives a reason ("Can't reach this photo right now", "Not available while selecting", "Finish editing first"), it sits beside or under the greyed-out control in Muted text, not inside it. |
-| **During a scan lock** | Every control in the window takes the greyed-out look at once (side bar, top bar or selection bar, path row, tiles' click response, photo view and Edit buttons, Settings choices, open dialogs' buttons and text boxes). A **Veil** (Background at 60%) covers the side bar and the main column. Only the busy sign or progress panel sits above the veil, at full strength. New tiles and photos still appear under the veil as they are found, so the user sees progress. The window's own close button is untouched (it belongs to the system). |
+| **Greyed out** | Disabled fill, Disabled edge, Disabled text, words drop to Regular, icons Disabled text colour. No hover, press or hand pointer. **The words are still readable** (4.64:1). In high contrast the edge is dashed. A chosen choice that is greyed out keeps its tick icon but takes the Disabled look. Where the UX gives a reason ("Can't reach this photo right now", "Not available while selecting", "Add a folder first", "Finish editing first"), it sits beside or under the greyed-out control in Muted text, not inside it. |
+| **During a scan lock** | Every control in the window takes the greyed-out look at once (side bar, top bar or selection bar, path row, tiles' click response, photo view and Edit buttons, Settings choices, open dialogs' buttons and text boxes, Images left out's buttons). The side bar's left-out entry keeps showing its count, greyed out. A **Veil** (Background at 60%) covers the side bar and the main column. Only the busy sign or progress panel sits above the veil, at full strength. New tiles and photos still appear under the veil as they are found, so the user sees progress. The window's own close button is untouched (it belongs to the system). |
 
 ### 7.2 Buttons
 
@@ -460,13 +478,13 @@ Label type, an optional icon 20 px (24) left of the words with 8 between. Words 
 
 | Kind | Normal | Hovered | Pressed | Where |
 |---|---|---|---|---|
-| **Primary** | Accent fill, Accent edge, white words | Accent hover fill and edge | Accent pressed fill and edge | The single main action of a screen part: **+ Add a folder** (top bar, Folders screen, empty states), **Look for photos in N folders**, **Copy picture / Copy video**, **Save as a copy** (Stretch), the main button in ordinary dialogs (**Make album**, **Rename**, **Change quality**, **Yes, look through the whole drive**, **Close** in D-05/D-06, **OK** in D-10/D-13/D-14 and on the first / last notice M-23,
+| **Primary** | Accent fill, Accent edge, white words | Accent hover fill and edge | Accent pressed fill and edge | The single main action of a screen part: **+ Add a folder** (top bar, Folders screen, empty states), **Look for photos in N folders**, **Copy picture / Copy video**, **Save as a copy** (Stretch), the main button in ordinary dialogs (**Make album**, **Rename**, **Add folder** / **Add to the list** (D-16), **Change name** (D-17), **Yes, look through the whole drive** (D-07), **Close Photopher** (D-15), **OK** in D-10/D-13/D-14 and on the first / last notice M-23,
 **Play** / **Pause**), and the **safe** button in risky dialogs (see Caution). At most one primary per bar, panel or dialog. |
 | **Secondary** | Surface fill, Border edge, Text words | Hover fill, Text edge | Pressed fill, Text edge | Everything else: **Select**, **Search**, Show by choices, **‹ Up to …**, **‹ Back to …**, path parts, **Previous** / **Next**, **Add to album…** (photo view), **Take out of this album**, **Edit**, **Show in full window**, **Leave full window** and the
 full-window **Previous** / **Next** (with the over-the-photo treatment, 7.15), **Don't show this
-again** (D-14), **Show the explanation again** (Settings), **Rename album**, **Delete album** (album screen), **Check them**, **See them**, **Go to Folders**, **Stop using this folder** on the Folders screen, **Show** / **It's a photo** / **Not a photo** / **Undo** in review rows, **Cancel** in ordinary dialogs, **Not now**, **Choose a different folder…**. |
+again** (D-14), **Show the explanation again** (Settings), **Rename album**, **Delete album** (album screen), **Go to Folders**, **Change name** and **Stop using this folder** on the Folders screen, **Show** / **It's a photo** / **Not a photo** / **Undo** in Images left out rows, **None of these are photos** on its folder headings, **Show images you said are not photos (5)** / **Hide images you said are not photos**, **Look for new photos** (with the side bar treatment, 7.5), **Cancel** in ordinary dialogs, **Not now**, **Choose a different folder…**. |
 | **Caution** | Surface fill, 2 px Error edge, Error words | Error fill, 3 px Error edge, Error words | Error pressed fill, 3 px Error edge, Error words | Only for the action button in the four risky confirmation dialogs, as ux.md §2.2 says (owner decision): **Delete album** (D-04), **Stop using this folder** (D-08), **Leave and lose changes** / **Close and lose changes** (D-11, Stretch), **Change my original** (D-12, Stretch). In these dialogs the safe button (**Cancel** / **Keep editing**) is the **Primary** one. Order stays as in the UX: safe on the left. |
-| **On Ink** (selection bar, message bar) | Transparent fill, 2 px white edge, white words | Ink hover fill | Ink hover fill | **Stop selecting**, **+ Add a folder** and **Search** on the selection bar; **Undo**, **See which**, **Show them**, **Show the folder** on messages. |
+| **On Ink** (selection bar, message bar) | Transparent fill, 2 px white edge, white words | Ink hover fill | Ink hover fill | **Stop selecting**, **+ Add a folder** and **Search** on the selection bar; **Undo**, **See which**, **Show them**, **Check them** on messages. |
 | **On Ink, main** | White fill and edge, Ink words | Ink hover fill, white edge and words | same as hovered | **Add to album…** on the selection bar; **OK** on messages. |
 | **Big step** (Previous / Next in the photo view) | Secondary, 88 wide (104), as tall as the photo area, chevron icon **above** the word | as Secondary | as Secondary | Photo view, normal layout only. At the first or last photo, greyed out (REQ-BROWSE-06). In the **narrow layout** (7.14) they are ordinary-height Secondary buttons, 128 × 44 (160 × 52), chevron **before** "Previous" and **after** "Next". |
 | **Path part** | Secondary with Heading-size words and 12 padding | as Secondary | as Secondary | Every earlier part of the "where am I" path in My photos. A combined chain ("WhatsApp › Sent") is one button, so it reads as one step (REQ-GROUP-11). The **current** part is plain Heading text with no edge: it is not a button. Separators "›" are Muted. |
@@ -485,7 +503,7 @@ Photopher has no on/off switches: every choice is a set of labelled buttons (UX 
 | Control | Look |
 |---|---|
 | **Show by** | "Show by:" in Body Semibold, then the four choices joined in one row (shared edges, only the outer corners rounded). The chosen one: Chosen look (fill, Accent edge, tick icon). While selecting, the same group sits at the right end of the path row. |
-| **Settings choices** (Preview quality, Text size, High contrast) | Each choice is a card-button at least 200 wide (at most 280) and 64 tall, Surface fill, 2 px Border edge, radius 8, 12 / 16 padding, side by side, 12 apart, wrapping if needed. Preview quality cards hold a title in Label type and a description in Body, Regular. Text size and High contrast cards hold only the title. Chosen look as above (tick before the title). The **Larger** choice's word is shown in Larger-text Label size (20 / 26) so the user can see what it does. |
+| **Settings choices** (Text size, High contrast) | Each choice is a card-button at least 200 wide (at most 280) and 64 tall, Surface fill, 2 px Border edge, radius 8, 12 / 16 padding, side by side, 12 apart, wrapping if needed. The cards hold only the title. Chosen look as above (tick before the title). The **Larger** choice's word is shown in Larger-text Label size (20 / 26) so the user can see what it does. |
 | **Welcome rows** (tick a folder) | A full-width row, at least 64 tall, Surface fill, 2 px Border edge, radius 8: tick box on the left, folder name in Tile-name type, its place in Small Muted under it. Ticked row: Chosen fill and Accent edge, tick box filled, place in Text. The whole row is the click target. |
 | **Tick box** | 28 × 28 (32), radius 4, Surface fill, 2 px Text edge. Ticked: Accent fill and edge, white tick icon. Focus ring goes around the **whole row** (or photo), not the box. |
 | **D-01 album list** | Each album is a full-width Secondary button at least 56 tall, name (Tile name) on the left and "8 photos" (Small) on the right. "Already in this album": greyed out, with a tick icon before "Already in this album". **+ New album…** comes first with a plus icon. |
@@ -509,6 +527,40 @@ button sits 8 to its right and wraps under the box only if the row is narrower t
 (which can't happen at 1024 wide or more). The same box, with the same hint, is used in the top
 bar and in the selection bar.
 
+**Name boxes** (D-02, D-03 album names; D-16, D-17 folder names; D-07 drive name). The box is
+the full width of the dialog. Under it, in this order:
+
+- **The place** (D-16, D-17, D-07 only): the folder's full place on the computer, in **Small
+  Muted**, 4 below the box, breaking after a "\" where it must.
+- **The reason line** (M-21, M-30), 8 below the place (or the box). It is there only when there
+  is a reason; when it comes or goes the dialog grows or shrinks **downwards** (its top stays put,
+  7.9), so the box never moves under the user's typing. Two looks (decision V-D48):
+  - **Plain grey**, for guidance that doesn't mean anything is wrong: "Type a name for this
+    folder to carry on." (empty box) and "A name can't be longer than 40 letters." (at 40
+    letters): **Body Muted**, no icon, and the box keeps its normal edge (ux.md M-30).
+  - **Problem**, when the name can't be used: "You already have a folder called **Photos** in
+    Photopher…", the Photopher copies name, and M-21: **Body Semibold in Error** with the alert
+    icon, and the box takes the **Error** edge.
+  The main button is greyed out exactly when the UX says (empty, already used, copies name), not
+  at 40 letters.
+- **The other-drive line** (D-16 and D-07, only when another folder in the list has the same
+  place on a different drive; ux.md UX-04): "Photopher already looks in a folder at this place
+  on another drive: **Holiday snaps**, …" in **Body, Text colour**, no icon and no box, 8 below
+  the reason line (or the place when there is no reason line), the folder's name in Semibold
+  (decision V-D61). It is information, not a warning: nothing is wrong, so no yellow.
+- **The explanation** ("This is only the name Photopher shows…") in **Body Muted**, 12 below; in
+  D-07, the last paragraph ("Photopher skips hidden folders…") in **Small**, Text colour, as the
+  UX marks it smaller.
+
+**The pale example** in an empty name box ("For example: Holiday photos drive", D-07 for a
+drive with no name of its own) is ordinary hint text: **Body, Muted**, not italic. It goes as
+soon as the user types. It is kept readable (7.41:1) rather than very pale (trade-off V-T24);
+the words "For example:", the grey reason line under the box and the greyed-out main button show
+that nothing has been typed yet.
+
+The box opens with its filled-in name selected (the selection uses the computer's own selection
+colour), so typing replaces it.
+
 On the selection bar the search box keeps its Surface fill with a white edge (black fill and
 black edge in high contrast).
 
@@ -516,18 +568,46 @@ black edge in high contrast).
 
 - **Side bar tint** fill (2.3; flat black in high contrast), 1 px Edge on its right (2 px white
   in high contrast), 16 / 12 padding.
-- Items: full width, at least 44 tall, Background fill, **2 px Border on tint** edge, radius 6,
-  Body Semibold words, 16 left padding. **+ New album** has a plus icon. (The resting edge is a
-  control edge, not Edge, because Edge would vanish on the tint, 1.28:1.)
+- **Three parts, top to bottom** (decision V-D47): **My photos**; then the **albums** ("Albums"
+  heading, the albums A to Z, **+ New album**, or "No albums yet."), which scroll inside the
+  side bar when there are too many; then the **pinned group** at the bottom, always in view
+  however long the album list is: **Look for new photos**, 16 gap, **the left-out entry**
+  ("12 images left out"), **Folders**, **Settings**, 8 apart, and any small line under them. The
+  album part shrinks first; only if the window is too short even for My photos and the pinned
+  group does the whole side bar scroll (never at 1024 × 640 or more; checked by `measure.sh`,
+  "side bar").
+- **Place items** (My photos, albums, the left-out entry, Folders, Settings): full width, at
+  least 44 tall, Background fill, **2 px Border on tint** edge, radius 6, Body Semibold words,
+  left-aligned, 16 left padding. **+ New album** has a plus icon. (The resting edge is a control
+  edge, not Edge, because Edge would vanish on the tint, 1.28:1.) Their words wrap; nothing is
+  cut off.
 - **Current item** ("filled in", UX 4.2): Chosen fill, 2 px Accent edge, and a 6 px Accent bar
   on its inside left.
+- **Look for new photos** (decision V-D45) is an action, not a place, so it looks like a
+  **Secondary button**, not like a place item: **Surface (white) fill**, 2 px Border on tint
+  edge, radius 6, **Label** type, words **centred**, 8 left and right padding, with the
+  **look-again icon** (a circular arrow, section 8) before the words. It is never "current" and
+  never filled in: pressing it starts a scan lock over the screen the user is on. Hover,
+  pressed and focus as 7.1. Greyed out (Disabled look) during a lock and while editing; with no
+  folders at all, greyed out with **"Add a folder first"** in Small Muted directly under it. It
+  **stays available while selecting**.
+- **The left-out entry** (decision V-D46) is a place item whose label is the count itself, with
+  equal-width digits: "12 images left out", "1 image left out". While any images are waiting, a
+  **warning triangle** (20 px, Warning edge colour; yellow in high contrast) sits before the
+  words: the same "have a look at this" yellow as elsewhere, without changing the item's fill,
+  so it still reads as one of the places. "**No images left out**" has no icon. When it is
+  current (on Images left out), it takes the Chosen look and keeps its icon. **Greyed out**
+  during a scan lock, while selecting and while editing, it takes the Disabled look but **keeps
+  its count** in Disabled text (4.64:1, still readable), with the icon in Disabled text colour.
+  No hover text.
 - Hover / pressed / focus: as 7.1.
 - "Albums" heading: Small Semibold, Muted, 16 above it. "No albums yet.": Small, Muted.
-- Album names wrap; the album list scrolls inside the side bar if it is long, between
-  **My photos** at the top and **Folders** / **Settings** pinned at the bottom.
-- **While selecting:** Folders, Settings and New album are greyed out, with "Not available while
-  selecting" in Small Muted under Settings. **While editing (Stretch):** every item greyed out,
-  with "Finish editing first" in Small **Semibold Text** at the bottom.
+- **While selecting:** New album, the left-out entry, Folders and Settings are greyed out, with
+  "Not available while selecting" in Small Muted under Settings; **Look for new photos** stays
+  as normal. **While editing (Stretch):** every item greyed out, Look for new photos too, with
+  "Finish editing first" in Small **Semibold Text** at the bottom.
+- **During a scan lock:** every item greyed out under the Veil; the left-out entry's count goes
+  on following the images found.
 
 ### 7.6 Tiles
 
@@ -541,11 +621,13 @@ photos") in Small Muted.
 | Pressed | Hover fill. |
 | Focused | Focus ring around the tile. |
 | **Some photos can't be reached** (whole folder unplugged) | Collage at 40% strength; the count line reads "880 photos · **Can't reach**" with "Can't reach" in Small Semibold Text. |
-| **Left-out strip** | Under the count: a Warning strip (Warning fill, 1 px Warning edge, radius 4, 4 / 8 padding), warning icon 18 px, "12 images left out" in Small Semibold. A label, not a button: it has no hover of its own (the whole tile is the button). |
-| **Left-out only** | In place of the collage, a 160 × 160 box with a 2 px dashed Border edge and "No photos here" in Muted, centred. Then the name and the Warning strip. |
-| **Not-a-photo only** (Stretch) | Same dashed box; strip in Background fill, Border edge, Regular Text: "5 images you said are not photos". |
-| **Photopher copies** (Stretch) | Normal tile, with a strip in Surface fill, Border edge, Regular Text: "Copies you made by editing". |
+| **Photopher copies** (Stretch) | Normal tile, with a strip under the count: Surface fill, 1 px Border edge, radius 4, 4 / 8 padding, Small Regular Text: "Copies you made by editing". A label, not a button: it has no hover of its own (the whole tile is the button). |
 | During a scan lock | Under the Veil; no hover; collages fill in as photos are found. |
+
+Tiles say nothing about left-out images (ux.md 3.2): every group tile has photos, so every tile
+has a collage. **Names on tiles:** at the top level, shown by Folder, a tile carries the folder's
+name in Photopher ("Holiday snaps"); a combined chain's first part is that name ("Phone backup ›
+DCIM › Camera"). The look is the same for every name; names wrap.
 
 **Photo tile** (120 × 120, radius 4, no edge, no shadow: the photo itself is the tile).
 
@@ -614,26 +696,39 @@ items 12 apart.
 - Title in Title type, 12 below it; text in Body; a reassurance sentence that the UX marks bold
   ("Nothing on your computer will be moved, changed or deleted.") in Body Semibold. Names in the
   text in Semibold (4.1).
-- A yellow box inside a dialog (D-08 album warning) is a **note** (7.10) without a button.
+- **Yellow boxes** (D-08: "37 of its photos are in your albums…" and "Photopher will also
+  forget…") are **notes** (7.10) without a button, each with its own warning icon, the full width
+  of the dialog. When both show, they are two separate boxes, **8 apart**, in the UX's order,
+  with 12 above the first and below the last (decision V-D51): two boxes say "two different
+  things you lose", which one merged box would blur.
+- **Places in dialogs** (D-07, D-13, D-16, D-17) are Small Muted text (7.4); a folder the user
+  chose is always called by its name in Photopher, in Semibold.
 - Buttons: right-aligned row, 24 above, 12 apart, safe button first (left) as the UX says.
-- **Ordinary dialogs** (D-01, D-02, D-03, D-05, D-06, D-07, D-09, D-10, D-13): main button
-  Primary, others Secondary.
+- **Where a dialog sits** (decision V-D49): centred in the window when it opens; after that its
+  **top stays where it is** while it is open. If its content grows or shrinks (a reason line
+  under a name box comes or goes; D-08's boxes come or go after a lock), only its bottom edge
+  moves, so nothing the user is looking at or typing in jumps. Checked by `measure.sh`, "name
+  box".
+- **Long dialogs** (decision V-D50): at most 90% of the window's height. If the content is
+  taller, the **title stays at the top and the button row at the bottom**, and only the text
+  between them scrolls (with the always-visible scroll bar, 7.13), so the buttons are always in
+  view. Checked at 1024 × 640 in both text sizes by `measure.sh`, "dialog buttons".
+- **Ordinary dialogs** (D-01, D-02, D-03, D-07, D-10, D-13, D-15, D-16, D-17): main button
+  Primary, others Secondary. **D-15 "Photopher has to close"** has one button, **Close
+  Photopher**, Primary; no icon, no red (it asks nothing risky of the user, and the words
+  reassure). It is drawn **above everything**, including a scan lock's busy sign and progress
+  panel, a frozen dialog and full window mode (where its scrim lies over the Stage); it is never
+  frozen (decision V-D56).
 - **Risky dialogs** (D-04, D-08, D-11, D-12): the safe button is **Primary** and the action
   button is **Caution** (7.2). This is how the owner's decision in ux.md §2.2 ("the safe choice
   is emphasised and the action is a caution") looks.
-- **Review list** (D-05, D-06): the dialog widens to 880 (1040 larger) and splits into the list
-  (left) and the preview (right, Background fill, radius 8). Rows: at least 56 tall, 1 px Edge
-  between rows, file name in Body (wraps), buttons on the right. The **row whose image is shown**
-  has Chosen fill and a 6 px Accent bar on its left. A **marked row** ("Marked as a photo" /
-  "Marked as not a photo") shows the status in Body Semibold with a tick icon, then **Undo**
-  (Secondary). The list scrolls inside the dialog; its scroll bar is always visible.
 - **D-10 skipped items:** each item is a block with a 1 px Edge line under it: name in Body
   Semibold, place in Small Muted, reason in Body.
 - **Frozen during a scan lock** (UX 3.4): the dialog stays exactly where it is. Behind it, the
   screen takes the scan-lock look (7.1): every control greyed out and the **Veil** over the side
   bar and main column, with the scrim on top as before. A band across the dialog's top, **Ink
   fill**, edge to edge inside the dialog's rounded top, 12 / 24 padding, holds a small 22 px
-  spinner (3 px ring in Ink line, white arc) and "Please wait: Photopher is taking in changes.
+  spinner (3 px ring in Ink line, white arc) and "Please wait: Photopher is checking a folder.
   You can carry on in a moment." in Body, white. Every button and text box in it takes the
   greyed-out look; what the user typed or marked stays visible.
 - **Order from the bottom during a lock with a dialog open:** the screen, the Veil, the scrim,
@@ -648,12 +743,13 @@ items 12 apart.
 
 | Control | Look |
 |---|---|
-| **Yellow note** (inside a folder: "12 images in this folder were left out…", **Check them**) | Warning fill, 1 px Warning edge with a 6 px left bar, radius 6, 12 / 16 padding, warning icon in Warning edge colour, text in Body (the first clause Semibold as in the UX), the button Secondary on the right (wraps under the text if needed). Full width of the content. |
-| **Grey note** (Stretch: "You said 5 images in this folder are not photos.", **See them**; "Some items were skipped…", **See which**) | Same shape, Surface fill, Border edge and left bar, info icon in Text. |
-| **Banner** (M-08, "can't be reached") | Same shape, Error fill, Error edge and left bar, alert icon 24 px in Error, first sentence Semibold, **Go to Folders** Secondary on the right. At the top of My photos (above the path row) and of the Folders screen. |
-| **Message bar** (M-01 to M-22 except M-04, M-09, M-10, M-21) | **Ink fill**, radius 8, shadow 2, 16 from the content area's left, right and bottom edges (it never covers the side bar). Each message is a row: text in Body white (names in Semibold, see V-D12), buttons on the right (On Ink; **OK** is On Ink main). Rows are at least 68 tall with 12 / 16 padding. **Stacked notices** (UX 3.5) are rows in one bar, divided by a 1 px **Ink line** (`#747E8A`), in the UX's fixed order, the action message last. The content area gets extra space at its bottom equal to the bar's height, so the last row of photos can always be seen above it. In the photo view the bar never covers a button: see 7.14, "The message bar in the photo view". High contrast: white bar, black words, black dividers, 3 px white edge with a 3 px black outline. |
-| Row status in D-05 / D-06 (M-04) | See 7.9 Review list. |
-| M-21 (name already used) | See 7.4. |
+| **Yellow box** (in D-08 only: the albums box and the forgetting box) | Warning fill, 1 px Warning edge with a 6 px left bar, radius 6, 12 / 16 padding, warning icon in Warning edge colour, text in Body (the first clause Semibold as in the UX). No button. Full width of the dialog. Two boxes: 8 apart (7.9). |
+| **Grey note** ("Some items were skipped the last time Photopher checked your folders.", **See which**, on the Folders screen) | Same shape, Surface fill, Border edge and left bar, info icon in Text. |
+| **Banner** (M-08, "can't be reached") | Same shape, Error fill, Error edge and left bar, alert icon 24 px in Error, first sentence Semibold, **Go to Folders** Secondary on the right (not on the Folders screen itself, where the banner adds "If you no longer have it, you can stop using it below." and has no button). At the top of My photos (above the path row) and of the Folders screen. Several folders: one line each, in the same banner. The first sentence names the folder by its name in Photopher, all Semibold ("**Holiday snaps can't be reached right now.**"). |
+| **Message bar** (M-01 to M-32 except M-04, M-08 to M-10, M-21, M-23, M-24 and M-30) | **Ink fill**, radius 8, shadow 2, 16 from the content area's left, right and bottom edges (it never covers the side bar). Each message is a row: text in Body white (names in Semibold, see V-D12), buttons on the right (On Ink; **OK** is On Ink main). Rows are at least 68 tall with 12 / 16 padding. **Stacked notices** (UX 3.5) are rows in one bar, divided by a 1 px **Ink line** (`#747E8A`), in the UX's fixed order, the action message last. The content area gets extra space at its bottom equal to the bar's height, so the last row of photos can always be seen above it. In the photo view the bar never covers a button: see 7.14, "The message bar in the photo view". High contrast: white bar, black words, black dividers, 3 px white edge with a 3 px black outline. |
+| Row status in Images left out (M-04) | See 7.16. |
+| M-21, M-30 (reason under a name box) | See 7.4. |
+| Problems in Photopher itself (M-25 to M-29) | Ordinary notices in the message bar, exactly like the others: no icon, no red. The disk's name ("**C:**") and file names are Semibold like any name (4.1). They are first in the stack (ux.md 3.5). |
 | M-09 / M-10 / "Loading…" (in place of the photo) | A box in the photo area, up to 560 wide, Surface fill, 2 px **dashed** Border edge, radius 8, 32 padding, centred text: first sentence in Heading, the rest in Body. "Loading…" is Body Muted only. |
 
 ### 7.11 Busy sign and progress panel
@@ -668,18 +764,22 @@ items 12 apart.
   padding. Above the Veil (and above a frozen dialog, 7.9). Its lines, top to bottom, follow the
   UX's section 6 table, in one of two layouts:
 
-  | Line | **First scan** | **Every other lock** (startup check, folder added, changes noticed, edit saved, preview quality) |
+  | Line | **First scan** | **Every other lock** (startup check, folder added, looking for new photos, folder can be reached again, edit saved) |
   |---|---|---|
   | 1 | Heading: "Please wait: Photopher is looking for your photos." | Heading: the lock's heading, e.g. "Please wait: Photopher is looking for photos in Holidays." |
-  | 2 | Body: "Finding photos and making small previews of them." (AI edition: "…, making small previews and working out what is in them.") | Body: "You can look around once this is finished." |
+  | 2 | Body: "Finding photos and making small previews of them." (AI edition: "…, making small previews and working out what is in them.") | Body: the lock's second line from ux.md section 6, e.g. "You can look around once this is finished." or "Checking your folders for photos that were added, changed or deleted. You can look around once this is finished." |
   | 3 | The progress bar, 12 above and 8 below | The progress bar, 12 above and 8 below |
-  | 4 | "**1,250 of about 8,000**" in Body Semibold, then " · You can look around once this is finished." in Body, on the same line (wrapping if needed) | "**1,250 of about 3,300**" in Body Semibold, alone |
+  | 4 | "**1,250 of about 8,000**" in Body Semibold, then " · You can look around once this is finished." in Body, on the same line (wrapping if needed) | "**3,214 of about 8,000**" in Body Semibold, alone |
 
   The **progress bar**: 24 tall (28 larger), full width of the panel, Surface track, 2 px Border
   edge, radius 4, Accent fill growing from the left, no stripes. The count uses equal-width
   digits. The heading is all Semibold, so a folder name in it ("Holidays") needs no extra mark.
 - High contrast: black panel, cyan edge and bar fill, white track edge, white words.
 - The panel never has a close or cancel button (UX gives none).
+- **Behind the panel**, tiles and photos appear and fill in as they are found, with no animation;
+  a tile still filling in shows its count as "230 photos so far" (the usual Small Muted count
+  text) and Disabled fill in its collage cells that have no preview yet. Mockup:
+  `mockups/my-photos-locked.html`.
 
 ### 7.12 Screens not mocked up here
 
@@ -690,18 +790,38 @@ Use the same parts:
   Display; the reassurance line in Body Semibold; "Where are your photos?" in Title; Welcome
   rows (7.3), 8 apart; **Choose a different folder…** Secondary; then **Look for photos in 2
   folders** Primary at 56 tall (64 larger) with **Not now** Secondary beside it.
+- **Welcome after Photopher had to start again (M-33):** the **start-again box** sits at the top
+  of the column, 24 above "Welcome to Photopher" (decision V-D59): **Surface (white) fill, 2 px
+  Accent edge with a 6 px Accent left bar**, radius 6, 16 / 20 padding, the info circle icon
+  (24 px, Accent) at its top left, "**Photopher had to start again.**" in Heading, then the rest
+  in Body, Text colour, 4 below. No button, no shadow. White on the glow and the blue edge make
+  it the first thing seen; blue, the app's own colour, not yellow or red, because it reassures
+  ("Your photos on your computer are safe") rather than warns. High contrast: black fill, 2 px
+  cyan edge and 6 px cyan bar, cyan icon. Sample: `components.html`, section 15.
 - **Album (S-04):** Title heading with "24 photos" Muted; **Select**, **Rename album**, **Delete
   album** all Secondary in the top bar area (Delete album is Secondary here; only the dialog's
   button is Caution, because pressing it here only opens a question).
-- **Folders (S-06):** page 24 padding, max 980 wide. Title, Body intro, **+ Add a folder**
-  Primary. Each folder is a row card (Surface, 2 px Edge, radius 8, 12 / 16 padding): name in
-  Heading, place in Small Muted, status in Body; **Stop using this folder** Secondary on the
-  right. A row that can't be reached gets a 6 px Error left bar and "**Can't be reached right
-  now.**" in Semibold. **Photopher copies** (Stretch) has no button; "Always included." in Muted.
-  The "Some items were skipped…" line is a grey note (7.10) with **See which**.
+- **Folders (S-06):** page 24 padding, max 980 wide. Title; the two intro lines in Body, 8
+  apart (the second names **Look for new photos** in Semibold); **+ Add a folder** Primary; the
+  banner M-08 if a folder can't be reached (7.10). Each folder is a row card (Surface, 2 px
+  Edge, radius 8, 12 / 16 padding): its name in Photopher in Heading, place in Small Muted,
+  status in Body ("0 photos" looks like any count). When two folders in the list have the same
+  place on different drives, each place line adds " · on the drive Foo" in the same Small Muted
+  text, the drive's name Regular like the rest of the place (it is part of the place, not a name
+  in Photopher; decision V-D61). **The online-only line (M-34)**, "Some or all of its photos are
+  kept only online, so Photopher can't show them.", is one more line under the status, 4 below,
+  in **Body Muted**, with no icon, edge or fill (decision V-D60): it is a plain fact, not a
+  warning (ux.md S-06). For a folder that is itself kept only online (ux.md UX-04), the row has
+  no status line, so the M-34 line sits directly under the place, 4 below, with the same look. Each row's buttons, **Change name** then **Stop using this folder**, are both
+  Secondary, 12 apart, on the right (they wrap under the text as a pair if needed). A row that
+  can't be reached gets a 6 px Error left bar and "**Can't be reached right now.**" in Semibold.
+  **Photopher copies** (Stretch) has no button; "Always included." in Muted.
+  The "Some items were skipped…" line is a grey note (7.10) with **See which**. Mockup:
+  `mockups/dialog-stop-using.html#none`; samples of the online-only line and drive names:
+  `components.html`, section 9.
 - **Settings (S-07):** page as Folders, max 860 wide. Each section, 24 apart: the section name
-  in Heading; then its explanation in Body Muted, 4 below ("Photopher keeps small previews…",
-  "Makes text and buttons stand out more clearly."); then, **under Text size and under High
+  in Heading; then its explanation in Body Muted, 4 below ("Makes text and buttons stand out
+  more clearly."); then, **under Text size and under High
   contrast only, and only where the computer has that setting** (UX-23), the line "This starts
   the same as your computer's own setting. If you change it here, Photopher keeps your choice."
   in **Body Muted**, 4 below what is above it (Text size has no explanation, so there it sits
@@ -719,6 +839,7 @@ Use the same parts:
   frame, with the line "Done. The explanation will be shown the next time you use full
   window." in Body Muted (no tick, no message bar, no animation). During a scan lock the button
   takes the greyed-out look like everything else.
+- **Images left out (S-12):** see 7.16.
 - **Search results (S-08, Stretch):** as an album: Title heading, count in Muted, photo grid.
   "No photos found…" is an empty state.
 - **Edit (S-09, Stretch):** bar with **‹ Back to photo** and "Editing IMG_1234.JPG" in Heading
@@ -735,7 +856,9 @@ Use the same parts:
   a 2 px white edge): heading in Title, text in Body, then the button 24 below (Primary for
   **+ Add a folder** / **+ Add another folder**, Secondary otherwise, with a Border on tint
   edge). The side bar's "No albums yet." is Small Muted on the side bar tint. Sample:
-  `components.html`, section 15.
+  `components.html`, section 15. On **Images left out** with nothing waiting, the block holds only
+  its text (the screen's own Title heading is above it) and sits 16 under that heading, left-aligned
+  with it rather than centred (decision V-D58); the Stretch button follows 24 below.
 
 ### 7.13 Hover text, scroll bars
 
@@ -1008,6 +1131,100 @@ any scroll bar.
 progress panel take their Larger sizes (5.2); the edge strips widen to 136 and start 84 down.
 The photo is not enlarged or shrunk by text size.
 
+### 7.16 Images left out (S-12)
+
+The one review screen for left-out images (ux.md S-12, UX-10, UX-11). Mockup:
+`mockups/images-left-out.html` (variants, `?narrow`, `?hc`, `?large`); samples in
+`components.html`, section 17.
+
+**Page.** Content area, Background, 24 padding, no maximum width (the picture area uses the
+room). Top to bottom: **"Images left out"** in Title; the explanation in Body, at most 780 wide,
+12 below (the button names in it Semibold, 4.1); the count line ("12 images, in 3 folders", "No
+images left to check") in **Body Semibold** with equal-width digits; then the list and the
+picture area, 16 below. No Up or Back button (ux.md 4.1). The whole page scrolls with the
+ordinary scroll bar.
+
+**Two layouts** (decision V-D52), chosen from the content area's width only, like the photo view
+(never from the images), switching at once with no animation:
+
+- **Wide** (content area at least 1028 wide, window at least 1260; Larger text 1186 / 1458): the
+  **list column, 624 wide** (740 Larger), on the left; the **picture area** on the right, 24
+  away, taking the rest of the width (at least 320, or 360 Larger). The list's width is what one
+  row needs with a 240-wide file name (280 Larger) and its three buttons on one line, so wider
+  windows give the extra room to the picture.
+- **Narrow** (below that): the list takes the full width, and the picture area appears **inside
+  the list, directly under the row being shown** (ux.md UX-10), the full width of the list
+  card. Before anything is shown, the start line "Press **Show** next to an image to see it
+  here." sits in Body Muted under the count line, 8 below (decision V-D55); it goes once a row
+  is shown.
+
+**Folder headings.** Each folder that directly holds waiting images: its heading on Background,
+24 above (none above the first), 8 below: the name path ("Pictures › WhatsApp › Sent", the first
+part being the name in Photopher) in **Tile name** type, wrapping; the place in Small Muted
+under it. A folder that can't be reached adds " (can't be reached right now)" on the same line
+in **Body Regular**, Text colour. At the heading's right end, level with its last line, the
+**None of these are photos** button (Secondary; ux.md UX-10 step 7, decision V-D57). It shows
+on every heading with at least one image still waiting, and goes from a heading once every image
+under it has been marked one by one; it
+wraps under the name, left-aligned, when there is no room beside it. After it is pressed, its
+place holds the status "7 images marked as not photos." ("1 image marked as not a photo." for
+one; M-04) in Body Semibold with a tick icon, and one **Undo** (Secondary), 12 apart; the
+folder's rows show "Marked as not a photo." with a tick and no Undo of their own (the one Undo
+is on the heading). During a scan lock the button and Undo are greyed out like everything else. The Stretch panel's headings have no such button.
+
+**Rows.** Each folder's rows sit in one **row card**: Surface, 2 px Edge, radius 8, rows divided
+by a 1 px Edge line (2 px white in high contrast). A row: at least 56 tall (64 Larger), 6 / 12
+padding; the **file name** in Body, Text, wrapping (anywhere, if one part is longer than the
+line); then its buttons **Show**, **It's a photo**, **Not a photo**, all Secondary, 12 apart, on
+the right. When the name and buttons don't fit on one line, the buttons move together under the
+name, left-aligned (decision V-D53). No previews in the list.
+
+| Row state | Look |
+|---|---|
+| Normal | As above. |
+| **Being shown** | Chosen fill, and a 6 px Accent bar inside its left edge (as the current side bar item); the buttons keep their look. In high contrast: cyan fill, black words, black buttons. Only one row at a time, across both lists. |
+| **Marked** (M-04) | The file name stays (Text). In place of the three buttons: the status "Marked as a photo. It is now in My photos." / "Marked as not a photo." in **Body Semibold** with a tick icon before it, then **Undo** (Secondary), 12 apart. If they don't fit beside the name, they go under it, left-aligned. No fill change: the words and the tick say it. |
+| Hover, pressed, focus | On the buttons only (7.1); the row itself is not a button. |
+| During a scan lock | Every button (Undo included) greyed out, under the Veil. Rows that appear or go do so with no animation. |
+
+**The picture area** (decision V-D55). A card: Surface, 2 px Edge, radius 8, 16 padding. Inside:
+the **image box** (Background fill, radius 4) with the image fitted inside it, keeping its shape,
+centred, no edge or shadow; then the **file name** in Body Semibold, 8 below, wrapping.
+
+- **Wide layout:** the card's top is level with the first folder heading. Its height is set when
+  the screen opens (and when the window or text size changes): from where it starts to **16
+  above the bottom** of the content area. While the list scrolls, it **stays in view**, 16 from
+  the top of the content area, at the same height. While a message bar shows, it ends 12 above
+  the bar. Checked by `measure.sh`, "S-12 layout".
+- **Narrow layout:** the card's padding is 12 and it has no edge of its own (it is part of the
+  list card, with Edge lines above and below). Its image box is as tall as the content area's
+  visible height less the shown row, 16 above it, the picture's padding, the name line and 16
+  below (never under 200), so the row and its whole picture fit in view together. Pressing
+  **Show** moves the list, at once, so the row is 16 below the top of the content area.
+- **Before anything is shown** (wide layout): the image box holds the photo view's dashed
+  message box (7.10) with "Press **Show** next to an image to see it here." in Body Muted.
+- **Can't be shown / can't be reached / file gone:** the same dashed message box in the image
+  box, first sentence in Heading, the rest in Body (as M-09 / M-10). Dashed means "there is no
+  picture here".
+
+**The Stretch panel "Images you said are not photos"** (REQ-SCAN-28, ux.md UX-11; decision
+V-D54). Under the list, 24 below: the button **Show images you said are not photos (5)**
+(Secondary); once pressed it reads **Hide images you said are not photos** and the panel appears
+24 below it. The panel is set apart three ways, none of them colour alone: a **grey panel**
+(Aside fill `#E5E8ED`, 2 px Border edge, **6 px Border left bar**, radius 8, 16 / 20 padding);
+its own heading "**Images you said are not photos**" in **Heading** type; and the explanation
+line in Body under it. Inside, folder headings and row cards exactly as in the first list
+(rows keep their white Surface, so their buttons don't look greyed out), with **Show** and
+**It's a photo** only, and no heading button. The panel is inside the list column, so the one
+picture area serves both lists (ux.md S-12). High contrast: black panel, 2 px white edge, 6 px white
+left bar.
+
+**No images waiting:** the empty-state block (7.12), then the Stretch button if there are any.
+The side bar entry reads "No images left out" (7.5).
+
+**Larger text.** Everything takes its Larger size; the layout switch moves to the wider window
+(5.2); rows wrap their buttons under the name sooner. Nothing is cut off.
+
 ---
 
 ## 8. Icons
@@ -1024,8 +1241,9 @@ The photo is not enlarged or shrunk by text size.
 | Plus | **+ Add a folder**, **+ New album**, **+ New album…** |
 | Chevron left | **‹ Up to …**, **‹ Back to …**, **Previous** (also in full window mode) |
 | Chevron right | **Next** |
-| Tick | Chosen choices, ticked tick boxes, selected photos, "Already in this album", marked review rows |
-| Warning triangle | Yellow notes and the left-out strip |
+| Tick | Chosen choices, ticked tick boxes, selected photos, "Already in this album", marked rows and folder headings in Images left out |
+| Warning triangle | Yellow boxes in D-08; the side bar's left-out entry while images are waiting |
+| Look again (a circular arrow with its head at the top right) | **Look for new photos** only |
 | Info circle | Grey notes |
 | Alert circle | Red banner, M-21 error line |
 | Play triangle | "Video" chip, **Play** (Stretch) |
@@ -1054,7 +1272,11 @@ Motion is used only to say "something is happening", never for decoration.
 | Full window: Previous / Next **sliding in** from the window's edge (the owner asked for it, so the user sees where the control came from) | Moves in, easing out (0, 0, 0.2, 1); only position changes | 200 ms |
 | Full window: Previous / Next **sliding out** | Moves out past the edge, easing in (0.4, 0, 1, 1), 300 ms after the pointer leaves | 150 ms |
 
-**Never animated:** going into or out of a group, changing Show by, Previous / Next in the photo
+**Never animated:** marking a row or a whole folder in Images left out (and Undo), showing an
+image in its picture area, the picture area moving under a row in the narrow layout and the list
+jumping to it, rows appearing or going during a lock, the side bar's count changing, a reason
+line under a name box coming or going (the dialog's bottom simply moves),
+going into or out of a group, changing Show by, Previous / Next in the photo
 view, opening or leaving the photo view, ticking or unticking a photo, the selection bar
 appearing or going, tiles and photos appearing during a scan, previews arriving (they simply
 replace the grey block), the progress panel going away at the end of a lock, scrolling jumps
@@ -1102,6 +1324,10 @@ Each of these gives up some polish for clarity (REQ-NFR-USE-04).
 | V-T20 | A reason line is always kept under the photo view's buttons, empty for most photos | 32 (38 with Larger text) more height for the photo | Without it, the reason appearing for an unreachable or damaged photo would move the photo, Previous and Next (V-D30). |
 | V-T21 | Previous / Next in full window mode slide in only near an edge (as the UX designs it); nothing marks the strips | Always-visible arrows on top of the photo | Owner decision: the photo fills the window. The explanation tells the user about the edges, and the arrow keys always work; Leave full window, the way out, never hides. |
 | V-T22 | Leave full window and the edge controls are bright white buttons with a dark edge and a shadow, over the photo | A dimmer, "see-through" control that disturbs the photo less | It must be found at once on any photo, light or dark (REQ-BROWSE-10); a see-through control vanishes on a busy photo. |
+| V-T24 | The pale example in an empty name box is ordinary Muted hint text (7.41:1), not a very pale grey | The softer "ghost" look the word "pale" suggests | It must be readable (WCAG), and "For example:", the grey reason line and the greyed-out button already show nothing has been typed. |
+| V-T25 | Images left out uses its wide layout only from a 1260 window (1458 with Larger text); below that the picture appears under its row and the list scrolls more | The picture always beside the list | A row's three buttons and a readable file name need 624 (740), and a picture narrower than 320 (360) is too small to judge. |
+| V-T26 | A dialog doesn't re-centre when its content grows (a reason line appears): it grows downwards | A dialog that is always perfectly centred | The box the user is typing in never moves under them. |
+| V-T27 | The S-12 Stretch panel is a heavy grey block with a thick left edge and its own heading | A lighter divider between the two lists | REQ-SCAN-28 asks for the two lists to be clearly told apart; a thin line or a colour alone could be missed. |
 | V-T23 | On the lavender side bar, side bar items use a darker edge (Border on tint), and a greyed-out item's lighter edge almost disappears into the tint (1.26:1), leaving its grey fill and readable words to show it | The softer look of light item edges; a fully outlined greyed-out item | The tint is kept as the owner chose it; every control edge keeps 3:1, and greyed-out controls are exempt as everywhere (their words keep 4.64:1). |
 
 ---
@@ -1115,7 +1341,7 @@ Each of these gives up some polish for clarity (REQ-NFR-USE-04).
 | REQ-NFR-USE-06 (busy sign, progress bar) | 7.1 scan-lock state, 7.11 busy sign and progress panel (both layouts), 7.9 (panel always on top), 9 motion (spinner always turns). |
 | REQ-NFR-USE-07 (larger text) | Larger column of the type scale (4.2), larger sizes (5.2), wrap rules so nothing is cut off (4.2, 7.4, 7.7, 7.8); the photo view switches to its narrow layout at a wider window with Larger text, so the photo doesn't shrink as the controls grow (7.14); `mockups/my-photos-large.html`, and `?large` on every mockup. |
 | REQ-NFR-USE-08 (high contrast) | Section 3, with ratios; dashed disabled edges and a unique focus colour; `mockups/my-photos-hc.html`, `?hc` on every mockup, and the high-contrast half of `components.html`. |
-| REQ-NFR-USE-12 (works fully at 1024 × 640, normal and Larger text; no largest size) | 5.2 smallest window row and V-D29; the top bar, selection bar and button rows wrap rather than cut off (7.7, 7.8, V-T10); the photo view's narrow layout and "keep buttons in view" rule (7.14), measured by `checks/measure.sh` at 1024 × 640 and up to 1920 × 1080 in both text sizes; every mockup rendered at 1024 × 700 and 1440 × 900. |
+| REQ-NFR-USE-12 (works fully at 1024 × 640, normal and Larger text; no largest size) | 5.2 smallest window row and V-D29; the top bar, selection bar and button rows wrap rather than cut off (7.7, 7.8, V-T10); the photo view's narrow layout and "keep buttons in view" rule (7.14), measured by `checks/measure.sh` at 1024 × 640 and up to 1920 × 1080 in both text sizes; the side bar's pinned group, dialog buttons and the Images left out layout checked there too (7.5, 7.9, 7.16); every mockup rendered at 1024 × 700 and 1440 × 900. |
 | REQ-NFR-USE-11 (follow the computer's own text size and contrast settings) | The look is the same whether a mode was chosen by the user or by following the computer: one Larger size (4.2, V-D16), one high-contrast palette (3). Switching follows instantly with no animation or message (9). The Settings line under Text size and High contrast has its own style and is left out where the computer has no such setting (7.12, V-D17). |
 | REQ-NFR-USE-01, 09 (plain words, English) | No visual element carries words of its own; all words come from the UX wording guide. |
 | REQ-NFR-USE-10 (other languages later) | Buttons and tiles grow and wrap with their words; the search box is sized from its hint, not fixed (7.4); no fixed-width labels. |
@@ -1123,9 +1349,16 @@ Each of these gives up some polish for clarity (REQ-NFR-USE-04).
 | REQ-NFR-OFF-01, 02 (offline, everything in the installer) | Only the system's own font; icons are simple shapes in the app; nothing downloaded. |
 | REQ-NFR-PLAT-07 (nothing rules out macOS and Linux) | Font fallback order (4.1); no Windows-only visual effects. |
 | REQ-SCAN-26 (scan lock) | Veil, greyed-out controls, frozen dialogs with the screen behind greyed out, selection bar during a lock (7.1, 7.8, 7.9). |
-| REQ-SCAN-20, REQ-GROUP-01, 04 (left-out images, left-out-only tiles) | Warning strip, dashed "No photos here" box, yellow note (7.6, 7.10). |
+| REQ-SCAN-20 (one place, count in plain words next to the way in, by folder) | Side bar left-out entry with its count, greyed but still counting while unavailable (7.5); Images left out screen: headings, rows, row states, picture area, both layouts, "None of these are photos" (7.16). |
+| REQ-GROUP-01, 04 (tiles depend only on photos) | No left-out marks on tiles; every tile has a collage (7.6). |
+| REQ-SCAN-09 (look for new photos when asked) | Look for new photos in the side bar's pinned group, always in view (7.5); its progress panel (7.11). |
+| REQ-SCAN-21, 33 (stop using; names in Photopher) | D-08 with up to two yellow boxes (7.9, 7.10); name boxes with place, reason line and example hint (7.4); names on tiles and in the banner (7.6, 7.10). |
+| REQ-SCAN-30 (one plain line for files kept only online) | The M-34 line on a Folders row: Body Muted, no icon (7.12, V-D60). |
+| REQ-NFR-REL-02 (start again as on first use) | The start-again box M-33 on the Welcome screen (7.12, V-D59). |
+| REQ-SCAN-01 (the same place on a different drive is a separate folder) | The drive's name added to the place line on Folders; the other-drive line in D-16 / D-07 (7.4, 7.12, V-D61). |
+| REQ-NFR-REL-01 (Photopher's own failures) | M-25 to M-29 as ordinary notices, first in the stack (7.10); D-15 above everything (7.9). |
 | REQ-SCAN-23 (unavailable photos) | Faded photos and collages with a full-strength "Can't reach" chip; red banner; red-barred Folders row; dashed message box in the photo view. |
-| REQ-SCAN-28 (Stretch, images you said are not photos) | Grey strip and grey note. |
+| REQ-SCAN-28 (Stretch, images you said are not photos, clearly told apart) | The grey panel with its own heading and thick left edge (7.16, V-T27). |
 | REQ-GROUP-02, 11 (where am I, combined chains) | Path parts as buttons; a combined chain is one button; photo view path as plain text (7.7). |
 | REQ-GROUP-07 (loose photos clearly labelled) | Section heading plus Muted reason line (7.7). |
 | REQ-GROUP-12 (Stretch, copies group) | White strip on its tile. |
@@ -1133,7 +1366,7 @@ Each of these gives up some polish for clarity (REQ-NFR-USE-04).
 | REQ-BROWSE-01, 02, 06 (previews, photo view, greyed Previous / Next) | Photo tile sizes, photo view layout, big step buttons with the greyed-out state; the narrow layout keeps the photo large in a narrow window (7.14). |
 | REQ-BROWSE-09 (Stretch, video symbol) | Ink "Video" chip with play icon. |
 | REQ-ALBUM-07, 11 (selecting, visible Select) | Selection bar (7.8), selected-photo frame and tick (7.6), **Select** always a visible Secondary button. |
-| REQ-SETTINGS-01, 02 (preview quality, Settings) | Settings sections and choice cards (7.3, 7.12). |
+| REQ-SETTINGS-02 (Settings) | Settings sections and choice cards (7.3, 7.12). |
 | REQ-BROWSE-10 (full window mode: the photo alone, Show in full window, Leave full window always visible, and the only things allowed on screen) | 7.14: Show in full window, last and 24 apart, measured with the buttons in view. 7.15: Stage background, photo fit, Leave full window that stands out on any photo, what is hidden, the message box and "Loading…" in place of the photo, video Play / Pause; 2.2 ratios. |
 | REQ-BROWSE-10 with REQ-SCAN-26, REQ-NFR-USE-06 (scan lock in full window mode) | 7.15: Veil, busy sign, progress panel at the top left, greyed-out Leave full window and Play / Pause, frozen explanation. |
 | REQ-BROWSE-11 (the explanation, "Don't show this again") | 7.15: the explanation over the photo, no scrim, its buttons; 7.12: the Settings Full window section and Show the explanation again. |
@@ -1195,6 +1428,23 @@ Each is applied above; listed here with its one-line reason.
 | V-D42 | Side bar tint: `#ECEFFC` at the top to `#E4DDF7` at the bottom | The owner's choice of colour polish, strong enough that the lavender is plain next to the grey content area. |
 | V-D43 | Glow: `#D3E1FB` to `#E1D5F7`, top left to bottom right, on the Welcome window and inside empty-state blocks only | The owner's choice of colour polish, at the strength the owner asked for; kept to the two places that are never controls. |
 | V-D44 | Controls on a tint use **Border on tint** `#6E7480` | At the lavender ends Border falls below 3:1 (2.96:1 on the side bar tint, 2.78:1 on the glow), so the edge colour is adjusted and the tint kept. |
+| V-D45 | **Look for new photos** looks like a Secondary button (white fill, centred Label words, the look-again icon), 16 above the places | It is an action among places; white fill, centring and an icon tell it apart without colour, and the gap separates it from the places it sits above. |
+| V-D46 | The left-out entry is an ordinary place item with a warning triangle while images are waiting; greyed out, it keeps its count | Yellow already means "have a look at this"; a yellow fill would fight the blue "current" look. The count must stay readable (ux.md UX-10). |
+| V-D47 | Side bar in three parts: My photos, the scrolling album list, and the pinned group at the bottom | ux.md says the bottom entries are always in view however long the album list is. |
+| V-D48 | Reason line under a name box: plain Body Muted with no icon for guidance (empty, 40 letters); Error Semibold with the alert icon, and an Error box edge, when the name can't be used | Red only when something is actually wrong; an empty box at the start is not a mistake. |
+| V-D49 | A dialog's top stays where it opened; content changes move only its bottom | The name box never jumps while the user types. |
+| V-D50 | In a long dialog the title and buttons stay and the text between scrolls | The buttons are always in view, even with two yellow boxes at 1024 × 640 and Larger text. |
+| V-D51 | Two yellow boxes in D-08 are two separate boxes, 8 apart, each with its icon | They are two different losses; one box would hide the second. |
+| V-D52 | Images left out: wide layout from a 1028 content area (1186 Larger); list 624 (740), picture area the rest, at least 320 (360) | The list's width fits a readable name and the three buttons on one line; extra width goes to the picture. |
+| V-D53 | Images left out rows: in one card per folder; buttons wrap together under the name; the row being shown has the Chosen fill and Accent bar; a marked row shows a ticked status and Undo | The same "chosen" look as the side bar; status in words, not colour. |
+| V-D54 | The Stretch panel: Aside fill `#E5E8ED`, 2 px Border edge, 6 px left bar, its own Heading | Clearly told apart (REQ-SCAN-28) by shape and words, not colour alone; a neutral grey that is not the Disabled fill. |
+| V-D55 | Picture area: a white card that stays in view, sized when the screen opens; the start line in a dashed box; in the narrow layout under the row, with the list moved so both are in view | The image is always seen whole, next to or under the row it belongs to. |
+| V-D56 | D-15 "Photopher has to close": an ordinary dialog, one Primary button, above everything, never frozen | It is the only way on; red would add alarm without giving a choice. |
+| V-D57 | **None of these are photos**: Secondary, at the right end of its folder heading; after it, a ticked status and one Undo in its place | It acts on the folder, so it sits with the folder's name, apart from the row buttons; same status-and-Undo pattern as a row. |
+| V-D58 | Images left out with nothing waiting: the empty-state glow block under the screen heading, left-aligned, holding only the text | The screen already has its Title; centring a second heading-less block would float oddly. |
+| V-D59 | The start-again box (M-33): white fill, 2 px Accent edge with a 6 px left bar, info icon, Heading first line, at the top of the Welcome column | It must be seen first but reassure: blue is the app's own colour; yellow or red would alarm. |
+| V-D60 | The online-only line (M-34) on a Folders row is Body Muted, with no icon or box | The UX asks for one plain, quiet line, not a warning. |
+| V-D61 | The drive's name in a place line stays Small Muted Regular; the other-drive line in D-16 / D-07 is Body Text, no box, after the reason line | The drive's name is part of the place, not a name in Photopher; the reason line stays next to its box. |
 
 ---
 
@@ -1206,9 +1456,7 @@ changes a flow, a screen's layout, a control, or what any wording means.
 | # | Change | Supersedes | Why |
 |---|---|---|---|
 | V-U01 | The search box in the **selection bar** shows the full hint "Search, for example: cat, beach, birthday cake", the same as the top bar (ux.md 3.1). | The shortened hint "Search, for example: cat" in `07-selecting.html` (ux.md 3.3 gives no hint of its own). | It is the same search box; one hint everywhere, sized to fit (7.4). |
-| V-U02 | On a short window, or with Larger text, the progress panel can cover the top of a **frozen dialog**, including the line "Please wait: Photopher is taking in changes…", until the lock ends. | ux.md 3.4, "A line at the top of the dialog says…", which implies the line is always visible; `02-scanning.html` does not show a frozen dialog. | The progress bar must always be visible (REQ-NFR-USE-06); see V-T16. Keeping the band always visible as well would need a layout change (for example, moving the dialog below the panel during a lock), which this guide does not propose. |
-| V-U03 | Withdrawn; not in force. See `style-decisions.md`. | — | — |
-| V-U04 | Part of the UX itself, so not a difference: the reason line under the photo view's button row (V-D30) is how ux.md UX-08 and `06-photo-view.html` describe it. See `style-decisions.md`. | — | — |
+| V-U02 | On a short window, or with Larger text, the progress panel can cover the top of a **frozen dialog**, including the line "Please wait: Photopher is checking a folder…", until the lock ends. | ux.md 3.4, "A line at the top of the dialog says…", which implies the line is always visible; `02-scanning.html` does not show a frozen dialog. | The progress bar must always be visible (REQ-NFR-USE-06); see V-T16. Keeping the band always visible as well would need a layout change (for example, moving the dialog below the panel during a lock), which this guide does not propose. |
 
 Notes (not changes): the wireframes `03`, `04`, `05`, `05b` and `09` show the shorter top-bar
 hint "Search, for example: cat, beach"; this guide follows the wording in ux.md 3.1. The

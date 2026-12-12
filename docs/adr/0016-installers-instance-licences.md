@@ -1,0 +1,47 @@
+# ADR 0016: Installers, single instance, native libraries and the third-party licence notice
+
+- **Status:** Accepted
+- **Date:** 2026-12-12
+
+## Context
+A non-technical user must install by running one installer with nothing else to install
+(REQ-NFR-PLAT-03, REQ-NFR-OFF-02). There are two editions (ADR 0002). Installers must include a
+third-party licence notice, and only licences allowed by ADR 0003 may be bundled
+(REQ-NFR-PLAT-05). Both editions share app data (ADR 0005), so they must not run at the same time.
+No network may be used, not even loopback TCP (REQ-NFR-OFF-01). Only Windows can be built and
+tested (REQ-NFR-PLAT-06, 08, 10).
+
+## Decision
+- **Installers:** the Compose Gradle plugin's native distributions (jpackage). One **per-user
+  `.msi`** per edition ("Photopher", "Photopher with AI"), each with its own upgrade code, Start
+  menu shortcut and no administrator rights needed. Each bundles the trimmed JDK 25 runtime, the
+  native libraries, the country data and (AI) the model. Heap limit set in the launcher: 1 GB
+  standard, 2 GB AI. macOS and Linux installers are not built.
+- **Native libraries are bundled, never unpacked at runtime.** sqlite-jdbc, ONNX Runtime and JNA
+  unpack their native code to `%TEMP%` by default; their DLLs are placed in the install folder's
+  `natives\` and the launcher sets `org.sqlite.lib.path` / `org.sqlite.lib.name`,
+  `onnxruntime.native.path`, and `jna.boot.library.path` with `jna.nounpack=true`. libheif and
+  libde265 are loaded from the same folder by FFM; Skiko's library is placed by Compose's
+  packaging.
+- **Licence check and notice:** the **gradle-license-report** plugin (`com.github.jk1`,
+  Apache-2.0) lists every runtime dependency with its licence, fails the build on a licence
+  outside ADR 0003, and produces the notice. Native libraries, the model and data files are listed
+  in a curated file merged in. **The bundled native file set must match the curated list exactly**
+  (no extra or missing DLL), which also proves libheif ships decode-only (ADR 0009). The notice and
+  each LGPL library's licence text are installed with the app.
+- **Single instance:** an exclusive file lock on `instance.lock` in app data.
+  - A second launch touches a `wake` file and exits.
+  - The running app checks that file's modified time once a second, and brings its window to the
+    front when it changes, with no message (owner decision at the Step 3 review).
+  - No loopback TCP or other sockets, and no file watching (ADR 0008).
+
+## Alternatives considered
+- **Per-machine installer:** needs administrator rights a home user may not have.
+- **MSIX / Store distribution:** signing and Store processes are more than the project needs now.
+- **Loopback TCP for single instance:** a network connection under REQ-NFR-OFF-01's monitoring.
+- **Hand-maintained notice:** would drift from the real dependency set.
+
+## Consequences
+- WiX is needed on the Windows build machine (jpackage requirement).
+- Unsigned installers show a SmartScreen warning; code signing is a later owner decision.
+- The edition contents check (ADR 0004) runs alongside the licence check.

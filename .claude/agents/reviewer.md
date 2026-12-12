@@ -34,6 +34,10 @@ spend their time on design judgment rather than mechanical issues. You do not ed
    say.
 8. **Product principles:** offline only, originals never touched without confirmation, plain
    language for a non-technical user.
+9. **Platform realities.** Check assumptions about the operating system behind the design,
+   e.g. Windows known folders (Pictures, Desktop) redirected into OneDrive, reparse points and
+   cloud placeholder files, drive letters changing, permissions. A clean room that reads only
+   documents can't see these, so flag any the documents get wrong or don't face.
 
 ## Output
 A findings list, most important first. Each finding gives file:line, what's wrong, and why it

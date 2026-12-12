@@ -70,7 +70,10 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
 2. **Branch.** The main session creates a branch: `step-<n>-<name>` (e.g. `step-1-requirements`)
    or `feature/Fnn-<name>` for steps 4a–4d.
 3. **Delegate.** The main session hands the step to the named agent, giving it only the
-   inputs listed above.
+   inputs listed above. Every **revision brief** includes a "what changed" list: the upstream
+   IDs added, changed, withdrawn or retired since the agent's last round, because agents
+   without a shell can't diff the files themselves. Where a brief conflicts with an earlier
+   owner instruction, the brief says which one wins.
 4. **Questions go back to the owner.** Agents can't talk to the owner directly. If an input is
    insufficient, the agent stops and returns its **open questions**, and the main session asks
    the owner. Agents never invent answers.
@@ -122,6 +125,11 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
   `02-ux/ux-decisions.md`, `02-ux/visual/style-decisions.md`. **Decision logs are never an
   input to another step**, even where a step reads the folder they sit in; only the document's
   own agent and the owner read them.
+- **Retired IDs.** An ID that is withdrawn, retired or closed is never reused. Each spec
+  (including `03-hld.md`) keeps a one-line "Retired: …" list of such IDs, with no "was …"
+  text and no copy of the old design; the history is in the decision log.
+- **Traceability runs upstream.** A document cites the IDs of the documents above it, never
+  those below it (e.g. requirements never cite `UX-…`).
 - **Record decisions as ADRs.** Any significant or hard-to-reverse choice (framework, library,
   storage format) gets a short ADR in `docs/adr/NNNN-title.md`: context, decision,
   alternatives, consequences.
@@ -147,9 +155,15 @@ feature, the owner decides whether to keep this for later features.
 ## 5. Feature 0: walking skeleton
 
 The first feature slice is a **walking skeleton**: the smallest end-to-end app that proves
-the toolchain on all three operating systems. It includes a window, the database, reading one
-photo's metadata, showing one thumbnail (including a HEIC), building installers (both
-editions), and CI green on Windows, macOS and Linux. Real features build on it.
+the toolchain on Windows. It includes a window, the database, reading one photo's metadata,
+showing one thumbnail (including a HEIC), building installers (both editions), and CI green
+on Windows. It also runs the performance dataset generator and reports real timings for
+10,000 photos (first scan, startup rescan, previews) in both editions, so the owner sees real
+numbers before feature planning relies on the HLD's estimates. Real features build on it.
+
+macOS and Linux are not built or tested: we have no way to test them. The design must still
+not rule them out (REQ-NFR-PLAT-07), so the HLD keeps them in mind and the code keeps
+platform-specific parts behind clear boundaries.
 
 ---
 
