@@ -808,10 +808,11 @@ Use the same parts:
   status in Body ("0 photos" looks like any count). When two folders in the list have the same
   place on different drives, each place line adds " · on the drive Foo" in the same Small Muted
   text, the drive's name Regular like the rest of the place (it is part of the place, not a name
-  in Photopher; decision V-D61). **The online-only line (M-34)**, "Some of its photos are kept
-  only online, so Photopher can't show them.", is one more line under the status, 4 below, in
-  **Body Muted**, with no icon, edge or fill (decision V-D60): it is a plain fact, not a warning
-  (ux.md S-06). Each row's buttons, **Change name** then **Stop using this folder**, are both
+  in Photopher; decision V-D61). **The online-only line (M-34)**, "Some or all of its photos are
+  kept only online, so Photopher can't show them.", is one more line under the status, 4 below,
+  in **Body Muted**, with no icon, edge or fill (decision V-D60): it is a plain fact, not a
+  warning (ux.md S-06). For a folder that is itself kept only online (ux.md UX-04), the row has
+  no status line, so the M-34 line sits directly under the place, 4 below, with the same look. Each row's buttons, **Change name** then **Stop using this folder**, are both
   Secondary, 12 apart, on the right (they wrap under the text as a pair if needed). A row that
   can't be reached gets a 6 px Error left bar and "**Can't be reached right now.**" in Semibold.
   **Photopher copies** (Stretch) has no button; "Always included." in Muted.
