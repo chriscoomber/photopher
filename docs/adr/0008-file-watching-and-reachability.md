@@ -42,8 +42,9 @@ platform-specific (REQ-NFR-PLAT-07).
   - When a folder is tracked, Photopher records the identity of the drive holding it.
   - On Windows this is the **volume serial number**, from `GetVolumeInformationW`, called through
     FFM. The same call gives the **volume label**, used to fill in a drive top's friendly name.
-  - Drives are rows in the catalog's `drive` table (ADR 0005). Tracked folders and folders
-    reference them.
+  - Drives are rows in the catalog's `drive` table (ADR 0005), with the identity and the last seen
+    label (recorded on add, refreshed whenever the drive is seen), so the Folders screen can name
+    a folder's drive while it is unplugged. Tracked folders and folders reference them.
 - **Reachability by polling.** Every 3 seconds, C-Reachability probes each tracked folder. It is
   **reachable** only if the folder exists and the drive there has the recorded identity.
   Otherwise it is **unreachable**, whatever the reason: the UX has one "can't be reached" wording

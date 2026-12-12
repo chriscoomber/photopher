@@ -77,12 +77,16 @@ out.
   A walk marks missing only rows it covers: rows of a tracked folder inside a hidden or system
   folder of this one belong to that folder's own walk, so they never flip between missing and
   present.
-- **Links, junctions and cloud files.** Symbolic links and junctions are not followed. They are
-  told apart by reparse tag (`IO_REPARSE_TAG_SYMLINK`, `IO_REPARSE_TAG_MOUNT_POINT`), not by NIO's
-  `isRegularFile` / `isOther`, because cloud files (for example OneDrive) are also reparse points:
-  when their contents are on the computer they are ordinary files with an identity like any other.
-  Every attribute read comes from the directory listing or uses `NOFOLLOW_LINKS`, so reading a
-  fingerprint never opens a file.
+- **Links, junctions and cloud files and folders.** Symbolic links and junctions are not followed.
+  They are told apart by reparse tag (`IO_REPARSE_TAG_SYMLINK`, `IO_REPARSE_TAG_MOUNT_POINT`, the
+  only tags excluded), not by NIO's `isRegularFile` / `isOther`, because cloud files **and
+  folders** (for example OneDrive) are also reparse points. A cloud-tagged file whose contents are
+  on the computer is an ordinary file with an identity like any other; a cloud-tagged directory is
+  walked as a directory. A directory stored only online (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`)
+  is never listed, even when it is the tracked folder itself (REQ-SCAN-30): its known rows become
+  missing, and come back as the same photos once it is local and walked again. Every attribute
+  read comes from the directory listing or uses `NOFOLLOW_LINKS`, so reading a fingerprint never
+  opens a file.
 - **A read that finds the file gone** (or newly stored only online) between listing and reading
   makes the row missing, not a skipped item.
 

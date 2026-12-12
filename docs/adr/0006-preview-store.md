@@ -8,8 +8,8 @@ Every photo needs a preview (REQ-BROWSE-01). Previews are shown as square crops:
 - in 120 px photo tiles, which do not grow with larger text;
 - in 79 px collage cells (style guide 5.2).
 
-Previews have **one fixed quality**, which the user can't change (REQ-SETTINGS-01 and 03
-withdrawn). It is chosen to:
+Previews have **one fixed quality**, which the user can't change (REQ-NFR-DISK-01). It is chosen
+to:
 - average at most **21 KB per photo** (REQ-NFR-DISK-01);
 - look sharp on the reference computer.
 

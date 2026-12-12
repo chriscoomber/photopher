@@ -9,8 +9,8 @@ be damaged, it must be restored automatically from a backup made when the app la
 ("a start where the app finds its data undamaged"), losing at most what changed since then
 (REQ-NFR-REL-02). Backups stay with the app data (REQ-NFR-DISK-02). The user is told afterwards in
 plain words (M-29). Damage found while running closes the app (D-15) and is repaired at the next
-start (UX-31 C, D). With no usable backup, the app starts afresh as on first use and says so in
-plain words (REQ-NFR-REL-02, UX-31 D5). Any wait at startup is covered by the usual startup busy
+start (UX-31 C, D). With no usable backup, only the damaged part is reset: settings silently to
+defaults, or the catalog afresh with M-33 on the Welcome screen (REQ-NFR-REL-02, UX-31 D5). Any wait at startup is covered by the usual startup busy
 sign and panel (UX-31 D1).
 
 ## Decision
@@ -23,18 +23,27 @@ sign and panel (UX-31 D1).
   rename over the previous backup; settings copied the same way. The previous backup is replaced
   only once the new one is complete. A full disk keeps the previous backup and gives M-25's
   "no work stopped" notice.
-- **Damage detection:** at start, the checks above fail, or a `repair.requested` marker (written
-  when `SQLITE_CORRUPT` or `SQLITE_NOTADB` is met while running) is present.
-- **Restore:** damaged files are moved aside, the backup is copied into place, migrations run, and
-  startup continues with the usual startup check. Previews and embeddings whose photo ID,
-  location key and fingerprint no longer match a catalog row are pruned. Then M-29.
+- **Damage detection, per part:** the catalog is damaged if it fails to open or `quick_check` is
+  not "ok"; the settings are damaged if `settings.json` exists but doesn't parse. A
+  `repair.requested` marker (written when `SQLITE_CORRUPT` or `SQLITE_NOTADB` is met while
+  running) only makes C-Repair run the full `integrity_check`; a catalog that passes is kept.
+- **Only what is damaged is touched.** Settings damage never sets aside a healthy catalog, and
+  catalog damage never resets healthy settings.
+- **Restore**, per damaged part with a usable backup: the damaged file is moved aside, its backup
+  copied into place, migrations run, and startup continues with the usual startup check. After a
+  catalog restore, previews and embeddings whose photo ID, location key and fingerprint no longer
+  match a catalog row are pruned. Then M-29.
 - **Unexpected stop:** a `session.open` marker is created at start and removed on a normal close;
   if present at the next start, M-28 is due (M-29 replaces it when a repair also happened).
-- **No usable backup** (damage found, and no backup or a damaged one): the damaged files are set
-  aside, an empty catalog and default settings are created, and the app starts as on first use
-  with UX-31 D5's notice (`NoUsableBackup`).
-- **The window opens first**, showing the startup busy sign and panel; the checks, backup, any
-  repair and migrations run behind it, followed by the startup check under the same lock.
+- **No usable backup of a damaged part** (REQ-NFR-REL-02):
+  - **settings only:** reset to defaults with no message (REQ-NFR-REL-01); the catalog is kept;
+  - **catalog:** set aside, and an empty catalog is created with its "started again" flag set. The
+    app starts as on first use, and S-01 shows M-33 until Welcome is completed; no M-28 or M-29.
+    Undamaged settings are kept. The "Welcome completed" and "started again" flags live in the
+    catalog, not the settings, so a settings reset never sends the user back to Welcome.
+- **The window opens first**, with the appearance from `settings.json` if it parses (defaults if
+  not; nothing is written), showing the startup busy sign and panel. C-Repair's checks, the backup,
+  any repair and migrations run behind it, followed by the startup check under the same lock.
 - **Retention:** one backup.
 
 ## Alternatives considered
