@@ -1,7 +1,7 @@
 # ADR 0019: App data backup at clean start and automatic repair
 
 - **Status:** Proposed
-- **Date:** 2026-12-11
+- **Date:** 2026-12-12
 
 ## Context
 If Photopher's own data (its list of photos, albums, filter corrections and settings) is found to
@@ -24,8 +24,8 @@ start (UX-31 C, D). What happens with no usable backup is open (OQ-44).
 - **Damage detection:** at start, the checks above fail, or a `repair.requested` marker (written
   when `SQLITE_CORRUPT` or `SQLITE_NOTADB` is met while running) is present.
 - **Restore:** damaged files are moved aside, the backup is copied into place, migrations run, and
-  startup continues with the usual startup check. Previews and embeddings whose
-  `(image id, path key)` no longer match the catalog are pruned. Then M-29.
+  startup continues with the usual startup check. Previews and embeddings whose photo ID,
+  location key and fingerprint no longer match a catalog row are pruned. Then M-29.
 - **Unexpected stop:** a `session.open` marker is created at start and removed on a normal close;
   if present at the next start, M-28 is due (M-29 replaces it when a repair also happened).
 - **Retention:** one backup. C-Backup's interface already returns "the latest usable backup", so
@@ -42,8 +42,14 @@ start (UX-31 C, D). What happens with no usable backup is open (OQ-44).
 - **Backing up previews:** large (up to 3 GB) and fully rebuildable.
 
 ## Consequences
-- Extra disk use about the size of the compact catalog: about 5 MB at 10,000 photos, 25 MB at
-  50,000.
+- Extra disk use about the size of the compact catalog:
+  - about 5 MB at 10,000 photos;
+  - about 25 MB at 50,000;
+  - plus about 0.5 KB for each remembered missing photo (ADR 0007).
 - Startup does one extra copy, a fraction of a second at these sizes.
-- Rows created after the backup get IDs that may repeat IDs used before the repair; storing the path
-  key alongside previews and embeddings makes stale ones detectable.
+- After a repair, new rows may get IDs that rows made since the backup also used. Previews and
+  embeddings store the location key and fingerprint beside the photo ID, so the stale ones can be
+  found.
+- A repair brings back the catalog as at the last clean start:
+  - photos that went missing since then may show again until the startup check marks them missing;
+  - photos forgotten since then (for example by stopping tracking) may come back, as M-29 warns.

@@ -1,7 +1,7 @@
 # ADR 0016: Installers, single instance, native libraries and the third-party licence notice
 
 - **Status:** Proposed
-- **Date:** 2026-12-11
+- **Date:** 2026-12-12
 
 ## Context
 A non-technical user must install by running one installer with nothing else to install
@@ -29,9 +29,11 @@ tested (REQ-NFR-PLAT-06, 08, 10).
   in a curated file merged in. **The bundled native file set must match the curated list exactly**
   (no extra or missing DLL), which also proves libheif ships decode-only (ADR 0009). The notice and
   each LGPL library's licence text are installed with the app.
-- **Single instance:** an exclusive file lock on `instance.lock` in app data. A second launch
-  touches a `wake` file and exits; the running app watches that file and brings its window to the
-  front (HLD HQ-06 asks the UX step to confirm this behaviour). No loopback TCP or other sockets.
+- **Single instance:** an exclusive file lock on `instance.lock` in app data.
+  - A second launch touches a `wake` file and exits.
+  - The running app checks that file's modified time once a second, and brings its window to the
+    front when it changes. HLD HQ-06 asks the UX step to confirm this behaviour.
+  - No loopback TCP or other sockets, and no file watching (ADR 0008).
 
 ## Alternatives considered
 - **Per-machine installer:** needs administrator rights a home user may not have.

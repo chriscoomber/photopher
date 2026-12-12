@@ -2,7 +2,7 @@
 
 - **Status:** Proposed (Stretch; search quality of the int8 variant confirmed when the AI feature
   is designed)
-- **Date:** 2026-12-11
+- **Date:** 2026-12-12
 
 ## Context
 ADR 0002 bundles one CLIP model and ONNX Runtime in the AI edition, adding "roughly 150–350 MB".
@@ -20,9 +20,16 @@ photo) on a 2-core computer.
   enough, the fallback is fp16 weights (about 300 MB, still inside ADR 0002's range).
 - **Runtime:** **ONNX Runtime Java** (MIT), CPU execution provider, 2 intra-op threads; its native
   library is bundled and loaded via `onnxruntime.native.path`, not unpacked.
-- **Tags are embeddings**: each photo's image embedding (512 floats) is stored in `embeddings.db`.
-  No words are stored, so there is no fixed list. Embeddings of photos no longer in the catalog are
-  pruned at startup.
+- **Tags are embeddings.** Each photo's image embedding (512 floats) is stored in `embeddings.db`.
+  No words are stored, so there is no fixed list.
+  - Each embedding is keyed by photo ID (ADR 0007).
+  - Each records the staleness fingerprint of the file it came from, and the model version.
+  - An embedding is remade when the photo is edited (same photo, changed file).
+  - It is deleted when the photo becomes missing or is forgotten.
+  - It is remade when a missing photo comes back. The same file gives the same embedding, so the
+    photo's tags are as they were (REQ-SCAN-32), without paying to store embeddings of photos
+    that may never return.
+  - Orphans are pruned at startup after a repair.
 - **Search:** CLIP's byte-pair tokenizer (vocabulary bundled; our own small tokenizer, tested
   against reference token lists), text embedding, cosine similarity with every stored embedding in
   memory, results above one fixed "good match" level, **ordered by similarity** (relevance is

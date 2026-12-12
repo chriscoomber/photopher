@@ -1,52 +1,87 @@
-# ADR 0008: File watching by change intake and dirty-folder reconcile, and reachability
+# ADR 0008: No file watching; changes taken in by full checks; reachability by polling with drive identity
 
 - **Status:** Proposed
-- **Date:** 2026-12-11
+- **Date:** 2026-12-12
 
 ## Context
-While running, Photopher must notice photos added, changed or removed and show each within 10
-seconds per photo (REQ-SCAN-09), as a "changes noticed" scan lock. It must notice a tracked folder
-becoming unreachable and reachable again (REQ-SCAN-23). OS notifications can be incomplete,
-reordered or overflow; changes can happen while a scan is running; and a whole-drive root
-(REQ-SCAN-24) produces constant activity from non-image files, which must not lock the window
-again and again.
+While running, Photopher takes in changes made by other programs only at set times
+(REQ-SCAN-09):
+- at the startup check;
+- when a tracked folder becomes reachable again (REQ-SCAN-23);
+- when the user presses **Look for new photos**.
+
+**Look for new photos** is a full check of every reachable tracked folder, as a scan lock, with the
+startup check's 5-minute limit (REQ-NFR-PERF-03). Photopher's own edits are taken in at once. When
+a user action finds that a photo's file has gone, the photo becomes missing at once, with no lock
+and no other file checked.
+
+Noticing that a folder became unreachable or reachable again is required, and is not watching.
+
+A tracked folder belongs to its drive:
+- a different drive under the same letter means the folder can't be reached, exactly as if its own
+  drive were unplugged;
+- finding the drive under a new letter is not required;
+- a reformatted drive may not be recognised.
+
+The drive's label fills in a drive top's friendly name (REQ-SCAN-33). Reading drive details is
+platform-specific (REQ-NFR-PLAT-07).
 
 ## Decision
-- **Raw events** come from the JDK **`WatchService`** (C-Watcher, in `platform`). On Windows each
-  tracked root is registered once, recursively (`FILE_TREE`).
-- **One services component, C-ChangeIntake, owns change handling and reachability.** It:
-  - starts watching a root **before** any job that scans it (the work queue asks it through a
-    `WatchControl` port), and buffers events at all times, including during a lock, so nothing
-    that happens during a scan is missed;
-  - ignores events for files that are not a supported image type, and for anything inside hidden
-    or system folders (REQ-SCAN-29); marks the parent folder of each remaining event **dirty**;
-    overflow marks the whole root dirty;
-  - after 1 second with no new events (at most 3 seconds), and once no lock is running, runs the
-    scanner's **read-only diff** of the dirty folders against the catalog, and submits a
-    `ChangesNoticed` job **only if something really changed**;
-  - owns reachability: C-Reach checks root existence every 3 seconds (and at once on a device
-    notice); C-ChangeIntake records the change through the catalog writer (photos shown faded or
-    normal, no lock) and submits `ReachableAgain` when a root returns.
-- The job **reconciles** each dirty folder by listing it, so the result is right whatever the
-  events said.
-- **Removable drives:** a recursive watch holds a handle on the drive, which can stop Windows'
-  "Safely remove". C-Watcher registers each root on a removable drive for device-handle
-  notifications (on a message-only window on its own thread, via FFM) and, on "query remove",
-  closes that root's watch so the eject goes ahead; the root then shows as unreachable.
+- **No OS file-change notifications are used.**
+  - Every way of taking in changes is the same reconcile of whole tracked folders (ADR 0007), run
+    as a lock job (ADR 0012): StartupCheck, FolderAdded, ReachableAgain, LookForNewPhotos and
+    (Stretch) EditSaved.
+- **A file found gone on use.** When opening, stepping to, copying or editing a photo (or showing a
+  left-out image) finds its file not there, or stored only online, one small service (C-GoneFile)
+  does this:
+  - it probes the photo's tracked folder;
+  - if the folder is reachable on its own drive, it marks that one row missing through the catalog
+    writer, at once and with no lock;
+  - otherwise the photo is unavailable (M-09).
+- **Drive identity.**
+  - When a folder is tracked, Photopher records the identity of the drive holding it.
+  - On Windows this is the **volume serial number**, from `GetVolumeInformationW`, called through
+    FFM. The same call gives the **volume label**, used to fill in a drive top's friendly name.
+  - Drives are rows in the catalog's `drive` table (ADR 0005). Tracked folders and folders
+    reference them.
+- **Reachability by polling.** Every 3 seconds, C-Reachability probes each tracked folder. It is
+  **reachable** only if the folder exists and the drive there has the recorded identity.
+  Otherwise it is `Unreachable(NotThere)` or `Unreachable(OtherDrive)`; the second gives M-08's
+  "a different drive is plugged in" wording.
+  - Changes are runtime state, published through the catalog writer's change sets. No lock.
+  - A change from unreachable to reachable sends a **ReachableAgain** lock job for that folder.
+    Queued ReachableAgain jobs merge into one.
+  - Scans probe each tracked folder before walking it, and again before marking anything missing.
+    If a tracked folder goes away mid-scan, the scan leaves its rows as they are.
+- **No search under other drive letters.** The drive table keeps the identity, so such a search
+  could be added later without a data change.
+- **No open handles are kept on any drive** between probes, so Windows' "Safely remove" is never
+  blocked.
 
 ## Alternatives considered
-- **Apply events directly:** wrong whenever events are lost, merged or reordered.
-- **Periodic full rescans:** far over the 10-second target on large libraries.
-- **Lock on every event burst:** a busy whole-drive root would lock the window repeatedly for
-  nothing.
-- **A third-party watcher library:** useful on macOS later; Windows is served by the JDK.
+- **Live watching with `WatchService`:**
+  - removed by the owner;
+  - needs event buffering during scans, debouncing, a diff before locking, overflow handling;
+  - needs device notifications to release handles so drives can be ejected.
+- **OS device-arrival notifications instead of polling:** quicker to notice a drive, but needs a
+  Windows message window and its own thread. A 3-second poll is simple and fast enough.
+- **Volume GUID path as drive identity:** also works on Windows. The serial is what the
+  requirements name, and it comes from the same call as the label.
+- **Disk hardware serial number:** needs WMI or administrator rights.
+- **No drive identity, path only:** would take in another drive's files as the tracked folder's
+  photos, against REQ-SCAN-23.
 
 ## Consequences
-- The reconcile is the same code as the startup check, tested once and used everywhere.
-- **Residual noise risk:** on a whole-drive root, frequent changes to supported image files outside
-  hidden and system folders (for example a program writing PNGs into a visible folder) would still
-  cause locks. REQ-SCAN-29 removes the main sources (Recycle Bin, program data folders); the diff
-  stops the rest from locking unless an image really changed.
-- The device-notification code is the one intricate Windows-specific part of watching; "Safely
-  remove while Photopher runs" is a manual release check.
-- macOS would need a native watcher (the JDK polls there); Linux would register each folder.
+- Changes by other programs show only after the next check. The UX says so (S-06, UX-18).
+- Two drives with the same volume serial (for example, a cloned disk) are taken as the same drive.
+  This is accepted.
+- Reformatting a drive gives it a new serial, so its folder stays unavailable until the user stops
+  tracking it and adds it again (allowed by REQ-SCAN-23).
+- The probe is a few cheap calls per tracked folder every 3 seconds. **To check in the walking
+  skeleton:** whether probing keeps a sleeping external hard disk awake. If it does, the probe for
+  such drives checks only that the drive letter is present and its identity, and leaves out the
+  folder check until the drive is in use.
+- OQ-46 (tracking the same place on another drive) fits either answer:
+  - tracked folders are unique by drive plus path, so (a) "allow" needs no change;
+  - (b) "don't allow" is one more add check.
+- On macOS and Linux, drive identity would be the volume UUID (HLD 6.12).
