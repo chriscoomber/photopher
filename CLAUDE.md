@@ -24,7 +24,8 @@ what, and the clean-room rule about which documents you may read.
 ## Process rules
 
 - Respect the clean room: read only the inputs your step lists in `docs/process.md`.
-- Never invent an answer to a gap in your inputs. Return it as an open question.
+- Never invent an answer to a gap in your inputs. Return it as an open question, marked
+  **blocking** or **deferred** (`docs/process.md` §2, step 4).
 - If something about the process itself got in your way, add a **Process suggestions** section
   to your final report. For each suggestion give: what to change, why (what went wrong or was
   awkward in this step), and the expected benefit. Keep these apart from open questions, which

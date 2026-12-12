@@ -38,4 +38,5 @@ layout, file-watching approach, HEIC decoding, …).
 - Stay high level. Class-level detail belongs in LLDs.
 - In 4a, **add to** the HLD. If a feature forces a change to an existing decision, call it out
   explicitly for the owner.
-- Return open questions rather than guessing.
+- Return open questions rather than guessing. In 4a, promote a feature's deferred question to
+  blocking if it turns out to affect the architecture.

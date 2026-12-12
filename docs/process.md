@@ -93,6 +93,13 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
    Decisions inside an agent's own remit (e.g. UX details the requirements leave open) are not
    gaps: the agent makes them and lists them in its output. At the gate the main session uses
    its judgement on which of those, and which open questions, the owner needs to see.
+   **Blocking or deferred.** The agent marks each open question **blocking** (it can't produce
+   a sound output without an answer) or **deferred** (it can be decided when the feature that
+   needs it is built, with real behaviour to look at). The main session brings only blocking
+   questions to the gate. Deferred questions go into `04-features.md` under the feature where
+   they matter (the feature planner places them; before Step 4 exists, the main session keeps
+   them for it) and are answered during that feature's LLD. The architect may promote a
+   deferred question to blocking at step 4a if it turns out to affect the architecture.
    Agents may also return **process suggestions** (see §6).
    **Agents never stage or commit**; the main session commits. When agents work in parallel,
    the main session checks what is staged (`git diff --cached --stat`) before every commit, so

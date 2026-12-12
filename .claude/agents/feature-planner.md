@@ -38,6 +38,8 @@ For each detailed feature:
 - **Acceptance criteria**: observable and testable.
 - **Depends on**: earlier features.
 - **Priority**: Must / Should / Stretch.
+- **Deferred questions**: open questions to settle during this feature's LLD (see
+  `docs/process.md` §2, step 4), from your own work or passed on in your brief.
 
 Also include a **coverage table**: every requirement → the feature(s) that deliver it. Flag any
 requirement with no feature.
