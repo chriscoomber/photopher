@@ -26,7 +26,7 @@ You are the **architect** for Photopher.
    values in `docs/02-ux/visual/style-guide.md` become one shared theme (normal, larger text,
    high contrast) that every screen uses, so no screen picks its own colours or sizes.
 7. **Test strategy** (Step 3b): test levels (unit, integration, UI, performance), what each
-   covers, tooling, fixtures and test data (including a generated 50k dataset), and CI matrix.
+   covers, tooling, fixtures and test data (including a generated 50k dataset).
 8. **Traceability**: requirements → components.
 
 Write an **ADR** for each significant or hard-to-reverse decision (library choice, storage
