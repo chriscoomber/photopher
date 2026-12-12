@@ -34,8 +34,8 @@ The "Reads" column is the clean-room contract. An agent reads **only** those doc
 | 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `changes.md`, `03-hld.md` | `docs/04-features.md` |
 | 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, `changes.md`, existing code | `03-hld.md` |
 | 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, `02-ux/` (see below), `changes.md`, existing code | `docs/lld/Fnn-<name>.md` |
-| 4c | Code + unit tests | `implementer` (+ `test-author`, see §4) | `docs/lld/Fnn-*.md`, `03-hld.md`, `02-ux/` (see below), existing code | `src/…`, unit tests |
-| 4d | Other automated tests | `test-author` | `docs/lld/Fnn-*.md`, test strategy in `03-hld.md`, `02-ux/` (see below), code | integration / UI / perf tests |
+| 4c | Code + unit tests | `implementer` (+ `test-author`, see §4) | `docs/lld/Fnn-*.md`, the `03-hld.md` sections the LLD names, existing code | `src/…`, unit tests |
+| 4d | Other automated tests | `test-author` | `docs/lld/Fnn-*.md`, test strategy in `03-hld.md`, code | integration / UI / perf tests |
 | 5 | Developer docs | `tech-writer` | `03-hld.md`, code | `README.md`, `CONTRIBUTING.md`, `docs/dev/` |
 | 6 | User docs | `tech-writer` | `02-ux/`, `changes.md`, the running app | `docs/user/` |
 | any | Pre-review check | `reviewer` | the step's inputs + output + `CLAUDE.md` | findings (in chat) |
@@ -49,19 +49,23 @@ feature when it delegates. At the first real feature's gate the main session rep
 Sonnet agents' output needed clearly more fixes than it should; if so, the owner may move them
 back to Opus.
 
-**The UX folder in steps 4b–4d.** The LLD writer, implementer and test author may read
-`docs/02-ux/` (including `visual/`), so wording, states and look come straight from the source
-rather than through summaries. To keep that safe:
+**The UX folder in step 4b.** Only the LLD writer reads `docs/02-ux/` (including `visual/`)
+per feature. The LLD is then the implementer's and test author's only design input, so it
+carries the UX detail they need word for word rather than as a summary:
 
 - **Look things up by ID.** Read the `UX-…`, `S-…`, `D-…`, `M-…` and `V-…` items the feature
-  cites (and what they cite), not the whole folder end to end. Build nothing for screens or
-  flows outside the feature.
-- **Which document wins.** `docs/02-ux/` wins for wording, behaviour and look; the LLD wins for
-  code structure (classes, state holders, threading, persistence). If the two conflict, stop
-  and raise it. Don't pick one.
-- **The LLD stays complete.** It must cover every state and variation of every flow, screen,
-  dialog and message the feature cites. The implementer and test author never fill a gap in the
-  LLD from `docs/02-ux/` silently: they report it, and the LLD is fixed.
+  cites (and what they cite), not the whole folder end to end, and apply the `CHG-…` entries
+  in `docs/changes.md` that touch them.
+- **Copy, don't summarise.** For every cited screen, dialog and message, the LLD gives every
+  state and variation, the **exact strings**, and the **style-guide token names** that apply,
+  each with its UX/V ID. The reviewer checks these against `docs/02-ux/` before code is written.
+- **Which document wins.** `docs/02-ux/` (as amended by `changes.md`) wins for wording,
+  behaviour and look; the LLD wins for code structure (classes, state holders, threading,
+  persistence). If the two conflict, the LLD writer raises it. Don't pick one.
+- **Name the HLD sections.** The LLD lists the `03-hld.md` sections the implementer needs
+  (usually conventions and the components touched); the implementer reads only those.
+- **Gaps go back to the LLD.** The implementer and test author never fill a gap from their own
+  guess or from `docs/02-ux/`: they report it, and the LLD is fixed.
 
 **Existing code is always readable** by downstream agents. Once written, the code is the source
 of truth for what exists. Upstream *documents* outside an agent's "Reads" column are off limits.

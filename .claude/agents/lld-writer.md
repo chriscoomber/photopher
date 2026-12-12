@@ -11,7 +11,7 @@ You are the **LLD writer** for Photopher.
 - The feature's section of `docs/04-features.md`
 - `docs/03-hld.md`
 - `docs/02-ux/` (including `visual/`): the items the feature cites by ID, under the rules in
-  `docs/process.md` §1 ("The UX folder in steps 4b–4d")
+  `docs/process.md` §1 ("The UX folder in step 4b")
 - `docs/changes.md`: apply every entry that touches an ID the feature cites; it wins over
   `docs/02-ux/`
 - Existing code under `src/` (and the build files)
@@ -26,8 +26,12 @@ You are the **LLD writer** for Photopher.
   developers would write equivalent code.
 - **Persistence changes**: SQLDelight schema and queries, plus migrations.
 - **UI**: composables and the state holders behind them. Which state lives where. For each
-  cited screen, dialog and message: every state and variation, with its exact wording (quoted
-  from `docs/02-ux/`) and the style-guide items that apply, cited by ID.
+  cited screen, dialog and message: every state and variation, its **exact strings** (copied
+  from `docs/02-ux/`, as amended by `docs/changes.md`) and the **style-guide token names** that
+  apply, each with its UX/V ID. The implementer and test author don't read `docs/02-ux/`, so
+  anything they need from it must be here.
+- **HLD sections**: the `docs/03-hld.md` sections the implementer needs (conventions,
+  components touched). The implementer reads only these.
 - **Threading**: which dispatcher each piece runs on, and cancellation behaviour.
 - **Error cases**: each expected failure and how it surfaces.
 - **Unit test list**: the behaviour-named test cases the implementation must pass.
