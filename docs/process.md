@@ -183,6 +183,16 @@ on Windows. It also runs the performance dataset generator and reports real timi
 10,000 photos (first scan, startup rescan, previews) in both editions, so the owner sees real
 numbers before feature planning relies on the HLD's estimates. Real features build on it.
 
+**Build first, then plan in small batches.** Step 4 writes the full feature list at one line
+per feature (so every requirement is still covered) but details only F00 and the next two or
+three features. F00 is built and merged before any more features are detailed; after that,
+the feature planner details the next two or three just before they are built, using what the
+built ones showed.
+
+**Design up front only what is costly to change later**: the data model, photo identity, the
+"originals are sacred" guarantee and module boundaries (already in the HLD and ADRs). Edge
+cases, wording and unusual folder types are settled when they show up in a running build.
+
 macOS and Linux are not built or tested: we have no way to test them. The design must still
 not rule them out (REQ-NFR-PLAT-07), so the HLD keeps them in mind and the code keeps
 platform-specific parts behind clear boundaries.

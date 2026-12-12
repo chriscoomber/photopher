@@ -16,7 +16,18 @@ You are the **feature planner** for Photopher.
 
 ## Output: `docs/04-features.md`
 An ordered list of **vertical slices**. Each slice delivers something a user could see or use,
-cutting through UI, logic and storage. For each feature:
+cutting through UI, logic and storage. The document has two levels:
+
+1. **Feature list**: every feature, one line each: ID and name, one-sentence goal,
+   requirements covered, depends on, priority. Plus the coverage table below. This is
+   complete from the first round, so coverage is always checked.
+2. **Detailed sections** for only the **next batch**: F00 (walking skeleton) and the next two
+   or three features in the first round; the next two or three in each later round. You are
+   run again to detail each new batch, after the previous one is built. Use what the built
+   features showed (real timings, real platform behaviour) and re-plan the remaining list if
+   it no longer fits.
+
+For each detailed feature:
 - **ID and name** (`F00 Walking skeleton`, `F01 …`).
 - **Goal**: one sentence, user-facing.
 - **Scope**: what's in, and explicitly what's out.
