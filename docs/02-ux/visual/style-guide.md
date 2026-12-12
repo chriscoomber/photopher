@@ -811,11 +811,13 @@ Use the same parts:
   in Photopher; decision V-D61). **The online-only line (M-34)**, "Some of its photos are kept
   only online, so Photopher can't show them.", is one more line under the status, 4 below, in
   **Body Muted**, with no icon, edge or fill (decision V-D60): it is a plain fact, not a warning
-  (ux.md S-06). Samples: `components.html`, section 9; **Change name** then **Stop using this
-  folder**, both Secondary, 12 apart, on the right (they wrap under the text as a pair if
-  needed). Mockup: `mockups/dialog-stop-using.html#none`. A row that can't be reached gets a 6 px Error left bar and "**Can't be reached right
-  now.**" in Semibold. **Photopher copies** (Stretch) has no button; "Always included." in Muted.
-  The "Some items were skipped…" line is a grey note (7.10) with **See which**.
+  (ux.md S-06). Each row's buttons, **Change name** then **Stop using this folder**, are both
+  Secondary, 12 apart, on the right (they wrap under the text as a pair if needed). A row that
+  can't be reached gets a 6 px Error left bar and "**Can't be reached right now.**" in Semibold.
+  **Photopher copies** (Stretch) has no button; "Always included." in Muted.
+  The "Some items were skipped…" line is a grey note (7.10) with **See which**. Mockup:
+  `mockups/dialog-stop-using.html#none`; samples of the online-only line and drive names:
+  `components.html`, section 9.
 - **Settings (S-07):** page as Folders, max 860 wide. Each section, 24 apart: the section name
   in Heading; then its explanation in Body Muted, 4 below ("Makes text and buttons stand out
   more clearly."); then, **under Text size and under High
@@ -1165,10 +1167,9 @@ on every heading with at least one image still waiting, and goes from a heading 
 under it has been marked one by one; it
 wraps under the name, left-aligned, when there is no room beside it. After it is pressed, its
 place holds the status "7 images marked as not photos." ("1 image marked as not a photo." for
-one; M-04) in Body Semibold with a tick icon, and
-one **Undo** (Secondary), 12 apart; the folder's rows show "Marked as not a photo." with a tick
-and no Undo of their own (the one Undo is on the heading). During a scan lock the button and Undo are greyed out like
-everything else. The Stretch panel's headings have no such button.
+one; M-04) in Body Semibold with a tick icon, and one **Undo** (Secondary), 12 apart; the
+folder's rows show "Marked as not a photo." with a tick and no Undo of their own (the one Undo
+is on the heading). During a scan lock the button and Undo are greyed out like everything else. The Stretch panel's headings have no such button.
 
 **Rows.** Each folder's rows sit in one **row card**: Surface, 2 px Edge, radius 8, rows divided
 by a 1 px Edge line (2 px white in high contrast). A row: at least 56 tall (64 Larger), 6 / 12
