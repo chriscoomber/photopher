@@ -54,7 +54,7 @@
 7. Wording guide
 8. Trade-offs (clarity over polish; T-01 to T-20)
 9. Requirement coverage
-10. Open questions: Still open (Q-19) · Closed (Q-01 to Q-18)
+10. Open questions: Still open (none) · Closed (Q-01 to Q-19)
 
 ---
 
@@ -118,7 +118,7 @@ The main window has a fixed frame:
 | S-09 | **Edit photo** (Stretch) | Turn left/right, crop, **Undo changes**, **Save as a copy**, **Change the original…** (only for kinds of file where that is safe), **Back to photo**. | REQ-EDIT-01 to 06, REQ-SHARE-03, 06, REQ-NFR-USE-05 | `14-edit.html` |
 | S-10 | **Please wait** (scan lock state of any screen) | Not a separate screen: whatever screen is showing stays visible with its controls greyed out. A busy sign appears at once in the middle; after about a second it is replaced by the progress panel. New photos appear as they are found. | REQ-SCAN-08, 09 (looking for new photos), 23 (check when a folder can be reached again), 26, REQ-NFR-USE-06, REQ-EDIT-05, 06 | `02-scanning.html` (both stages), `12-settings.html#locked`, `16-full-window.html#locked` |
 | S-11 | **Full window mode** (entered from the photo view) | The photo (or video, Stretch) as large as the app's window allows, the whole photo, the right way up, on a plain background. Nothing else, except: **Leave full window** (always at the top right), the explanation D-14 on entry, **‹ Previous** / **Next ›** sliding in when the pointer nears the left or right edge, and the first/last notice M-23. Fills the app's window only: the window's own frame and the computer's taskbar stay visible, and the window's size does not change. The side bar, top bar, details, buttons and message bar are hidden. | REQ-BROWSE-10, 11, 12, 13, REQ-BROWSE-06, REQ-BROWSE-08 (Stretch), REQ-SCAN-26 | `16-full-window.html` |
-| S-12 | **Images left out** (the requirements' "left-out images review"; reached from the side bar entry "12 images left out") | The one place where every image the app left out is listed, by folder, so the user can look at any of them and say **It's a photo** or **Not a photo**. With the Stretch part, the images the user said are not photos can be shown too, in their own section, each with **It's a photo**. Its layout is in UX-10. | REQ-SCAN-07, 20, 25, 28 (Stretch), 29 | `10-review-left-out.html`, `#none`, `#ignored` |
+| S-12 | **Images left out** (the requirements' "left-out images review"; reached from the side bar entry "12 images left out") | The one place where every image the app left out is listed, by folder, so the user can look at any of them and say **It's a photo** or **Not a photo**, or say **None of these are photos** for a whole folder, each with **Undo**. With the Stretch part, the images the user said are not photos can be shown too, in their own section, each with **It's a photo**. Its layout is in UX-10. | REQ-SCAN-07, 20, 25, 28 (Stretch), 29 | `10-review-left-out.html`, `#none`, `#ignored` |
 
 ### 2.2 Dialogs
 
@@ -167,7 +167,7 @@ Messages appear in the message bar unless the table says otherwise.
 | M-01 | Message bar | "Copied. You can now paste it into an email or a document." / (video, Stretch) "Copied. You can now paste the video into an email or a chat." | OK | REQ-SHARE-01 |
 | M-02 | Message bar | "Added 12 photos to *Holiday*." / "Added 9 photos to *Holiday*. 3 were already in it." / (one photo) "Added to *Holiday*." | Undo, OK | REQ-ALBUM-03, 08 |
 | M-03 | Message bar | "Taken out of *Holiday*. The photo is still on your computer and in My photos." | Undo, OK | REQ-ALBUM-04 |
-| M-04 | **Row status inside S-12** (not the message bar) | "Marked as a photo. It is now in My photos." / "Marked as not a photo." | Undo (on the row, until the user leaves S-12) | REQ-SCAN-20, 25, 28 |
+| M-04 | **Row or folder-heading status inside S-12** (not the message bar) | Row: "Marked as a photo. It is now in My photos." / "Marked as not a photo." · Folder heading, after **None of these are photos**: "4 images marked as not photos." (one Undo for all of them; their rows say "Marked as not a photo." with no Undo of their own) | Undo (on the row or heading, until the user leaves S-12) | REQ-SCAN-20, 25, 28 |
 | M-05 | Message bar (after a lock) | "Finished. Some files or folders could not be read, so they are not shown." | See which, OK | REQ-SCAN-19 |
 | M-06 | Message bar (after a lock) | "The photo you were looking at, *IMG_1234.jpg*, has been removed, moved or replaced by another program, so Photopher no longer shows it." (+ "Your unsaved changes to it are gone." if it was being edited; + "It is no longer shown in your album *Holiday* either." if opened from an album) | OK | REQ-SCAN-26, 31, REQ-BROWSE-02, REQ-EDIT-03 |
 | M-07 | Message bar (after a lock) | "2 of the photos you had selected have been removed, moved or replaced by another program, so they are no longer selected." | OK | REQ-SCAN-26, 31, REQ-ALBUM-07 |
@@ -194,7 +194,7 @@ Messages appear in the message bar unless the table says otherwise.
 | M-28 | Message bar (notice, after the startup check) | **Photopher stopped unexpectedly last time.** "Last time you used it, Photopher had to close because something went wrong inside it. Your photos on your computer have not been affected. Anything you did just before it closed may not have been saved, so you may want to check it. You can carry on as normal." | OK | REQ-NFR-REL-01 |
 | M-29 | Message bar (notice, after the startup check) | **Photopher repaired its own information.** "Photopher found a problem with its own information about your photos, and has repaired it. Some changes you made the last time you used Photopher may have been lost, for example a new album, photos added to an album, a folder you added or a setting you changed. Your photos on your computer have not been affected. If something is missing, you can do it again." | OK | REQ-NFR-REL-01, REQ-NFR-REL-02 |
 | M-30 | **Reason line inside D-16 / D-17 / D-07, under the name box** (not the message bar), like M-21 | Empty (grey, not red): "Type a name for this folder to carry on." ("this drive" in D-07) · Already used: "You already have a folder called *Photos* in Photopher. Please type a different name." · At 40 letters: "A name can't be longer than 40 letters." · Stretch, the copies group's name: "*Photopher copies* is the name Photopher uses for the copies you make. Please type a different name." | — (the main button stays greyed out, except at 40 letters) | REQ-SCAN-33 |
-| M-31 | Message bar (notice, after a **Look for new photos** lock; UX-18) | "Finished looking for new photos. 23 new photos found." / (one) "… 1 new photo found." / (none) "Finished looking for new photos. No new photos were found." · Added when it applies: "8 images were left out because they don't look like photos." · "*Holiday snaps* can't be reached right now, so Photopher couldn't look in it." (several: "*Holiday snaps* and *Old phone* can't be reached right now, so Photopher couldn't look in them.") · None of the folders could be reached: "Photopher couldn't look for new photos, because none of your folders can be reached right now. If they're on a drive, plug it in." (on its own) | OK | REQ-SCAN-09, 23 |
+| M-31 | Message bar (notice, after a **Look for new photos** lock; UX-18). The count is of new photos only: photos Photopher didn't know before, including a different file now at a place it knew (REQ-SCAN-31). A photo that comes back (for example from the Recycle Bin) is shown again but not counted, and never mentioned (REQ-SCAN-32) | "Finished looking for new photos. 23 new photos found." / (one) "… 1 new photo found." / (none) "Finished looking for new photos. No new photos were found." · Added when it applies: "8 images were left out because they don't look like photos." · "*Holiday snaps* can't be reached right now, so Photopher couldn't look in it." (several: "*Holiday snaps* and *Old phone* can't be reached right now, so Photopher couldn't look in them.") · None of the folders could be reached: "Photopher couldn't look for new photos, because none of your folders can be reached right now. If they're on a drive, plug it in." (on its own) | OK | REQ-SCAN-09, 23 |
 | M-32 | Message bar (notice, straight away, with no lock; UX-33) | "Photopher couldn't open *IMG_1234.jpg*, because it has been removed or moved by another program since Photopher last looked. It is no longer shown." ("couldn't show" when stepping to it with Previous / Next or in full window mode, "couldn't copy" for Copy, "couldn't edit" for Edit, "couldn't save your changes to" for Save as a copy / Change the original) · + "Your unsaved changes to it are gone." if it was being edited · + "It is no longer selected." if it was selected · + "It is no longer shown in your album *Holiday* either." if opened from an album | OK | REQ-SCAN-09, 26, 30, 32, REQ-EDIT-03 |
 
 Messages never fade away on a timer (see Trade-offs T-04). How long each one stays, and what
@@ -1015,7 +1015,24 @@ that images were left out without going anywhere.
    checked, counted again, and (after **It's a photo**) out of My photos. Undo is there until
    the user leaves S-12. (The user can't put the new photo in an album without leaving S-12, so
    Undo never has to take it out of one.)
-7. **Leaving S-12** (by anything in the side bar) is the only way out. The rows the user marked
+7. **A whole folder at once.** Each folder heading with two or more images still waiting has a
+   button at its right: **None of these are photos**. Pressing it, with no "are you sure?" (like
+   **Not a photo**):
+   - marks every image in that folder that is still waiting as not a photo, at once, with no
+     scan lock. It is exactly the same as pressing **Not a photo** on each of them. Images the
+     user already marked in that folder keep their marks (and their own **Undo**), and images in
+     its sub-folders are untouched: they are under their own headings;
+   - each of those rows changes to "Marked as not a photo." without an **Undo** of its own;
+   - the button is replaced by the line "4 images marked as not photos." with **Undo** on the
+     heading (M-04);
+   - the side bar's count and the count line go down by that number at once.
+   **Undo** on the heading puts exactly those images back to waiting, counted again, and brings
+   the button back. It is there until the user leaves S-12. *Reason:* one action, one Undo, in
+   the place where the action was; per-row Undo on those rows could leave the heading's Undo
+   meaning something different.
+   With only one image waiting, the folder has no such button: **Not a photo** on its row does
+   the same.
+8. **Leaving S-12** (by anything in the side bar) is the only way out. The rows the user marked
    are not listed next time. Rows the user didn't touch stay, still counted.
 
 Variations:
@@ -1039,7 +1056,10 @@ Variations:
   removed or moved by another program since Photopher last looked, so it is no longer listed."
   No lock, and no other image is checked (the same rule as for photos, UX-33).
 - **A long list** (for example after adding a whole drive): one list to scroll, with the folder
-  headings as signposts. There is no "all of these" button (see Q-19).
+  headings as signposts. A folder full of program pictures can be dealt with in one press of
+  **None of these are photos** (step 7).
+- **Disk full** on **None of these are photos** or its **Undo**: nothing changes and M-26 says
+  so (UX-31).
 - **A scan lock while on S-12** (for example a plug-in check): the screen is greyed out like any
   other (3.4); rows with **Undo** keep it; new left-out images appear in their places; images
   no longer there drop out with nothing said.
@@ -1188,7 +1208,12 @@ Variations:
   says "Finished looking for new photos. No new photos were found." *Reason:* the user asked,
   so they get an answer, even when it is "nothing" (T-20).
 - **Photos were only deleted or changed, none added:** M-31 says "No new photos were found."
-  The deleted photos have simply gone, with nothing said about them (REQ-SCAN-32).
+  The deleted photos have simply gone, with nothing said about them (REQ-SCAN-32). A photo
+  changed so much that it counts as a different photo (REQ-SCAN-31) is a new photo, and is
+  counted.
+- **A photo came back** (for example restored from the Recycle Bin): it reappears in its groups
+  and albums, but it isn't new, so it is not counted. If nothing else changed, M-31 says "No new
+  photos were found.", which is true; the photo itself is visible again where it was.
 - **Some new images were left out:** M-31 adds "8 images were left out because they don't look
   like photos." and the side bar's count goes up.
 - **Some folders can't be reached:** M-31 adds "*Holiday snaps* can't be reached right now, so
@@ -1611,7 +1636,7 @@ in D-07) is the Windows name; elsewhere the computer's own name for it is used.
    startup check then finishes the work.
 2. **When the user does something that has to be saved** (make, rename or delete an album; add
    to or take out of an album, including **Undo**; mark an image as a photo or not a photo in
-   S-12, including **Undo**; change a setting; add a folder or stop using one; **Don't show this again**): the change is **not
+   S-12, or a whole folder with **None of these are photos**, including **Undo**; change a setting; add a folder or stop using one; **Don't show this again**): the change is **not
    made**, and the screen shows things as they were before. Any dialog the action came from
    closes as it normally would. M-26 says "Photopher couldn't save your change because the disk
    *C:* is full, so nothing was changed. Free up some space on *C:*, for example by emptying the
@@ -1907,7 +1932,7 @@ covered elsewhere or it is about the build, code or tests.
 | REQ-SCAN-17 | Not user-facing | — |
 | REQ-SCAN-18 | UX-19 (no "find it" action exists) | — |
 | REQ-SCAN-19 | UX-20 (hidden and system folders are not reported; places start with the folder's name in Photopher) | M-05, D-10, S-06 |
-| REQ-SCAN-20 (one place, always reachable, count in plain words, by folder, A to Z) | UX-10 (way in, count, list, marks, no lock), UX-06 (folders with only left-out images have no tile), UX-02, UX-04 (M-19 **Check them**), UX-28; sections 2, 3.2, 3.3 | Side bar entry, S-12, M-04, M-19 |
+| REQ-SCAN-20 (one place, always reachable, count in plain words, by folder, A to Z; undo a single mark; ignore a whole folder at once, with undo) | UX-10 (way in, count, list, marks with Undo on the row until leaving S-12 (step 6), **None of these are photos** with one Undo on the heading (step 7), no lock), UX-06 (folders with only left-out images have no tile), UX-02, UX-04 (M-19 **Check them**), UX-28; sections 2, 3.2, 3.3 | Side bar entry, S-12, M-04, M-19 |
 | REQ-SCAN-21 (forgets the folder: albums for good, choices forgotten; folder that can't be reached can be stopped) | UX-05 | S-06, D-08 (all variants), M-16 |
 | REQ-SCAN-22 | Withdrawn. **Not used:** the OneDrive note in UX-04 and S-06 is kept, unused, in case the feature returns | — |
 | REQ-SCAN-23 (named by its name in Photopher; different drive in its place; check when reachable again) | UX-19 (step 6 the plug-in check; different-drive variation), UX-08, UX-09, UX-29; section 6 | M-08, M-09, M-24, S-06, S-10 |
@@ -2009,15 +2034,7 @@ covered elsewhere or it is about the build, code or tests.
 
 ### Still open
 
-**Q-19: A way to say "none of these are photos" for a whole folder at once?** (Not blocking;
-the design works without it.) After adding a big folder or a whole drive, S-12 may list
-hundreds of images in one folder (for example program pictures or images saved by a web
-browser), and the user has to press **Not a photo** on each one, or leave them all counted.
-REQ-SCAN-20 asks for a mark on each image and says nothing about marking many at once, so
-adding a **None of these are photos** button per folder heading would add to the requirement.
-*If yes,* the design would be: one button on each folder heading, no "are you sure?" (like
-**Not a photo**), and one **Undo** on the heading until the user leaves S-12. *If no,* the
-design stays as it is: such images can simply be left, and only the count shows them.
+None.
 
 ### Closed
 
@@ -2041,4 +2058,6 @@ answered are in `ux-decisions.md`.
 - Q-15: closed, see ux-decisions.md.
 - Q-16: closed, see ux-decisions.md.
 - Q-17: closed, see ux-decisions.md.
+- Q-19: closed (adopted: **None of these are photos** on each folder heading in S-12, UX-10
+  step 7), see ux-decisions.md.
 - Q-18: closed, see ux-decisions.md.

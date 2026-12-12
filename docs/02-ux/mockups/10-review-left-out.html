@@ -15,6 +15,7 @@
 .row .fn{flex:1}.row.done .fn{color:#555}.row.shown{background:#f2f2f2}
 .row .btn{padding:6px 10px}
 .status{flex:1;color:#333}
+.fa{float:right;font-size:15px;font-weight:normal}.fa .btn{padding:6px 10px;cursor:pointer}
 .ign{background:#e9e9e9;border:2px solid #888;padding:6px 12px 12px;margin-top:20px}
 .state{display:none}.state:target{display:block}.default{display:block}.state:target ~ .default{display:none}
 </style></head><body>
@@ -84,21 +85,21 @@
       <p><b id="countline">12 images, in 3 folders</b></p>
       <div class="split">
         <div class="list">
-          <div class="fh">Downloads<small>C:\Users\Mum\Downloads</small></div>
-          <div class="row shown" data-r><span class="fn">grandma-scan.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
-          <div class="row" data-r><span class="fn">header-bg.webp</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
-          <div class="row" data-r><span class="fn">icon_32.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
-          <div class="row" data-r><span class="fn">Screenshot 2024-03-02.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
+          <div class="fh"><span class="fa" data-f="dl" data-extra="0"><a class="btn">None of these are photos</a></span>Downloads<small>C:\Users\Mum\Downloads</small></div>
+          <div class="row shown" data-r data-f="dl"><span class="fn">grandma-scan.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
+          <div class="row" data-r data-f="dl"><span class="fn">header-bg.webp</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
+          <div class="row" data-r data-f="dl"><span class="fn">icon_32.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
+          <div class="row" data-r data-f="dl"><span class="fn">Screenshot 2024-03-02.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
           <div class="fh">Holiday snaps <span style="font-weight:normal">(can't be reached right now)</span><small>D:\Photos</small></div>
           <div class="row" data-r><span class="fn">map.png</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
-          <div class="fh">Pictures › WhatsApp › Sent<small>C:\Users\Mum\Pictures\WhatsApp\Sent</small></div>
-          <div class="row" data-r><span class="fn">IMG-20240102-WA0001.jpg</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
-          <div class="row"><span class="fn" style="color:#666">… 6 more in this folder</span></div>
+          <div class="fh"><span class="fa" data-f="wa" data-extra="6"><a class="btn">None of these are photos</a></span>Pictures › WhatsApp › Sent<small>C:\Users\Mum\Pictures\WhatsApp\Sent</small></div>
+          <div class="row" data-r data-f="wa"><span class="fn">IMG-20240102-WA0001.jpg</span><a class="btn" href="#">Show</a><a class="btn" data-m="Marked as a photo. It is now in My photos.">It's a photo</a><a class="btn" data-m="Marked as not a photo.">Not a photo</a></div>
+          <div class="row" id="wamore"><span class="fn" style="color:#666">… 6 more in this folder</span></div>
         </div>
         <div class="pic"><div class="img">(image, shown only after pressing Show)</div><b>grandma-scan.png</b></div>
       </div>
       <p style="margin-top:20px"><a class="btn" href="#ignored">Show images you said are not photos (5)</a> <i>(Stretch)</i></p>
-      <div class="mn">Try It's a photo, Not a photo and Undo: the row changes, and the side bar count and the count line go down (or back up) at once. Folders are listed A to Z by the name shown: the folder's name in Photopher, then real folder names ("Pictures › WhatsApp › Sent"), with the place in small grey text. Images are A to Z by file name. No previews are kept: an image is shown only when the user presses Show. There is no "are you sure?" for Not a photo; Undo stays on the row until the user leaves this screen. Marking makes no scan lock. Images in a folder that can't be reached can still be marked; Show says the image can't be reached right now. A damaged image: "This image can't be shown. The file may be damaged." One whose file has gone since Photopher last looked drops out when Show is pressed, with a line in the picture area. In a narrow window the picture shows under its row instead of beside the list. The list may be long; the whole screen scrolls.</div>
+      <div class="mn">Try It's a photo, Not a photo and Undo: the row changes, and the side bar count and the count line go down (or back up) at once. Try <b>None of these are photos</b> on a folder heading: every image still waiting in that folder (not ones already marked, and not sub-folders, which have their own headings) is marked as not a photo at once, with no "are you sure?" and no lock; one Undo on the heading puts exactly those back. The button is shown only on folders with two or more images waiting (so not on Holiday snaps here). Folders are listed A to Z by the name shown: the folder's name in Photopher, then real folder names ("Pictures › WhatsApp › Sent"), with the place in small grey text. Images are A to Z by file name. No previews are kept: an image is shown only when the user presses Show. There is no "are you sure?" for Not a photo; Undo stays on the row until the user leaves this screen. Marking makes no scan lock. Images in a folder that can't be reached can still be marked; Show says the image can't be reached right now. A damaged image: "This image can't be shown. The file may be damaged." One whose file has gone since Photopher last looked drops out when Show is pressed, with a line in the picture area. In a narrow window the picture shows under its row instead of beside the list. The list may be long; the whole screen scrolls.</div>
       <div class="mn">There is no up or back button: the user leaves by anything in the side bar. The entry is greyed out (still showing its count) during a scan lock, while selecting and while editing.</div>
     </div>
   </div>
@@ -112,19 +113,43 @@ function show(){
   e.textContent = waiting === 0 ? 'No images left out' : waiting + (waiting === 1 ? ' image left out' : ' images left out');
   c.textContent = waiting === 0 ? 'No images left to check' : waiting + (waiting === 1 ? ' image' : ' images') + ', in 3 folders';
 }
+function mark(row, text, withUndo){
+  var name = row.querySelector('.fn').textContent;
+  row.classList.add('done');
+  row.innerHTML = '<span class="fn">' + name + '</span><span class="status">' + text + '</span>' + (withUndo ? '<a class="btn" style="cursor:pointer">Undo</a>' : '');
+}
 document.querySelectorAll('[data-r]').forEach(function(row){
   var original = row.innerHTML;
+  row.reset = function(){ row.classList.remove('done'); row.innerHTML = original; wire(); };
   function wire(){
     row.querySelectorAll('[data-m]').forEach(function(b){
       b.style.cursor = 'pointer';
       b.onclick = function(){
-        var name = row.querySelector('.fn').textContent;
-        row.classList.add('done');
-        row.innerHTML = '<span class="fn">' + name + '</span><span class="status">' + b.dataset.m + '</span><a class="btn" style="cursor:pointer">Undo</a>';
+        mark(row, b.dataset.m, true);
         waiting--; show();
-        row.querySelector('.btn').onclick = function(){ row.classList.remove('done'); row.innerHTML = original; waiting++; show(); wire(); };
+        row.querySelector('.btn').onclick = function(){ row.reset(); waiting++; show(); };
       };
     });
+  }
+  wire();
+});
+// "None of these are photos": marks every waiting image in that folder; one Undo on the heading puts exactly those back.
+document.querySelectorAll('.fa').forEach(function(fa){
+  var buttonHtml = fa.innerHTML;
+  function wire(){
+    fa.querySelector('.btn').onclick = function(){
+      var rows = Array.prototype.filter.call(document.querySelectorAll('[data-r][data-f="' + fa.dataset.f + '"]'), function(r){ return !r.classList.contains('done'); });
+      var extra = parseInt(fa.dataset.extra, 10), n = rows.length + extra;
+      rows.forEach(function(r){ mark(r, 'Marked as not a photo.', false); });
+      var more = document.getElementById('wamore'); if (extra && more) more.firstChild.textContent = '… 6 more in this folder, also marked as not photos';
+      waiting -= n; show();
+      fa.innerHTML = n + ' images marked as not photos. <a class="btn">Undo</a>';
+      fa.querySelector('.btn').onclick = function(){
+        rows.forEach(function(r){ r.reset(); });
+        if (extra && more) more.firstChild.textContent = '… 6 more in this folder';
+        waiting += n; fa.innerHTML = buttonHtml; wire(); show();
+      };
+    };
   }
   wire();
 });
