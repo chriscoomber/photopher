@@ -105,6 +105,7 @@ h1,h2,h3,p{margin:0}
 .i-warn{--m:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3L2 20.5h20L12 3z'/><path d='M12 10v5M12 17.8v.01'/></svg>")}
 .i-info{--m:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='9'/><path d='M12 11v6M12 7.5v.01'/></svg>")}
 .i-alert{--m:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v6M12 16.5v.01'/></svg>")}
+.i-look{--m:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3'/><path d='M19.5 4v4.5H15'/></svg>")}
 .i-play{--m:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M8 5v14l11-7z' fill='black'/></svg>")}
 
 /* ---------- Buttons ---------- */
@@ -158,11 +159,28 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
 .app{display:flex;flex:1;min-height:0}
 .side{width:var(--side);flex:none;overflow:auto;background:var(--side-bg);border-right:var(--div-w) solid var(--edge);
   padding:16px 12px;display:flex;flex-direction:column;gap:8px}
+/* The side bar has three parts (style guide 7.5): My photos at the top; the albums, which scroll if the list is long;
+   and the pinned group at the bottom (Look for new photos, the left-out entry, Folders, Settings), always in view. */
+.side .albums{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:5px;margin:-5px}
+.side .pinned{flex:none;display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .side .item{display:flex;align-items:center;gap:8px;min-height:var(--ctl);padding:8px 12px 8px 16px;border:2px solid var(--border-tint);
-  border-radius:6px;background:var(--bg);color:var(--text);font:600 var(--fs-body)/var(--lh-body) var(--font);text-decoration:none}
+  border-radius:6px;background:var(--bg);color:var(--text);font:600 var(--fs-body)/var(--lh-body) var(--font);text-decoration:none;flex:none}
 .side .item:hover{background:var(--hover);border-color:var(--hover-edge);color:var(--hover-text)}
 .side .item.current{background:var(--chosen);border-color:var(--chosen-edge);color:var(--on-chosen);box-shadow:inset 6px 0 0 var(--chosen-edge)}
 .side .item.off{background:var(--dis-fill);border-color:var(--dis-edge);border-style:var(--dis-style);color:var(--dis-text);font-weight:400;pointer-events:none;box-shadow:none}
+/* Look for new photos: an action, not a place. A Secondary button (Surface fill, centred Label words, the look-again icon),
+   set 16 apart from the places under it. */
+.side .item.act{background:var(--surface);justify-content:center;text-align:center;padding:8px;font:600 var(--fs-label)/var(--lh-label) var(--font);margin-bottom:8px}
+.side .item.act:hover{background:var(--hover)}
+.side .item.act.off{background:var(--dis-fill)}
+.side .act + .why{margin:-12px 4px 8px}
+/* The Images left out entry: its label is the count. The warning icon shows only while images are waiting. */
+.side .item.leftout{font-variant-numeric:tabular-nums}
+.side .item.leftout .i{color:var(--warn-edge)}
+.side .item.leftout.current .i{color:var(--warn-edge)}
+.hc .side .item.leftout .i{color:var(--warn-fill)}
+.hc .side .item.leftout.current .i,.hc .side .item.leftout:hover .i{color:currentColor}
+.side .item.off .i{color:var(--dis-text)!important}
 .side .group{font:600 var(--fs-small)/var(--lh-small) var(--font);color:var(--muted);margin:16px 0 0 4px}
 .side .grow{flex:1}
 .side .why{font-size:var(--fs-small);line-height:var(--lh-small);color:var(--muted);margin:0 4px}
@@ -298,6 +316,21 @@ body:has(> .app){display:flex;flex-direction:column;height:100vh}
 .dialog p{margin:0 0 12px}
 .dialog .acts{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;margin-top:24px}
 .dialog .note{margin:12px 0}
+/* A dialog whose text can be longer than the window: the title (and frozen band) stay at the top, the buttons at the
+   bottom, and only the text between them scrolls, so the buttons are always in view (style guide 7.9). */
+.dialog:has(> .dbody){display:flex;flex-direction:column;overflow:hidden}
+.dialog > .dbody{flex:1 1 auto;min-height:0;overflow:auto;padding:5px;margin:-5px}
+.dialog > .title,.dialog > .frozen,.dialog > .acts{flex:none}
+/* Yellow boxes in a dialog: 12 above the first and below the last, 8 between two of them */
+.dialog .note + .note{margin-top:-4px}
+/* Name boxes (D-02, D-03, D-07, D-16, D-17): the box, the place in small grey text under it, then the reason line */
+.namebox{width:100%}
+.dplace{margin:4px 0 0;color:var(--muted);font-size:var(--fs-small);line-height:var(--lh-small);overflow-wrap:anywhere}
+.nreason{display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:var(--muted)}
+.nreason:empty{display:none}
+.nreason.bad{color:var(--err);font-weight:600}
+.dsmall{font-size:var(--fs-small);line-height:var(--lh-small)}
+.dialog .namebox + .dplace + .nreason + p,.dialog .namebox + .dplace + p,.dialog .nreason + p{margin-top:12px}
 .frozen{display:flex;align-items:center;gap:12px;margin:-24px -24px 20px;padding:12px 24px;border-radius:10px 10px 0 0;background:var(--ink);color:var(--on-ink)}
 .choices{display:flex;flex-direction:column;gap:8px}
 .choices .btn{justify-content:space-between;min-height:56px;padding:8px 16px;text-align:left}
@@ -509,3 +542,55 @@ body:has(> .fw){display:flex;flex-direction:column;height:100vh;margin:0}
 .empty .title{margin:0 0 8px}.empty p{margin:0 0 24px}
 .hc .empty{border:2px solid #FFF}
 .fw.still .fw-nav{transition:none}
+
+/* ---------- Images left out (S-12, style guide 7.16) ---------- */
+:root{--lo-list:624px;--lo-pic:320px;--aside:#E5E8ED}
+.large{--lo-list:740px;--lo-pic:360px}
+.hc{--aside:#000000}
+.page.lo{max-width:none}
+.lo .intro{max-width:780px;margin:0 0 12px}
+.lo .countline{font-weight:600;font-variant-numeric:tabular-nums;margin:0}
+.lo .hint-narrow{display:none;color:var(--muted);margin:8px 0 0}
+/* Wide layout: the list at a fixed width on the left, the picture area taking the rest on the right */
+.lo-split{display:grid;grid-template-columns:var(--lo-list) minmax(var(--lo-pic),1fr);gap:24px;align-items:start;margin-top:16px}
+.lo-lists{min-width:0}
+.fhead{margin:24px 0 8px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px}
+.fhead .who{flex:1 1 240px;min-width:0}
+/* "None of these are photos" (Q-19): a Secondary button at the right end of the folder heading, level with its last
+   line; after it is pressed, its place holds the status with a tick and one Undo. Wraps under the name if needed. */
+.fhead .hacts{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.fhead .status{display:flex;gap:8px;align-items:flex-start;font-weight:600}
+.fhead:first-child{margin-top:0}
+.fhead b{display:block;font:600 var(--fs-tile)/var(--lh-tile) var(--font);overflow-wrap:anywhere}
+.fhead b .away{font:400 var(--fs-body)/var(--lh-body) var(--font)}
+.fhead small{display:block;color:var(--muted);font-size:var(--fs-small);line-height:var(--lh-small);overflow-wrap:anywhere}
+.lrows{background:var(--surface);border:2px solid var(--edge);border-radius:8px;overflow:hidden}
+.lrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:calc(var(--ctl) + 12px);padding:6px 12px}
+.lrow + .lrow,.lrow + .lpic,.lpic + .lrow{border-top:var(--div-w) solid var(--edge)}
+.lrow .fn{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.large .lrow .fn{flex-basis:240px}
+.lrow .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+/* The row whose image is shown: Chosen fill and a 6 px Accent bar inside its left edge */
+.lrow.shown{background:var(--chosen);color:var(--on-chosen);box-shadow:inset 6px 0 0 var(--chosen-edge)}
+/* A marked row: the status (with a tick) and Undo, in place of the buttons */
+.lrow .status{display:flex;gap:8px;align-items:flex-start;font-weight:600}
+.lrow .status .i{margin-top:2px}
+/* The picture area (wide layout): a card that stays in view while the list scrolls */
+.lo-pic{position:sticky;top:16px;display:flex;flex-direction:column;gap:8px;background:var(--surface);border:2px solid var(--edge);border-radius:8px;padding:16px;height:var(--pic-h,480px)}
+.lo-img{flex:1;min-height:0;background:var(--bg);border-radius:4px;display:flex;align-items:center;justify-content:center;container:loimg / size;overflow:hidden}
+.lo-img .img{width:min(100cqw,133.33cqh);aspect-ratio:4/3;background:linear-gradient(160deg,#E9EEF2 0 40%,#9DB4C0 40% 70%,#6E7F66 70%)}
+.lo-img .msgbox{width:min(100% - 32px,560px);padding:24px}
+.lo-pic .picname{font-weight:600;overflow-wrap:anywhere;flex:none}
+/* Narrow layout: the picture area sits under the row being shown, the full width of the list */
+.lpic{display:none;padding:12px;background:var(--surface)}
+.lpic .lo-img{flex:none;height:var(--pic-h,360px)}
+.lo.narrow .lo-split{grid-template-columns:minmax(0,1fr)}
+.lo.narrow .lo-pic{display:none}
+.lo.narrow .lpic.on{display:flex;flex-direction:column;gap:8px}
+.lo.narrow .hint-narrow{display:block}
+/* Stretch: the images the user said are not photos, set apart in a grey panel with its own heading */
+.lo .more{margin-top:24px}
+.aside{margin-top:24px;padding:16px 20px 20px;background:var(--aside);border:2px solid var(--border);border-left-width:6px;border-radius:8px}
+.aside > .heading{margin:0}
+.aside > p{margin:4px 0 16px}
+.hc .aside{border-color:#FFF}

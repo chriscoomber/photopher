@@ -1,22 +1,28 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>My photos during a scan lock</title>
 <link rel="stylesheet" href="style.css">
-<style>/* mk: lets the mockup show stage 1 (busy sign) and stage 2 (progress panel) */
-#busy:target ~ .progress, #first:target ~ .progress.other{display:none}</style></head>
+<style>/* mk: lets the mockup show stage 1 (busy sign) and stage 2 (progress panel) for three kinds of lock */
+#busy:target ~ .progress, #first:target ~ .progress.other, #added:target ~ .progress.other{display:none}
+.only-added{display:none} body:has(#added:target) .only-added{display:flex}</style></head>
 <body>
 <script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
-<div class="mk"><b>Mockup</b> S-10 Please wait, over My photos (top level, Show by Folder), after adding a folder · Stages: <a href="#busy">1. first second: busy sign</a> · <a href="#">2. after about a second: progress panel (folder added)</a> · <a href="#first">2. progress panel, first scan</a> · <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
+<div class="mk"><b>Mockup</b> S-10 Please wait, over My photos (top level, Show by Folder) · Stages: <a href="#busy">1. first second: busy sign</a> · 2. after about a second, the progress panel: <a href="#">Look for new photos</a> · <a href="#added">a folder added</a> · <a href="#first">the first scan</a> · <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
 <div class="app locked">
   <div class="veil"></div>
   <nav class="side" aria-label="Main">
     <span class="item current off">My photos</span>
-    <div class="group">Albums</div>
-    <span class="item off">Family</span>
-    <span class="item off">Holiday</span>
-    <span class="item off"><span class="i i-plus"></span>New album</span>
-    <div class="grow"></div>
-    <span class="item off">Folders</span>
-    <span class="item off">Settings</span>
+    <div class="albums">
+      <div class="group">Albums</div>
+      <span class="item off">Family</span>
+      <span class="item off">Holiday</span>
+      <span class="item off"><span class="i i-plus"></span>New album</span>
+    </div>
+    <div class="pinned">
+      <span class="item act off"><span class="i i-look"></span>Look for new photos</span>
+      <span class="item leftout off"><span class="i i-warn"></span>20 images left out</span>
+      <span class="item off">Folders</span>
+      <span class="item off">Settings</span>
+    </div>
   </nav>
 
   <div class="main">
@@ -28,12 +34,19 @@
       <div class="bar"><i style="width:16%"></i></div>
       <span class="strong num">1,250 of about 8,000</span> · You can look around once this is finished.
     </div>
-    <!-- Every other lock: "You can look around…" is the second line; the count stands alone -->
-    <div class="progress other" role="status">
-      <div class="heading">Please wait: Photopher is looking for photos in <span class="strong">Old phone</span>.</div>
+    <!-- A folder added: the second line from ux.md section 6; the count stands alone -->
+    <div id="added" class="state progress" role="status">
+      <div class="heading">Please wait: Photopher is looking for photos in Old phone.</div>
       <div>You can look around once this is finished.</div>
       <div class="bar"><i style="width:38%"></i></div>
       <span class="strong num">1,250 of about 3,300</span>
+    </div>
+    <!-- Look for new photos (the default here): the second line from ux.md section 6; the count stands alone -->
+    <div class="progress other" role="status">
+      <div class="heading">Please wait: Photopher is looking for new photos.</div>
+      <div>Checking your folders for photos that were added, changed or deleted. You can look around once this is finished.</div>
+      <div class="bar"><i style="width:54%"></i></div>
+      <span class="strong num">5,120 of about 9,400</span>
     </div>
 
     <div class="topbar">
@@ -50,8 +63,9 @@
     <div class="content">
       <div class="tiles">
         <span class="tile"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Desktop</span><span class="count">146 photos</span></span>
-        <span class="tile"><span class="collage b"><i></i><i></i><i style="background:var(--dis-fill)"></i><i style="background:var(--dis-fill)"></i></span><span class="name">Old phone</span><span class="count num">1,250 photos so far</span></span>
-        <span class="tile"><span class="collage c"><i></i><i></i><i></i><i></i></span><span class="name">Pictures</span><span class="count">6,920 photos</span></span>
+        <span class="tile only-added"><span class="collage b"><i></i><i></i><i style="background:var(--dis-fill)"></i><i style="background:var(--dis-fill)"></i></span><span class="name">Old phone</span><span class="count num">1,250 photos</span></span>
+        <span class="tile"><span class="collage c"><i></i><i></i><i></i><i></i></span><span class="name">Phone backup › DCIM › Camera</span><span class="count num">2,980 photos</span></span>
+        <span class="tile"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Pictures</span><span class="count num">6,920 photos</span></span>
       </div>
     </div>
   </div>

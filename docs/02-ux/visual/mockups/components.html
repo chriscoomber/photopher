@@ -62,8 +62,8 @@
   </div>
   <div class="row">
     <div class="cell"><a class="btn" href="#"><span class="i i-left"></span>Up to 2019</a><span class="cap">Up / Back</span></div>
-    <div class="cell"><span class="crumbs"><a class="btn" href="#">My photos</a><span class="sep">›</span><a class="btn" href="#">Pictures</a><span class="sep">›</span><span class="here">WhatsApp › Sent</span></span><span class="cap">Path parts; the current part is not a button</span></div>
-    <div class="cell"><span class="crumbs"><a class="btn" href="#">WhatsApp › Sent</a></span><span class="cap">A combined chain is one button</span></div>
+    <div class="cell"><span class="crumbs"><a class="btn" href="#">My photos</a><span class="sep">›</span><a class="btn" href="#">Pictures</a><span class="sep">›</span><span class="here">Scans › Family</span></span><span class="cap">Path parts; the current part is not a button</span></div>
+    <div class="cell"><span class="crumbs"><a class="btn" href="#">Scans › Family</a></span><span class="cap">A combined chain is one button</span></div>
   </div>
   <div class="row">
     <div class="cell"><button class="btn tall" style="width:var(--navw);height:160px"><span class="i i-left"></span>Previous</button><span class="cap">Big step</span></div>
@@ -87,11 +87,6 @@
 <div class="pair"><div class="theme">
   <div class="row"><span class="seg"><span class="lbl">Show by:</span><button class="btn chosen"><span class="i i-check"></span>Folder</button><button class="btn is-hover">Date taken</button><button class="btn">Camera</button><button class="btn is-focus">Country</button></span></div>
   <div class="cap">Chosen · hovered · normal · focused</div>
-  <div class="row" style="margin-top:16px"><div class="cards">
-    <button class="card"><b>Smaller</b>Uses less space on your computer. Previews look a little less sharp.</button>
-    <button class="card chosen"><b><span class="i i-check"></span>Normal (recommended)</b>A good balance.</button>
-    <button class="card"><b>Sharper</b>Previews look sharper. Uses more space on your computer.</button>
-  </div></div>
   <div class="setsec">
     <h3 class="heading">Text size</h3>
     <p class="setline">This starts the same as your computer's own setting. If you change it here, Photopher keeps your choice.</p>
@@ -128,30 +123,61 @@
   <div style="max-width:460px"><input class="input bad" style="width:100%" value="Holiday">
   <div class="errline"><span class="i i-alert"></span><span>You can't make two albums with the same name. You already have an album called <span class="strong">Holiday</span>.</span></div></div>
   <div class="cap">problem (M-21)</div>
+  <div class="row" style="margin-top:16px;align-items:flex-start">
+    <div class="cell" style="width:360px"><input class="input" style="width:100%" placeholder="For example: Holiday photos drive"><p class="dplace" style="margin:4px 0 0">F:\</p><div class="nreason"><span>Type a name for this drive to carry on.</span></div><span class="cap">empty name box: the pale example inside it, the place in small grey text, the plain grey reason line (M-30)</span></div>
+    <div class="cell" style="width:360px"><input class="input bad" style="width:100%" value="Pictures"><p class="dplace" style="margin:4px 0 0">D:\Backup\Pictures</p><div class="nreason bad"><span class="i i-alert"></span><span>You already have a folder called Pictures in Photopher. Please type a different name.</span></div><span class="cap">a name that can't be used (M-30, like M-21)</span></div>
+    <div class="cell" style="width:360px"><input class="input" style="width:100%" value="Photos from the old laptop in the attic 1"><p class="dplace" style="margin:4px 0 0">C:\Users\Mum\Old</p><div class="nreason"><span>A name can't be longer than 40 letters.</span></div><span class="cap">at 40 letters: grey, the main button still works</span></div>
+  </div>
 </div></div>
 
 <h2 class="sec">6. Side bar items</h2>
-<div class="pair"><div class="theme">
+<div class="pair"><div class="theme"><div class="row">
   <div class="side" style="height:auto;border:2px solid var(--edge);border-radius:8px">
     <a class="item current" href="#">My photos</a>
     <div class="group">Albums</div>
     <a class="item" href="#" style="background:var(--hover);border-color:var(--hover-edge);color:var(--hover-text)">Family (hovered)</a>
     <a class="item is-focus" href="#">Holiday (focused)</a>
-    <span class="item off"><span class="i i-plus"></span>New album</span>
-    <span class="item off">Folders</span>
-    <span class="why">Not available while selecting</span>
+    <a class="item" href="#"><span class="i i-plus"></span>New album</a>
+    <div class="pinned">
+      <a class="item act" href="#"><span class="i i-look"></span>Look for new photos</a>
+      <a class="item leftout" href="#"><span class="i i-warn"></span>12 images left out</a>
+      <a class="item" href="#">Folders</a>
+      <a class="item" href="#">Settings</a>
+    </div>
   </div>
-</div></div>
+  <div class="side" style="height:auto;border:2px solid var(--edge);border-radius:8px">
+    <div class="cap">while selecting</div>
+    <span class="item off"><span class="i i-plus"></span>New album</span>
+    <div class="pinned">
+      <a class="item act" href="#"><span class="i i-look"></span>Look for new photos</a>
+      <span class="item leftout off"><span class="i i-warn"></span>12 images left out</span>
+      <span class="item off">Folders</span>
+      <span class="item off">Settings</span>
+      <span class="why">Not available while selecting</span>
+    </div>
+  </div>
+  <div class="side" style="height:auto;border:2px solid var(--edge);border-radius:8px">
+    <div class="cap">on Images left out, nothing waiting</div>
+    <div class="pinned">
+      <a class="item act is-hover" href="#" style="background:var(--hover);border-color:var(--hover-edge);color:var(--hover-text)"><span class="i i-look"></span>Look for new photos</a>
+      <a class="item leftout current" href="#">No images left out</a>
+    </div>
+    <div class="cap" style="margin-top:12px">no folders yet</div>
+    <div class="pinned">
+      <span class="item act off"><span class="i i-look"></span>Look for new photos</span>
+      <span class="why">Add a folder first</span>
+      <a class="item leftout" href="#">No images left out</a>
+    </div>
+  </div>
+</div></div></div>
 
 <h2 class="sec">7. Group tiles</h2>
 <div class="pair"><div class="theme"><div class="tiles">
   <span class="tile"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Christmas 2019</span><span class="count">212 photos</span></span>
   <span class="tile is-hover"><span class="collage b"><i></i><i></i><i></i><i></i></span><span class="name">Holidays</span><span class="count">hovered</span></span>
   <span class="tile is-focus"><span class="collage c"><i></i><i></i><i></i><i></i></span><span class="name">Desktop</span><span class="count">focused</span></span>
-  <span class="tile"><span class="collage fade"><i></i><i></i><i></i><i></i></span><span class="name">Photos</span><span class="count">880 photos · <span class="strong" style="color:var(--text)">Can't reach</span></span></span>
-  <span class="tile"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Pictures</span><span class="count">6,920 photos</span><span class="strip"><span class="i i-warn"></span>12 images left out</span></span>
-  <span class="tile"><span class="nophotos">No photos here</span><span class="name">Downloads</span><span class="strip"><span class="i i-warn"></span>31 images left out</span></span>
-  <span class="tile"><span class="nophotos">No photos here</span><span class="name">Old icons</span><span class="strip grey">5 images you said are not photos</span></span>
+  <span class="tile"><span class="collage fade"><i></i><i></i><i></i><i></i></span><span class="name">Holiday snaps</span><span class="count">880 photos · <span class="strong" style="color:var(--text)">Can't reach</span></span></span>
+  <span class="tile"><span class="collage"><i></i><i></i><i></i><i></i></span><span class="name">Phone backup › DCIM › Camera</span><span class="count">2,980 photos</span></span>
   <span class="tile"><span class="collage b"><i></i><i></i><i></i><i></i></span><span class="name">Photopher copies</span><span class="count">3 photos</span><span class="strip white">Copies you made by editing</span></span>
 </div></div></div>
 
@@ -175,16 +201,20 @@
 
 <h2 class="sec">9. Notes, banner, hover text</h2>
 <div class="pair"><div class="theme">
-  <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">12 images in this folder were left out</span> because they don't look like photos (for example icons or screenshots).</span><button class="btn">Check them</button></div>
-  <div class="note grey"><span class="i i-info"></span><span class="txt">You said 5 images in this folder are not photos.</span><button class="btn">See them</button></div>
-  <div class="banner" style="margin:8px 0"><span class="i i-alert"></span><span class="txt"><span class="strong">The folder Photos (D:\Photos) can't be reached right now.</span> Its photos are shown faded. If it is on a drive that is unplugged, plug it back in.</span><button class="btn">Go to Folders</button></div>
+  <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">37 of its photos are in your albums</span> (<span class="strong">Holiday</span>, <span class="strong">Family</span>). They will be taken out of those albums for good. If you add this folder again later, they won't go back in.</span></div>
+  <div class="note"><span class="i i-warn"></span><span class="txt">Photopher will also forget which of its images you said are photos or not photos.</span></div>
+  <div class="cap">yellow boxes in D-08 (two in one dialog, 8 apart)</div>
+  <div class="note grey"><span class="i i-info"></span><span class="txt">Some items were skipped the last time Photopher checked your folders.</span><button class="btn">See which</button></div>
+  <div class="banner" style="margin:8px 0"><span class="i i-alert"></span><span class="txt"><span class="strong">Holiday snaps can't be reached right now.</span> Its photos are shown faded. If it's on a drive, plug that drive in.</span><button class="btn">Go to Folders</button></div>
   <span class="tip">C:\Users\Mum\Pictures\Holidays</span> <span class="cap">hover text</span>
 </div></div>
 
 <h2 class="sec">10. Message bar (stacked notices, then the action message)</h2>
 <div class="pair"><div class="theme">
   <div class="msgs on-ink static">
-    <div class="msgrow"><span class="txt">The photo you were looking at, <span class="strong">IMG_1234.jpg</span>, has been deleted or moved by another program, so it is no longer in Photopher.</span><button class="btn primary">OK</button></div>
+    <div class="msgrow"><span class="txt">The disk <span class="strong">C:</span> is full, so Photopher can't save changes such as new albums. Free up some space on <span class="strong">C:</span>, for example by emptying the Recycle Bin.</span><button class="btn primary">OK</button></div>
+    <div class="msgrow"><span class="txt">Photopher couldn't open <span class="strong">IMG_1234.jpg</span>, because it has been removed or moved by another program since Photopher last looked. It is no longer shown.</span><button class="btn primary">OK</button></div>
+    <div class="msgrow"><span class="txt">Finished looking for new photos. 23 new photos found. 8 images were left out because they don't look like photos.</span><button class="btn primary">OK</button></div>
     <div class="msgrow"><span class="txt">Finished. Some files or folders could not be read, so they are not shown.</span><button class="btn">See which</button><button class="btn primary">OK</button></div>
     <div class="msgrow"><span class="txt">Added 9 photos to <span class="strong">Holiday</span>. 3 were already in it.</span><button class="btn">Undo</button><button class="btn primary">OK</button></div>
   </div>
@@ -223,12 +253,12 @@
   </div>
   <div class="cap" style="margin:6px 0 12px">progress panel, first scan</div>
   <div class="progress static">
-    <div class="heading">Please wait: Photopher is looking for photos in <span class="strong">Holidays</span>.</div>
-    <div>You can look around once this is finished.</div>
+    <div class="heading">Please wait: Photopher is looking for new photos.</div>
+    <div>Checking your folders for photos that were added, changed or deleted. You can look around once this is finished.</div>
     <div class="bar"><i style="width:38%"></i></div>
-    <span class="strong num">1,250 of about 3,300</span>
+    <span class="strong num">3,120 of about 8,200</span>
   </div>
-  <div class="cap" style="margin-top:6px">progress panel, every other lock</div>
+  <div class="cap" style="margin-top:6px">progress panel, every other lock (here Look for new photos): the second line from ux.md section 6, the count alone</div>
 </div></div>
 
 <h2 class="sec">13. Dialogs</h2>
@@ -240,13 +270,19 @@
   </div>
   <div class="cap" style="color:#fff;margin:8px 0 16px">risky dialog: safe button Primary, action Caution</div>
   <div class="dialog">
-    <div class="frozen on-ink"><span class="spinner small"></span><span>Please wait: Photopher is taking in changes. You can carry on in a moment.</span></div>
+    <div class="frozen on-ink"><span class="spinner small"></span><span>Please wait: Photopher is checking a folder. You can carry on in a moment.</span></div>
     <h2 class="title">New album</h2>
     <p>What would you like to call it?</p>
     <input class="input" disabled value="Gard" style="width:100%">
     <div class="acts"><span class="btn off">Cancel</span><span class="btn off">Make album</span></div>
   </div>
-  <div class="cap" style="color:#fff;margin-top:8px">frozen during a scan lock; the half-typed name is kept</div>
+  <div class="cap" style="color:#fff;margin:8px 0 16px">frozen during a scan lock; the half-typed name is kept</div>
+  <div class="dialog">
+    <h2 class="title">Photopher has to close</h2>
+    <p>Something went wrong inside Photopher, and it needs to close. Your photos on your computer have not been affected. Open Photopher again to carry on. It will check your folders as usual when it opens.</p>
+    <div class="acts"><button class="btn primary">Close Photopher</button></div>
+  </div>
+  <div class="cap" style="color:#fff;margin-top:8px">D-15: an ordinary dialog with one Primary button; drawn above everything, even the progress panel</div>
 </div></div></div>
 
 <h2 class="sec">14. In place of the photo (photo view)</h2>
@@ -289,6 +325,30 @@
     <p class="muted">Done. The explanation will be shown the next time you use full window.</p>
   </div>
   <div class="cap">Settings, Full window section: after "Don't show this again" · after pressing the button</div>
+</div></div>
+
+<h2 class="sec" id="s12">17. Images left out (S-12)</h2>
+<div class="pair"><div class="theme" style="max-width:none">
+  <div class="fhead"><span class="who"><b>Holiday snaps <span class="away">(can't be reached right now)</span></b><small>D:\Photos</small></span><span class="hacts"><button class="btn">None of these are photos</button></span></div>
+  <div class="lrows">
+    <div class="lrow"><span class="fn">icon_32.png</span><span class="acts"><button class="btn">Show</button><button class="btn">It's a photo</button><button class="btn">Not a photo</button></span></div>
+    <div class="lrow shown"><span class="fn">grandma-scan.png</span><span class="acts"><button class="btn">Show</button><button class="btn">It's a photo</button><button class="btn">Not a photo</button></span></div>
+    <div class="lrow"><span class="fn">holiday-1987.png</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as a photo. It is now in My photos.</span></span><button class="btn">Undo</button></span></div>
+    <div class="lrow"><span class="fn">header-bg.webp</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as not a photo.</span></span><button class="btn is-focus">Undo</button></span></div>
+  </div>
+  <div class="cap">folder heading (can't be reached) · a row · the row being shown · marked rows with Undo (focused)</div>
+  <div class="fhead" style="margin-top:16px"><span class="who"><b>Pictures › WhatsApp › Sent</b><small>C:\Users\Mum\Pictures\WhatsApp\Sent</small></span><span class="hacts"><span class="status"><span class="i i-check"></span><span>7 images marked as not photos.</span></span><button class="btn">Undo</button></span></div>
+  <div class="lrows"><div class="lrow"><span class="fn">sticker-01.webp</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as not a photo.</span></span></span></div></div>
+  <div class="cap">after None of these are photos: one status and one Undo on the heading; the rows have no Undo of their own</div>
+  <section class="aside">
+    <h3 class="heading">Images you said are not photos</h3>
+    <p>Photopher doesn't count these or list them above. If one of them is a photo after all, press <span class="strong">It's a photo</span>.</p>
+    <div class="fhead"><b>Downloads</b><small>C:\Users\Mum\Downloads</small></div>
+    <div class="lrows"><div class="lrow"><span class="fn">button.png</span><span class="acts"><button class="btn">Show</button><button class="btn">It's a photo</button></span></div></div>
+  </section>
+  <div class="cap">Stretch: the second list, set apart in a grey panel with a thick left edge and its own heading</div>
+  <div class="lo-pic" style="position:static;height:220px;max-width:420px;margin-top:12px"><div class="lo-img"><div class="msgbox"><span class="muted">Press <span class="strong">Show</span> next to an image to see it here.</span></div></div></div>
+  <div class="cap">the picture area before anything is shown</div>
 </div></div>
 </div>
 <script>

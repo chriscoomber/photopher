@@ -39,6 +39,33 @@ The ideas page is removed; ideas B, C and E were not chosen.
 
 Round 5 made no new UX changes.
 
+**Revision (Step 3 review).** Follows the owner's Step 3 changes to the requirements and UX.
+
+- *Removed:* the preview quality setting (its Settings cards with their descriptions, **Change
+  quality**, dialog D-09, the "preview quality" scan lock); the "N images left out" strip and the
+  "No photos here" box on folder tiles, and the not-a-photo strip; the yellow note and grey note
+  inside a folder, with their **Check them** / **See them** buttons; the D-05 / D-06 review list
+  dialog (its rows moved to the new screen); the "changes noticed" scan lock; the coverage row for
+  REQ-SETTINGS-01; the "Warning fill" uses for strips and notes.
+- *Added:* the Images left out screen S-12 (new section 7.16; decisions V-D52 to V-D55, V-D58;
+  the Aside colour for its Stretch panel); the owner's answer to Q-19, **None of these are
+  photos** on each S-12 folder heading with one Undo (V-D57); the side bar's pinned group with
+  **Look for new photos** (V-D45, the look-again icon) and the left-out entry showing the count
+  (V-D46, V-D47); the "looking for new photos" and "can be reached again" lock wording; name
+  boxes with the place, the pale example and the M-30 reason line (7.4, V-D48); D-07 and D-16 /
+  D-17; D-08 with up to two yellow boxes (V-D51); dialogs whose top stays put and whose buttons
+  stay in view (V-D49, V-D50); D-15 (V-D56); M-25 to M-32; trade-offs V-T24 to V-T27; UX changes
+  V-U05 (40 letters shown grey) and V-U06 (one picture area for both lists in S-12).
+- *Changed:* top-level tiles, the banner and messages use the folder's name in Photopher; the
+  banner's new M-08 wording (no button on the Folders screen); the Folders screen's two top lines
+  and **Change name**; the frozen dialog line "Please wait: Photopher is checking a folder." (also
+  in V-U02's wording); the progress panel's second line now comes from ux.md section 6.
+- *Mockups:* new `images-left-out.html`; `dialog-stop-using.html` rebuilt as "Dialogs over the
+  Folders screen" with eleven variants; the side bar of every page rebuilt; the locked page's
+  default stage is now Look for new photos, and the un-sourced "photos so far" tile line is gone.
+- *Checks:* `measure-layout.html` adds four named checks (side bar, dialog buttons, name box,
+  S-12 layout); new contrast pairs for the left-out entry's icon and the Aside panel.
+
 ---
 
 ## 2. Colour polish (round 5)

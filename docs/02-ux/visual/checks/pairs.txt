@@ -38,6 +38,14 @@
 #1A56B8 #FFFFFF edge Selection frame on Surface
 #8A6100 #FFF3C4 edge Warning edge on Warning fill
 #8A6100 #FFFFFF edge Warning edge on Surface
+#8A6100 #F4F5F7 edge Warning icon of the side bar's left-out entry on Background
+#8A6100 #DCE8FB edge Warning icon of the left-out entry when current (Chosen)
+#8A6100 #E8EEF7 edge Warning icon of the left-out entry on Hover
+#8A6100 #D5DFEE edge Warning icon of the left-out entry on Pressed
+#1A1D21 #E5E8ED text Text on Aside (Images left out grey panel)
+#50565E #E5E8ED text Muted on Aside
+#7A828C #E5E8ED edge Border (panel edge and left bar) on Aside
+#E5E8ED #F4F5F7 info Aside fill against Background (the edge carries the shape)
 #B42318 #F4F5F7 edge Error on Background
 #1A1D21 #FFFFFF edge Focus ring on Surface
 #1A1D21 #F4F5F7 edge Focus ring on Background

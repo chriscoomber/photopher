@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Dialogs over the Folders screen</title>
 <link rel="stylesheet" href="style.css">
 <style>/* mk: variant switching */
+.scrim{display:none}
 .scrim.state:target,.scrim.default{display:flex}
 .scrim.state:target ~ .scrim.default{display:none}
 body:has(#frozen:target) .lockpanel{display:block}
@@ -12,81 +13,233 @@ body:has(#frozen:target) .lockveil{display:block}
 body:has(#frozen:target) .lockdim{display:block}
 .lockdim{display:none;position:fixed;inset:0;background:var(--scrim);z-index:9}
 #frozen{background:transparent;z-index:11}
-.lockpanel{display:none;z-index:12}</style></head>
+.lockpanel{display:none;z-index:12}
+/* A dialog's top stays where it opened (style guide 7.9): the mockup places it once, then only its height changes */
+.scrim{align-items:flex-start}</style></head>
 <body>
 <script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
-<div class="mk"><b>Mockup</b> Dialogs over S-06 Folders · Variants: <a href="#">D-08 Stop using (risky dialog)</a> · <a href="#frozen">D-08 frozen during a scan lock</a> · <a href="#dup">D-02 name already used</a> · <a href="#" onclick="document.body.classList.toggle('hc');return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
+<div class="mk"><b>Mockup</b> Dialogs over S-06 Folders · D-08 Stop using: <a href="#">two yellow boxes</a> · <a href="#stopaway">can't be reached</a> · <a href="#stopnested">inside another folder</a> · <a href="#frozen">frozen during a scan lock</a> · Naming: <a href="#name">D-16 Name this folder</a> (type in the box) · <a href="#taken">name already used</a> · <a href="#nolabel">D-07 whole drive with no name</a> · <a href="#drive">D-07 whole drive</a> · <a href="#rename">D-17 Change name</a> · <a href="#dup">D-02 album name already used</a> · <a href="#mustclose">D-15 Photopher has to close</a> · <a href="#none">no dialog</a> · <a href="#" onclick="document.body.classList.toggle('hc');place();return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');place();return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
 <div class="app" id="app">
   <nav class="side" aria-label="Main">
     <a class="item" href="my-photos.html">My photos</a>
-    <div class="group">Albums</div>
-    <a class="item" href="#">Family</a>
-    <a class="item" href="#">Holiday</a>
-    <a class="item" href="#"><span class="i i-plus"></span>New album</a>
-    <div class="grow"></div>
-    <a class="item current" href="#">Folders</a>
-    <a class="item" href="#">Settings</a>
+    <div class="albums">
+      <div class="group">Albums</div>
+      <a class="item" href="#">Family</a>
+      <a class="item" href="#">Holiday</a>
+      <a class="item" href="#"><span class="i i-plus"></span>New album</a>
+    </div>
+    <div class="pinned">
+      <a class="item act" href="my-photos-locked.html"><span class="i i-look"></span>Look for new photos</a>
+      <a class="item leftout" href="images-left-out.html"><span class="i i-warn"></span>12 images left out</a>
+      <a class="item current" href="#none">Folders</a>
+      <a class="item" href="#">Settings</a>
+    </div>
   </nav>
   <div class="veil lockveil"></div>
   <div class="main">
     <div class="progress lockpanel" role="status">
-      <div class="heading">Please wait: Photopher is updating for photos that were added or changed.</div>
-      <div>You can look around once this is finished.</div>
+      <div class="heading">Please wait: Photopher is checking Holiday snaps.</div>
+      <div>It can be reached again. You can look around once this is finished.</div>
       <div class="bar"><i style="width:24%"></i></div>
-      <span class="strong num">120 of about 500</span>
+      <span class="strong num">210 of about 880</span>
     </div>
     <div class="page">
       <h1 class="title">Folders</h1>
-      <p>Photopher looks for photos in these folders, and in all the folders inside them. It never moves, changes or deletes anything in them.</p>
+      <p>Photopher looks for photos in these folders, and in all the folders inside them, except hidden folders and the computer's own system folders. It never moves, changes or deletes anything in them.</p>
+      <p style="margin-top:8px">Photopher checks these folders each time it starts. If you add, change or delete photos while Photopher is open, press <span class="strong">Look for new photos</span>.</p>
       <p style="margin:16px 0"><button class="btn primary"><span class="i i-plus"></span>Add a folder</button></p>
-      <div class="frow"><div class="who"><b>Desktop</b><small>C:\Users\Mum\Desktop</small>146 photos</div><button class="btn">Stop using this folder</button></div>
-      <div class="frow"><div class="who"><b>Holidays</b><small>C:\Users\Mum\Pictures\Holidays</small>Inside <span class="strong">Pictures</span>, so its photos are already shown there.</div><button class="btn">Stop using this folder</button></div>
-      <div class="frow bad"><div class="who"><b>Photos</b><small>D:\Photos</small><span class="strong">Can't be reached right now.</span> 880 photos shown faded.</div><button class="btn">Stop using this folder</button></div>
-      <div class="frow"><div class="who"><b>Pictures</b><small>C:\Users\Mum\Pictures</small>6,920 photos</div><button class="btn">Stop using this folder</button></div>
+      <div class="banner" style="margin:0 0 8px"><span class="i i-alert"></span><span class="txt"><span class="strong">Holiday snaps can't be reached right now.</span> Its photos are shown faded. If it's on a drive, plug that drive in. If you no longer have it, you can stop using it below.</span></div>
+      <div class="frow"><div class="who"><b>Desktop</b><small>C:\Users\Mum\Desktop</small>146 photos</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#">Stop using this folder</a></div>
+      <div class="frow"><div class="who"><b>Downloads</b><small>C:\Users\Mum\Downloads</small>0 photos</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#">Stop using this folder</a></div>
+      <div class="frow bad"><div class="who"><b>Holiday snaps</b><small>D:\Photos</small><span class="strong">Can't be reached right now.</span> 880 photos shown faded.</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopaway">Stop using this folder</a></div>
+      <div class="frow"><div class="who"><b>Holidays</b><small>C:\Users\Mum\Pictures\Holidays</small>Inside <span class="strong">Pictures</span>, so its photos are already shown there.</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopnested">Stop using this folder</a></div>
+      <div class="frow"><div class="who"><b>Pictures</b><small>C:\Users\Mum\Pictures</small>6,920 photos</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#">Stop using this folder</a></div>
+      <div class="note grey"><span class="i i-info"></span><span class="txt">Some items were skipped the last time Photopher checked your folders.</span><button class="btn">See which</button></div>
     </div>
   </div>
 </div>
 
 <div class="lockdim"></div>
 
-<!-- D-02, name already used -->
+<!-- no dialog: the Folders screen on its own -->
+<div id="none" class="scrim state" style="background:transparent;pointer-events:none"></div>
+
+<!-- D-15 Photopher has to close: one button; an ordinary dialog -->
+<div id="mustclose" class="scrim state">
+  <div class="dialog" role="alertdialog" aria-labelledby="t15">
+    <h2 class="title" id="t15">Photopher has to close</h2>
+    <p>Something went wrong inside Photopher, and it needs to close. Your photos on your computer have not been affected. Open Photopher again to carry on. It will check your folders as usual when it opens.</p>
+    <div class="acts"><a class="btn primary" href="#">Close Photopher</a></div>
+  </div>
+</div>
+
+<!-- D-02, album name already used (M-21) -->
 <div id="dup" class="scrim state">
   <div class="dialog" role="dialog" aria-labelledby="t3">
     <h2 class="title" id="t3">New album</h2>
     <p>What would you like to call it?</p>
-    <input class="input bad" style="width:100%" value="Holiday">
-    <div class="errline"><span class="i i-alert"></span><span>You can't make two albums with the same name. You already have an album called <span class="strong">Holiday</span>.</span></div>
+    <input class="input bad namebox" value="Holiday">
+    <div class="nreason bad"><span class="i i-alert"></span><span>You can't make two albums with the same name. You already have an album called Holiday.</span></div>
     <div class="acts"><a class="btn" href="#">Cancel</a><span class="btn off">Make album</span></div>
   </div>
 </div>
 
-<!-- D-08, frozen during a scan lock -->
+<!-- D-17 Change name -->
+<div id="rename" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t17">
+    <h2 class="title" id="t17">Change name</h2>
+    <div class="dbody">
+      <p>What would you like to call this folder in Photopher?</p>
+      <input class="input namebox" value="Holiday snaps" maxlength="40" data-own="Holiday snaps" data-what="folder">
+      <p class="dplace">D:\Photos</p>
+      <div class="nreason"></div>
+      <p class="muted">This changes only the name Photopher shows. The folder on your computer keeps its own name.</p>
+    </div>
+    <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn primary" href="#">Change name</a></div>
+  </div>
+</div>
+
+<!-- D-07, a whole drive with a name of its own -->
+<div id="drive" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t7">
+    <h2 class="title" id="t7">This is a whole drive</h2>
+    <div class="dbody">
+      <p>You picked a whole drive. Looking through a whole drive can take a long time, sometimes hours, and may find a lot of images.</p>
+      <p>What would you like to call this drive in Photopher?</p>
+      <input class="input namebox" value="Holiday SSD" maxlength="40" data-what="drive">
+      <p class="dplace">E:\</p>
+      <div class="nreason"></div>
+      <p class="dsmall">Photopher skips hidden folders and the computer's own system folders, such as the Recycle Bin. Nothing on the drive will be moved, changed or deleted.</p>
+    </div>
+    <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn primary" href="#">Yes, look through the whole drive</a></div>
+  </div>
+</div>
+
+<!-- D-07, a whole drive with no name of its own: empty box with a pale example; the grey reason line -->
+<div id="nolabel" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t7b">
+    <h2 class="title" id="t7b">This is a whole drive</h2>
+    <div class="dbody">
+      <p>You picked a whole drive. Looking through a whole drive can take a long time, sometimes hours, and may find a lot of images.</p>
+      <p>What would you like to call this drive in Photopher?</p>
+      <input class="input namebox" value="" placeholder="For example: Holiday photos drive" maxlength="40" data-what="drive">
+      <p class="dplace">F:\</p>
+      <div class="nreason"></div>
+      <p class="dsmall">Photopher skips hidden folders and the computer's own system folders, such as the Recycle Bin. Nothing on the drive will be moved, changed or deleted.</p>
+    </div>
+    <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn primary" href="#">Yes, look through the whole drive</a></div>
+  </div>
+</div>
+
+<!-- D-16, the filled-in name is already used -->
+<div id="taken" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t16b">
+    <h2 class="title" id="t16b">Name this folder</h2>
+    <div class="dbody">
+      <p>What would you like to call this folder in Photopher?</p>
+      <input class="input namebox" value="Pictures" maxlength="40" data-what="folder">
+      <p class="dplace">D:\Backup\Pictures</p>
+      <div class="nreason"></div>
+      <p class="muted">This is only the name Photopher shows. The folder on your computer keeps its own name. You can change it later.</p>
+    </div>
+    <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn primary" href="#">Add folder</a></div>
+  </div>
+</div>
+
+<!-- D-16 Name this folder (type in the box to see the reason line) -->
+<div id="name" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t16">
+    <h2 class="title" id="t16">Name this folder</h2>
+    <div class="dbody">
+      <p>What would you like to call this folder in Photopher?</p>
+      <input class="input namebox" value="Christmas 2019" maxlength="40" data-what="folder">
+      <p class="dplace">C:\Users\Mum\Pictures\Christmas 2019</p>
+      <div class="nreason"></div>
+      <p class="muted">This is only the name Photopher shows. The folder on your computer keeps its own name. You can change it later.</p>
+    </div>
+    <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn primary" href="#">Add folder</a></div>
+  </div>
+</div>
+
+<!-- D-08, nested: nothing changes, so no yellow box -->
+<div id="stopnested" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t8n">
+    <h2 class="title" id="t8n">Stop using Holidays?</h2>
+    <div class="dbody">
+      <p>Its photos will still be shown, because <span class="strong">Holidays</span> is inside <span class="strong">Pictures</span>, which Photopher also looks in.</p>
+      <p>Nothing in My photos or your albums will change, and <span class="strong">nothing on your computer will be changed.</span></p>
+    </div>
+    <div class="acts"><a class="btn primary" href="#">Cancel</a><a class="btn caution" href="#">Stop using this folder</a></div>
+  </div>
+</div>
+
+<!-- D-08, the folder can't be reached right now -->
+<div id="stopaway" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t8a">
+    <h2 class="title" id="t8a">Stop using Holiday snaps?</h2>
+    <div class="dbody">
+      <p><span class="strong">Holiday snaps</span> can't be reached right now, but you can still stop using it. Its photos will no longer be shown in Photopher. <span class="strong">Nothing on your computer will be moved, changed or deleted.</span></p>
+      <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">12 of its photos are in your albums</span> (<span class="strong">Holiday</span>). They will be taken out of those albums for good. If you add this folder again later, they won't go back in.</span></div>
+    </div>
+    <div class="acts"><a class="btn primary" href="#">Cancel</a><a class="btn caution" href="#">Stop using this folder</a></div>
+  </div>
+</div>
+
+<!-- D-08, frozen during a scan lock (a plug-in check) -->
 <div id="frozen" class="scrim state">
   <div class="dialog" role="dialog" aria-labelledby="t2">
-    <div class="frozen on-ink"><span class="spinner small"></span><span>Please wait: Photopher is taking in changes. You can carry on in a moment.</span></div>
+    <div class="frozen on-ink"><span class="spinner small"></span><span>Please wait: Photopher is checking a folder. You can carry on in a moment.</span></div>
     <h2 class="title" id="t2">Stop using Pictures?</h2>
-    <p>Its photos will no longer be shown in Photopher. <span class="strong">Nothing on your computer will be moved, changed or deleted.</span> If you add it again later, Photopher will remember which images you said are photos or not photos.</p>
-    <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">37 of its photos are in your albums</span> (<span class="strong">Holiday</span>, <span class="strong">Family</span>). They will be taken out of those albums, and won't go back in if you add the folder again.</span></div>
-    <p>Photos in <span class="strong">Holidays</span> will stay, because you also chose that folder.</p>
+    <div class="dbody">
+      <p>Its photos will no longer be shown in Photopher. <span class="strong">Nothing on your computer will be moved, changed or deleted.</span></p>
+      <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">37 of its photos are in your albums</span> (<span class="strong">Holiday</span>, <span class="strong">Family</span>). They will be taken out of those albums for good. If you add this folder again later, they won't go back in.</span></div>
+      <div class="note"><span class="i i-warn"></span><span class="txt">Photopher will also forget which of its images you said are photos or not photos.</span></div>
+      <p>Photos in <span class="strong">Holidays</span> will stay, because you also chose that folder.</p>
+    </div>
     <div class="acts"><span class="btn off">Cancel</span><span class="btn off">Stop using this folder</span></div>
   </div>
 </div>
 
-<!-- D-08, normal -->
+<!-- D-08, normal, with both yellow boxes and the "will stay" line -->
 <div class="scrim default">
   <div class="dialog" role="dialog" aria-labelledby="t1">
     <h2 class="title" id="t1">Stop using Pictures?</h2>
-    <p>Its photos will no longer be shown in Photopher. <span class="strong">Nothing on your computer will be moved, changed or deleted.</span> If you add it again later, Photopher will remember which images you said are photos or not photos.</p>
-    <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">37 of its photos are in your albums</span> (<span class="strong">Holiday</span>, <span class="strong">Family</span>). They will be taken out of those albums, and won't go back in if you add the folder again.</span></div>
-    <p>Photos in <span class="strong">Holidays</span> will stay, because you also chose that folder.</p>
+    <div class="dbody">
+      <p>Its photos will no longer be shown in Photopher. <span class="strong">Nothing on your computer will be moved, changed or deleted.</span></p>
+      <div class="note"><span class="i i-warn"></span><span class="txt"><span class="strong">37 of its photos are in your albums</span> (<span class="strong">Holiday</span>, <span class="strong">Family</span>). They will be taken out of those albums for good. If you add this folder again later, they won't go back in.</span></div>
+      <div class="note"><span class="i i-warn"></span><span class="txt">Photopher will also forget which of its images you said are photos or not photos.</span></div>
+      <p>Photos in <span class="strong">Holidays</span> will stay, because you also chose that folder.</p>
+    </div>
     <div class="acts"><a class="btn primary" href="#">Cancel</a><a class="btn caution" href="#">Stop using this folder</a></div>
   </div>
 </div>
 <script>
-// Mockup only: while the frozen variant is shown, the Folders screen behind is in a scan lock,
-// so every control on it takes the greyed-out look (style guide 7.1) under the veil.
+// Mockup only.
+// 1. While the frozen variant is shown, the Folders screen behind is in a scan lock: every control greyed out under the veil.
 function lockBehind(){var on=location.hash==='#frozen';
   document.querySelectorAll('#app .btn, #app .side .item').forEach(function(b){b.classList.toggle('off',on)});}
-window.addEventListener('hashchange',lockBehind);lockBehind();
+// 2. The name rules and the reason line (M-30), checked as the user types.
+var used=['Desktop','Downloads','Holiday snaps','Holidays','Pictures'];
+function check(box){
+  var d=box.closest('.dialog'),line=d.querySelector('.nreason'),main=d.querySelector('.acts .btn:last-child'),
+      v=box.value.trim(),k=v.toLowerCase(),what=box.dataset.what,own=(box.dataset.own||'').toLowerCase(),bad=false,text='';
+  if(!v){text='Type a name for this '+what+' to carry on.';bad=null}
+  else if(k===own){}
+  else if(used.some(function(u){return u.toLowerCase()===k})){bad=true;text='You already have a folder called <span class="strong">'+v.replace(/</g,'&lt;')+'</span> in Photopher. Please type a different name.'}
+  else if(k==='photopher copies'){bad=true;text='Photopher copies is the name Photopher uses for the copies you make. Please type a different name.'}
+  else if(box.value.length>=40){text='A name can\'t be longer than 40 letters.'}
+  line.className='nreason'+(bad?' bad':'');
+  line.innerHTML=text?(bad?'<span class="i i-alert"></span>':'')+'<span>'+text+'</span>':'';
+  box.classList.toggle('bad',!!bad);
+  main.classList.toggle('off',bad!==false);
+}
+document.querySelectorAll('.namebox[data-what]').forEach(function(b){b.addEventListener('input',function(){check(b)});check(b)});
+// 3. A dialog is centred when it opens, and its top then stays put while its content changes (style guide 7.9).
+function place(){
+  document.querySelectorAll('.scrim').forEach(function(s){var d=s.querySelector('.dialog');if(!d||!s.offsetParent&&getComputedStyle(s).display==='none')return;
+    d.style.marginTop='0px';var h=s.clientHeight-48;d.style.marginTop=Math.max(0,Math.round((h-d.offsetHeight)/2))+'px';});
+}
+function variant(){lockBehind();place();var b=document.querySelector('.scrim:target .namebox[data-what]')||(!location.hash&&null);if(b){b.focus();b.select();}}
+window.addEventListener('hashchange',variant);window.addEventListener('resize',place);variant();
 </script>
 </body></html>
