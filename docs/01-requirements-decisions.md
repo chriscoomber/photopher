@@ -41,7 +41,7 @@ requirements document now states them as plain facts in §1.2.
 | Owner's Step 1 review answers, 2026-12-10 (second round) | New: REQ-GROUP-13, REQ-SETTINGS-03. Withdrawn: REQ-SHARE-04. Changed: REQ-SCAN-01, 03, 07, 08, 09, 10, 14 (OQ-31 a), 20, 25, 26, 27; REQ-BROWSE-03, 04, 06; REQ-GROUP-02, 04, 05, 06, 07, 09, 11; REQ-ALBUM-06, 07; REQ-EDIT-05; REQ-AI-02, 04, 05; REQ-SETTINGS-01; REQ-NFR-PERF-01, 02, 03, 05; REQ-NFR-DISK-01; REQ-NFR-USE-06. |
 | Owner's Step 1 review answers, 2026-12-10 (third round) | New: REQ-SCAN-28 (OQ-40 b, Stretch), REQ-ALBUM-11 (OQ-42 b, Should). Changed: REQ-SCAN-09, 20, 26; REQ-BROWSE-02, 03; REQ-GROUP-02, 03, 07, 09; REQ-ALBUM-07; REQ-EDIT-03, 05, 06; REQ-SETTINGS-03; REQ-NFR-PERF-01, 02; REQ-NFR-USE-02; glossary ("Group", "Scan lock"); section 4. |
 | Owner's Step 1 review answers, 2026-12-10 (fourth round) | OQ-43 (1a, 2a); REQ-ALBUM-11 raised to Must; right-click no longer required; reviewer proposals 1 to 5 accepted (section 3 below). Changed: REQ-SCAN-07, 26, 28; REQ-BROWSE-02, 03; REQ-GROUP-04, 05, 06, 07, 09, 11; REQ-ALBUM-07, 11; REQ-SHARE-05; REQ-EDIT-03; REQ-SETTINGS-02; REQ-NFR-USE-02. |
-| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, 31, 32, 33, REQ-NFR-REL-01, 02, OQ-44, OQ-45 (since closed), OQ-46. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-01, 02, 05, 08, 09, 10, 11, 12, 20, 21, 22 (note only), 23, 24, 25, 26, 27; REQ-GROUP-04, 05, 07, 11; REQ-ALBUM-06; REQ-EDIT-05; REQ-AI-02; REQ-NFR-PERF-01, 05; REQ-NFR-DISK-01, 02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03; REQ-NFR-SAFE-02, 03; REQ-SETTINGS-02; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
+| Owner decision (Step 3 review, 2026-12-11) | New: REQ-SCAN-29, 30, 31, 32, 33, REQ-NFR-REL-01, 02, OQ-44, OQ-45 (since closed), OQ-46. Withdrawn: REQ-SCAN-22. Changed: REQ-SCAN-01, 02, 05, 08, 09, 10, 11, 12, 20, 21, 22 (note only), 23, 24, 25, 26, 27; REQ-GROUP-04, 05, 07, 11; REQ-ALBUM-06; REQ-EDIT-05; REQ-AI-02; REQ-NFR-PERF-01, 02, 05; REQ-NFR-DISK-01, 02; REQ-NFR-OFF-01; REQ-NFR-PLAT-05, 06, 07, 08, 10; REQ-NFR-USE-01, 03; REQ-NFR-SAFE-02, 03; REQ-SETTINGS-02; sections 1.1, 1.2, 1.5, 1.7, 3.1, 4, 5, 5.1, 6. See the last section. |
 
 ---
 
@@ -778,3 +778,28 @@ these are cited as "Owner decision, Step 3 review".
       friendly name may equal it; the full path stays available on hover (REQ-GROUP-13); whether
       the folder list also shows paths is left to the UX step; stopping tracking forgets the
       name.
+    - The rule for the top of a drive was later replaced by item 18.
+18. **Drive names are filled in from the drive's own label.** REQ-SCAN-33 and REQ-SCAN-24: for
+    the top of a drive, the friendly name is filled in with the drive's label (for example
+    "Holiday SSD") if it has one. It is left empty only when the drive has no label, and then
+    an example hint is shown (wording left to the UX step). A label already taken must be
+    changed, under the usual rules. The "Friendly name" term updated.
+    - *Was:* (item 17) the top of a drive had no name filled in.
+    - The analyst decided: the drive letter is never filled in as a name; telling a drive's
+      label is listed among the platform-specific places in REQ-NFR-PLAT-07.
+19. **Removable drives are not watched live.** For tracked folders on a removable drive (USB
+    stick, memory card, external drive) the app does not notice changes while it is running and
+    the drive stays plugged in. It checks such folders fully when the drive is plugged in or
+    becomes reachable again, and at startup. Reason given by the owner: watching a removable
+    drive live can stop Windows ejecting it safely, and avoiding that needs intricate
+    Windows-only code. REQ-SCAN-09 (statement and criteria), REQ-SCAN-23 (a folder becoming
+    reachable again is checked), REQ-SCAN-26 and the "Scan lock" term (that check is a scan
+    lock), REQ-NFR-PERF-02 (the 10-seconds-per-photo limit does not apply), REQ-NFR-PLAT-07,
+    section 4, and a new term "Removable drive".
+    - *Was:* every tracked folder was watched while the app ran (REQ-SCAN-09), and nothing
+      special happened when an unplugged drive came back other than its photos becoming normal.
+    - The analyst decided: the check when a drive comes back applies to every tracked folder
+      that becomes reachable again, not only on removable drives, and it is a scan lock like the
+      startup rescan; changes Photopher itself makes on a removable drive (apply in place,
+      Stretch) are still shown straight away; telling whether a drive is removable, and when one
+      is plugged in, are platform-specific places (REQ-NFR-PLAT-07).

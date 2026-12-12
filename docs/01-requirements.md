@@ -104,7 +104,7 @@ Unless a requirement says otherwise, it applies to **both** editions.
 | Term | Meaning |
 |---|---|
 | **Tracked folder** | A local folder the user has chosen for Photopher to look in, including all its subfolders except hidden and system folders (REQ-SCAN-29). Each has a friendly name the user gives it (REQ-SCAN-33). When grouping by folder, the outermost tracked folders are the top-level groups, shown by their friendly names. Below them, groups follow the real folders on disk (see REQ-SCAN-27). A tracked folder belongs to the drive it was on: a different drive in the same place is not that folder (REQ-SCAN-23). |
-| **Friendly name** | The name the user gives a tracked folder, filled in at first with the folder's own name (except for the top of a drive). The app uses it instead of a path or drive letter wherever it refers to that tracked folder (REQ-SCAN-33). It never renames anything on disk. |
+| **Friendly name** | The name the user gives a tracked folder, filled in at first with the folder's own name, or for the top of a drive with the drive's own name (its label), if it has one. The app uses it instead of a path or drive letter wherever it refers to that tracked folder (REQ-SCAN-33). It never renames anything on disk. |
 | **Photo** | A supported image file inside a tracked folder that the app judges to be a photograph (REQ-SCAN-07), or that the user has marked as a photo (REQ-SCAN-25). Where a requirement says "photo", it also covers videos once the video stretch feature exists, unless it says otherwise. A photo is **its location plus its file**: the same file at another location, or a different file at the same location, is a different photo. A file edited by another program stays the same photo if its recorded date taken and camera are unchanged (REQ-SCAN-31). |
 | **Missing photo** | A photo the app remembers that is not there any more, inside a tracked folder that can be reached: it was deleted, moved away, or became stored only online. It is not shown anywhere, but keeps its albums, choices and tags in case it comes back (REQ-SCAN-32). Different from an unavailable photo. |
 | **Non-photo image** | An image file that is not a photograph, such as an icon, a piece of app or web graphics, or a screenshot. |
@@ -115,7 +115,8 @@ Unless a requirement says otherwise, it applies to **both** editions.
 | **Album** | A named, user-made collection of photos. Albums are flat (no albums inside albums). A photo can be in many albums. |
 | **Copies folder** | A folder in a fixed place, managed by Photopher, where every copy it makes is saved. Copies are made only by editing, so the copies folder exists only once the EDIT stretch feature does. It is always tracked, separately from the user's tracked folders. |
 | **First scan** | The scan of the user's first tracked folders, the first time the app is used. If the user declines every suggestion, the first scan is the scan of the first folder they add later. |
-| **Scan lock** | The time during which browsing is locked and a progress bar is shown (REQ-SCAN-26): the first scan, the startup rescan, scanning a folder added later, taking in changes noticed while running (including changes Photopher makes itself, such as applying an edit or saving an edited copy), and remaking thumbnails after a quality change. |
+| **Scan lock** | The time during which browsing is locked and a progress bar is shown (REQ-SCAN-26): the first scan, the startup rescan, scanning a folder added later, taking in changes noticed while running (including changes Photopher makes itself, such as applying an edit or saving an edited copy), checking a folder on a drive that has been plugged in or become reachable again (REQ-SCAN-23), and remaking thumbnails after a quality change. |
+| **Removable drive** | A drive that can be unplugged, such as a USB stick, a memory card or an external drive. Tracked folders on one are not watched for changes while the app is running (REQ-SCAN-09); they are checked when the drive is plugged in and at startup (REQ-SCAN-23, REQ-SCAN-08). |
 | **Copy** | A new file that Photopher made in the copies folder from an edited photo. Once made, it is a separate photo in its own right. |
 | **Pending edit** | A rotate or crop the user has made in Photopher that has not been written to any file yet. Pending edits do not need to last beyond the editing session. |
 | **Apply in place** | Writing a pending edit into the original file, after the user confirms. |
@@ -253,9 +254,19 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 
 #### REQ-SCAN-09: Notice changes while running
 - **Statement.** While running, the app shall notice photos being added to, changed in, or
-  removed from tracked folders, and update what it shows without the user doing anything.
-- **Priority.** Must · **Source.** Brief §2.3; Owner decision (OQ-05, OQ-10, OQ-26, OQ-41)
+  removed from tracked folders that are not on a removable drive, and update what it shows
+  without the user doing anything.
+- **Priority.** Must · **Source.** Brief §2.3; Owner decision (OQ-05, OQ-10, OQ-26, OQ-41);
+  Owner decision, Step 3 review (removable drives are not watched live)
 - **Acceptance criteria.**
+  - **Not for removable drives.** Everything below applies only to tracked folders that are not
+    on a removable drive (section 1.5). For a tracked folder on a removable drive, the app does
+    not notice changes while it is running and the drive stays plugged in. A change made there
+    while the app is open shows the next time the drive is plugged in or becomes reachable again
+    (REQ-SCAN-23), or the next time the app starts (REQ-SCAN-08). (Reason: watching a removable
+    drive live can stop the computer ejecting it safely.)
+  - Changes Photopher makes itself on a removable drive (applying an edit in place, REQ-EDIT-05)
+    are still shown straight away (priority follows REQ-EDIT-05, Stretch).
   - A photo copied into a tracked folder while the app is open appears without a restart and
     without the user asking for a refresh.
   - A photo changed by another program while the app is open is shown in its changed form.
@@ -442,10 +453,16 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
 - **Statement.** When a tracked folder cannot be reached (for example, its USB drive is
   unplugged), the app shall keep showing its photos, marked as unavailable.
 - **Priority.** Must · **Source.** Owner decision (OQ-09); Owner decision, Step 3 review (a
-  different drive in the same place is not the tracked folder)
+  different drive in the same place is not the tracked folder; removable drives are checked
+  when they become reachable)
 - **Acceptance criteria.**
   - After unplugging a USB drive that holds a tracked folder, that folder's photos stay in
     their groups and albums, each clearly marked as unavailable.
+  - **Checking when it comes back.** Whenever a tracked folder's drive is plugged in, or the
+    folder otherwise becomes reachable again, the app checks that folder fully, as it does at
+    startup (REQ-SCAN-08), without the user asking. This check is a scan lock (REQ-SCAN-26). For a
+    folder on a removable drive, this check and the startup rescan are the only times changes on
+    it are noticed (REQ-SCAN-09).
   - Plugging the drive back in makes the photos normal again, still in the same albums. A photo
     that was changed, deleted or moved while the drive was away is then handled as REQ-SCAN-10,
     REQ-SCAN-31 and REQ-SCAN-32 say.
@@ -483,7 +500,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     may take a long time and find many images).
   - If the user confirms, the drive is tracked like any other folder. If they cancel, nothing
     is tracked.
-  - The user types a friendly name for it; none is filled in (REQ-SCAN-33).
+  - Its friendly name is filled in from the drive's own label if it has one; otherwise the user
+    types one (REQ-SCAN-33).
   - Once the drive is tracked, its hidden and system folders (for example the Recycle Bin) are
     skipped like those in any other tracked folder (REQ-SCAN-29).
 
@@ -510,6 +528,8 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     - taking in changes noticed while the app is running (REQ-SCAN-09), **including changes
       Photopher makes itself**: applying an edit in place (REQ-EDIT-05) and saving an edited
       copy (REQ-EDIT-06);
+    - checking a tracked folder whose drive has been plugged in or has become reachable again
+      (REQ-SCAN-23);
     - remaking all thumbnails after a thumbnail quality change (REQ-SETTINGS-01).
   - During a scan lock, photos appear on screen as they are found, and the app shows that it is
     busy: at once with a busy sign, then after about a second with a progress bar showing how
@@ -712,14 +732,19 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   and use it, instead of a path or drive letter, wherever it refers to that tracked folder in
   plain words.
 - **Priority.** Must (priority follows REQ-SCAN-01) · **Source.** Owner decision, Step 3 review
-  (friendly names)
+  (friendly names; drive names filled in from the drive's label)
 - **Acceptance criteria.**
   - **Naming when adding.** When the user adds a folder to track (REQ-SCAN-01, REQ-SCAN-03), they
     give it a friendly name before it is tracked. The name is filled in for them with the
     folder's own name on the computer (for example "Holidays" for `D:\Photos\Holidays`), and they
     can change it. If they cancel, nothing is tracked.
-  - **The top of a drive** (for example `E:\`, REQ-SCAN-24) has no name filled in. The user types
-    one.
+  - **The top of a drive** (for example `E:\`, REQ-SCAN-24) has the drive's own name on the
+    computer (its label, for example "Holiday SSD") filled in, if the drive has one. The user can
+    change it. Only if the drive has no label is the name left empty, with an example hint
+    showing the kind of name to type (wording left to the UX step). The drive letter is never
+    filled in as the name.
+  - A filled-in drive label follows the same rules as any other name below: if it is already
+    taken by another tracked folder, the user must change it.
   - **Suggested folders** (REQ-SCAN-02, REQ-SCAN-16) come with their own names filled in
     ("Pictures", "Desktop", "Downloads"). Accepting a suggestion accepts that name; the user can
     change it, but does not have to type anything to get started.
@@ -1636,7 +1661,7 @@ assess and report back to the owner.
 - **Statement.** The app shall let the user browse groups and photos without noticeable
   waiting.
 - **Priority.** Must · **Source.** Brief §1 ("quickly find and sort"); Owner decision (OQ-26,
-  OQ-41)
+  OQ-41); Owner decision, Step 3 review (removable drives are not watched live)
 - **Acceptance criteria** (manual, on the reference computer):
   - Going into a group, going back, changing the grouping, and scrolling through photos show
     no lag the owner can notice.
@@ -1644,6 +1669,9 @@ assess and report back to the owner.
   - Opening a photo large shows it within **10 seconds**.
   - A change noticed while the app is running is shown within **10 seconds per photo**
     (REQ-SCAN-09). A batch may take longer, with the progress bar showing how far it has got.
+    This does not apply to tracked folders on a removable drive, which are not watched while
+    the app is running (REQ-SCAN-09); their changes show when the drive is next plugged in or
+    the app next starts (REQ-SCAN-23, REQ-SCAN-08).
 
 #### REQ-NFR-PERF-03: Startup rescan time
 - **Statement.** The app shall finish a startup rescan of a library with few changes in under
@@ -1793,7 +1821,9 @@ assess and report back to the owner.
   - In the code, a stub for macOS and Linux is enough for each such part.
   - Windows-only behaviour (for example, suggesting Windows-specific folders, telling which
     folders are hidden or system folders, REQ-SCAN-29, telling which files are stored only
-    online, REQ-SCAN-30, or telling which drive a tracked folder is on, REQ-SCAN-23) is kept to
+    online, REQ-SCAN-30, telling which drive a tracked folder is on and its label, REQ-SCAN-23
+    and REQ-SCAN-33, or telling whether a drive is removable and when one is plugged in,
+    REQ-SCAN-09 and REQ-SCAN-23) is kept to
     clearly identified places,
     and is never assumed by the rest of the app.
   - This stays a Must even though macOS and Linux cannot be tested with the project's current
@@ -2082,6 +2112,9 @@ elsewhere:
 - **Relocating moved files.** A photo moved outside the tracked folders simply disappears. A
   photo moved within them is treated as a new photo (REQ-SCAN-10). Keeping a photo's identity
   when it moves is not required, though not ruled out (REQ-SCAN-31).
+- **Noticing changes on a removable drive while the app is running.** Tracked folders on a
+  removable drive are checked when the drive is plugged in and at startup instead
+  (REQ-SCAN-09, REQ-SCAN-23).
 - **Finding a tracked folder's drive under a different drive letter.** Not required, though not
   ruled out. Until its own drive is back in the same place, the folder is unavailable
   (REQ-SCAN-23).
@@ -2141,7 +2174,7 @@ elsewhere:
 | Brief §2.10 Out of scope | Section 4. **Override:** whole-drive scanning when the user picks a drive (REQ-SCAN-24). |
 | Brief §3 Open questions 1 to 5 | All decided: REQ-ALBUM-03 (Q1), REQ-SHARE-03 (Q2), REQ-SCAN-07 (Q3), REQ-EDIT-05 (Q4), REQ-SCAN-26 (Q5). |
 | Owner decisions in the Step 1 review | Every requirement whose source says "Owner decision (OQ-nn)", "Owner decision (platforms)" or "Owner decision, Step 1 review". |
-| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Where an owner decision from a later review overrides the brief, section 5.1 lists it. Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). Step 3 review: local folders only, and folders kept in sync with an online service are not supported (REQ-SCAN-22 withdrawn; REQ-SCAN-02, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.2 and 4); as a safety net with nothing shown to the user, files stored only online are never opened and are treated as if they were not there (REQ-SCAN-30, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.5 and 4); hidden and system folders are skipped (REQ-SCAN-29, REQ-SCAN-05, 24, REQ-GROUP-04); folder chains combine at the top level too (REQ-GROUP-04, 05, 11, REQ-SCAN-27); one temporary file while changing an original (REQ-EDIT-05, REQ-NFR-SAFE-02, 03, REQ-NFR-DISK-02, REQ-NFR-USE-03); the app's own failures and damaged app data (REQ-NFR-REL-01, 02); reference computer has 2 CPU cores (sections 1.7, 3.1); AI edition first-scan limits doubled (REQ-NFR-PERF-01, 05); allowed licences listed in ADR 0003 (REQ-NFR-PLAT-05); macOS and Linux cannot be tested with current equipment (REQ-NFR-PLAT-06, 07, 08, 10); what a photo is: its location plus its file, told apart from an edit by its recorded date taken and camera (REQ-SCAN-31; REQ-SCAN-08, 09, 10, 20, 25, 26, REQ-ALBUM-06, REQ-EDIT-05, section 1.5); missing photos remembered while their folder is tracked (REQ-SCAN-32; REQ-SCAN-10, 30, REQ-GROUP-07, REQ-ALBUM-06, REQ-NFR-DISK-01, section 1.5); stopping tracking forgets the folder completely, and its warning counts only photos the user can see (REQ-SCAN-21, 30; OQ-45 closed); a different drive in the same place is not the tracked folder (REQ-SCAN-23, REQ-NFR-PLAT-07, sections 1.5 and 4); tags belong to the photo's identity (REQ-AI-02); every tracked folder has a friendly name, used instead of a path or drive letter wherever the app refers to that folder (REQ-SCAN-33; REQ-SCAN-01, 02, 12, 23, 24, 26, REQ-GROUP-04, REQ-SETTINGS-02, section 1.5). |
+| Owner decisions in later reviews | Requirements whose source names the review, e.g. "Owner decision, Step 2 review". Where an owner decision from a later review overrides the brief, section 5.1 lists it. Step 2 review: REQ-SCAN-21, REQ-SHARE-01, REQ-NFR-USE-06. Step 2b review: follow the computer's own high-contrast and text size settings unless the user has changed that choice in the app (REQ-NFR-USE-07, 08, 11); full window mode for the photo view (REQ-BROWSE-10 to 13, REQ-SETTINGS-02, 04), and arrow keys in the photo view (REQ-BROWSE-06); the app works fully in a window as small as 1024 × 640, in normal and larger text (REQ-NFR-USE-12). Step 3 review: local folders only, and folders kept in sync with an online service are not supported (REQ-SCAN-22 withdrawn; REQ-SCAN-02, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.2 and 4); as a safety net with nothing shown to the user, files stored only online are never opened and are treated as if they were not there (REQ-SCAN-30, REQ-NFR-OFF-01, REQ-NFR-PLAT-07, sections 1.1, 1.5 and 4); hidden and system folders are skipped (REQ-SCAN-29, REQ-SCAN-05, 24, REQ-GROUP-04); folder chains combine at the top level too (REQ-GROUP-04, 05, 11, REQ-SCAN-27); one temporary file while changing an original (REQ-EDIT-05, REQ-NFR-SAFE-02, 03, REQ-NFR-DISK-02, REQ-NFR-USE-03); the app's own failures and damaged app data (REQ-NFR-REL-01, 02); reference computer has 2 CPU cores (sections 1.7, 3.1); AI edition first-scan limits doubled (REQ-NFR-PERF-01, 05); allowed licences listed in ADR 0003 (REQ-NFR-PLAT-05); macOS and Linux cannot be tested with current equipment (REQ-NFR-PLAT-06, 07, 08, 10); what a photo is: its location plus its file, told apart from an edit by its recorded date taken and camera (REQ-SCAN-31; REQ-SCAN-08, 09, 10, 20, 25, 26, REQ-ALBUM-06, REQ-EDIT-05, section 1.5); missing photos remembered while their folder is tracked (REQ-SCAN-32; REQ-SCAN-10, 30, REQ-GROUP-07, REQ-ALBUM-06, REQ-NFR-DISK-01, section 1.5); stopping tracking forgets the folder completely, and its warning counts only photos the user can see (REQ-SCAN-21, 30; OQ-45 closed); a different drive in the same place is not the tracked folder (REQ-SCAN-23, REQ-NFR-PLAT-07, sections 1.5 and 4); tags belong to the photo's identity (REQ-AI-02); every tracked folder has a friendly name, used instead of a path or drive letter wherever the app refers to that folder (REQ-SCAN-33; REQ-SCAN-01, 02, 12, 23, 24, 26, REQ-GROUP-04, REQ-SETTINGS-02, section 1.5), filled in from the drive's label for the top of a drive (REQ-SCAN-33, 24); removable drives are not watched while running, but checked when plugged in or reachable again and at startup (REQ-SCAN-09, 23, 26, REQ-NFR-PERF-02, REQ-NFR-PLAT-07, sections 1.5 and 4). |
 
 ### 5.1 Where owner decisions override the brief
 
