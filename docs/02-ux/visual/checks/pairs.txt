@@ -95,3 +95,9 @@
 #1A1D21 #FFFFFF edge FW Leave and edge controls' Text edge against a white photo
 #ECEEF1 #16191D edge FW Greyed-out Leave / edge control fill against the background
 #FFFFFF #16191D edge FW White focus ring against the background (its Text outline covers white photos)
+
+# --- Start-again box on Welcome (M-33): its blue edge against the glow, its words on white ---
+#1A56B8 #D3E1FB edge Start-again box edge against the glow (start)
+#1A56B8 #E1D5F7 edge Start-again box edge against the glow (end)
+#1A1D21 #FFFFFF text Start-again box words on its white fill
+#3FF0FF #000000 edge HC start-again box edge and icon on black

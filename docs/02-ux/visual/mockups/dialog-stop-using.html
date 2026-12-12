@@ -18,7 +18,7 @@ body:has(#frozen:target) .lockdim{display:block}
 .scrim{align-items:flex-start}</style></head>
 <body>
 <script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
-<div class="mk"><b>Mockup</b> Dialogs over S-06 Folders · D-08 Stop using: <a href="#">two yellow boxes</a> · <a href="#stopaway">can't be reached</a> · <a href="#stopnested">inside another folder</a> · <a href="#frozen">frozen during a scan lock</a> · Naming: <a href="#name">D-16 Name this folder</a> (type in the box) · <a href="#taken">name already used</a> · <a href="#nolabel">D-07 whole drive with no name</a> · <a href="#drive">D-07 whole drive</a> · <a href="#rename">D-17 Change name</a> · <a href="#dup">D-02 album name already used</a> · <a href="#mustclose">D-15 Photopher has to close</a> · <a href="#none">no dialog</a> · <a href="#" onclick="document.body.classList.toggle('hc');place();return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');place();return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
+<div class="mk"><b>Mockup</b> Dialogs over S-06 Folders · D-08 Stop using: <a href="#">two yellow boxes</a> · <a href="#stopaway">can't be reached</a> · <a href="#stopnested">inside another folder</a> · <a href="#frozen">frozen during a scan lock</a> · Naming: <a href="#name">D-16 Name this folder</a> (type in the box) · <a href="#taken">name already used</a> · <a href="#otherdrive">the same place on another drive</a> · <a href="#nolabel">D-07 whole drive with no name</a> · <a href="#drive">D-07 whole drive</a> · <a href="#rename">D-17 Change name</a> · <a href="#dup">D-02 album name already used</a> · <a href="#mustclose">D-15 Photopher has to close</a> · <a href="#none">no dialog</a> · <a href="#" onclick="document.body.classList.toggle('hc');place();return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');place();return false">Toggle larger text</a> · <a href="index.html">All mockups</a></div>
 <div class="app" id="app">
   <nav class="side" aria-label="Main">
     <a class="item" href="my-photos.html">My photos</a>
@@ -53,7 +53,7 @@ body:has(#frozen:target) .lockdim{display:block}
       <div class="frow"><div class="who"><b>Downloads</b><small>C:\Users\Mum\Downloads</small>0 photos</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#">Stop using this folder</a></div>
       <div class="frow bad"><div class="who"><b>Holiday snaps</b><small>D:\Photos</small><span class="strong">Can't be reached right now.</span> 880 photos shown faded.</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopaway">Stop using this folder</a></div>
       <div class="frow"><div class="who"><b>Holidays</b><small>C:\Users\Mum\Pictures\Holidays</small>Inside <span class="strong">Pictures</span>, so its photos are already shown there.</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopnested">Stop using this folder</a></div>
-      <div class="frow"><div class="who"><b>Pictures</b><small>C:\Users\Mum\Pictures</small>6,920 photos</div><a class="btn" href="#rename">Change name</a><a class="btn" href="#">Stop using this folder</a></div>
+      <div class="frow"><div class="who"><b>Pictures</b><small>C:\Users\Mum\Pictures</small>6,920 photos<span class="online">Some of its photos are kept only online, so Photopher can't show them.</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#">Stop using this folder</a></div>
       <div class="note grey"><span class="i i-info"></span><span class="txt">Some items were skipped the last time Photopher checked your folders.</span><button class="btn">See which</button></div>
     </div>
   </div>
@@ -140,6 +140,22 @@ body:has(#frozen:target) .lockdim{display:block}
       <input class="input namebox" value="Pictures" maxlength="40" data-what="folder">
       <p class="dplace">D:\Backup\Pictures</p>
       <div class="nreason"></div>
+      <p class="muted">This is only the name Photopher shows. The folder on your computer keeps its own name. You can change it later.</p>
+    </div>
+    <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn primary" href="#">Add folder</a></div>
+  </div>
+</div>
+
+<!-- D-16 for the same place on another drive: one extra line under the place (and under any reason line) -->
+<div id="otherdrive" class="scrim state">
+  <div class="dialog" role="dialog" aria-labelledby="t16c">
+    <h2 class="title" id="t16c">Name this folder</h2>
+    <div class="dbody">
+      <p>What would you like to call this folder in Photopher?</p>
+      <input class="input namebox" value="Photos" maxlength="40" data-what="folder">
+      <p class="dplace">D:\Photos</p>
+      <div class="nreason"></div>
+      <p class="dextra">Photopher already looks in a folder at this place on another drive: <span class="strong">Holiday snaps</span>, which can't be reached right now. This one will be a separate folder, with its own name.</p>
       <p class="muted">This is only the name Photopher shows. The folder on your computer keeps its own name. You can change it later.</p>
     </div>
     <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn primary" href="#">Add folder</a></div>

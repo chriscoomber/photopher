@@ -8,7 +8,7 @@ body.v-none .lo .page-none{display:block} body.v-none .lo .page-list{display:non
 .lockonly{display:none} body.v-locked .lockonly{display:block}</style></head>
 <body>
 <script>/* mk: "?hc", "?large" or "?hc&large" in the address shows that version; "shot" hides the mockup strip (used by the screenshot checks) */(function(q,b){if(/hc/.test(q))b.classList.add("hc");if(/shot/.test(q))b.classList.add("shot");if(/large/.test(q)){b.classList.add("large");document.querySelectorAll(".pair>.theme").forEach(function(t){t.classList.add("large")})}})(location.search,document.body)</script>
-<div class="mk"><b>Mockup</b> S-12 Images left out · Variants: <a href="#">12 images waiting</a> · <a href="#notphotos">with the images you said are not photos (Stretch)</a> · <a href="#damaged">an image that can't be shown</a> · <a href="#none">nothing waiting</a> · <a href="#locked">during a scan lock</a> · <a href="?narrow">narrow layout</a> (it also appears by itself when the browser window is narrower than 1260, or 1458 with larger text) · <a href="#" onclick="document.body.classList.toggle('hc');layout();return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');layout();return false">Toggle larger text</a> · <a href="index.html">All mockups</a> · Try Show, It's a photo, Not a photo, None of these are photos and Undo. <a href="#nonefolder">After None of these are photos</a>.</div>
+<div class="mk"><b>Mockup</b> S-12 Images left out · Variants: <a href="#">12 images waiting</a> · <a href="#marked">one marked, with Undo</a> · <a href="#notphotos">with the images you said are not photos (Stretch)</a> · <a href="#damaged">an image that can't be shown</a> · <a href="#none">nothing waiting</a> · <a href="#locked">during a scan lock</a> · <a href="?narrow">narrow layout</a> (it also appears by itself when the browser window is narrower than 1260, or 1458 with larger text) · <a href="#" onclick="document.body.classList.toggle('hc');layout();return false">Toggle high contrast</a> · <a href="#" onclick="document.body.classList.toggle('large');layout();return false">Toggle larger text</a> · <a href="index.html">All mockups</a> · Try Show, It's a photo, Not a photo, None of these are photos and Undo. <a href="#nonefolder">After None of these are photos</a>.</div>
 <div class="app" id="app">
   <div class="veil lockonly"></div>
   <nav class="side" aria-label="Main">
@@ -21,7 +21,7 @@ body.v-none .lo .page-none{display:block} body.v-none .lo .page-list{display:non
     </div>
     <div class="pinned">
       <a class="item act" href="my-photos-locked.html"><span class="i i-look"></span>Look for new photos</a>
-      <a class="item leftout current" href="#"><span class="i i-warn"></span>11 images left out</a>
+      <a class="item leftout current" href="#"><span class="i i-warn"></span>12 images left out</a>
       <a class="item" href="dialog-stop-using.html">Folders</a>
       <a class="item" href="#">Settings</a>
     </div>
@@ -44,7 +44,7 @@ body.v-none .lo .page-none{display:block} body.v-none .lo .page-list{display:non
 
       <div class="page-list">
         <p class="intro">Photopher left these images out of My photos because they don't look like photos, for example icons, pictures saved from websites, or screenshots. If one of them is a photo, press <span class="strong">It's a photo</span> and it will be shown with your photos. If not, press <span class="strong">Not a photo</span> and Photopher won't list it here again.</p>
-        <p class="countline" id="countline">11 images, in 3 folders</p>
+        <p class="countline" id="countline">12 images, in 3 folders</p>
         <p class="hint-narrow" id="hintn">Press <span class="strong">Show</span> next to an image to see it here.</p>
 
         <div class="lo-split">
@@ -52,9 +52,9 @@ body.v-none .lo .page-none{display:block} body.v-none .lo .page-list{display:non
             <div class="fhead"><span class="who"><b>Downloads</b><small>C:\Users\Mum\Downloads</small></span><span class="hacts"><button class="btn" data-none="1">None of these are photos</button></span></div>
             <div class="lrows">
               <div class="lrow" data-r="1"><span class="fn">grandma-scan.png</span></div>
-              <div class="lrow" data-r="1" data-marked="Marked as a photo. It is now in My photos."><span class="fn">holiday-1987.png</span></div>
+              <div class="lrow" data-r="1"><span class="fn">header-bg.webp</span></div>
               <div class="lrow" data-r="1"><span class="fn">icon_32.png</span></div>
-              <div class="lrow" data-r="1"><span class="fn">Screenshot 2024-03-02 at 10.41.17.png</span></div>
+              <div class="lrow" data-r="1"><span class="fn">Screenshot 2024-03-02.png</span></div>
             </div>
             <div class="fhead"><span class="who"><b>Holiday snaps <span class="away">(can't be reached right now)</span></b><small>D:\Photos</small></span><span class="hacts"><button class="btn" data-none="1">None of these are photos</button></span></div>
             <div class="lrows">
@@ -65,8 +65,8 @@ body.v-none .lo .page-none{display:block} body.v-none .lo .page-list{display:non
               <div class="lrow" data-r="1"><span class="fn">IMG-20240102-WA0001.jpg</span></div>
               <div class="lrow" data-r="1"><span class="fn">IMG-20240102-WA0002.jpg</span></div>
               <div class="lrow" data-r="1"><span class="fn">IMG-20240105-WA0007.jpg</span></div>
-              <div class="lrow" data-r="1"><span class="fn">sticker-01.webp</span></div>
-              <div class="lrow" data-r="1"><span class="fn">sticker-02.webp</span></div>
+              <div class="lrow" data-r="1"><span class="fn">IMG-20240118-WA0012.jpg</span></div>
+              <div class="lrow" data-r="1"><span class="fn">IMG-20240203-WA0005.jpg</span></div>
               <div class="lrow" data-r="1"><span class="fn">sticker-03.webp</span></div>
               <div class="lrow" data-r="1"><span class="fn">sticker-04.webp</span></div>
             </div>
@@ -86,8 +86,8 @@ body.v-none .lo .page-none{display:block} body.v-none .lo .page-list{display:non
               </div>
               <div class="fhead"><b>Pictures › WhatsApp › Sent</b><small>C:\Users\Mum\Pictures\WhatsApp\Sent</small></div>
               <div class="lrows">
-                <div class="lrow" data-r="2"><span class="fn">sticker-05.webp</span></div>
-                <div class="lrow" data-r="2"><span class="fn">sticker-06.webp</span></div>
+                <div class="lrow" data-r="2"><span class="fn">sticker-01.webp</span></div>
+                <div class="lrow" data-r="2"><span class="fn">sticker-02.webp</span></div>
               </div>
             </section>
           </div>
@@ -104,12 +104,14 @@ body.v-none .lo .page-none{display:block} body.v-none .lo .page-list{display:non
 <script>
 // Mockup only: the layout rule (style guide 7.16), Show, the marks and Undo, and the counts.
 var B=document.body,main=document.getElementById('main'),lo=document.getElementById('lo'),pic=document.getElementById('pic'),
-    img=document.getElementById('img'),picname=document.getElementById('picname'),waiting=11,shownRow=null,mode='normal';
+    img=document.getElementById('img'),picname=document.getElementById('picname'),waiting=12,shownRow=null,mode='normal';
 var START='<div class="msgbox"><span class="muted">Press <span class="strong">Show</span> next to an image to see it here.</span></div>';
 function setCounts(){
   var e=document.querySelector('.side .leftout');
   if(e){e.lastChild.textContent=waiting===0?'No images left out':waiting+(waiting===1?' image left out':' images left out');
     var i=e.querySelector('.i');if(i)i.style.display=waiting===0?'none':'';}
+  // "None of these are photos" shows on a heading only while that folder still has an image waiting
+  document.querySelectorAll('#lists > .fhead [data-none]').forEach(function(b){var rows=b.closest('.fhead').nextElementSibling;b.style.display=rows.querySelector('[data-a=not]')?'':'none'});
   document.getElementById('countline').textContent=waiting===0?'No images left to check':waiting+(waiting===1?' image':' images')+', in '+(function(){var n=[].filter.call(document.querySelectorAll('#lists > .lrows'),function(g){return g.querySelector('[data-a=not]')}).length;return n+(n===1?' folder':' folders')})();
 }
 function picture(row){
@@ -176,12 +178,13 @@ document.querySelectorAll('[data-none]').forEach(function(btn){
 function variant(){
   var h=location.hash.slice(1);mode=h;
   ['none','notphotos','locked','damaged'].forEach(function(v){B.classList.toggle('v-'+v,h===v)});
-  waiting=h==='none'?0:11;setCounts();
+  waiting=h==='none'?0:12;setCounts();
   if(shownRow)shownRow.classList.remove('shown');shownRow=null;
   if(h!=='none')show(document.querySelector(h==='notphotos'?'#aside .lrow':'.lrow'));
   var off=h==='locked';document.getElementById('app').classList.toggle('locked',off);
   document.querySelectorAll('#main .btn').forEach(function(b){b.classList.toggle('off',off)});
   document.querySelectorAll('.side .item').forEach(function(b){b.classList.toggle('off',off)});
+  if(h==='marked'){var r=[].filter.call(document.querySelectorAll('#lists .lrow'),function(x){return x.querySelector('.fn').textContent==='icon_32.png'})[0];if(r&&r.querySelector('[data-a=not]'))r.querySelector('[data-a=not]').click();}
   if(h==='nonefolder'){var nb=document.querySelectorAll('[data-none]')[2];if(nb)nb.click();}
   layout();
   main.scrollTop=h==='notphotos'?document.getElementById('aside').getBoundingClientRect().top-main.getBoundingClientRect().top-24:0;

@@ -594,3 +594,13 @@ body:has(> .fw){display:flex;flex-direction:column;height:100vh;margin:0}
 .aside > .heading{margin:0}
 .aside > p{margin:4px 0 16px}
 .hc .aside{border-color:#FFF}
+
+/* ---------- Start-again box on Welcome (M-33), the online-only line (M-34), the other-drive line (D-16 / D-07) ---------- */
+.restart{display:flex;gap:12px;align-items:flex-start;padding:16px 20px;margin:0 0 24px;border-radius:6px;
+  background:var(--surface);color:var(--text);border:2px solid var(--accent);border-left-width:6px}
+.restart > .i{flex:none;color:var(--accent);width:calc(var(--icon) + 4px);height:calc(var(--icon) + 4px);margin-top:2px}
+.restart .heading{margin:0 0 4px}
+.restart p{margin:0}
+.frow .who .online{display:block;color:var(--muted);margin-top:4px}
+.dextra{margin:8px 0 0}
+.dialog .dextra + p{margin-top:12px}

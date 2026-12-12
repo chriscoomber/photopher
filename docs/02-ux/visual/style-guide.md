@@ -16,14 +16,15 @@
 >
 > **IDs.** Visual decisions are `V-Dnn` (section 12), trade-offs `V-Tnn` (section 10) and minor
 > UX changes `V-Unn` (section 13), so they don't clash with the UX's `D-nn` dialogs or `T-nn`
-> trade-offs.
+> trade-offs. IDs are never reused. This guide cites only requirement and UX IDs, and its own.
+>
+> **Retired:** V-U03, V-U04, V-U05, V-U06.
 >
 > **Checks.** The contrast ratios, text widths and photo view sizes in this guide were computed,
 > and every mockup page was rendered and looked at, with the scripts in
 > `docs/02-ux/visual/checks/` (see its `README.md`). Anyone can re-run them from the project root.
 >
-> This guide states the current design only. How it was decided, round by round, is the owner's
-> record in `style-decisions.md`, which is not an input to later steps.
+> This guide states the current design only.
 
 ## Contents
 
@@ -536,12 +537,17 @@ the full width of the dialog. Under it, in this order:
   7.9), so the box never moves under the user's typing. Two looks (decision V-D48):
   - **Plain grey**, for guidance that doesn't mean anything is wrong: "Type a name for this
     folder to carry on." (empty box) and "A name can't be longer than 40 letters." (at 40
-    letters): **Body Muted**, no icon, and the box keeps its normal edge (V-U05).
+    letters): **Body Muted**, no icon, and the box keeps its normal edge (ux.md M-30).
   - **Problem**, when the name can't be used: "You already have a folder called **Photos** in
     Photopher…", the Photopher copies name, and M-21: **Body Semibold in Error** with the alert
     icon, and the box takes the **Error** edge.
   The main button is greyed out exactly when the UX says (empty, already used, copies name), not
   at 40 letters.
+- **The other-drive line** (D-16 and D-07, only when another folder in the list has the same
+  place on a different drive; ux.md UX-04): "Photopher already looks in a folder at this place
+  on another drive: **Holiday snaps**, …" in **Body, Text colour**, no icon and no box, 8 below
+  the reason line (or the place when there is no reason line), the folder's name in Semibold
+  (decision V-D61). It is information, not a warning: nothing is wrong, so no yellow.
 - **The explanation** ("This is only the name Photopher shows…") in **Body Muted**, 12 below; in
   D-07, the last paragraph ("Photopher skips hidden folders…") in **Small**, Text colour, as the
   UX marks it smaller.
@@ -763,13 +769,17 @@ items 12 apart.
   | 1 | Heading: "Please wait: Photopher is looking for your photos." | Heading: the lock's heading, e.g. "Please wait: Photopher is looking for photos in Holidays." |
   | 2 | Body: "Finding photos and making small previews of them." (AI edition: "…, making small previews and working out what is in them.") | Body: the lock's second line from ux.md section 6, e.g. "You can look around once this is finished." or "Checking your folders for photos that were added, changed or deleted. You can look around once this is finished." |
   | 3 | The progress bar, 12 above and 8 below | The progress bar, 12 above and 8 below |
-  | 4 | "**1,250 of about 8,000**" in Body Semibold, then " · You can look around once this is finished." in Body, on the same line (wrapping if needed) | "**1,250 of about 3,300**" in Body Semibold, alone |
+  | 4 | "**1,250 of about 8,000**" in Body Semibold, then " · You can look around once this is finished." in Body, on the same line (wrapping if needed) | "**3,214 of about 8,000**" in Body Semibold, alone |
 
   The **progress bar**: 24 tall (28 larger), full width of the panel, Surface track, 2 px Border
   edge, radius 4, Accent fill growing from the left, no stripes. The count uses equal-width
   digits. The heading is all Semibold, so a folder name in it ("Holidays") needs no extra mark.
 - High contrast: black panel, cyan edge and bar fill, white track edge, white words.
 - The panel never has a close or cancel button (UX gives none).
+- **Behind the panel**, tiles and photos appear and fill in as they are found, with no animation;
+  a tile still filling in shows its count as "230 photos so far" (the usual Small Muted count
+  text) and Disabled fill in its collage cells that have no preview yet. Mockup:
+  `mockups/my-photos-locked.html`.
 
 ### 7.12 Screens not mocked up here
 
@@ -780,6 +790,14 @@ Use the same parts:
   Display; the reassurance line in Body Semibold; "Where are your photos?" in Title; Welcome
   rows (7.3), 8 apart; **Choose a different folder…** Secondary; then **Look for photos in 2
   folders** Primary at 56 tall (64 larger) with **Not now** Secondary beside it.
+- **Welcome after Photopher had to start again (M-33):** the **start-again box** sits at the top
+  of the column, 24 above "Welcome to Photopher" (decision V-D59): **Surface (white) fill, 2 px
+  Accent edge with a 6 px Accent left bar**, radius 6, 16 / 20 padding, the info circle icon
+  (24 px, Accent) at its top left, "**Photopher had to start again.**" in Heading, then the rest
+  in Body, Text colour, 4 below. No button, no shadow. White on the glow and the blue edge make
+  it the first thing seen; blue, the app's own colour, not yellow or red, because it reassures
+  ("Your photos on your computer are safe") rather than warns. High contrast: black fill, 2 px
+  cyan edge and 6 px cyan bar, cyan icon. Sample: `components.html`, section 15.
 - **Album (S-04):** Title heading with "24 photos" Muted; **Select**, **Rename album**, **Delete
   album** all Secondary in the top bar area (Delete album is Secondary here; only the dialog's
   button is Caution, because pressing it here only opens a question).
@@ -787,7 +805,13 @@ Use the same parts:
   apart (the second names **Look for new photos** in Semibold); **+ Add a folder** Primary; the
   banner M-08 if a folder can't be reached (7.10). Each folder is a row card (Surface, 2 px
   Edge, radius 8, 12 / 16 padding): its name in Photopher in Heading, place in Small Muted,
-  status in Body ("0 photos" looks like any count); **Change name** then **Stop using this
+  status in Body ("0 photos" looks like any count). When two folders in the list have the same
+  place on different drives, each place line adds " · on the drive Foo" in the same Small Muted
+  text, the drive's name Regular like the rest of the place (it is part of the place, not a name
+  in Photopher; decision V-D61). **The online-only line (M-34)**, "Some of its photos are kept
+  only online, so Photopher can't show them.", is one more line under the status, 4 below, in
+  **Body Muted**, with no icon, edge or fill (decision V-D60): it is a plain fact, not a warning
+  (ux.md S-06). Samples: `components.html`, section 9; **Change name** then **Stop using this
   folder**, both Secondary, 12 apart, on the right (they wrap under the text as a pair if
   needed). Mockup: `mockups/dialog-stop-using.html#none`. A row that can't be reached gets a 6 px Error left bar and "**Can't be reached right
   now.**" in Semibold. **Photopher copies** (Stretch) has no button; "Always included." in Muted.
@@ -1136,9 +1160,12 @@ ordinary scroll bar.
 part being the name in Photopher) in **Tile name** type, wrapping; the place in Small Muted
 under it. A folder that can't be reached adds " (can't be reached right now)" on the same line
 in **Body Regular**, Text colour. At the heading's right end, level with its last line, the
-**None of these are photos** button (Secondary; owner decision on Q-19, decision V-D57); it
+**None of these are photos** button (Secondary; ux.md UX-10 step 7, decision V-D57). It shows
+on every heading with at least one image still waiting, and goes from a heading once every image
+under it has been marked one by one; it
 wraps under the name, left-aligned, when there is no room beside it. After it is pressed, its
-place holds the status "7 images marked as not photos." (with the real count; M-04) in Body Semibold with a tick icon, and
+place holds the status "7 images marked as not photos." ("1 image marked as not a photo." for
+one; M-04) in Body Semibold with a tick icon, and
 one **Undo** (Secondary), 12 apart; the folder's rows show "Marked as not a photo." with a tick
 and no Undo of their own (the one Undo is on the heading). During a scan lock the button and Undo are greyed out like
 everything else. The Stretch panel's headings have no such button.
@@ -1187,7 +1214,7 @@ its own heading "**Images you said are not photos**" in **Heading** type; and th
 line in Body under it. Inside, folder headings and row cards exactly as in the first list
 (rows keep their white Surface, so their buttons don't look greyed out), with **Show** and
 **It's a photo** only, and no heading button. The panel is inside the list column, so the one
-picture area serves both lists (V-U06). High contrast: black panel, 2 px white edge, 6 px white
+picture area serves both lists (ux.md S-12). High contrast: black panel, 2 px white edge, 6 px white
 left bar.
 
 **No images waiting:** the empty-state block (7.12), then the Stretch button if there are any.
@@ -1324,6 +1351,9 @@ Each of these gives up some polish for clarity (REQ-NFR-USE-04).
 | REQ-GROUP-01, 04 (tiles depend only on photos) | No left-out marks on tiles; every tile has a collage (7.6). |
 | REQ-SCAN-09 (look for new photos when asked) | Look for new photos in the side bar's pinned group, always in view (7.5); its progress panel (7.11). |
 | REQ-SCAN-21, 33 (stop using; names in Photopher) | D-08 with up to two yellow boxes (7.9, 7.10); name boxes with place, reason line and example hint (7.4); names on tiles and in the banner (7.6, 7.10). |
+| REQ-SCAN-30 (one plain line for files kept only online) | The M-34 line on a Folders row: Body Muted, no icon (7.12, V-D60). |
+| REQ-NFR-REL-02 (start again as on first use) | The start-again box M-33 on the Welcome screen (7.12, V-D59). |
+| REQ-SCAN-01 (the same place on a different drive is a separate folder) | The drive's name added to the place line on Folders; the other-drive line in D-16 / D-07 (7.4, 7.12, V-D61). |
 | REQ-NFR-REL-01 (Photopher's own failures) | M-25 to M-29 as ordinary notices, first in the stack (7.10); D-15 above everything (7.9). |
 | REQ-SCAN-23 (unavailable photos) | Faded photos and collages with a full-strength "Can't reach" chip; red banner; red-barred Folders row; dashed message box in the photo view. |
 | REQ-SCAN-28 (Stretch, images you said are not photos, clearly told apart) | The grey panel with its own heading and thick left edge (7.16, V-T27). |
@@ -1410,6 +1440,9 @@ Each is applied above; listed here with its one-line reason.
 | V-D56 | D-15 "Photopher has to close": an ordinary dialog, one Primary button, above everything, never frozen | It is the only way on; red would add alarm without giving a choice. |
 | V-D57 | **None of these are photos**: Secondary, at the right end of its folder heading; after it, a ticked status and one Undo in its place | It acts on the folder, so it sits with the folder's name, apart from the row buttons; same status-and-Undo pattern as a row. |
 | V-D58 | Images left out with nothing waiting: the empty-state glow block under the screen heading, left-aligned, holding only the text | The screen already has its Title; centring a second heading-less block would float oddly. |
+| V-D59 | The start-again box (M-33): white fill, 2 px Accent edge with a 6 px left bar, info icon, Heading first line, at the top of the Welcome column | It must be seen first but reassure: blue is the app's own colour; yellow or red would alarm. |
+| V-D60 | The online-only line (M-34) on a Folders row is Body Muted, with no icon or box | The UX asks for one plain, quiet line, not a warning. |
+| V-D61 | The drive's name in a place line stays Small Muted Regular; the other-drive line in D-16 / D-07 is Body Text, no box, after the reason line | The drive's name is part of the place, not a name in Photopher; the reason line stays next to its box. |
 
 ---
 
@@ -1422,10 +1455,6 @@ changes a flow, a screen's layout, a control, or what any wording means.
 |---|---|---|---|
 | V-U01 | The search box in the **selection bar** shows the full hint "Search, for example: cat, beach, birthday cake", the same as the top bar (ux.md 3.1). | The shortened hint "Search, for example: cat" in `07-selecting.html` (ux.md 3.3 gives no hint of its own). | It is the same search box; one hint everywhere, sized to fit (7.4). |
 | V-U02 | On a short window, or with Larger text, the progress panel can cover the top of a **frozen dialog**, including the line "Please wait: Photopher is checking a folder…", until the lock ends. | ux.md 3.4, "A line at the top of the dialog says…", which implies the line is always visible; `02-scanning.html` does not show a frozen dialog. | The progress bar must always be visible (REQ-NFR-USE-06); see V-T16. Keeping the band always visible as well would need a layout change (for example, moving the dialog below the panel during a lock), which this guide does not propose. |
-| V-U03 | Withdrawn; not in force. See `style-decisions.md`. | — | — |
-| V-U05 | The reason line "A name can't be longer than 40 letters." (M-30, at 40 letters) is **plain grey**, like the empty-box line, not in the problem style, and the box keeps its normal edge. | ux.md M-30, which marks only the empty case "grey, not red" and calls the line "like M-21"; `07b-add-folder.html#taken` note. | The main button still works at 40 letters; red would say "something is wrong" when nothing is. Wording unchanged. |
-| V-U06 | In Images left out, **one picture area** serves both lists: the Stretch panel sits in the list column and the picture area beside it stays in view (wide layout). | `10-review-left-out.html#ignored`, which draws a second picture area inside the grey section. | With one row shown at a time across both lists, two picture areas would leave one of them always empty; one area that stays in view is simpler. The grey section, its heading and its rows are unchanged. |
-| V-U04 | Part of the UX itself, so not a difference: the reason line under the photo view's button row (V-D30) is how ux.md UX-08 and `06-photo-view.html` describe it. See `style-decisions.md`. | — | — |
 
 Notes (not changes): the wireframes `03`, `04`, `05`, `05b` and `09` show the shorter top-bar
 hint "Search, for example: cat, beach"; this guide follows the wording in ux.md 3.1. The

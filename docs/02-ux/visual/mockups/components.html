@@ -206,6 +206,10 @@
   <div class="cap">yellow boxes in D-08 (two in one dialog, 8 apart)</div>
   <div class="note grey"><span class="i i-info"></span><span class="txt">Some items were skipped the last time Photopher checked your folders.</span><button class="btn">See which</button></div>
   <div class="banner" style="margin:8px 0"><span class="i i-alert"></span><span class="txt"><span class="strong">Holiday snaps can't be reached right now.</span> Its photos are shown faded. If it's on a drive, plug that drive in.</span><button class="btn">Go to Folders</button></div>
+  <div class="frow"><div class="who"><b>Pictures</b><small>C:\Users\Mum\Pictures</small>6,920 photos<span class="online">Some of its photos are kept only online, so Photopher can't show them.</span></div><button class="btn">Change name</button><button class="btn">Stop using this folder</button></div>
+  <div class="frow bad"><div class="who"><b>Holiday snaps</b><small>D:\Photos · on the drive Foo</small><span class="strong">Can't be reached right now.</span> 880 photos shown faded.</div><button class="btn">Change name</button><button class="btn">Stop using this folder</button></div>
+  <div class="frow"><div class="who"><b>Photos</b><small>D:\Photos · on the drive Bar</small>140 photos</div><button class="btn">Change name</button><button class="btn">Stop using this folder</button></div>
+  <div class="cap">Folders rows: the online-only line (M-34), plain and grey; two folders at the same place on different drives, each with its drive's name in the place line</div>
   <span class="tip">C:\Users\Mum\Pictures\Holidays</span> <span class="cap">hover text</span>
 </div></div>
 
@@ -302,6 +306,11 @@
     <div><button class="btn">Choose a different folder…</button></div>
   </div>
   <div class="cap">a piece of the Welcome screen (S-01): the glow fills the whole window behind the column; edges on it use Border on tint</div>
+  <div class="glow" style="padding:24px;border-radius:12px;margin-top:12px;max-width:720px">
+    <div class="restart" role="status"><span class="i i-info"></span><div><h3 class="heading">Photopher had to start again.</h3><p>Photopher found a problem with its own information about your photos and couldn't repair it, so it has had to start again, as if it were new. Your photos on your computer are safe: nothing has been moved, changed or deleted. Please choose your folders again below. Your albums, and the names you gave your folders, couldn't be kept.</p></div></div>
+    <h3 style="margin:0;font:600 var(--fs-display)/var(--lh-display) var(--font)">Welcome to Photopher</h3>
+  </div>
+  <div class="cap">M-33 at the top of the Welcome screen after Photopher had to start again: a white box with a blue edge, above "Welcome to Photopher"</div>
 </div></div>
 
 <h2 class="sec">16. Full window mode controls (S-11)</h2>
@@ -329,16 +338,18 @@
 
 <h2 class="sec" id="s12">17. Images left out (S-12)</h2>
 <div class="pair"><div class="theme" style="max-width:none">
-  <div class="fhead"><span class="who"><b>Holiday snaps <span class="away">(can't be reached right now)</span></b><small>D:\Photos</small></span><span class="hacts"><button class="btn">None of these are photos</button></span></div>
+  <div class="fhead"><span class="who"><b>Downloads</b><small>C:\Users\Mum\Downloads</small></span><span class="hacts"><button class="btn">None of these are photos</button></span></div>
   <div class="lrows">
     <div class="lrow"><span class="fn">icon_32.png</span><span class="acts"><button class="btn">Show</button><button class="btn">It's a photo</button><button class="btn">Not a photo</button></span></div>
     <div class="lrow shown"><span class="fn">grandma-scan.png</span><span class="acts"><button class="btn">Show</button><button class="btn">It's a photo</button><button class="btn">Not a photo</button></span></div>
-    <div class="lrow"><span class="fn">holiday-1987.png</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as a photo. It is now in My photos.</span></span><button class="btn">Undo</button></span></div>
+    <div class="lrow"><span class="fn">Screenshot 2024-03-02.png</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as a photo. It is now in My photos.</span></span><button class="btn">Undo</button></span></div>
     <div class="lrow"><span class="fn">header-bg.webp</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as not a photo.</span></span><button class="btn is-focus">Undo</button></span></div>
   </div>
-  <div class="cap">folder heading (can't be reached) · a row · the row being shown · marked rows with Undo (focused)</div>
+  <div class="fhead" style="margin-top:16px"><span class="who"><b>Holiday snaps <span class="away">(can't be reached right now)</span></b><small>D:\Photos</small></span><span class="hacts"><span class="status"><span class="i i-check"></span><span>1 image marked as not a photo.</span></span><button class="btn">Undo</button></span></div>
+  <div class="lrows"><div class="lrow"><span class="fn">map.png</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as not a photo.</span></span></span></div></div>
+  <div class="cap">folder heading with None of these are photos · a row · the row being shown · marked rows with Undo (focused) · a folder that can't be reached, after None of these are photos (one image)</div>
   <div class="fhead" style="margin-top:16px"><span class="who"><b>Pictures › WhatsApp › Sent</b><small>C:\Users\Mum\Pictures\WhatsApp\Sent</small></span><span class="hacts"><span class="status"><span class="i i-check"></span><span>7 images marked as not photos.</span></span><button class="btn">Undo</button></span></div>
-  <div class="lrows"><div class="lrow"><span class="fn">sticker-01.webp</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as not a photo.</span></span></span></div></div>
+  <div class="lrows"><div class="lrow"><span class="fn">IMG-20240102-WA0001.jpg</span><span class="acts"><span class="status"><span class="i i-check"></span><span>Marked as not a photo.</span></span></span></div></div>
   <div class="cap">after None of these are photos: one status and one Undo on the heading; the rows have no Undo of their own</div>
   <section class="aside">
     <h3 class="heading">Images you said are not photos</h3>

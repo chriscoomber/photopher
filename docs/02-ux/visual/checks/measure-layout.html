@@ -33,7 +33,7 @@ var texts=[["normal",""],["large","&large"]];
       line("side bar     "+verdict(ok)+" "+pad(p,28)+pad(s[0]+"x"+s[1],10)+pad(t[0],7)+"pinned group "+Math.round(pr.top)+".."+Math.round(pr.bottom)+" of "+Math.round(sr.bottom)+", album list "+al.clientHeight+" tall and scrolls="+(al.scrollHeight>al.clientHeight));
     });})});});
 // 2. dialog buttons
-["","#frozen","#stopaway","#stopnested","#name","#taken","#nolabel","#drive","#rename","#dup","#mustclose"].forEach(function(h){
+["","#frozen","#stopaway","#stopnested","#name","#taken","#otherdrive","#nolabel","#drive","#rename","#dup","#mustclose"].forEach(function(h){
   [[1024,640],[1024,700],[1440,900]].forEach(function(s){texts.forEach(function(t){
     frame("dialog-stop-using.html?shot"+t[1]+h,s[0],s[1],function(d,win){
       var dl=d.querySelector(h?h+" .dialog":".scrim.default .dialog"),a=r(dl.querySelector(".acts")),ti=r(dl.querySelector(".title")),
