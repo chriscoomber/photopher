@@ -954,3 +954,23 @@ for the user.
     - "Withdrawn", "merged", "closed" and "former" wording was removed from the requirements.
     - No downstream IDs (UX-…, S-…, D-…, M-…) were cited in the requirements; none needed
       removing.
+30. **Folders stored only online.** On OneDrive a whole folder can be stored only online, and
+    listing it would make the computer download it. Photopher never lists or looks inside such
+    a folder, as it never opens an online-only file. Its tracked folder shows the same line in
+    the list of tracked folders as for online-only files, since it very likely holds photos.
+    REQ-SCAN-30 (title, statement, criteria), REQ-SCAN-29 and the "File stored only online" term
+    updated.
+    - The analyst decided: this holds even for the folder the user picked to track (it then
+      shows no photos, only the note); such a folder is not a folder group and not reported as
+      unreadable; if its contents come back, it is scanned at the next check.
+31. **Reset only what is damaged** (REQ-NFR-REL-02). With no usable backup: if only the settings
+    are damaged, they go back to their defaults with no message, and tracked folders, albums and
+    choices are kept; if the catalog (tracked folders, albums, choices) is damaged, the app
+    starts afresh with the plain-words message, as in item 26.
+    - *Was:* (item 26) any damaged data with no usable backup made the app start afresh.
+    - The analyst decided: "settings" are the grouping last chosen, larger text, high contrast
+      and the full window mode "don't show again" choice; friendly names belong to the catalog;
+      undamaged settings are kept when the catalog starts afresh; REQ-NFR-REL-01 notes the one
+      no-message case.
+32. **No pointers to this log from the requirements.** For consistency with the style guide, the
+    requirements' intro and section 6 no longer point to `01-requirements-decisions.md`.

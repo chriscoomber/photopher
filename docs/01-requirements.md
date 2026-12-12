@@ -3,18 +3,17 @@
 > **What this document is.** The requirements for Photopher, taken from the owner's brief
 > (`docs/00-brief.md`), the product principles in `CLAUDE.md`, and the owner's review
 > decisions. It says **what** the app must do. It does not say **how**. Every requirement gives
-> its source. "Owner decision (OQ-nn)" means the owner's answer to open question OQ-nn; the
-> question and answer are in the decision log (see below). Other owner decisions name the review
-> they were made in, for example "Owner decision, Step 2b review".
+> its source. "Owner decision (OQ-nn)" means the owner's answer to open question OQ-nn. Other
+> owner decisions name the review they were made in, for example "Owner decision, Step 2b
+> review".
 >
 > Where an owner decision differs from the brief, **the owner decision wins**. Each such
 > requirement says so in its source line, and section 5.1 lists every override.
 >
-> This document is complete on its own. How each decision was reached is recorded separately in
-> `docs/01-requirements-decisions.md`, which later steps do not need to read.
+> This document is complete on its own.
 >
 > IDs are stable and never reused. Retired IDs (withdrawn, merged or closed) are listed in one
-> line below the contents; their history is in the decision log.
+> line below the contents.
 
 ## Contents
 
@@ -131,7 +130,7 @@ Unless a requirement says otherwise, it applies to **both** editions.
 | **Apply in place** | Writing a pending edit into the original file, after the user confirms. |
 | **Thumbnail** | A small preview picture of a photo that the app keeps so it can show many photos quickly. |
 | **Unavailable photo** | A photo in a tracked folder that cannot be reached right now (for example, its USB drive is unplugged, or a different drive is plugged in under the same drive letter). It is still shown, marked as unavailable. See REQ-SCAN-23. |
-| **File stored only online** | A file that the computer's operating system marks as kept only with an online service (for example OneDrive), with no copy of its contents on this computer. Opening it would make the computer download it. Photopher treats such a file as if it were not there (REQ-SCAN-30). A photo that becomes stored only online is a missing photo (REQ-SCAN-32): hidden but not forgotten. The only mention of such files is one plain line per tracked folder in the list of tracked folders (REQ-SCAN-30). |
+| **File stored only online** | A file that the computer's operating system marks as kept only with an online service (for example OneDrive), with no copy of its contents on this computer. Opening it would make the computer download it. Photopher treats such a file as if it were not there (REQ-SCAN-30). A photo that becomes stored only online is a missing photo (REQ-SCAN-32): hidden but not forgotten. A **folder stored only online** is one the operating system marks in the same way as a whole, so that even listing what is in it would make the computer download it; Photopher never lists or looks inside such a folder (REQ-SCAN-30). The only mention of either is one plain line per tracked folder in the list of tracked folders (REQ-SCAN-30). |
 | **Selection** | A set of photos the user has picked to act on together. See REQ-ALBUM-07. |
 | **Tag** | In the AI edition, what the app has worked out about what is in a photo, so that the photo can be found by searching for a word or short phrase (for example "cat"). There is no fixed list of tag words. |
 
@@ -680,18 +679,21 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
   - Skipping these folders is deliberate, not a problem. They are not reported as items that
     could not be read (REQ-SCAN-19).
   - This applies to folders found inside a tracked folder. A folder the user has picked to
-    track is always scanned, even if it is hidden or sits inside a hidden or system folder.
+    track is always scanned, even if it is hidden or sits inside a hidden or system folder
+    (unless it is stored only online, REQ-SCAN-30).
   - A tracked folder inside a hidden or system folder of another tracked folder is scanned as a
     tracked folder in its own right, and is shown as its own top-level group (REQ-SCAN-27,
     REQ-GROUP-04).
   - Tracking the top of a whole drive skips that drive's hidden and system folders in the same
     way (REQ-SCAN-24).
 
-#### REQ-SCAN-30: Never open a file stored only online
-- **Statement.** The app shall never open a file stored only online (section 1.5), and shall
-  treat such a file as if it were not there.
+#### REQ-SCAN-30: Never open a file or folder stored only online
+- **Statement.** The app shall never open a file stored only online, nor list or look inside a
+  folder stored only online (section 1.5), and shall treat such a file or folder as if it were
+  not there.
 - **Priority.** Must · **Source.** Owner decision, Step 3 review (safety net so the app never
-  causes a download, REQ-NFR-OFF-01; one plain note so the user is not surprised)
+  causes a download, REQ-NFR-OFF-01; one plain note so the user is not surprised; folders
+  stored only online)
 - **Acceptance criteria.**
   - With a file stored only online in a tracked folder, after any scan that file is still stored
     only online: the app has not caused it to be downloaded.
@@ -723,9 +725,15 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
     new photo (REQ-SCAN-10), shown once its contents are on the computer.
   - If the user stops tracking its folder, REQ-SCAN-21 applies: it is forgotten. The warning in
     REQ-SCAN-21 does not count or mention it.
+  - **Folders stored only online.** A folder stored only online inside a tracked folder is never
+    listed or looked inside, during any scan, because even listing it would make the computer
+    download it. Nothing in it is shown, counted or listed, and it is not shown as a folder group
+    or reported as an item that could not be read (REQ-SCAN-19). This holds even if it is the
+    folder the user picked to track. If its contents come back to the computer, it is scanned
+    like any other folder at the next check (REQ-SCAN-09).
   - **One plain note, in the list of tracked folders only.** When a tracked folder holds any
-    supported image file stored only online (in it or in any sub-folder that is scanned), the
-    list of tracked folders (REQ-SCAN-01) shows one plain line for that folder, saying that some
+    supported image file stored only online, or any folder stored only online (in it, in any
+    sub-folder that is scanned, or the tracked folder itself), the list of tracked folders (REQ-SCAN-01) shows one plain line for that folder, saying that some
     of its photos are kept only online, so Photopher can't show them. (Reason: on many
     computers, Pictures and Desktop are moved into an online service's folder, so many photos
     could otherwise be missing without explanation.)
@@ -735,7 +743,9 @@ takes the priority of the feature it belongs to, and says "priority follows REQ-
       label, count or suggestion in the groups, albums, search, the left-out images review or
       anywhere else.
     - The note is brought up to date at each check of the folder (REQ-SCAN-09). If the folder no
-      longer holds such files, the note goes away.
+      longer holds such files or folders, the note goes away.
+    - A folder stored only online triggers the note whether or not it holds photos, because it
+      very likely does and the app cannot look.
     - A tracked folder inside another tracked folder gets its own note when it holds such files;
       the outer folder's note covers it too.
     - Its wording is left to the UX step, in plain words (REQ-NFR-USE-01).
@@ -2118,7 +2128,8 @@ the app may not open) are covered by REQ-SCAN-11 and REQ-SCAN-19.
 - **Acceptance criteria.**
   - The failures covered include at least:
     - the disk holding the app's own data is full;
-    - the app's own data is found to be damaged (see REQ-NFR-REL-02);
+    - the app's own data is found to be damaged (see REQ-NFR-REL-02, which has the one case
+      with no message: only the settings damaged, with no usable backup);
     - something unexpected stops a scan before it finishes;
     - something unexpected stops the app.
   - For each, the user sees a notice that says what happened and what they can do (for
@@ -2134,7 +2145,7 @@ the app may not open) are covered by REQ-SCAN-11 and REQ-SCAN-19.
   settings, REQ-NFR-DISK-02) is found to be damaged, the app shall restore it automatically from
   a backup made when the app last started cleanly.
 - **Priority.** Must (priority follows REQ-ALBUM-06 and REQ-SETTINGS-02) · **Source.** Owner
-  decision, Step 3 review; Owner decision (OQ-44)
+  decision, Step 3 review (including resetting only what is damaged); Owner decision (OQ-44)
 - **Acceptance criteria.**
   - Each time the app starts and finds its own data undamaged, it keeps a backup of that data.
   - When the app finds its data damaged, it restores the backup without the user having to do
@@ -2145,12 +2156,21 @@ the app may not open) are covered by REQ-SCAN-11 and REQ-SCAN-19.
   - The user is told in plain words that the app repaired itself and that recent changes may
     have been lost (REQ-NFR-REL-01).
   - Backups are kept with the app's own data, never in a tracked folder (REQ-NFR-DISK-02).
-  - **No usable backup.** If the data is damaged and there is no usable backup (for example,
-    the backup is damaged too), the app starts afresh, as on first use (REQ-SCAN-02). It tells
-    the user, in plain words (REQ-NFR-REL-01):
-    - that it couldn't repair its information and had to start again;
-    - that their photos are safe (no original file is affected, REQ-NFR-SAFE-01);
-    - that their folders need adding again.
+  - **No usable backup: only what is damaged is reset.** If the data is damaged and there is no
+    usable backup of the damaged part (for example, the backup is damaged too):
+    - **Only the settings damaged.** The settings (the grouping last chosen, larger text, high
+      contrast and the full window mode "don't show again" choice, REQ-SETTINGS-02) go back to
+      their first-use defaults (REQ-BROWSE-03, REQ-NFR-USE-11, REQ-BROWSE-11), with no message.
+      The tracked folders, their friendly names, albums and the user's choices about images are
+      kept.
+    - **The catalog damaged** (tracked folders and their friendly names, albums, the user's
+      choices about images, and what the app knows about each photo). The app starts afresh, as
+      on first use (REQ-SCAN-02), whether or not the settings are damaged too. It tells the user,
+      in plain words (REQ-NFR-REL-01):
+      - that it couldn't repair its information and had to start again;
+      - that their photos are safe (no original file is affected, REQ-NFR-SAFE-01);
+      - that their folders need adding again.
+    - Undamaged settings are kept when the catalog starts afresh.
 
 ---
 
@@ -2254,8 +2274,5 @@ elsewhere:
 ---
 
 ## 6. Open questions
-
-The history of the questions already answered, and how each was decided, is in
-`docs/01-requirements-decisions.md`.
 
 There are no open questions.
