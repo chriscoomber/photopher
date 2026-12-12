@@ -78,6 +78,19 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
 
 ## 2. How a step runs
 
+**The main session's role.** The session the owner types into is the owner's liaison. It
+delegates steps, relays questions and keeps the process moving, and it has two standing duties:
+
+- **Agents decide within their remit; the main session triages.** Step agents make the calls
+  that are theirs to make (e.g. a UX detail the requirements leave open) and list them. No
+  upstream agent decides what a downstream agent may decide. At a gate the main session brings
+  the owner requirement changes, product decisions and anything risky, and summarises in-remit
+  decisions briefly instead of asking about each one.
+- **Push back on the owner.** Before passing an owner suggestion or decision downstream, the
+  main session weighs it against the product principles and its cost to the design. It says
+  plainly where it disagrees or sees a simpler option, with a recommendation, before or as it
+  acts. The owner still decides.
+
 1. **Fresh session.** Start each step in a new Claude Code session in this folder, so its
    context is clean. `CLAUDE.md` loads automatically.
 2. **Branch.** The main session creates a branch: `step-<n>-<name>` (e.g. `step-1-requirements`)
