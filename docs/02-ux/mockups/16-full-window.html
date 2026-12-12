@@ -1,10 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>S-11 Full window mode</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
-.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
-.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
-.btn.pri{background:#333;color:#fff}.btn.off{opacity:.35;pointer-events:none}
 .frame{background:#ccc;border-bottom:2px solid #888;padding:4px 10px;font-size:13px;display:flex;justify-content:space-between;color:#333}
 .taskbar{background:#999;padding:6px 10px;font-size:13px;color:#111}
 .fw{position:relative;height:max(440px,calc(100vh - 150px));background:#777;display:flex;align-items:center;justify-content:center;overflow:hidden}
@@ -23,7 +20,7 @@
 #play{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:3}
 .fw.locked .zone{display:none}.fw.locked #explain{opacity:.5;pointer-events:none}
 .hide{display:none!important}
-.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 12px;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
+.mn{margin:10px 12px}
 </style></head><body>
 <div class="mk">Photopher mockup · S-11 Full window mode · states: <a href="#explain">on entering (explanation)</a> · <a href="#photo">Leave full window only</a> · <a href="#edges">Previous / Next shown</a> · <a href="#first">first-photo notice</a> · <a href="#last">last-photo notice</a> · <a href="#only">only one photo</a> · <a href="#cantreach">can't reach</a> · <a href="#damaged">damaged</a> · <a href="#video">video (Stretch)</a> · <a href="#locked">during a scan lock</a> · <a href="06-photo-view.html">photo view</a> · <a href="index.html">All screens</a></div>
 
@@ -43,7 +40,7 @@
     <div class="acts"><a class="btn" href="javascript:closeExplain()">Don't show this again</a><a class="btn pri" href="javascript:closeExplain()">OK</a></div>
   </div>
   <div id="notice"><span id="ntext"></span><a class="btn" href="javascript:hideNotice()">OK</a></div>
-  <div id="panel"><h3>Please wait: Photopher is updating for photos that were added or changed.</h3><div class="bar"><i></i></div><b>120 of about 500</b> · You can look around once this is finished.</div>
+  <div id="panel"><h3>Please wait: Photopher is checking <i>Holiday snaps</i>.</h3><div class="bar"><i></i></div><b>120 of about 500</b> · It can be reached again. You can look around once this is finished.</div>
   <a class="btn pri" id="play" href="javascript:void 0">▶ Play</a>
 </div>
 <div class="taskbar">The computer's taskbar (stays visible: full window mode fills only the app's window)</div>
@@ -53,7 +50,8 @@
 <br><b>Previous / Next:</b> only the control on the side the pointer is near slides in; it slides away when the pointer moves back towards the middle. At the first photo Previous is greyed out, at the last Next is; clicking a greyed one shows no notice. How they look and move is for the visual design.
 <br><b>First/last notice (M-23):</b> only from the arrow keys. It has OK and no timer. Any other key or any click dismisses it, and that key or click also does its job (the other arrow steps, Leave full window leaves). The same arrow again keeps it. Esc leaves at once.
 <br><b>Leaving</b> (Leave full window, Esc, mouse back button) returns to the photo view on the photo the user had reached.
-<br><b>Scan lock:</b> the user stays here; busy sign, then the panel at the top, left of Leave full window, which is greyed out but visible; arrows and edges do nothing; an open explanation is frozen; a notice goes away. If the lock removed this photo, the user goes back to where the photo was opened from, with M-06 (UX-18, UX-29). See Q-18.</div>
+<br><b>Scan lock:</b> here it can only be a plug-in check (a drive was plugged in), because Look for new photos is in the side bar, which is hidden. The user stays here; busy sign, then the panel at the top, left of Leave full window, which is greyed out but visible; arrows and edges do nothing; an open explanation is frozen; a notice goes away. If the lock removed this photo, the user goes back to where the photo was opened from, with M-06 (UX-18, UX-29). See Q-18.
+<br><b>A photo whose file has gone</b> since Photopher last looked (UX-33): stepping to it takes the user out of full window mode, back to where the photo view was opened from, with M-32 shown at once.</div>
 
 <script>
 const n0=['IMG_1230.JPG','IMG_1231.JPG','IMG_1232.JPG','IMG_1233.JPG','IMG_1234.JPG'];

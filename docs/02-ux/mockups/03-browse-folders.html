@@ -16,8 +16,6 @@
 .col{display:grid;grid-template-columns:1fr 1fr;gap:3px;height:130px}.col i{background:#bbb}
 .col.fade{opacity:.4}
 .empty{height:130px;border:2px dashed #999;display:flex;align-items:center;justify-content:center;color:#666}
-.lo{display:block;background:#fff3c4;border:1px solid #b90;margin-top:4px;padding:2px 6px;font-size:14px}
-.ig{display:block;background:#e4e4e4;border:1px solid #888;margin-top:4px;padding:2px 6px;font-size:14px}
 .cr{display:block;background:#fff;border:1px solid #333;margin-top:4px;padding:2px 6px;font-size:14px}
 h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
 .grid{display:flex;flex-wrap:wrap;gap:8px}
@@ -37,7 +35,7 @@ h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
   <nav class="side">
     <a class="on" href="03-browse-folders.html">My photos</a>
     <h4>Albums</h4><a href="09-album.html">Family</a><a href="09-album.html">Holiday</a><a href="08-add-to-album.html#new">+ New album</a>
-    <div class="grow"></div><a href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
+    <div class="grow"></div><a class="act" href="02-scanning.html#look">Look for new photos</a><a href="10-review-left-out.html">12 images left out</a><a href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
   </nav>
   <div class="main">
     <div class="top">
@@ -52,13 +50,13 @@ h3{margin:18px 0 2px;font-size:19px}.why{color:#555;margin:0 0 8px}
     <div class="content">
       <div class="tiles">
         <a class="tile" href="04-browse-inside-folder.html" title="C:\Users\Mum\Desktop"><div class="col"><i></i><i></i><i></i><i></i></div><b>Desktop</b><span>146 photos</span></a>
-        <a class="tile" href="15-empty-states.html#onlyleftout" title="C:\Users\Mum\Downloads"><div class="empty">No photos here</div><b>Downloads</b><span class="lo">31 images left out</span></a>
         <a class="tile" href="06-photo-view.html#unreach" title="D:\Photos"><div class="col fade"><i></i><i></i><i></i><i></i></div><b>Holiday snaps</b><span>880 photos · <b style="display:inline;font-size:14px">Can't reach</b></span></a>
         <a class="tile" href="04-browse-inside-folder.html" title="C:\Users\Mum\Phone backup\DCIM\Camera"><div class="col"><i></i><i></i><i></i><i></i></div><b><span class="chip">Phone backup › DCIM › Camera</span></b><span>1,204 photos</span></a>
         <a class="tile" href="15-empty-states.html#copies" title="‹the place Photopher keeps its copies›"><div class="col"><i></i><i></i><i></i><i></i></div><b>Photopher copies</b><span>3 photos</span><span class="cr">Copies you made by editing</span></a>
-        <a class="tile" href="04-browse-inside-folder.html" title="C:\Users\Mum\Pictures"><div class="col"><i></i><i></i><i></i><i></i></div><b>Pictures</b><span>6,920 photos</span><span class="lo">12 images left out</span></a>
+        <a class="tile" href="04-browse-inside-folder.html" title="C:\Users\Mum\Pictures"><div class="col"><i></i><i></i><i></i><i></i></div><b>Pictures</b><span>6,920 photos</span></a>
       </div>
-      <div class="mn">Each top-level tile is named by the name the folder has in Photopher (here <i>D:\Photos</i> was named "Holiday snaps"). In a combined chain at the top level only the first part is that name; the rest are real folder names ("Phone backup › DCIM › Camera"). Inside a folder, every group uses its real folder name. Hover over a folder tile shows its full place on the computer (try it); for a chain, the place of its last folder. Folder groups are A to Z by the name on the tile, including "Photopher copies" (Stretch, only once copies exist), which is always its own top-level tile and is marked with a white strip. Its place on the computer is decided in a later step, so it is shown here as a placeholder. Photo counts include photos in sub-folders; the yellow left-out count is only the images directly in that folder. In this mockup, Desktop opens the generic inside-a-folder page; Holiday snaps (unreachable) opens one of its photos to show the "can't reach" view. When shown by Folder there are no loose photos at the top level. The yellow strip is a label only; the user goes into the folder to check the images (UX-10). A folder that only holds images the user said are not photos (Stretch) would show "No photos here" and a grey strip "5 images you said are not photos".</div>
+      <div class="mn">Each top-level tile is named by the name the folder has in Photopher (here <i>D:\Photos</i> was named "Holiday snaps"). In a combined chain at the top level only the first part is that name; the rest are real folder names ("Phone backup › DCIM › Camera"). Inside a folder, every group uses its real folder name. Hover over a folder tile shows its full place on the computer (try it); for a chain, the place of its last folder. Folder groups are A to Z by the name on the tile, including "Photopher copies" (Stretch, only once copies exist), which is always its own top-level tile and is marked with a white strip. Its place on the computer is decided in a later step, so it is shown here as a placeholder. Photo counts include photos in sub-folders. In this mockup, Desktop opens the generic inside-a-folder page; Holiday snaps (unreachable) opens one of its photos to show the "can't reach" view. When shown by Folder there are no loose photos at the top level.</div>
+      <div class="mn">Folder tiles depend only on photos and say nothing about left-out images. <i>Downloads</i> is one of the folders Photopher looks in, but it holds only left-out images, so it has no tile here; it is still on the <a href="11-folders.html">Folders</a> screen with "0 photos". Its images, and all other left-out images, are counted in the side bar ("12 images left out") and listed in <a href="10-review-left-out.html">Images left out</a> (UX-10). <b>Look for new photos</b> (UX-18) is in the side bar on every screen; it starts a check over this same screen (<a href="02-scanning.html#look">see it</a>).</div>
       <div class="mn">The red banner appears only while a folder can't be reached (UX-19). The search box is in the AI edition only.</div>
     </div>
   </div>

@@ -19,18 +19,19 @@ h1{margin:0 0 4px}
   <nav class="side">
     <a href="03-browse-folders.html">My photos</a>
     <h4>Albums</h4><a href="09-album.html">Family</a><a href="09-album.html">Holiday</a><a href="08-add-to-album.html#new">+ New album</a>
-    <div class="grow"></div><a class="on" href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
+    <div class="grow"></div><a class="act" href="02-scanning.html#look">Look for new photos</a><a href="10-review-left-out.html">12 images left out</a><a class="on" href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
   </nav>
   <div class="main">
     <h1>Folders</h1>
     <p>Photopher looks for photos in these folders, and in all the folders inside them, except hidden folders and the computer's own system folders. It never moves, changes or deletes anything in them.</p>
+    <p>Photopher checks these folders each time it starts. If you add, change or delete photos while Photopher is open, press <b>Look for new photos</b>.</p>
     <a class="btn pri" href="07b-add-folder.html">+ Add a folder</a>
 
     <div class="banner"><b><i>Holiday snaps</i> can't be reached right now.</b> Its photos are shown faded. If it's on a drive, plug that drive in. If you no longer have it, you can stop using it below.</div>
 
     <div class="f"><div><b>Desktop</b><small>C:\Users\Mum\Desktop</small><span class="st">146 photos</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stop">Stop using this folder</a></div>
-    <div class="f"><div><b>Downloads</b><small>C:\Users\Mum\Downloads</small><span class="st">0 photos · 31 images left out</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stop">Stop using this folder</a></div>
-    <div class="f bad"><div><b>Holiday snaps</b><small>D:\Photos</small><span class="st"><b>Can't be reached right now.</b> 880 photos shown faded.</span><span class="st">On a drive you can unplug. Photopher checks it when the drive is plugged in and when Photopher starts.</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopaway">Stop using this folder</a></div>
+    <div class="f"><div><b>Downloads</b><small>C:\Users\Mum\Downloads</small><span class="st">0 photos</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stop">Stop using this folder</a></div>
+    <div class="f bad"><div><b>Holiday snaps</b><small>D:\Photos</small><span class="st"><b>Can't be reached right now.</b> 880 photos shown faded.</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopaway">Stop using this folder</a></div>
     <div class="f"><div><b>Holidays</b><small>C:\Users\Mum\Pictures\Holidays</small><span class="st">Inside <i>Pictures</i>, so its photos are already shown there.</span></div><a class="btn" href="#rename">Change name</a><a class="btn" href="#stopnested">Stop using this folder</a></div>
     <div class="f unused"><div><b>OneDrive</b><small>C:\Users\Mum\OneDrive</small><span class="st">412 photos · Some photos in OneDrive are only stored online, so Photopher doesn't show them.</span></div><a class="btn" href="#stop">Stop using this folder</a></div>
     <div class="mn"><b>Not used: REQ-SCAN-22 withdrawn.</b> The faded, dashed row above keeps the design of the "stored only online" note, in case the feature returns. Do not build it. Photopher says nothing about files stored only online (REQ-SCAN-30).</div>
@@ -39,7 +40,7 @@ h1{margin:0 0 4px}
 
     <div class="note">Some items were skipped the last time Photopher checked your folders. <a class="btn" href="#skipped">See which</a></div>
 
-    <div class="mn">Each folder is shown by the name it has in Photopher (big), with its place on the computer in small grey text. Listed A to Z by that name. Photo counts include sub-folders and photos that can't be reached right now. They leave out hidden and system folders, which are skipped and never reported. The "drive you can unplug" line appears only for folders on such a drive (USB stick, memory card, external drive), whether or not it is plugged in. A different drive in the same place: the banner says "<i>Holiday snaps</i> can't be reached right now. A different drive is plugged in where its drive was. Plug in the drive it is on." "Photopher copies" is Stretch and has no buttons (it can't be renamed or removed). A scan lock started here (by "+ Add a folder") shows over this screen: the new row appears and its count goes up; the user stays here afterwards. All buttons are greyed out during a scan lock. This screen can't be opened while selecting. If no folders are chosen: "Photopher isn't looking in any folders yet." with "+ Add a folder".</div>
+    <div class="mn">Each folder is shown by the name it has in Photopher (big), with its place on the computer in small grey text. Listed A to Z by that name. Photo counts include sub-folders and photos that can't be reached right now. They leave out hidden and system folders, which are skipped and never reported. Rows say nothing about left-out images: <i>Downloads</i> holds only left-out images, so it shows "0 photos" and has no tile in My photos, but stays listed here; its images are in <a href="10-review-left-out.html">Images left out</a>. Every folder, on a USB drive or not, is checked when Photopher starts, when the user presses Look for new photos, and when it can be reached again (for example its drive is plugged in); the second line at the top says so (T-19). A different drive in the same place: the banner says "<i>Holiday snaps</i> can't be reached right now. A different drive is plugged in where its drive was. Plug in the drive it is on." "Photopher copies" is Stretch and has no buttons (it can't be renamed or removed). A scan lock started here (by "+ Add a folder") shows over this screen: the new row appears and its count goes up; the user stays here afterwards. All buttons are greyed out during a scan lock. This screen can't be opened while selecting. If no folders are chosen: "Photopher isn't looking in any folders yet." with "+ Add a folder".</div>
   </div>
 </div>
 

@@ -50,6 +50,24 @@
 > Mockups `01-welcome`, `03-browse-folders`, `06-photo-view`, `07b-add-folder`, `11-folders`,
 > `15-empty-states` updated and moved onto `mockups.css`. The UX choices are in section 7.
 
+> **Revision (Step 3 review, third round: three simplifications).** (1) No preview quality
+> setting (REQ-SETTINGS-01, 03 withdrawn): the choice leaves S-07; D-09 and UX-22 are not used;
+> the "remaking previews" lock heading and the preview variants of M-25 and M-27 are gone.
+> (2) Left-out images are reviewed in one place (REQ-SCAN-20, 28 rewritten; REQ-GROUP-01, 04,
+> 05, 11): new screen S-12 "Images left out", reached from a side bar entry that is the count
+> itself ("12 images left out"); D-05 and D-06 are not used (replaced by S-12); the yellow
+> strips, left-out-only tiles and folder notes are gone; M-04, M-19, UX-02, UX-04, UX-05, UX-06,
+> UX-10, UX-11, UX-28 reworked; the WhatsApp example now shows a folder with no tile, and the
+> chain example became *Scans › Family*. Open question Q-19 (mark a whole folder at once).
+> (3) No live watching (REQ-SCAN-09 rewritten): the side bar button **Look for new photos**
+> (UX-18 rewritten, its own lock heading, M-31 after it, including "No new photos were
+> found."); the "changes noticed" lock is gone; the drive-you-can-unplug line and T-17 are not
+> used, replaced by one line on the Folders screen (T-19); a photo whose file has gone is
+> treated as removed when the user tries to open, copy or edit it (UX-33, M-32). New trade-offs
+> T-19, T-20. Mockups `02`, `03`, `04`, `10` (rewritten as S-12), `11`, `12`, `15`, `16`
+> updated, and every side bar gained the two entries; `02`, `04`, `05`, `05b`, `07`, `09`,
+> `10`, `12`, `13`, `14`, `16` moved onto `mockups.css`. The UX choices are in section 8.
+
 (Section numbers in these notes refer to `ux.md` as it was then. Sections 3.6, 3.7, 10.1 and
 10.2 of `ux.md` now live in sections 2, 3 and 4 of this log.)
 
@@ -257,3 +275,38 @@ edge of the UX remit.
 | Photos that come back unchanged reappear with no message | UX-03, UX-15, UX-18 | REQ-SCAN-32: nothing is shown about missing photos. |
 | The "stored only online" design stays kept and marked "Not used", even though the coordinator asked that nothing in the UX mention online-only files | UX-04, S-06, `11-folders.html` | The owner asked earlier to keep it, unused; it is clearly marked so nothing is built. **Owner may want to check** whether to delete it now. |
 | `03-browse-folders`, `06-photo-view` and `15-empty-states` moved onto `mockups.css` when their wording changed | mockups | Agent rule; page rules kept as overrides so they look the same. |
+
+---
+
+## 8. UX decisions made for the Step 3 review, third round (three simplifications)
+
+| Decision | Where | Reason (one line) |
+|---|---|---|
+| The left-out images review is a full screen, S-12 "Images left out", not a dialog | 2.1, UX-10 | It may hold many folders and images; a screen scrolls naturally and works like Folders and Settings. |
+| The way in is a side bar entry whose label is the count: "12 images left out" / "1 image left out" / "No images left out" | 2, UX-10 | REQ-SCAN-20 wants the number next to the way in; making the count the label needs no extra badge and reads as plain words. **Owner may want to check.** |
+| The entry sits near the bottom of the side bar, above Folders, always in view however long the albums list is | 2 | The side bar is on every screen except full window, so it meets "wherever the user is" without hover or settings. |
+| The entry is greyed out (count still shown) while selecting and editing, like Folders and Settings | 3.3, UX-10 | Leaving for S-12 mid-selection or mid-edit could lose work; the count stays visible. **Owner may want to check.** |
+| Marks take effect at once (count goes down at once) with Undo on the row until the user leaves S-12; no Close button | UX-10 | REQ-SCAN-20 asks for the count to go down at once; per-row Undo keeps the no-confirmation rule safe. |
+| One list with folder headings ("Pictures › WhatsApp › Sent") and the place in small grey text; images directly in a chosen folder are under its name alone | UX-10 | Matches the path the user knows; the place lets them find the folder on the computer. |
+| The picture area sits beside the list (under the row in a narrow window); no buttons repeated under the picture | UX-10 | One place to act on each image; the picture is only for looking. |
+| Images in a folder that can't be reached are still listed and can be marked; Show explains they can't be reached | UX-10 | REQ-SCAN-20 lists every left-out image; marking needs no file. |
+| An image whose file has gone, found on Show, drops out with a line in the picture area | UX-10 | Same rule as for photos (REQ-SCAN-09), without a message-bar notice for a minor case. |
+| Stretch: images said not to be photos are a second, grey section under the list, shown with **Show images you said are not photos (5)**, hidden again each visit | UX-11 | Same place, clearly told apart (REQ-SCAN-28), and out of the way unless asked for. |
+| No "all of these" button per folder; raised as Q-19 | UX-10, 10 | Marking many at once would add to REQ-SCAN-20. |
+| M-19 for a folder with only left-out images offers **Check them** (opens S-12) instead of **Show the folder** | UX-04 | The folder has no tile any more. |
+| The "nothing found" empty state adds a left-out line with **Check them** when images were left out | UX-02, UX-28 | Without tiles for such folders, the user needs another visible way to them at that moment. |
+| The below-top-level chain example is now *Scans › Family*; *WhatsApp › Sent* shows REQ-GROUP-04's "no tile" case | 3.1, UX-06, mockup 04 | Keeps one example per rule and matches the requirements' WhatsApp example. |
+| **Look for new photos** is a side bar button, above the left-out entry, shown differently from the places (how is for the visual design) | 2, 3.1, 4.2 | The side bar is the only bar on every browsing screen, the photo view included; the top bar isn't. **Owner may want to check.** |
+| Wording "Look for new photos"; lock heading "Please wait: Photopher is looking for new photos." with "Checking your folders for photos that were added, changed or deleted." | UX-18, 6, 7 | "New" is what the user hopes for; the second line says it also catches changes and deletions. |
+| No "are you sure?" before Look for new photos | UX-18 | It changes nothing the user made and shows its progress. |
+| It stays available while selecting (selection kept), is greyed out while editing and during a lock, and greyed out with "Add a folder first" when there are no folders | 3.3, UX-18 | Same rules as + Add a folder; nothing to look in with no folders. |
+| After it, M-31 always says what was found, including "No new photos were found."; it counts only new photos, adds left-out images, and names folders that couldn't be reached; no **Show them** | UX-18, M-31, T-20 | The user asked and waited; deleted photos are never mentioned (REQ-SCAN-32); new photos can be anywhere. |
+| The startup check and plug-in check still end without a message | UX-03, UX-19 | The user didn't ask; the panel or banner going away shows it. |
+| One line at the top of the Folders screen and one in the "nothing found" empty state explain that Photopher checks when it starts or when asked; the per-row drive line (T-17) is not used | S-06, UX-28, T-19 | All folders now behave the same, so one general explanation replaces the drive-only line. |
+| A file found gone on open, Previous/Next, Copy, Edit or saving an edit: the photo goes at once, the user is in (or back to) the set it was opened from, M-32 is a notice with the action named ("couldn't open / show / copy / edit / save your changes to") | UX-33, M-32 | REQ-SCAN-09 and 26 rules; naming the action says what didn't happen. |
+| Previous / Next onto a gone photo closes the photo view (and full window) rather than skipping to the next photo | UX-33 | REQ-SCAN-26 returns the user to the group; a silent skip would hide what happened. **Owner may want to check.** |
+| M-32 says "removed or moved by another program since Photopher last looked", never why | M-32, 7 | Covers files now stored only online without saying so (REQ-SCAN-30). |
+| A changed (not gone) file opens as it is, with nothing said; its preview may be out of date until the next check | UX-08, 3.2 | REQ-SCAN-09: brought up to date at the next check. |
+| Frozen dialogs now only arise from the plug-in check; their line reads "Please wait: Photopher is checking a folder. You can carry on in a moment." | 3.4 | It is the only lock that starts by itself. |
+| M-25 and M-27 use the same words for every kind of lock | UX-31 | The preview-quality lock is gone, so no variant is needed. |
+| `02`, `04`, `05`, `05b`, `07`, `09`, `10`, `12`, `13`, `14`, `16` moved onto `mockups.css` when their side bars changed; `.side a.act` added for the action button | mockups | Agent rule; page rules kept as overrides. |

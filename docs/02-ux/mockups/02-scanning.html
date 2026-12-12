@@ -1,25 +1,16 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>S-10 Please wait (scan lock)</title>
+<html lang="en"><head><meta charset="utf-8"><title>S-10 Please wait (scan lock), and Look for new photos</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
-.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
-.app{display:flex;min-height:calc(100vh - 30px)}
-.side{width:210px;background:#eee;border-right:2px solid #999;padding:12px;display:flex;flex-direction:column;gap:6px}
-.side h4{margin:12px 0 2px;font-size:13px;color:#555;text-transform:uppercase}
-.side a{display:block;padding:10px;border:2px solid #aaa;background:#fff;color:#111;text-decoration:none}
-.side a.on{background:#333;color:#fff;border-color:#333}.side .grow{flex:1}.side p{margin:0;color:#666;font-size:14px}
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
 .top{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:2px solid #999;flex-wrap:wrap}.top .sp{flex:1}
-.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
-.btn.pri,.btn.on{background:#333;color:#fff}.btn.off{opacity:.35;pointer-events:none}
 .seg{display:inline-flex;align-items:center;gap:0}.seg .btn{margin-left:-2px}.lbl{margin-right:8px;font-weight:bold}
 .path{padding:10px 12px;font-size:22px}
-.content{padding:6px 12px 90px}
+.content{padding:6px 12px 120px}
 .tiles{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0 16px}
 .tile{width:180px;border:2px solid #999;padding:6px;color:#111;text-decoration:none;display:block;background:#fff}
 .tile b{display:block;font-size:18px;margin-top:4px}.tile span{font-size:14px;color:#555}
 .col{display:grid;grid-template-columns:1fr 1fr;gap:3px;height:130px}.col i{background:#bbb}.col i.n{background:#e8e8e8}
-.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
 .prog{background:#fff;border:3px solid #222;padding:14px 16px;margin:10px 12px;box-shadow:0 3px 0 #999}
 .prog h2{margin:0 0 4px;font-size:22px}
 .bar{height:26px;border:2px solid #222;background:#fff;margin:10px 0 6px}.bar i{display:block;height:100%;background:#555}
@@ -28,20 +19,90 @@
 .busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:2px solid #222;padding:14px 18px;text-align:center;z-index:5}
 .spin{width:36px;height:36px;border:5px solid #ccc;border-top-color:#222;border-radius:50%;margin:0 auto 6px;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-body:has(#spinner:target) .prog,body:has(#spinner:target) .content .mn,body:has(#spinner:target) .jump{display:none}
+body:has(#spinner:target) .default .prog,body:has(#spinner:target) .default .content .mn,body:has(#spinner:target) .jump{display:none}
+body:has(#spinner:target) .default{display:block}
 table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px;text-align:left;font-size:14px}
+.msgs{position:fixed;left:232px;right:20px;bottom:12px;display:flex;flex-direction:column;gap:6px}
+.msg{background:#333;color:#fff;padding:12px;display:flex;gap:10px;align-items:center}
+.msg .btn{padding:6px 10px}.msg span{flex:1}
 </style></head><body>
-<div class="mk">Photopher mockup · S-10 Please wait (scan lock) · stages: <a href="#spinner">1. first second: busy sign</a> · <a href="#">2. after about a second: progress panel</a> · <a href="index.html">All screens</a></div>
+<div class="mk">Photopher mockup · S-10 Please wait (scan lock) · first scan: <a href="#spinner">1. first second: busy sign</a> · <a href="#">2. after about a second: progress panel</a> · Look for new photos: <a href="#look">while looking</a> · <a href="#lookdone">finished (M-31)</a> · <a href="index.html">All screens</a></div>
+
 <div id="spinner" class="state">
   <div class="busy"><div class="spin"></div><b>Please wait</b></div>
-  <div class="mn" style="position:fixed;left:240px;right:20px;bottom:10px">Stage 1. As soon as any lock starts, every control greys out and this small busy sign appears in the middle. Keyboard shortcuts, long-click and the mouse's back button do nothing. If the lock ends within about a second (for example one new photo), this is all the user sees. Otherwise it is replaced by the progress panel: <a href="02-scanning.html">see stage 2</a>.</div>
+  <div class="mn" style="position:fixed;left:240px;right:20px;bottom:10px">Stage 1. As soon as any lock starts, every control greys out and this small busy sign appears in the middle. Keyboard shortcuts, long-click and the mouse's back button do nothing. If the lock ends within about a second (for example one new photo, or Look for new photos when nothing has changed), this is all the user sees. Otherwise it is replaced by the progress panel: <a href="02-scanning.html">see stage 2</a>.</div>
 </div>
-<div class="state default"></div>
-<div class="app">
+
+<!-- Look for new photos: the lock (UX-18) -->
+<div id="look" class="state"><div class="app">
+  <nav class="side locked">
+    <a class="on">My photos</a>
+    <h4>Albums</h4><a>Family</a><a>Holiday</a><a>+ New album</a>
+    <div class="grow"></div><a class="act">Look for new photos</a><a>12 images left out</a><a>Folders</a><a>Settings</a>
+  </nav>
+  <div class="main">
+    <div class="prog">
+      <h2>Please wait: Photopher is looking for new photos.</h2>
+      Checking your folders for photos that were added, changed or deleted.
+      <div class="bar"><i style="width:40%"></i></div>
+      <b>3,214 of about 8,000</b> · You can look around once this is finished.
+    </div>
+    <div class="top locked">
+      <span class="seg"><span class="lbl">Show by:</span><a class="btn on">Folder</a><a class="btn">Date taken</a><a class="btn">Camera</a><a class="btn">Country</a></span>
+      <span class="sp"></span><a class="btn">Select</a><a class="btn pri">+ Add a folder</a>
+    </div>
+    <div class="path locked">My photos › Pictures</div>
+    <div class="content">
+      <div class="tiles locked">
+        <a class="tile"><div class="col"><i></i><i></i><i></i><i></i></div><b>Christmas 2019</b><span>212 photos</span></a>
+        <a class="tile"><div class="col"><i></i><i></i><i></i><i></i></div><b>Holidays</b><span>1,480 photos</span></a>
+        <a class="tile"><div class="col"><i></i><i></i><i class="n"></i><i class="n"></i></div><b>Phone March 2025</b><span>230 photos so far</span></a>
+      </div>
+      <p class="jump"><a class="btn" href="#lookdone">(Mockup only) Jump to: finished →</a></p>
+      <div class="mn">The user pressed <b>Look for new photos</b> in the side bar while inside <i>Pictures</i>. The lock is shown over the same screen; nothing switches. A folder the user just copied in from their phone appears as a new tile and fills in. Every folder that can be reached is checked, fully, as at startup; folders that can't be reached stay faded. The side bar's left-out count follows as images are found. The button is greyed out during any lock, while editing, and (with the line "Add a folder first") when there are no folders. It stays available while selecting.</div>
+    </div>
+  </div>
+</div></div>
+
+<!-- Look for new photos: finished, M-31 (UX-18) -->
+<div id="lookdone" class="state"><div class="app">
+  <nav class="side">
+    <a class="on" href="03-browse-folders.html">My photos</a>
+    <h4>Albums</h4><a href="09-album.html">Family</a><a href="09-album.html">Holiday</a><a href="08-add-to-album.html#new">+ New album</a>
+    <div class="grow"></div><a class="act" href="#look">Look for new photos</a><a href="10-review-left-out.html">20 images left out</a><a href="11-folders.html">Folders</a><a href="12-settings.html">Settings</a>
+  </nav>
+  <div class="main">
+    <div class="top">
+      <span class="seg"><span class="lbl">Show by:</span><a class="btn on">Folder</a><a class="btn">Date taken</a><a class="btn">Camera</a><a class="btn">Country</a></span>
+      <span class="sp"></span><a class="btn" href="07-selecting.html">Select</a><a class="btn pri" href="07b-add-folder.html">+ Add a folder</a>
+    </div>
+    <div class="path">My photos › Pictures</div>
+    <div class="content">
+      <div class="tiles">
+        <a class="tile" href="04-browse-inside-folder.html"><div class="col"><i></i><i></i><i></i><i></i></div><b>Christmas 2019</b><span>212 photos</span></a>
+        <a class="tile" href="04-browse-inside-folder.html"><div class="col"><i></i><i></i><i></i><i></i></div><b>Holidays</b><span>1,480 photos</span></a>
+        <a class="tile" href="04-browse-inside-folder.html"><div class="col"><i></i><i></i><i></i><i></i></div><b>Phone March 2025</b><span>500 photos</span></a>
+      </div>
+      <div class="mn">M-31 is a notice: it stays until OK. It always appears after Look for new photos, even when nothing was found (T-20). There is no "Show them": new photos can be in any group. Other wordings:
+        <ul>
+          <li>Nothing new: "Finished looking for new photos. No new photos were found."</li>
+          <li>Some folders can't be reached, added: "<i>Holiday snaps</i> can't be reached right now, so Photopher couldn't look in it."</li>
+          <li>No folder can be reached, on its own: "Photopher couldn't look for new photos, because none of your folders can be reached right now. If they're on a drive, plug it in."</li>
+        </ul>
+        Deleted photos are simply gone, with nothing said. The side bar count went from 12 to 20 because 8 new images were left out.</div>
+    </div>
+  </div>
+  <div class="msgs">
+    <div class="msg"><span>Finished looking for new photos. 500 new photos found. 8 images were left out because they don't look like photos.</span><a class="btn" href="#">OK</a></div>
+  </div>
+</div></div>
+
+<!-- First scan (default) -->
+<div class="state default"><div class="app">
   <nav class="side locked">
     <a class="on">My photos</a>
     <h4>Albums</h4><p>No albums yet.</p><a>+ New album</a>
-    <div class="grow"></div><a>Folders</a><a>Settings</a>
+    <div class="grow"></div><a class="act">Look for new photos</a><a>31 images left out</a><a>Folders</a><a>Settings</a>
   </nav>
   <div class="main">
     <div class="prog">
@@ -61,20 +122,20 @@ table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px;text-
         <a class="tile"><div class="col"><i></i><i class="n"></i><i class="n"></i><i class="n"></i></div><b>Desktop</b><span>146 photos so far</span></a>
       </div>
       <p class="jump"><a class="btn" href="03-browse-folders.html">(Mockup only) Jump to: scan finished →</a></p>
-      <div class="mn">The whole window is greyed out and nothing responds, except the window's own close button. Tiles and photos appear and fill in as they are found. The number always moves, so the user can see the app is not stuck. When it finishes the panel disappears; if anything was skipped, message M-05 appears (see <a href="11-folders.html#skipped">skipped items</a>). In the AI edition the second line reads "Finding photos, making small previews and working out what is in them."</div>
-      <div class="mn">This is stage 2, after the lock has lasted about a second (<a href="#spinner">see stage 1</a>). The same busy sign and panel are used for every kind of lock, over whatever screen is showing (My photos at any level, an album, search results, a photo open large, Edit, Folders or Settings). The view never switches because of a lock. Closing the window is allowed, with no warning. Headings:
+      <div class="mn">The whole window is greyed out and nothing responds, except the window's own close button. Tiles and photos appear and fill in as they are found; the side bar's left-out count goes up as images are left out. The number always moves, so the user can see the app is not stuck. When it finishes the panel disappears; if anything was skipped, message M-05 appears (see <a href="11-folders.html#skipped">skipped items</a>). In the AI edition the second line reads "Finding photos, making small previews and working out what is in them."</div>
+      <div class="mn">This is stage 2, after the lock has lasted about a second (<a href="#spinner">see stage 1</a>). The same busy sign and panel are used for every kind of lock, over whatever screen is showing (My photos at any level, an album, search results, a photo open large, Edit, Folders, Settings or Images left out). The view never switches because of a lock. Closing the window is allowed, with no warning. Headings:
         <table>
           <tr><th>Kind</th><th>Heading</th></tr>
           <tr><td>First scan</td><td>Please wait: Photopher is looking for your photos.</td></tr>
           <tr><td>Startup check</td><td>Please wait: Photopher is checking your folders for changes.</td></tr>
           <tr><td>Folder added</td><td>Please wait: Photopher is looking for photos in <i>Holidays</i>.</td></tr>
-          <tr><td>Changes noticed</td><td>Please wait: Photopher is updating for photos that were added or changed.</td></tr>
+          <tr><td>Look for new photos (<a href="#look">see it</a>)</td><td>Please wait: Photopher is looking for new photos.</td></tr>
+          <tr><td>Folder can be reached again</td><td>Please wait: Photopher is checking <i>Holiday snaps</i>.</td></tr>
           <tr><td>Edit saved (Stretch)</td><td>Please wait: Photopher is saving your changes.</td></tr>
-          <tr><td>Preview quality</td><td>Please wait: Photopher is remaking your previews.</td></tr>
         </table>
-        After the lock the user is exactly where they were. Exceptions are shown in <a href="15-empty-states.html#after">after-lock messages</a>.
+        Photopher doesn't notice changes made by other programs while it is open; they are taken in by one of these checks. After the lock the user is exactly where they were. Exceptions are shown in <a href="15-empty-states.html#after">after-lock messages</a>.
       </div>
     </div>
   </div>
-</div>
+</div></div>
 </body></html>

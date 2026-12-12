@@ -1,52 +1,33 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>S-07 Settings</title>
+<link rel="stylesheet" href="mockups.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
-.mk{background:#222;color:#fff;padding:6px 10px;font-size:13px}.mk a{color:#9cf}
-.app{display:flex;min-height:calc(100vh - 30px)}
-.side{width:210px;background:#eee;border-right:2px solid #999;padding:12px;display:flex;flex-direction:column;gap:6px}
-.side h4{margin:12px 0 2px;font-size:13px;color:#555;text-transform:uppercase}
-.side a{display:block;padding:10px;border:2px solid #aaa;background:#fff;color:#111;text-decoration:none}
-.side a.on{background:#333;color:#fff;border-color:#333}.side .grow{flex:1}
 .main{flex:1;padding:16px 20px 90px;max-width:860px}
-.btn{display:inline-block;padding:10px 14px;border:2px solid #333;background:#fff;color:#111;text-decoration:none;font-size:16px;cursor:pointer;font-family:inherit}
-.btn.pri{background:#333;color:#fff}
 section{border-top:2px solid #999;padding:10px 0 14px}
 .choices{display:flex;gap:10px;flex-wrap:wrap}
 .ch{display:block;border:2px solid #333;padding:12px;width:240px;text-decoration:none;color:#111}
 .ch b{font-size:18px;display:block}.ch.on{background:#333;color:#fff}
 #locked{display:none;background:#fff;border:3px solid #222;padding:14px 16px;margin:0 0 12px}#locked:target{display:block}#locked:target ~ *,body:has(#locked:target) .side{opacity:.45;pointer-events:none}
 #locked h2{margin:0 0 4px}.bar{height:26px;border:2px solid #222;margin:10px 0 6px}.bar i{display:block;height:100%;width:30%;background:#555}
-.mn{border:2px dashed #36c;background:#eef4ff;color:#124;padding:8px 10px;margin:10px 0;font-size:14px}.mn:before{content:"Mockup note: ";font-weight:bold}
-.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:9}.modal:target{display:flex}
 #fwoff,#fwagain{display:none}#fwoff:target,#fwagain:target{display:block}
 body:has(#fwoff:target) #fwon,body:has(#fwagain:target) #fwon{display:none}
-.box{background:#fff;border:3px solid #222;padding:20px;max-width:580px;width:92%}.box h2{margin-top:0}.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 </style></head><body>
-<div class="mk">Photopher mockup · S-07 Settings · <a href="#quality">D-09 Change preview quality?</a> · <a href="#locked">while remaking previews</a> · Full window: <a href="#">explanation shown</a> · <a href="#fwoff">after "Don't show this again"</a> · <a href="#fwagain">after "Show the explanation again"</a> ·<a href="index.html">All screens</a></div>
+<div class="mk">Photopher mockup · S-07 Settings · <a href="#locked">during a scan lock</a> · Full window: <a href="#">explanation shown</a> · <a href="#fwoff">after "Don't show this again"</a> · <a href="#fwagain">after "Show the explanation again"</a> · <a href="index.html">All screens</a></div>
 <div class="app">
   <nav class="side">
     <a href="03-browse-folders.html">My photos</a>
     <h4>Albums</h4><a href="09-album.html">Family</a><a href="09-album.html">Holiday</a><a href="08-add-to-album.html#new">+ New album</a>
-    <div class="grow"></div><a href="11-folders.html">Folders</a><a class="on" href="12-settings.html">Settings</a>
+    <div class="grow"></div><a class="act" href="#locked">Look for new photos</a><a href="10-review-left-out.html">12 images left out</a><a href="11-folders.html">Folders</a><a class="on" href="12-settings.html">Settings</a>
   </nav>
   <div class="main">
     <div id="locked">
-      <h2>Please wait: Photopher is remaking your previews.</h2>
+      <h2>Please wait: Photopher is looking for new photos.</h2>
+      Checking your folders for photos that were added, changed or deleted.
       <div class="bar"><i></i></div>
       <b>2,410 of about 8,000</b> · You can look around once this is finished.
-      <p class="mn" style="opacity:1">The lock shows over the Settings screen; the view does not switch. "Sharper" is now the chosen quality. The side bar and every setting are greyed out. When it finishes the user is still on Settings. (For the first second only the busy sign shows, as on <a href="02-scanning.html#spinner">the scanning page</a>.) <a href="12-settings.html">Back to normal Settings</a></p>
+      <p class="mn" style="opacity:1">Any lock looks like this on Settings; here the user pressed Look for new photos in the side bar. The lock shows over the Settings screen; the view does not switch. The side bar and every setting are greyed out. When it finishes the user is still on Settings (with M-31 in the message bar). (For the first second only the busy sign shows, as on <a href="02-scanning.html#spinner">the scanning page</a>.) <a href="12-settings.html">Back to normal Settings</a></p>
     </div>
     <h1>Settings</h1>
-    <section>
-      <h2>Preview quality</h2>
-      <p>Photopher keeps small previews of your photos so it can show lots of them quickly.</p>
-      <div class="choices">
-        <a class="ch" href="#quality"><b>Smaller</b>Uses less space on your computer. Previews look a little less sharp.</a>
-        <a class="ch on"><b>Normal (recommended)</b>A good balance.</a>
-        <a class="ch" href="#quality"><b>Sharper</b>Previews look sharper. Uses more space on your computer.</a>
-      </div>
-    </section>
     <section>
       <h2>Text size</h2>
       <p>This starts the same as your computer's own setting. If you change it here, Photopher keeps your choice.</p>
@@ -69,14 +50,7 @@ body:has(#fwoff:target) #fwon,body:has(#fwagain:target) #fwon{display:none}
       <h2>About Photopher</h2>
       <p>Photopher works entirely on your computer. It never uses the internet.</p>
     </section>
-    <div class="mn">Text size and High contrast change straight away and are remembered. Each one follows the computer's own matching setting (at first start, while running, and between runs) until the user changes it here; from then on the user's choice stays, and the other one carries on following the computer (UX-23). The line "This starts the same as your computer's own setting…" is shown only where the computer has that setting. Everything here is greyed out during a scan lock (<a href="#locked">see it</a>). One larger text size (owner decision). "Normal" is used for the requirement's "default" quality (approved word list). This screen can't be opened while selecting or editing.</div>
+    <div class="mn">Text size and High contrast change straight away and are remembered. Each one follows the computer's own matching setting (at first start, while running, and between runs) until the user changes it here; from then on the user's choice stays, and the other one carries on following the computer (UX-23). The line "This starts the same as your computer's own setting…" is shown only where the computer has that setting. Everything here is greyed out during a scan lock (<a href="#locked">see it</a>). One larger text size (owner decision). There is no choice about preview quality: previews have one fixed quality. This screen can't be opened while selecting or editing.</div>
   </div>
 </div>
-
-<div id="quality" class="modal"><div class="box">
-  <h2>Change preview quality?</h2>
-  <p>Photopher will remake the small previews of all your photos. <b>This can take a while</b>, and you won't be able to look at your photos until it has finished.</p>
-  <div class="acts"><a class="btn" href="#">Cancel</a><a class="btn pri" href="#locked">Change quality</a></div>
-  <div class="mn">Cancel keeps the quality as it was. Change quality starts the lock "Please wait: Photopher is remaking your previews." on this screen.</div>
-</div></div>
 </body></html>

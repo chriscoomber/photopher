@@ -25,6 +25,10 @@ body{margin:0;font:16px/1.4 Arial,sans-serif;color:#111;background:#fff}
 .side a{display:block;padding:10px;border:2px solid #aaa;background:#fff;color:#111;text-decoration:none}
 .side a.on{background:#333;color:#fff;border-color:#333}.side .grow{flex:1}
 .side p{margin:0;color:#666;font-size:14px}
+/* "Look for new photos" is an action, not a place: shown differently from the places (placeholder look) */
+.side a.act{border-style:dashed;border-color:#333;text-align:center}
+.side .off{opacity:.35;pointer-events:none}
+.side small{color:#555;font-size:13px}
 
 /* Yellow note (something for the user to look at) */
 .note{background:#fff3c4;border:2px solid #b90;padding:10px 12px;margin:14px 0}

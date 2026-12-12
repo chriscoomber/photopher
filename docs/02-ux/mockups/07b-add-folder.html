@@ -24,7 +24,7 @@
       <a class="btn" href="03-browse-folders.html">Cancel</a>
     </p>
   </div>
-  <div class="mn">The user never types a folder path. After picking, the user always names the folder (D-16, or D-07 for the top of a drive) before anything is tracked; the name is filled in for them. "+ Add a folder" is greyed out during a scan lock; it stays available while selecting (the selection survives the lock). After naming, a scan lock runs on the same screen the user is on; the view does not switch. The heading uses the name: "Please wait: Photopher is looking for photos in <i>Holidays</i>." Afterwards the message bar says "Finished looking in <i>Holidays</i>. 340 photos found." with <b>Show them</b> and OK (<a href="#found">see it</a>). Other endings: <a href="#leftonly">only left-out images</a>, <a href="#nothing">nothing found</a>. "Show them" / "Show the folder" switch Show by to Folder on purpose, and that choice is remembered. If the picker is still open when an unrelated lock starts, the naming dialog opens once the lock ends.</div>
+  <div class="mn">The user never types a folder path. After picking, the user always names the folder (D-16, or D-07 for the top of a drive) before anything is tracked; the name is filled in for them. "+ Add a folder" is greyed out during a scan lock; it stays available while selecting (the selection survives the lock). After naming, a scan lock runs on the same screen the user is on; the view does not switch. The heading uses the name: "Please wait: Photopher is looking for photos in <i>Holidays</i>." Afterwards the message bar says "Finished looking in <i>Holidays</i>. 340 photos found." with <b>Show them</b> and OK (<a href="#found">see it</a>). Other endings: <a href="#leftonly">only left-out images</a>, <a href="#nothing">nothing found</a>. "Show them" switches Show by to Folder on purpose, and that choice is remembered. With only left-out images, "Check them" opens Images left out instead: the folder holds no photos, so it has no tile in My photos. If the picker is still open when an unrelated lock starts, the naming dialog opens once the lock ends.</div>
 </div>
 
 <div id="name" class="modal"><div class="box">
@@ -89,7 +89,7 @@
 </div></div>
 
 <div id="inside" class="msg"><span>(After a short lock, usually just the busy sign.) <i>Holidays</i> has been added. Its photos were already in Photopher, inside <i>Pictures</i>.</span><a class="btn" href="#">OK</a></div>
-<div id="leftonly" class="msg"><span>Finished looking in <i>Downloads</i>. No photos were found, but 31 images were left out because they don't look like photos.</span><a class="btn" href="15-empty-states.html#onlyleftout">Show the folder</a><a class="btn" href="#">OK</a></div>
+<div id="leftonly" class="msg"><span>Finished looking in <i>Downloads</i>. No photos were found, but 31 images were left out because they don't look like photos.</span><a class="btn" href="10-review-left-out.html">Check them</a><a class="btn" href="#">OK</a></div>
 <div id="nothing" class="msg"><span>Finished looking in <i>Empty folder</i>. No photos or images were found in it.</span><a class="btn" href="#">OK</a></div>
 <div id="found" class="msg"><span>Finished looking in <i>Holidays</i>. 340 photos found.</span><a class="btn" href="04-browse-inside-folder.html">Show them</a><a class="btn" href="#">OK</a></div>
 </body></html>
