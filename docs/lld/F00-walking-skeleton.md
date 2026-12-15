@@ -2,7 +2,8 @@
 
 > Inputs: F00 and section 4 of `docs/04-features.md`, `docs/03-hld.md`, `docs/adr/` (0001 to 0021),
 > `docs/changes.md` (CHG-01, CHG-02), `CLAUDE.md`. F00 cites no UX items, so nothing from
-> `docs/02-ux/` is used. There is no existing code.
+> `docs/02-ux/` is used. First written with no existing code; revised after step 4c for the
+> single-level install folders (ADR 0016 amended again) and the implementer's findings (§16).
 >
 > The "test author before implementer" trial (`docs/process.md` §4) does **not** apply to F00.
 
@@ -144,9 +145,10 @@ fail with that advice when the cache path contains a space or a non-ASCII charac
 ### 4.4 Native libraries (`photopher.natives`, root project)
 
 **Shipped decode-only build** (`native/vcpkg/`):
-- `vcpkg.json`: `libheif` with `"default-features": false` and only the feature that enables the
-  libde265 decoder in the pinned port (named `hevc` in current ports), plus `libde265` as an
-  explicit dependency; `builtin-baseline` pinned; `overrides` pin libheif and libde265.
+- `vcpkg.json`: `libheif` with `"default-features": false` and only the feature `libde265` (the
+  pinned port's libde265 decoder; its `hevc` feature is the x265 **encoder** and must stay off),
+  plus `libde265` as an explicit dependency; `builtin-baseline` pinned; `overrides` pin libheif
+  and libde265.
 - `triplets/x64-windows-photopher.cmake`: `VCPKG_TARGET_ARCHITECTURE x64`,
   `VCPKG_LIBRARY_LINKAGE dynamic`, `VCPKG_CRT_LINKAGE static`; and for `PORT STREQUAL "libheif"`
   append to `VCPKG_CMAKE_CONFIGURE_OPTIONS`: `-DENABLE_PLUGIN_LOADING=OFF`, `-DWITH_X265=OFF`,
@@ -168,7 +170,7 @@ Tasks:
 |---|---|
 | `buildHeifNatives` | Runs `%VCPKG_ROOT%\vcpkg.exe install --x-manifest-root=native/vcpkg --overlay-triplets=native/vcpkg/triplets --triplet=x64-windows-photopher --x-install-root=<cache>/natives/<key>/installed`. `<key>` = SHA-256 (hex, first 16 chars) of `vcpkg.json` + `vcpkg-configuration.json` + the triplet file. Up to date when `<cache>/natives/<key>/installed/x64-windows-photopher/bin/heif.dll` exists. Fails with "vcpkg not found: install vcpkg and set VCPKG_ROOT" when `VCPKG_ROOT` is unset or has no `vcpkg.exe`. Never under `build/`, so `clean` keeps it. |
 | `prepareNativesStandard` | `Sync` into `build/natives/standard/`: `sqlitejdbc.dll` (from the pinned sqlite-jdbc jar, entry `org/sqlite/native/Windows/x86_64/sqlitejdbc.dll`, flattened), `heif.dll`, `libde265.dll` from the vcpkg `bin`. Also copies the vcpkg `share/libheif/copyright` and `share/libde265/copyright` to `build/natives-licences/libheif-COPYING.txt` and `libde265-COPYING.txt`. |
-| `prepareNativesAi` | `Sync` into `build/natives/ai/`: everything in the standard set plus every file in the pinned ONNX Runtime jar's `ai/onnxruntime/native/win-x64/` (expected `onnxruntime.dll`, `onnxruntime4j_jni.dll`). |
+| `prepareNativesAi` | `Sync` into `build/natives/ai/`: everything in the standard set plus every file in the pinned ONNX Runtime jar's `ai/onnxruntime/native/win-x64/` (expected `onnxruntime.dll`, `onnxruntime4j_jni.dll`, `onnxruntime_providers_shared.dll`; see "Curated native lists" below for why the third ships). |
 | `prepareModel` | Verifies `<cache>/models/clip-vit-b32-image-int8.onnx` exists and its SHA-256 equals the pin in `licences/bundled-parts.json`; fails otherwise with "CLIP image encoder missing or changed: see tools/clip-export/README.md". Output: the cached file (no copy). |
 | `buildHeicMakerNatives` | As `buildHeifNatives` for `native/heic-maker/`, with **its own triplet** `x64-windows-photopher-maker` (`--overlay-triplets=native/heic-maker/triplets`), into `<cache>/heic-maker/<key>/` (key over the maker's manifest, configuration and triplet). Used only by `:media:makeFixtures`; nothing else depends on it, and no shipped module, shipped test or `natives\` folder reads that cache. |
 
@@ -189,9 +191,19 @@ coordinates, so the DLLs always match the jars on the classpath.
 
 **Curated native lists** (exact names; the native file set check compares with them):
 `licences/bundled-parts.json` entries with `"path": "natives/<file>"` and their `editions`.
-Expected: standard `sqlitejdbc.dll`, `heif.dll`, `libde265.dll`; AI adds the ONNX Runtime files.
+Expected: standard `sqlitejdbc.dll`, `heif.dll`, `libde265.dll`; AI adds the three ONNX Runtime
+files `onnxruntime.dll`, `onnxruntime4j_jni.dll` and `onnxruntime_providers_shared.dll`.
 If vcpkg or the jar produces a different set (for example a `sharpyuv` DLL), the implementer
 does **not** extend the list: it is a question back to this LLD.
+
+**Why `onnxruntime_providers_shared.dll` ships although the CPU provider never loads it.** It is
+in the same jar folder as the other two and is part of ONNX Runtime (MIT, same version). ONNX
+Runtime's Java loader looks for it at start: when `onnxruntime.native.path` holds it, nothing more
+happens; when it doesn't, the loader **unpacks it from the jar into a temporary folder** under
+`%TEMP%` (the jar is on the AI edition's classpath either way, so leaving the file out of
+`natives\` does not remove it). Bundling it is what keeps the AI edition from writing native code
+to `%TEMP%` (ADR 0016, criterion 5), and it keeps `prepareNativesAi` a plain copy of the jar's
+folder with no exclusion list to maintain. Cost: one small DLL in the AI edition only.
 
 **jextract** (in `media`): task `generateHeifBindings` (`Exec`, depends on `:buildHeifNatives`)
 runs `%JEXTRACT_HOME%\bin\jextract.bat` (fails with "jextract for JDK 25 not found: set
@@ -205,8 +217,10 @@ only these:
   `heif_image_handle_get_number_of_thumbnails`, `heif_image_handle_get_list_of_thumbnail_IDs`,
   `heif_image_handle_get_thumbnail`, `heif_image_handle_get_width`, `heif_image_handle_get_height`,
   `heif_decode_image`, `heif_image_get_primary_width`, `heif_image_get_primary_height`,
-  `heif_image_get_plane_readonly` (or the pinned version's non-deprecated equivalent),
-  `heif_image_release`, `heif_have_decoder_for_format`, `heif_have_encoder_for_format`;
+  `heif_image_get_plane_readonly2` (the pinned version's non-deprecated form of
+  `heif_image_get_plane_readonly`), `heif_image_release`, `heif_have_decoder_for_format`,
+  `heif_have_encoder_for_format`, `heif_get_encoder_descriptors` (used only by
+  `LibheifBuildTest`, §13.3);
 - `--include-struct heif_error`;
 - `--include-constant`: `heif_error_Ok`, `heif_colorspace_RGB`, `heif_chroma_interleaved_RGBA`,
   `heif_channel_interleaved`, `heif_compression_HEVC`.
@@ -239,7 +253,12 @@ No module imports `androidx.compose.material*` (Foundation only, ADR 0013).
 
 ### 4.6 Editions and installers (`photopher.edition`)
 
-Extension `photopherEdition { edition = "standard" | "ai"; packageName; upgradeUuid; maxHeap }`.
+Extension `photopherEdition { edition = "standard" | "ai"; packageName; upgradeUuid; maxHeap;
+installFolder }`. Every property is required. `installFolder` has no default (HLD 6.13: both
+editions set it, so neither relies on jpackage's package-name default); the plugin reads it with
+`.get()`, so an edition that leaves it unset fails at configuration, and it passes the value
+through `InstallFolderName.require` (§5.9), which fails the build when the name is blank or
+contains `\` or `/`.
 
 | | `app-standard` | `app-ai` |
 |---|---|---|
@@ -249,23 +268,22 @@ Extension `photopherEdition { edition = "standard" | "ai"; packageName; upgradeU
 | `jvmArgs` | `-Xmx1g`, `--enable-native-access=ALL-UNNAMED`, `-XX:-UsePerfData` | `-Xmx2g`, the same two others |
 | natives | `build/natives/standard` | `build/natives/ai` |
 | models | — | the verified cached image encoder |
-| install subfolder (jpackage `--install-dir`, relative to `%LOCALAPPDATA%` for a per-user install) | `Programs\Photopher` | `Programs\Photopher with AI` |
+| `installFolder` (jpackage's install directory; for a per-user install a single folder name directly under `%LOCALAPPDATA%`) | `Photopher App` | `Photopher with AI` |
 
 Common configuration:
 - `nativeDistributions { targetFormats(TargetFormat.Msi); packageVersion = "0.1.0";
   appResourcesRootDir.set(<prepareBundledFiles output>); modules(…) }`. The JDK module list is
   the output of Compose's `suggestRuntimeModules` for each edition, written out explicitly.
 - `windows { perUserInstall = true; upgradeUuid = …; menu = true; menuGroup = "Photopher";
-  dirChooser = false }`, plus the install subfolder above (HLD 6.13 "Install folders", ADR 0016
-  amended), set through the Compose DSL's own property for jpackage's install directory where the
-  pinned Compose version has one. **If the pinned Compose version offers no documented way to pass
-  it, the implementer stops and returns that as an open question**; it does not rename the package,
-  post-process the `.msi`, or ship the default (which would put the standard edition's install in
-  the app data folder). The package names stay `Photopher` and `Photopher with AI`.
+  dirChooser = false; installationPath = <installFolder> }` (HLD 6.13 "Install folders", ADR 0016
+  amended again). The value is one folder name with no path separator: jpackage's per-user MSI
+  supports only that without a custom WiX template, and no custom WiX template is used. The
+  implementer does not rename the package, post-process the `.msi`, or ship the default (which
+  would put the standard edition's install in the app data folder). The package names stay
+  `Photopher` and `Photopher with AI`.
 - **Verify on the first installer build** (reported by the implementer): both editions install to
-  `%LOCALAPPDATA%\Programs\Photopher\` and `%LOCALAPPDATA%\Programs\Photopher with AI\`; nothing is
-  installed into `%LOCALAPPDATA%\Photopher\`; uninstalling leaves `%LOCALAPPDATA%\Photopher\` as it
-  was.
+  `%LOCALAPPDATA%\Photopher App\` and `%LOCALAPPDATA%\Photopher with AI\`; nothing is installed
+  into `%LOCALAPPDATA%\Photopher\`; uninstalling leaves `%LOCALAPPDATA%\Photopher\` as it was.
 - No icon in F00 (default). No licence dialog in the installer.
 - `javaHome` = the JDK 25 toolchain's installation path.
 - `prepareBundledFiles` (`Sync`) into `build/bundled-files/`:
@@ -329,9 +347,10 @@ owner's decision (ADR 0003), never the implementer's. (There is no `allowed-lice
 [
   {"path": "natives/sqlitejdbc.dll", "editions": ["standard", "ai"], "name": "SQLite (inside sqlite-jdbc)", "version": "<pinned>", "licence": "LicenseRef-PublicDomain", "source": "org.xerial:sqlite-jdbc jar"},
   {"path": "natives/heif.dll", "editions": ["standard", "ai"], "name": "libheif (decode only)", "version": "<pinned>", "licence": "LGPL-3.0-or-later", "source": "built by vcpkg from native/vcpkg"},
-  {"path": "natives/libde265.dll", "editions": ["standard", "ai"], "name": "libde265", "version": "<pinned>", "licence": "LGPL-3.0-or-later", "source": "built by vcpkg from native/vcpkg"},
+  {"path": "natives/libde265.dll", "editions": ["standard", "ai"], "name": "libde265", "version": "<pinned>", "licence": "LGPL-3.0-only", "source": "built by vcpkg from native/vcpkg"},
   {"path": "natives/onnxruntime.dll", "editions": ["ai"], "name": "ONNX Runtime", "version": "<pinned>", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},
   {"path": "natives/onnxruntime4j_jni.dll", "editions": ["ai"], "name": "ONNX Runtime Java binding", "version": "<pinned>", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},
+  {"path": "natives/onnxruntime_providers_shared.dll", "editions": ["ai"], "name": "ONNX Runtime shared provider loader", "version": "<pinned>", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},
   {"path": "models/clip-vit-b32-image-int8.onnx", "editions": ["ai"], "name": "OpenAI CLIP ViT-B/32 image encoder, int8", "version": "openai/CLIP <commit>", "licence": "MIT", "source": "exported and quantised by the Photopher project (tools/clip-export)", "sha256": "<recorded after the export>"},
   {"path": "classpath:photopher/app/skeleton/samples/sample-jpeg.jpg", "editions": ["standard", "ai"], "name": "Sample photo (JPEG)", "licence": "MIT", "source": "made by the Photopher project (media fixture maker)"},
   {"path": "classpath:photopher/app/skeleton/samples/sample-heic.heic", "editions": ["standard", "ai"], "name": "Sample photo (HEIC)", "licence": "MIT", "source": "made by the Photopher project (media fixture maker)"},
@@ -908,6 +927,10 @@ object EditionContentsRule {
 }
 object ProjectLicenceRule { fun isMit(text: String): Boolean }
 object CacheKey { fun of(files: List<ByteArray>): String }   // SHA-256 hex, first 16 chars
+object InstallFolderName {
+    /** Returns [name] when it is one non-blank folder name; otherwise throws GradleException("installFolder must be one folder name with no path separator: '<name>'"). Called by the edition plugin at configuration. */
+    fun require(name: String): String   // rejects blank, '\' and '/'
+}
 
 /** One runtime dependency as gradle-license-report's JSON lists it. */
 data class ReportedDependency(val module: String, val version: String, val licenceNames: List<String>, val licenceUrls: List<String>)
@@ -1454,10 +1477,13 @@ contains (the tables below). `SOURCES.md` is excluded from the jar (`processReso
   jextract task `generateHeicMakerBindings` (as §4.4, target package
   `photopher.media.fixtures.heif.bindings`, output `build/generated/jextract-maker`, header from
   the heic-maker cache) adding: `heif_context_get_encoder_for_format`, `heif_encoder_set_lossy_quality`,
-  `heif_encoder_release`, `heif_image_create`, `heif_image_add_plane`, `heif_image_get_plane`,
+  `heif_encoder_release`, `heif_image_create`, `heif_image_add_plane`, `heif_image_get_plane2`
+  (the pinned version's non-deprecated form of `heif_image_get_plane`),
   `heif_encoding_options_alloc`, `heif_encoding_options_free`, `heif_context_encode_image`,
   `heif_context_encode_thumbnail`, `heif_context_add_exif_metadata`, `heif_context_write_to_file`,
-  struct `heif_encoding_options`, constants `heif_chroma_interleaved_RGB` and the `heif_orientation`
+  structs `heif_encoding_options` plus `heif_color_conversion_options`, `heif_color_profile_nclx`
+  and `heif_unci_image_parameters` (needed by the pinned header's declarations of the calls above),
+  constants `heif_chroma_interleaved_RGB` and the `heif_orientation`
   values. Its natives (libheif with kvazaar built in, libde265, kvazaar) load from the heic-maker
   cache's `bin`, through `photopher.heicMakerNativeDir`: libde265 and the kvazaar DLL before
   libheif. It asks for the HEVC encoder with `heif_context_get_encoder_for_format(…,
@@ -1574,7 +1600,8 @@ If the int8 session still won't open (step 5, or `ClipModel.open` returning `Unu
 another quantisation, the fp32 or fp16 file, or other operator lists on its own (ADR 0015 names the
 fallback, which is an owner-visible size change).
 
-Steps for the owner or implementer, once, on the development machine: install Python 3.12, create a
+Steps for the owner or implementer, once, on the development machine: install Python 3.12 or 3.13 (the
+pinned `requirements.txt` works on either), create a
 virtual environment, `pip install -r requirements.txt`, run the script with
 `--out <photopher.buildCache>\models` (by default `%USERPROFILE%\.photopher-build\models`), then record the printed SHA-256 and the CLIP commit
 in the model's entry of `licences/bundled-parts.json`. The fp32 file may be deleted. If the cache is
@@ -1893,6 +1920,10 @@ Unit:
 - `rejects another licence`
 - `rejects an altered MIT text`
 - `the cache key changes when a manifest changes`
+- `accepts a single install folder name with spaces`
+- `rejects an install folder name with a path separator` (parameterised: `Programs\Photopher`,
+  `Programs/Photopher`)
+- `rejects a blank install folder name`
 
 TestKit (`GradleRunner` on small fixture projects under `build-logic/src/test/resources/projects/`,
 each applying only the plugin under test with tiny inputs; each asserts `buildAndFail()` and that
@@ -1958,11 +1989,14 @@ from `app-standard/build/compose/binaries/main/msi/` and `app-ai/…`:
 2. Start Photopher (or "Photopher with AI") from the Start menu: the window titled "Photopher" shows
    both samples the right way up (sun top-left), with their dates and cameras.
 3. With Process Monitor (filter: process name is the app's `.exe`; path begins with `%TEMP%`):
-   no file is created or written. With the filter "Operation is Load Image": `sqlitejdbc.dll`,
+   no file is created or written; in particular (AI) no `onnxruntime_providers_shared.dll` or other
+   `onnxruntime…` file appears there. With the filter "Operation is Load Image": `sqlitejdbc.dll`,
    `libde265.dll`, `heif.dll`, Skiko's DLL and (AI) `onnxruntime.dll` and `onnxruntime4j_jni.dll`
-   load from the install folder.
-4. The install folders are `%LOCALAPPDATA%\Programs\Photopher\` (standard) and
-   `%LOCALAPPDATA%\Programs\Photopher with AI\` (AI) (HLD 6.13). The installer put nothing in
+   load from the install folder. (`onnxruntime_providers_shared.dll` is bundled only so it is never
+   unpacked, §4.4; with the CPU provider it is not expected to load, and it is not a failure either
+   way.)
+4. The install folders are `%LOCALAPPDATA%\Photopher App\` (standard) and
+   `%LOCALAPPDATA%\Photopher with AI\` (AI) (HLD 6.13). The installer put nothing in
    `%LOCALAPPDATA%\Photopher\`: only the app's own `catalog.db` and `previews.db` (with their
    `-wal`/`-shm`) appear there once it runs.
 5. Close the window; uninstall from Settings › Apps. The install folder is gone;
@@ -1978,6 +2012,14 @@ edition fails to load it on the clean account, report it: the fix (bundling the 
 `msvcp140.dll`/`vcruntime140*.dll` from the JDK in `natives\`) changes the curated list and comes
 back to this LLD.
 
+**Second risk to watch in check 3 (AI):** ONNX Runtime's Java loader may create a working folder
+(`onnxruntime-java…`) in `%TEMP%` at start and delete it again, even when every library is found
+in `natives\` and nothing is unpacked into it. The end-to-end test cannot see this (the folder is
+gone by the time it looks). If Process Monitor shows such a folder, report whether any file was
+written inside it. An empty folder created and removed is not native code unpacked, but whether
+it meets criterion 5 is the owner's call at the gate, not the implementer's; no workaround (for
+example pointing `java.io.tmpdir` elsewhere) is added on its own.
+
 ## 15. Clarity versus polish
 
 - **The skeleton window is plain and shows technical reasons** ("its catalog could not be opened
@@ -1990,8 +2032,20 @@ back to this LLD.
 
 ## 16. Changes to existing code
 
-None: there is no code yet. The repository's `LICENSE` (MIT) and `.gitignore` stay as they are
-(`build/`, `.gradle/` are already ignored; the build cache lives outside the repository).
+F00 was first written against an empty repository; the repository's `LICENSE` (MIT) and
+`.gitignore` stay as they are (`build/`, `.gradle/` are already ignored; the build cache lives
+outside the repository).
+
+This revision changes the F00 code already written:
+- `app-standard/build.gradle.kts`: `installFolder = "Photopher App"`;
+  `app-ai/build.gradle.kts`: `installFolder = "Photopher with AI"` (§4.6).
+- `build-logic` `photopher.edition`: `installFolder` read with `.get()` (required) and passed
+  through `InstallFolderName.require` before `installationPath`; add `InstallFolderName` and its
+  tests (§5.9, §13.8). Any TestKit fixture project that applies `photopher.edition` sets an
+  `installFolder` too.
+- `licences/bundled-parts.json`: add the `natives/onnxruntime_providers_shared.dll` entry (§4.7),
+  version as the other ONNX Runtime entries.
+- `prepareNativesAi`: no change (it already copies every file in the jar folder, §4.4).
 
 ## 17. Open questions
 
@@ -2011,10 +2065,12 @@ None: there is no code yet. The repository's `LICENSE` (MIT) and `.gitignore` st
   model file it produces. It blocks the AI edition's build only until that run is done. If the
   int8 session won't open even with `MatMul`/`Gemm`-only quantisation, the implementer stops and
   returns it to this LLD (§12).
-- **B3. Install folder not settable.** If the Compose `nativeDistributions` DSL has no documented
-  way to set jpackage's install directory to `Programs\Photopher` / `Programs\Photopher with AI`
-  (§4.6), or the first installer build puts it elsewhere, the implementer stops and returns it as
-  an open question to the architect (HLD 6.13). No workaround on its own.
+- **B3. Install folder (settled).** The pinned Compose DSL sets jpackage's install directory
+  through `windows { installationPath }`, which takes one folder name; HLD 6.13 and ADR 0016
+  (amended again) now use single-level names, `Photopher App` and `Photopher with AI` (§4.6). Still
+  conditional: if the first installer build puts either edition anywhere other than
+  `%LOCALAPPDATA%\Photopher App\` / `%LOCALAPPDATA%\Photopher with AI\`, the implementer stops and
+  returns it to the architect. No workaround on its own.
 
 **Deferred:** none new. (F01 decides the HEIC template's parameters, §11.5.)
 
