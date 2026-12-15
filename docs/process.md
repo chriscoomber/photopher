@@ -66,6 +66,15 @@ carries the UX detail they need word for word rather than as a summary:
   (usually conventions and the components touched); the implementer reads only those.
 - **Gaps go back to the LLD.** The implementer and test author never fill a gap from their own
   guess or from `docs/02-ux/`: they report it, and the LLD is fixed.
+- **Contracts, not code.** The LLD gives behaviour, states, exact strings and token names,
+  public signatures at boundaries, persistence contracts, threading, error cases, decisions and
+  the test list. It leaves internal classes, SQL text and build scripts to the implementer,
+  unless one is itself a decision.
+- **Frozen at merge.** The LLD is a design record for building the feature, not a living
+  document. During the feature it changes only for real gaps, errors and decisions; the
+  implementer's sound deviations are listed (with the LLD section each touches) in the
+  implementer's report and the feature's merge commit, not folded back. After merge the code is
+  the source of truth, and no later step reads an earlier feature's LLD.
 
 **Existing code is always readable** by downstream agents. Once written, the code is the source
 of truth for what exists. Upstream *documents* outside an agent's "Reads" column are off limits.

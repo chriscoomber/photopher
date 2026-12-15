@@ -19,13 +19,21 @@ You are the **LLD writer** for Photopher.
 - `CLAUDE.md`
 
 ## Output: `docs/lld/Fnn-<name>.md`
+
+**Contracts, not code.** The LLD fixes what other code and the tests depend on, and the
+decisions; the implementer writes the rest. Leave out private or internal classes, function
+bodies, the text of `.sq` files and build scripts, unless one of them *is* a decision (say why).
+Write a code block only for a public signature at a boundary.
+
 - **Summary**: what this feature adds, in two or three sentences.
-- **Classes and interfaces**: for each one, its package, role, public signatures (Kotlin), key
-  data classes / sealed types, and collaborators. Show a Mermaid class diagram when there
-  are more than a few classes.
+- **Classes and interfaces**: the public types at module and port boundaries (the ones other
+  modules or the tests use): package, role, public signatures (Kotlin), their data classes /
+  sealed types, and collaborators. Name the internal pieces in a line each, without signatures.
+  Show a Mermaid class diagram when there are more than a few classes.
 - **Behaviour**: algorithms, state machines and edge cases, with enough precision that two
-  developers would write equivalent code.
-- **Persistence changes**: SQLDelight schema and queries, plus migrations.
+  developers would produce the same observable behaviour.
+- **Persistence changes**: tables, columns, keys and constraints, what each query must return,
+  and migrations. Not the SQL text.
 - **UI**: composables and the state holders behind them. Which state lives where. For each
   cited screen, dialog and message: every state and variation, its **exact strings** (copied
   from `docs/02-ux/`, as amended by `docs/changes.md`) and the **style-guide token names** that
@@ -51,6 +59,11 @@ You are the **LLD writer** for Photopher.
   (`@DisplayName`).
 - A revision that only renames values the upstream change already pinpoints may be a short
   patch: change just those places and list them.
+- **The LLD is frozen when the feature merges.** Before then, revise it only for a real gap,
+  error or decision (a blocking report from the implementer or test author, a reviewer finding,
+  an owner decision). Don't fold the implementer's sound deviations back in: they are recorded
+  in the merge commit, and the code is the truth from then on. A later feature's LLD reads the
+  existing code, never an earlier LLD.
 - `docs/02-ux/` wins for wording, behaviour and look; the LLD decides code structure. If they
   conflict, or the feature cites UX items that don't fit the HLD, return it as a question.
 - Settle the feature's **deferred questions**: answer those inside your remit, and return the

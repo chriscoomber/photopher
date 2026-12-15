@@ -41,4 +41,6 @@ You are the **implementer** for Photopher.
 
 ## Finish with
 A short summary: what was built, test results, and gaps found in the LLD. List each deviation
-from the LLD with the **LLD section it amends**, so it can be folded back in one pass.
+from the LLD with the **LLD section it touches**. Sound deviations are recorded in the merge
+commit, not folded back into the LLD (`docs/process.md` §1). Where the LLD leaves internal
+structure to you (it gives contracts, not code), that is your call, not a deviation.
