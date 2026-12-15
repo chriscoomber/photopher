@@ -496,9 +496,8 @@ C-AfterChange applies:
 |---|---|---|
 | **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. | everything |
 | **C-Logging** | Local rotating logs; uncaught exception handlers feeding C-Failures (ADR 0017). | SLF4J, Logback |
-| **C-Build** | Gradle build of both editions and their Windows installers. The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016). | Gradle, Compose plugin |
+| **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016). | Gradle, Compose plugin, vcpkg |
 | **C-Licences** | Lists every bundled part with its licence, and fails the build on a licence outside ADR 0003. Checks that the bundled native files match the curated list exactly, and that the standard edition contains no AI parts (ADR 0016). | gradle-license-report |
-| **C-CI** | Windows continuous integration (7.6). | — |
 | **C-PerfData** | Dev-only generator of the large test library (7.4). | Apache Commons Imaging |
 
 ### 2.4 Ports
@@ -506,8 +505,8 @@ C-AfterChange applies:
 | Port | Implemented by | Why it is a port |
 |---|---|---|
 | `FileSystemPort` | C-Files | Temp folders and a recording fake in tests. The allowed-places and online-only guards live behind it. |
-| `OnlineOnlyProbe` | C-OnlineOnlyProbe | Online-only files can't be made in CI. A fake marks files as online only. |
-| `DriveInfo` | C-Drives | Drives can't be swapped in CI. A fake gives any identity and label for any place, so "a different drive under the same letter" is tested. |
+| `OnlineOnlyProbe` | C-OnlineOnlyProbe | Online-only files can't be made by automated tests. A fake marks files as online only. |
+| `DriveInfo` | C-Drives | Drives can't be swapped by automated tests. A fake gives any identity and label for any place, so "a different drive under the same letter" is tested. |
 | `LockJobs` | the send side of the lock-job channel (C-Root) | Components that start lock jobs don't depend on the work queue. |
 | `JobRunner` | C-Scanner, C-Edit (Stretch) | The work queue sequences jobs without knowing how each works. |
 | `MetadataReader`, `ImageDecoder`, `ThumbnailMaker` | C-Metadata, C-Decoder, C-ThumbMaker | Library and native boundaries. |
@@ -811,8 +810,8 @@ sequenceDiagram
   busy sign at once, the panel after about a second, under the startup heading (UX-31 D1). The
   integrity check, any repair, the backup and migrations run behind it, then the startup check
   continues under the same lock, so the user sees one wait.
-- **How long the wait before the check is** (estimate for the reference computer, to confirm in
-  the walking skeleton): at 50,000 photos the catalog is 25 to 50 MB. `quick_check` reads every
+- **How long the wait before the check is** (estimate for the reference computer; timed in the
+  performance baseline as 6.5 describes): at 50,000 photos the catalog is 25 to 50 MB. `quick_check` reads every
   page, about 0.5 to 1 s from the SSD; `VACUUM INTO` writes a compacted copy of about 25 MB, about
   1 to 3 s. Together about **1.5 to 4 s**, well under 1 s at 10,000 photos. A repair adds one copy
   of the backup, about 1 s.
@@ -1374,8 +1373,8 @@ Further rules:
 - **Disk use**: about the catalog's size, compacted. That is about 5 MB at 10,000 photos and
   25 MB at 50,000, plus about 0.5 KB for each remembered missing photo. One backup is kept.
 - **Time**: the check and the backup run behind the startup busy sign (4.1): about 1.5 to 4 s at
-  50,000 photos on the reference computer, well under 1 s at 10,000 (estimate, to confirm in the
-  walking skeleton).
+  50,000 photos on the reference computer, well under 1 s at 10,000 (estimate; timed in the
+  performance baseline as 6.5 describes).
 - **Damage detection at start**, per part:
   - the catalog is damaged if it fails to open, or `quick_check` is not "ok". A `repair.requested`
     marker (written when damage was met while running) does not by itself mean damage: it makes
@@ -1441,13 +1440,20 @@ with Welcome. A setting that can't be saved
 ### 6.5 Performance
 
 The reference computer is a mid-range laptop about 10 years old with **2 cores (4 threads)**, an
-SSD and Windows 11. These are **estimates, to be confirmed in the walking skeleton** with the
-generated library (7.4). "CPU ms" is time on one core. With 3 worker threads on 2 cores with
-hyper-threading, about 2.3 cores' worth of work runs in parallel.
+SSD and Windows 11. The design and the estimates below are sized for it. "CPU ms" is time on one
+core. With 3 worker threads on 2 cores with hyper-threading, about 2.3 cores' worth of work runs
+in parallel.
+
+**Where the estimates are confirmed.** The performance baseline and the owner's checks (7.5) time
+the generated library (7.4), JPEG and HEIC, on the **owner's development machine with Photopher
+limited to 2 cores** (processor affinity: 2 physical cores, their 4 logical processors where the
+machine has hyper-threading), which stands in for the reference computer (CHG-02). Its cores may
+still be faster than the reference laptop's, so a target passed with little margin is reported as
+such.
 
 | Target | Design | Estimate | Assessment |
 |---|---|---|---|
-| Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo); HEIC embedded thumbnails where large enough; 3 CPU workers | JPEG 12 MP about 150 CPU ms (decode, scale, encode, details), HEIC about 500. With 10% HEIC, about 185 CPU ms, which is about **80 ms per photo** wall | **Achievable**, with about 1.8× margin. Risk: 24 to 48 MP phone photos decode 2 to 4× slower. libjpeg-turbo scaled decoding, if Skiko exposes it, removes most of that (to check in the walking skeleton). |
+| Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo); HEIC embedded thumbnails where large enough; 3 CPU workers | JPEG 12 MP about 150 CPU ms (decode, scale, encode, details), HEIC about 500. With 10% HEIC (a little more than the generated library's 8%), about 185 CPU ms, which is about **80 ms per photo** wall | **Achievable**, with about 1.8× margin. Risk: 24 to 48 MP phone photos decode 2 to 4× slower. libjpeg-turbo scaled decoding, if Skiko exposes it, removes most of that (to check in the performance baseline). The HEIC figure is the least certain; the baseline times it with the generated HEIC copies (7.4). |
 | AI first scan: 10,000 in 48 min, 50,000 in 4 h = **288 ms per photo** | As above, plus CLIP ViT-B/32 int8 sharing the CPU | Plus about 80 to 125 CPU ms: about **115 to 135 ms per photo** wall | **Achievable**, with about 2× margin. |
 | Startup check, and **Look for new photos**, with few changes: under 5 min (REQ-NFR-PERF-03) | Walk plus attributes (including the online-only flag) only. Unchanged files are not opened. Changed files are opened once for the identity check | 50,000 files: about **15 to 45 s**, plus about 0.1 s per changed photo | **Achievable.** |
 | No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms** | **Achievable.** |
@@ -1464,9 +1470,10 @@ at the set times (REQ-SCAN-09, REQ-NFR-PERF-02).
 Previews have **one fixed quality** (ADR 0006).
 - They are square, centre-cropped JPEGs, **240 × 240 pixels**, twice the 120 px photo tile, so
   they stay sharp up to a 200% display scale.
-- The JPEG quality starts at 80. It is fixed once in the walking skeleton, at the highest value
-  that keeps the realistic set's average at or under **19 KB** (10% under REQ-NFR-DISK-01's
-  21 KB).
+- The JPEG quality starts at 80. It is fixed once in the performance baseline, at the highest value
+  that keeps the generated library's average at or under **19 KB** (10% under REQ-NFR-DISK-01's
+  21 KB). Known limit: generated pictures may compress differently from real photos; they are
+  given photo-like texture so preview sizes are representative (7.4).
 - The expected average is about 12 to 18 KB, so `previews.db` is about 0.6 to 0.9 GB at 50,000
   photos.
 
@@ -1475,8 +1482,9 @@ Previews have **one fixed quality** (ADR 0006).
 - A left-out image never gets one.
 
 So kept data for missing photos adds nothing to the preview budget (REQ-NFR-DISK-01's last
-point). The average is checked by an automated test (7.2). How sharp previews look is checked by
-the owner on the reference computer.
+point). The average is reported by `perfReport` on the generated library and checked in the
+performance baseline (7.2). How sharp previews look is checked by the owner on the development
+machine's screen (7.5).
 
 **Other app data at 50,000 photos:**
 - the catalog: about 25 to 50 MB, depending on free pages and the write-ahead log;
@@ -1622,7 +1630,7 @@ project's equipment (REQ-NFR-PLAT-06, 08, 10 are Stretch). REQ-NFR-PLAT-07 still
 | C-KnownFolders | `SHGetKnownFolderPath` | `~/Pictures`, `~/Desktop`, `~/Downloads`; XDG user dirs on Linux. |
 | C-SystemLook | `win.highContrast.on`, text scale, animation setting | macOS `NSWorkspace` accessibility options; GNOME `org.gnome.desktop.a11y.interface` keys. |
 | Path keys | Upper-case per UTF-16 unit | Path unchanged (case-sensitive file systems). macOS's default case-insensitive volumes could use the Windows rule. |
-| Native libraries (libheif, libde265, sqlite-jdbc, ONNX Runtime) | Bundled DLLs, built in CI | The same libraries exist as `.dylib` and `.so`. |
+| Native libraries (libheif, libde265, sqlite-jdbc, ONNX Runtime) | Bundled DLLs; libheif and libde265 built on the development machine (7.6) | The same libraries exist as `.dylib` and `.so`. |
 | C-FolderPicker | FileKit (IFileOpenDialog) | FileKit (NSOpenPanel, XDG portal). |
 | Fonts | Segoe UI Variable / Segoe UI | System font / desktop sans-serif (style guide). |
 
@@ -1643,15 +1651,16 @@ project's equipment (REQ-NFR-PLAT-06, 08, 10 are Stretch). REQ-NFR-PLAT-07 still
 
 | Level | What it proves | Where | Runs |
 |---|---|---|---|
-| Unit | Logic in every class with logic (CLAUDE.md) | `src/test` of each module | Every change |
-| Integration | Real SQLite, real files in temp folders, real decoders and native libraries, real settings and backup files | `src/integrationTest` of `services`, `data`, `media`, `platform`, `ai` | Every change |
-| UI | Screens and flows against fake services: wording, states, keyboard, lock gating, layout fit at 1024 × 640 | `src/uiTest` of `ui` | Every change |
-| End to end | The wired app on a temp library: first run to browsing in both editions; Look for new photos after files change; repair after a damaged catalog | `app-standard`, `app-ai` | Every change |
-| Build checks | Licences, exact native file set, edition contents, installer builds | Gradle tasks | Every change; installers on main and nightly |
+| Unit | Logic in every class with logic (CLAUDE.md) | `src/test` of each module | Gradle `check` |
+| Integration | Real SQLite, real files in temp folders, real decoders and native libraries, real settings and backup files | `src/integrationTest` of `services`, `data`, `media`, `platform`, `ai` | Gradle `check` |
+| UI | Screens and flows against fake services: wording, states, keyboard, lock gating, layout fit at 1024 × 640 | `src/uiTest` of `ui` | Gradle `check` |
+| End to end | The wired app on a temp library: first run to browsing in both editions; Look for new photos after files change; repair after a damaged catalog | `app-standard`, `app-ai` | Gradle `check` |
+| Build checks | Licences, exact native file set, edition contents | Gradle tasks | Gradle `check` |
+| Installers | Both editions' `.msi` build | Compose packaging tasks | When an installer is wanted |
 | Performance | **Not automated** (requirements section 3.1). `perfReport` prints timings on the generated library for the owner. | `tools:perf-dataset` | On demand |
 | Manual | Owner's release checks (7.5) | Checklist | Before each release |
 
-All automated tests run on Windows 11 only (7.6).
+Everything runs on the development machine, on Windows 11 only (7.6).
 
 ### 7.2 Unit and integration tests by area
 
@@ -1676,7 +1685,7 @@ All automated tests run on Windows 11 only (7.6).
 | C-CatalogDb | — | Every migration from every earlier schema; cascades; location uniqueness with non-ASCII case pairs; tracked folder name uniqueness; `SQLITE_FULL` simulated with a size-limited database |
 | C-ThumbStore, C-EmbeddingDb | Follow change sets: delete on removed, missing or no longer a photo | Real files |
 | C-Metadata, C-Decoder, C-Heif, C-ThumbMaker | Orientation and crop maths | Every fixture; all 8 EXIF orientations; HEIC rotation applied once; damaged gives Damaged; C-Heif decodes from bytes; C-PhotoAccess decodes a changed file as it is now |
-| Disk budget (REQ-NFR-DISK-01) | — | Average preview bytes per photo on the realistic set at the fixed size and quality: at most 19 KB |
+| Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
 | Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02) |
@@ -1779,34 +1788,64 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
 | Identity fixtures | A photo and the same photo re-saved rotated (same date and camera); the same photo with a changed date; with a changed model; an undated PNG and an edited copy of it | `media`, `services` test resources |
 | Problem fixtures | Truncated JPEG, zero-byte file, random bytes with an image extension, broken HEIC | `media` test resources |
 | Details fixtures | GPS in several countries and at sea; make without model; no date; equal date-times | `media` test resources |
-| Realistic set | About 200 photos at 12 to 48 MP (owner-provided or permissively licensed), for the disk budget | `media/src/integrationTest/resources` (Git LFS if large) |
 | AI fixtures | A cat, a dog, a beach, a birthday cake; tokenizer reference lists | `ai` test resources |
 | Folder trees | Built in code in `@TempDir`: nested roots, chains, left-out-only folders, permission-denied, hidden and system folders, links, files replaced and restored | test code |
 | Drives | A fake `DriveInfo` with any identity and label per place | test code |
 | Damaged app data | Built in code: a catalog with overwritten pages, a truncated settings file, an interrupted backup | test code |
-| **Generated large library** (C-PerfData) | Built by `generatePerfLibrary --count 50000 --target <dir> --seed n` (details below the table) | `tools/perf-dataset` |
+| **Generated large library** (C-PerfData) | Built by `generatePerfLibrary --count 50000 --target <dir> --seed n` (details below the table) | Generator code and its one HEIC template in `tools/perf-dataset`; the library itself only under `<dir>` |
 
 The generated large library:
+- **Generated on demand, never committed.** Every file in it (JPEG, PNG and HEIC alike) is made
+  when a performance run needs it, under a target folder outside the repository. Only the
+  generator code and its single template file are committed.
 - **Folder tree:** realistic, with years, events, phone backups, chains, a few huge folders and
   some hidden folders.
 - **Mix:** about 85% JPEG at 12 MP with varied EXIF (20 years of dates, 15 makes and models, GPS
-  for 60%, all orientations); 8% HEIC; 5% non-photos (icons, screenshots); 1% undated; 0.1%
+  for 60%, all orientations); 8% HEIC; 5% non-photos (icons, screenshots, PNG); 1% undated; 0.1%
   damaged.
-- **Pictures:** synthetic, each unique, and they decode at real cost.
-- **Size:** about 40 GB at 50,000; `--count 10000` gives the minimum library.
+- **JPEG and PNG pictures:** synthetic, each unique, and they decode at real cost. They don't
+  need to look real, but they get photo-like texture (gradients, shapes and noise at several
+  scales, since fine noise alone averages away at 240 px) so that file and preview sizes are
+  representative. Known limit, accepted by the owner: they may still compress differently from
+  real photos, which affects the disk budget figure (6.6).
+- **HEIC pictures, without an encoder.** The generator copies one committed HEIC template and
+  patches each copy's Exif in place, at the same length, so no offset in the file moves:
+  - the DateTimeOriginal digits;
+  - make and model, chosen from variants padded to the template's own string lengths.
+
+  Each copy is then unique in content, in its identity fingerprint (ADR 0007), and in date and
+  camera (the copies share one file size, which is harmless: the staleness fingerprint only
+  compares a file with its own row), and decodes at real cost. All copies show the same pixels, which is fine for
+  timing: libheif keeps no cache across files. Conditions on the template and the patcher:
+  - The Exif is an item of the HEIC's `meta` box, located through `iinf` and `iloc` (usually in
+    `mdat`, possibly in `idat`, possibly in more than one extent); its payload starts with a
+    4-byte offset to the TIFF header. The generator finds it with a small box reader of its own
+    and writes only inside that item. No library is needed.
+  - The template must already contain DateTimeOriginal, Make and Model in its Exif, at lengths
+    the variants fit, and no XMP date that C-Metadata would read instead.
+  - It must be a full-size phone photo (about 12 MP, tiled as phones write it), or the decode
+    cost is not real. Whether it carries an embedded thumbnail decides which preview path is
+    timed (6.5), so it should match what phones write.
+
+  Where the template comes from is left to the LLD.
+- **Size:** about 2 to 4 MB per 12 MP picture with this texture, so roughly 100 to 200 GB at
+  50,000 and 20 to 40 GB at 10,000 (the minimum library, `--count 10000`). The target folder
+  needs that much free space.
 - **Changes:** a `--mutate` option changes, deletes, replaces and restores a given share of files,
   for timing Look for new photos.
-- **Not used by CI.**
+- **Not used by automated tests**; it is made on demand for the performance baseline and the
+  owner's checks. HEIC test fixtures (above) are separate and unaffected.
 
 Tests never touch real user folders.
 
 ### 7.5 Manual checks (owner)
 
-On the reference computer:
+On the owner's development machine, with Photopher limited to 2 cores for every timing (6.5, CHG-02):
 
-1. REQ-NFR-PERF-01 to 05 with the generated 10,000 and 50,000 libraries, in both editions,
-   including Look for new photos after `--mutate` (`perfReport` gives supporting numbers). How
-   sharp previews look on the reference computer's screen.
+1. REQ-NFR-PERF-01 to 05 with the generated 10,000 and 50,000 libraries (JPEG and HEIC), in both
+   editions, including Look for new photos after `--mutate` (`perfReport` gives supporting
+   numbers, including the average preview size). How sharp previews look on the machine's
+   screen.
 2. REQ-SHARE-01: paste into Outlook (or Mail), Word and a chat app.
 3. REQ-NFR-OFF-01: every feature with network activity watched, and with the network unplugged.
 4. REQ-SCAN-30: a folder with a file made online-only by its sync client: it is never downloaded
@@ -1827,28 +1866,39 @@ On the reference computer:
    start); a deliberately damaged catalog (repaired, M-29).
 10. Installers: install, upgrade and uninstall, for both editions, on a standard user account.
 
-### 7.6 CI
+### 7.6 Running the build locally
 
-Windows 11 only. macOS and Linux are not built or tested (owner decision; REQ-NFR-PLAT-06, 08,
-10). Section 6.12 keeps them possible.
+There is no continuous integration (CHG-01). The build, the automated tests and the installers run
+on the development machine, Windows 11 only. macOS and Linux are not built or tested (owner
+decision; REQ-NFR-PLAT-06, 08, 10). Section 6.12 keeps them possible.
 
-| Job | When |
+| Gradle task (indicative) | What it does |
 |---|---|
-| Build both editions | Every change |
-| Unit, integration (with native libheif), UI and end-to-end tests | Every change |
-| Licence check, exact native file set, edition contents | Every change |
-| Installers (`.msi`, both editions) | Main branch and nightly |
-| Native libraries (libheif and libde265 decode-only, via vcpkg) | A separate cached job, rebuilt when its recipe changes |
+| `check` (root) | Builds both editions; runs unit, integration (with the native libheif), UI and end-to-end tests; runs the licence check, the exact native file set check and the edition contents check |
+| The Compose MSI packaging task in `app-standard` and `app-ai` | Builds each edition's `.msi` |
+| The native libraries task (C-Build) | Builds libheif and libde265 decode-only with vcpkg (below) |
+| `generatePerfLibrary`, `perfReport` (`tools:perf-dataset`) | The generated library and its timings (7.4), on demand |
 
-JDK 25 is the build and bundled runtime (ADR 0010). The walking skeleton proves this pipeline on
-Windows.
+**Native libraries** (ADR 0009):
+- vcpkg builds libheif and libde265 on the development machine from a manifest in the repository
+  that pins the versions (a vcpkg baseline) and the decode-only feature set.
+- The built DLLs are kept in a local cache outside the build folders, so `clean` does not rebuild
+  them; they are rebuilt only when the manifest changes. They are not committed to Git: the pinned
+  manifest is enough to make them again on a new machine.
+- The development machine needs vcpkg and the Visual C++ build tools. Neither is shipped.
+- The packaging and integration tests take the DLLs from the cache, and the native file set check
+  compares them with the curated list (ADR 0016).
+
+JDK 25 is the build and bundled runtime (ADR 0010). The walking skeleton proves this whole local
+build on Windows: both editions, the native libraries, and both installers.
 
 ---
 
 ## 8. Traceability: requirements to components
 
 Every current requirement maps to at least one component, or is marked not applicable with the
-reason. Requirements retired upstream have no rows.
+reason. Requirements retired upstream (including REQ-NFR-PLAT-02 and 09, retired by CHG-01) have
+no rows.
 
 ### 8.1 SCAN
 
@@ -1989,15 +2039,13 @@ reason. Requirements retired upstream have no rows.
 | REQ-NFR-OFF-01 | All (no networking); C-Instance; C-Licences; C-OnlineOnlyProbe |
 | REQ-NFR-OFF-02 | C-Build |
 | REQ-NFR-PLAT-01 | All; Windows implementations in `platform` |
-| REQ-NFR-PLAT-02 | C-CI |
 | REQ-NFR-PLAT-03 | C-Build |
 | REQ-NFR-PLAT-04 | C-Build |
 | REQ-NFR-PLAT-05 | C-Licences |
 | REQ-NFR-PLAT-06 (Stretch) | Not built: no macOS or Linux installer can be tested. C-Build's configuration is where they would go (6.12) |
 | REQ-NFR-PLAT-07 | `platform` module ports and stubs (C-OnlineOnlyProbe, C-Drives and others), library choices (6.12) |
-| REQ-NFR-PLAT-08 (Stretch) | Not built: C-CI is Windows only (7.6) |
-| REQ-NFR-PLAT-09 | C-CI |
-| REQ-NFR-PLAT-10 (Stretch) | Not built: C-CI is Windows only (7.6) |
+| REQ-NFR-PLAT-08 (Stretch) | Not built: only Windows is built and tested (7.6) |
+| REQ-NFR-PLAT-10 (Stretch) | Not built: only Windows is built and tested (7.6) |
 | REQ-NFR-USE-01 | C-Strings |
 | REQ-NFR-USE-02 | C-Kit, C-Theme |
 | REQ-NFR-USE-03 | C-Files, C-Edit, C-Failures |
@@ -2072,4 +2120,4 @@ What is fixed now for EDIT:
 
 None.
 
-**Retired:** HQ-01 to HQ-06.
+**Retired:** HQ-01 to HQ-07.

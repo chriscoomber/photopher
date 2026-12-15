@@ -25,8 +25,12 @@ seconds of coming into view (REQ-NFR-PERF-02). Left-out images never get preview
 - **Why 240 pixels.** It is twice the 120 px tile, so tiles stay sharp up to a 200% display scale,
   which covers the reference laptop's likely 100% to 150%. There is no per-scale sizing and no
   remaking when the display scale changes.
-- **The JPEG quality starts at 80.** It is fixed once in the walking skeleton, at the highest value
-  that keeps the realistic fixture set's average at or under **19 KB** (a 10% margin under 21 KB).
+- **The JPEG quality starts at 80.** It is fixed once in the performance baseline (amended
+  2026-12-12: the walking skeleton was split, and the measurement moved to the performance
+  baseline slice), at the highest value
+  that keeps the generated library's average (amended 2026-12-15: generated pictures with
+  photo-like texture replace the realistic fixture set, HLD 7.4) at or under **19 KB** (a 10%
+  margin under 21 KB).
   It never changes at runtime.
 - **Storage.** Previews are stored in **`previews.db`**, a separate SQLite file accessed through
   **SQLDelight**. Each row holds:
@@ -57,7 +61,9 @@ seconds of coming into view (REQ-NFR-PERF-02). Left-out images never get preview
 
 ## Consequences
 - The photo view always decodes the original (C-PhotoAccess).
-- An automated test checks the average preview size on the realistic set against 19 KB. How sharp
-  previews look is checked by the owner on the reference computer.
+- The average preview size on the generated library is checked against 19 KB in the performance
+  baseline, from `perfReport`; how sharp previews look is checked by the owner on the development
+  machine (amended 2026-12-15, HLD 6.6 and 7.5). Generated pictures may compress differently from
+  real photos; the owner accepts this.
 - At 50,000 photos `previews.db` is expected to be 0.6 to 0.9 GB, under the 1 GB the budget allows.
 - Losing `previews.db` only costs time.

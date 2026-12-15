@@ -27,3 +27,8 @@ These bundle a Java runtime, so users install nothing else.
 - Installers are larger than a native app (~80–120 MB with the runtime). The owner accepts this.
 - HEIC decoding has no built-in JVM support and needs a library. To be decided by ADR during
   the HLD, and proven in the walking skeleton.
+
+## Amended (CHG-01, 2026-12-12)
+There is no CI. "CI can build and test all three" no longer applies: builds and tests run on the
+development machine, on Windows only (HLD 7.6). The one codebase still keeps macOS and Linux
+possible (HLD 6.12).
