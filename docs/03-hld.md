@@ -500,7 +500,7 @@ C-AfterChange applies:
 |---|---|---|
 | **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. | everything |
 | **C-Logging** | Local rotating logs; uncaught exception handlers feeding C-Failures (ADR 0017). | SLF4J, Logback |
-| **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016; layout in 6.13). Each edition installs into its own folder under `%LOCALAPPDATA%\Programs\`, apart from app data (6.13). Development-only tools (the fixture maker's HEIC encoder, the one-off CLIP export) never reach a shipped build (ADR 0021). Convention plugins in `build-logic`. | Gradle, Compose plugin, vcpkg, jextract |
+| **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016; layout in 6.13). Each edition installs into its own single-level folder under `%LOCALAPPDATA%` (`Photopher App`, `Photopher with AI`), apart from app data (6.13). Development-only tools (the fixture maker's HEIC encoder, the one-off CLIP export) never reach a shipped build (ADR 0021). Convention plugins in `build-logic`. | Gradle, Compose plugin, vcpkg, jextract |
 | **C-Licences** | Lists every bundled part with its licence, and fails the build on a licence outside ADR 0003. Checks that the bundled native files match the curated list exactly, and that the standard edition contains no AI parts (ADR 0016). Checks that the project's own `LICENSE` is MIT. Convention plugin in `build-logic`, attached to `check` (6.13). | gradle-license-report |
 | **C-SourceRules** | The source-rule tests of 7.2, in `tools:source-rules`: each rule is a test that scans first-party source and fails with the file and line. Rules arrive with what they guard (no networking and no IDs from the start; file opening with C-Files; theme rules with C-Theme). | JUnit 5 |
 | **C-PerfData** | Dev-only generator of the large test library (7.4). | Apache Commons Imaging |
@@ -533,9 +533,10 @@ C-AfterChange applies:
 All of Photopher's own data is in one app data folder outside every tracked folder
 (REQ-NFR-DISK-02; ADR 0005): `%LOCALAPPDATA%\Photopher\` on Windows.
 
-The **install folders are elsewhere** and never overlap it (6.13; ADR 0016): each edition installs
-into its own folder under `%LOCALAPPDATA%\Programs\`. Uninstalling removes only that folder; the
-app data stays (ADR 0005).
+The **install folders are elsewhere** and never overlap it (6.13; ADR 0016): the standard edition
+installs into `%LOCALAPPDATA%\Photopher App\` and the AI edition into
+`%LOCALAPPDATA%\Photopher with AI\`. Uninstalling removes only that folder; the app data stays
+(ADR 0005).
 
 | File | Format | Owner | Holds |
 |---|---|---|---|
@@ -1780,22 +1781,23 @@ both in the installed app and when run from Gradle, gives their folder to the ap
   `--enable-native-access` (ADR 0010).
 
 **Install folders** (ADR 0016). A per-user jpackage installer puts the app in
-`%LOCALAPPDATA%\<install folder name>` by default, and the install folder name defaults to the
-package name. For the standard edition that would be `%LOCALAPPDATA%\Photopher\`, the app data
-folder. So each edition sets an explicit install subfolder, and the package name (which also names
+`%LOCALAPPDATA%\<install folder name>`, and the install folder name defaults to the package name.
+For the standard edition that would be `%LOCALAPPDATA%\Photopher\`, the app data folder. So each
+edition sets its own **single-level** install folder name, and the package name (which also names
 the Start menu entry and the launcher) stays as it is:
 
-| Edition | Install folder | App data |
-|---|---|---|
-| Standard | `%LOCALAPPDATA%\Programs\Photopher\` | `%LOCALAPPDATA%\Photopher\` (shared) |
-| AI | `%LOCALAPPDATA%\Programs\Photopher with AI\` | `%LOCALAPPDATA%\Photopher\` (shared) |
+| Edition | Package name | Install folder | App data |
+|---|---|---|---|
+| Standard | `Photopher` | `%LOCALAPPDATA%\Photopher App\` | `%LOCALAPPDATA%\Photopher\` (shared) |
+| AI | `Photopher with AI` | `%LOCALAPPDATA%\Photopher with AI\` | `%LOCALAPPDATA%\Photopher\` (shared) |
 
-- `%LOCALAPPDATA%\Programs\` is Windows' usual place for per-user programs. Neither install folder
-  is inside the app data folder or contains it, and the two editions' install folders are apart.
-- The subfolder is set through jpackage's install-directory option (in the Compose DSL where it
-  exposes it), not by renaming the package. If it can't be set in a documented way, the
-  implementer stops and returns that as an open question rather than shipping an overlap; the
-  fallback, a different app data folder name, would change ADR 0005.
+- Neither install folder is inside the app data folder or contains it, and the two editions'
+  install folders are apart.
+- The install folder name is set through the Compose DSL's Windows install path
+  (`windows { installationPath }`, which is jpackage's install-directory option), in both editions,
+  so neither relies on the package-name default. It is one folder name with no path separator:
+  jpackage's per-user MSI supports only that without a custom WiX template, and custom WiX
+  templates are not used.
 - Uninstalling removes only the install folder. App data stays (ADR 0005).
 - **To verify on the first installer build:** the actual install path of both editions, that the
   app data folder holds no installed file, and that uninstalling leaves `%LOCALAPPDATA%\Photopher\`
@@ -2050,8 +2052,9 @@ On the owner's development machine, with Photopher limited to 2 cores for every 
 9. REQ-NFR-REL-01, 02: a nearly full disk; killing the process during a scan (M-28 at the next
    start); a deliberately damaged catalog (repaired, M-29).
 10. Installers: install, upgrade and uninstall, for both editions, on a standard user account. Each
-    edition installs under `%LOCALAPPDATA%\Programs\`, never into the app data folder, and
-    uninstalling leaves the app data in place (6.13).
+    edition installs into its own folder (`%LOCALAPPDATA%\Photopher App\`,
+    `%LOCALAPPDATA%\Photopher with AI\`), never into the app data folder, and uninstalling leaves
+    the app data in place (6.13).
 
 ### 7.6 Running the build locally
 

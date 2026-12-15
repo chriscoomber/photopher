@@ -65,3 +65,22 @@ tested (REQ-NFR-PLAT-06, 08, 10).
   installer build (HLD 6.13, 7.5). If the subfolder can't be set in a documented way, the
   implementer returns it as an open question; the fallback, a different app data folder name,
   would change ADR 0005.
+
+## Amended again (2026-12-15): single-level install folders
+This replaces the install folder paths in the amendment above.
+- **Decision (owner):** each edition installs into a single-level folder directly under
+  `%LOCALAPPDATA%`: standard `%LOCALAPPDATA%\Photopher App\`, AI `%LOCALAPPDATA%\Photopher with AI\`.
+  Both are set explicitly through Compose's `windows { installationPath }` (jpackage's
+  install-directory option). Package names, the Start menu entries and the app data folder
+  (`%LOCALAPPDATA%\Photopher\`, ADR 0005) are unchanged.
+- **Why:** a two-level path such as `Programs\Photopher` can't be built with jpackage's per-user MSI
+  through Compose's DSL. Written with a backslash, jpackage's argument file drops it
+  (`ProgramsPhotopher`); escaped or written with `/`, WiX `light.exe` fails with LGHT0204 / ICE64
+  because the intermediate per-user folder is not in the RemoveFile table. Fixing that needs a
+  custom WiX resource override (jpackage `--resource-dir`), which Compose's DSL doesn't offer.
+- **Rejected:** moving the app data folder (would change ADR 0005 and gains nothing over a
+  different install folder name); custom WiX overrides (unsupported by the DSL, fragile, and
+  harder to review than a folder name).
+- **Consequence:** the install folders are not under `%LOCALAPPDATA%\Programs\`, Windows' usual
+  place for per-user programs. The user never needs to find them (Start menu, Settings › Apps),
+  so this costs nothing visible.
