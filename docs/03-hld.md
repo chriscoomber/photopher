@@ -1445,9 +1445,11 @@ core. With 3 worker threads on 2 cores with hyper-threading, about 2.3 cores' wo
 in parallel.
 
 **Where the estimates are confirmed.** The performance baseline and the owner's checks (7.5) time
-the generated library (7.4), JPEG and HEIC, on the **owner's development machine**. The owner
-accepts those timings as the check. They are not scaled to the reference computer, which is likely
-slower; for it, the estimates below remain the evidence.
+the generated library (7.4), JPEG and HEIC, on the **owner's development machine with Photopher
+limited to 2 cores** (processor affinity: 2 physical cores, their 4 logical processors where the
+machine has hyper-threading), which stands in for the reference computer (CHG-02). Its cores may
+still be faster than the reference laptop's, so a target passed with little margin is reported as
+such.
 
 | Target | Design | Estimate | Assessment |
 |---|---|---|---|
@@ -1838,7 +1840,7 @@ Tests never touch real user folders.
 
 ### 7.5 Manual checks (owner)
 
-On the owner's development machine (6.5):
+On the owner's development machine, with Photopher limited to 2 cores for every timing (6.5, CHG-02):
 
 1. REQ-NFR-PERF-01 to 05 with the generated 10,000 and 50,000 libraries (JPEG and HEIC), in both
    editions, including Look for new photos after `--mutate` (`perfReport` gives supporting

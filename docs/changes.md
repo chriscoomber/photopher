@@ -22,3 +22,15 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 - **Retires.** REQ-NFR-PLAT-02 (builds on Windows in CI) and REQ-NFR-PLAT-09 (automated tests
   pass on Windows in CI), with nothing in their place.
 - **Approved.** Owner, Step 4 review (2026-12-12).
+
+### CHG-02: Performance is checked on the development machine, limited to 2 cores
+
+- **Date.** 2026-12-15
+- **Change.** The manual performance tests run on the owner's development machine, with
+  Photopher limited to 2 physical CPU cores (their 4 logical processors where the machine has
+  hyper-threading) through Windows processor affinity. This stands in for the reference computer
+  (a mid-range laptop about 10 years old, 2 cores, 4 threads), which is no longer used. The
+  targets themselves are unchanged. Pictures used for these tests are generated, not real photos.
+- **Changes.** The reference computer in section 1.7 of `01-requirements.md`, wherever
+  REQ-NFR-PERF-01 to 05 and REQ-NFR-DISK-01 test "on the reference computer".
+- **Approved.** Owner, Step 4 review (2026-12-15).

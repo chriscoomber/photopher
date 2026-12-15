@@ -454,7 +454,8 @@ C-ThumbStore, C-CatalogDb (p), C-ClipModel (p: image encoder, timing only), C-Do
    preview at most 19 KB on generated pictures with photo-like texture) passes.
 6. The source-rule test fails on file opening outside C-Files.
 7. The build, all automated tests and all build checks pass on the development machine.
-8. **Owner check:** `perfReport` is run on the owner's development machine in both editions, and
+8. **Owner check:** `perfReport` is run on the owner's development machine in both editions, with
+   Photopher limited to 2 cores (HLD 6.5, CHG-02; the run sets the processor affinity itself), and
    its output is in the F01 gate report, so the owner sees real numbers before F05 onwards is
    detailed.
 
@@ -639,7 +640,7 @@ C-Grouping (p: folder top level), C-Domain (p), C-AppDirs.
     from the tokens; the theme source-rule tests pass and fail as HLD 6.8 says. S-01, S-02 (top
     level, with and without tiles, and both empty states) and S-10 fit at 1024 × 640 in all four
     combinations, with no clipped text. The pseudo-language run passes.
-12. **Owner check** on the owner's development machine: the first scan of the generated
+12. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): the first scan of the generated
     10,000-photo library (JPEG and HEIC) finishes in under 24 minutes in the standard edition
     (REQ-NFR-PERF-01).
 
@@ -756,7 +757,7 @@ C-Library, C-KeyRouting (p), C-Shell (p), C-Kit (p), C-Strings.
    loads for tiles scrolled away cancelled.
 9. S-02 at a level with tiles and photos, with a long chain name and with a long path, fits at
    1024 × 640 in all four appearance combinations.
-10. **Owner check** on the owner's development machine with the generated 10,000-photo library:
+10. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02) with the generated 10,000-photo library:
     going in and out and
     scrolling show no noticeable lag, and previews appear within 5 seconds of coming into view
     (REQ-NFR-PERF-02).
@@ -881,7 +882,7 @@ C-Heif, C-Files, C-Library, C-Shell (p: message area), C-Kit (p), C-Strings.
 8. A file changed by another program since the last check opens as it is now, with nothing said.
 9. S-03 in both layouts, with the reason line, and the message bar with M-01, fit at 1024 × 640 in
    all four appearance combinations, with the button row in view.
-10. **Owner check** on the owner's development machine: a JPEG and a HEIC photo from the generated
+10. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): a JPEG and a HEIC photo from the generated
     library each open within 10 seconds (REQ-NFR-PERF-02).
 11. **Owner check:** a copied photo pastes as a picture into Outlook (or Mail), Word and a chat app
     (REQ-SHARE-01, HLD 7.5).
