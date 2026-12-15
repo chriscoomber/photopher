@@ -111,9 +111,11 @@ internal class LibheifDecoder internal constructor() : HeicDecoder {
         val plane = Libheif.heif_image_get_plane_readonly2(image, Libheif.heif_channel_interleaved(), strideSlot)
         if (plane == MemorySegment.NULL) throw LibheifFailure()
         val stride = strideSlot.get(ValueLayout.JAVA_LONG, 0)
+        // A header can claim any size: refuse what cannot fit one array before allocating anything.
+        val packedSize = RgbaLayout.packedSize(width, height, stride.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            ?: throw LibheifFailure()
         val rowBytes = 4L * width
-        if (stride < rowBytes) throw LibheifFailure()
-        val pixels = ByteArray(Math.multiplyExact(rowBytes, height.toLong()).toInt())
+        val pixels = ByteArray(packedSize)
         val source = plane.reinterpret(stride * height)
         for (row in 0 until height) {
             MemorySegment.copy(source, ValueLayout.JAVA_BYTE, row * stride, pixels, (row * rowBytes).toInt(), rowBytes.toInt())

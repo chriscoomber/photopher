@@ -20,7 +20,7 @@ import java.nio.file.Path
 import java.sql.SQLException
 
 /**
- * C-ThumbStore (partial): owns `previews.db`. Writes run on the writer context, reads on the IO
+ * Owns `previews.db`. Writes run on the writer context, reads on the IO
  * context, as in the catalog.
  */
 class ThumbStore private constructor(

@@ -21,14 +21,21 @@ final class Rules {
             Pattern.compile("\\bjava\\.net\\.http\\b"),
             Pattern.compile("\\.openConnection\\s*\\("));
 
-    /** Requirement, UX and feature IDs: they belong in documents, never in code. */
+    /**
+     * Every prefix in the ID register of {@code CLAUDE.md}, one pattern per kind: IDs belong in
+     * documents, never in code. All case-sensitive (IDs are written in upper case).
+     */
     static final List<Pattern> TRACEABILITY_IDS = List.of(
-            Pattern.compile("\\bREQ-[A-Z]+(-[A-Z]+)*-\\d{2}\\b"),
-            Pattern.compile("\\bOQ-\\d{2}\\b"),
-            Pattern.compile("\\bUX-\\d{2}\\b"),
-            Pattern.compile("\\b[SDMTQ]-\\d{2}\\b"),
-            Pattern.compile("\\bV-[DTU]\\d{2}\\b"),
-            Pattern.compile("(?<![\\w.#])F\\d{2}\\b"));
+            Pattern.compile("\\bREQ-[A-Z]+(-[A-Z]+)*-\\d{2,}\\b"),
+            Pattern.compile("\\bOQ-\\d{2,}\\b"),
+            Pattern.compile("\\bUX-\\d{2,}\\b"),
+            Pattern.compile("\\b[SDMTQ]-\\d{2,}\\b"),
+            Pattern.compile("\\bV-[DTU]\\d{2,}\\b"),
+            Pattern.compile("\\bC-[A-Z][A-Za-z]+\\b"),
+            Pattern.compile("\\bHQ-\\d{2,}\\b"),
+            Pattern.compile("\\bCHG-\\d{2,}\\b"),
+            Pattern.compile("(?<![\\w.#])F\\d{2,}\\b"),
+            Pattern.compile("\\bADR[ -]?\\d{4}\\b"));
 
     private Rules() {}
 

@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Wires the app as C-Root does: real stores in a temporary app data folder, the real natives from
+ * Wires the app as the app does at start-up: real stores in a temporary app data folder, the real natives from
  * the shipped layout, production contexts, no window. Each test is a fresh start of the app.
  */
 class SkeletonEndToEndTest {

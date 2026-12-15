@@ -10,7 +10,10 @@ import java.nio.file.Path
 
 /** What [AppBootstrap.locate] found. */
 sealed interface BootstrapResult {
+    /** Both folders were found; the app data folder now exists. */
     data class Located(val dirs: AppDirs) : BootstrapResult
+
+    /** Start-up cannot go on; the window shows [problem]. */
     data class Failed(val problem: StartProblem) : BootstrapResult
 }
 

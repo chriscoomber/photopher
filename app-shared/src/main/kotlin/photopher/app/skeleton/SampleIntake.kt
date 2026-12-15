@@ -16,7 +16,10 @@ import photopher.core.ports.ThumbnailMaker
 
 /** The result of taking one sample in. */
 sealed interface IntakeResult {
+    /** The sample is in both stores under [id]. */
     data class Stored(val id: PhotoId) : IntakeResult
+
+    /** The sample could not be taken in, for the reason in [problem]. */
     data class Failed(val problem: SampleProblem) : IntakeResult
 }
 
@@ -32,6 +35,11 @@ class SampleIntake(
     private val thumbs: ThumbnailMaker,
     private val pathKeys: PathKeyPolicy,
 ) {
+    /**
+     * Reads [sample]'s bytes, writes its details to the catalog and its preview to the preview
+     * store. Writing the same sample again keeps its row and ID. Never throws for a bad sample:
+     * every expected failure is an [IntakeResult.Failed].
+     */
     suspend fun takeIn(sample: BundledSample): IntakeResult {
         val bytes = readResource(sample.resourcePath) ?: return IntakeResult.Failed(SampleProblem.NotBundled)
         val read = when (val result = metadata.read(bytes)) {

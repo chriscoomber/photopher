@@ -16,8 +16,13 @@ object HeifNativeFiles {
 
 /** The outcome of loading the HEIC libraries. */
 sealed interface HeifLoadResult {
+    /** The libraries are loaded; [decoder] decodes HEIC bytes. */
     data class Loaded(val decoder: HeicDecoder) : HeifLoadResult
+
+    /** A library file is not in the native folder. */
     data class FileMissing(val file: Path) : HeifLoadResult
+
+    /** A library file is there but could not be loaded or started; [reason] is for the log. */
     data class LoadFailed(val reason: String) : HeifLoadResult
 }
 
@@ -31,6 +36,11 @@ sealed interface HeifLoadResult {
  * loading again. [loadLibrary] is injected so tests can simulate a load failure.
  */
 class LibheifLoader(private val loadLibrary: (String) -> Unit = System::load) {
+    /**
+     * Loads the HEIC libraries from [nativeDir] (once per process; later calls just return a decoder).
+     * Blocking (reads the file system and loads native code); call off the UI thread. A missing or
+     * unloadable library is a [HeifLoadResult], never an exception.
+     */
     fun load(nativeDir: Path): HeifLoadResult {
         if (loaded.get()) return HeifLoadResult.Loaded(LibheifDecoder())
         for (name in listOf(HeifNativeFiles.LIBDE265, HeifNativeFiles.LIBHEIF)) {

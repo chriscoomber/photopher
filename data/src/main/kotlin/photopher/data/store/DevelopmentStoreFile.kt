@@ -45,19 +45,21 @@ class DevelopmentStoreFile(
     /** Keeps, creates or replaces the file as described above. Never throws for a damaged or unopenable file. */
     fun open(): StoreOpenResult<OpenedStoreFile> {
         if (!Files.exists(file)) return create(Replacement.NONE)
-        val driver = newDriver()
+        // Made inside the handling below: a driver that can't be made (say the SQLite library won't load) is a Failed result.
+        var driver: SqlDriver? = null
         try {
-            val recorded = readMeta(driver)
+            val opened = newDriver().also { driver = it }
+            val recorded = readMeta(opened)
             val reason = when {
                 recorded == null || recorded.generation != generation -> Replacement.OTHER_GENERATION
                 identityRule is IdentityRule.FilledFor && recorded.identity != identityRule.identity.value -> Replacement.OTHER_CATALOG
-                else -> return StoreOpenResult.Opened(OpenedStoreFile(driver, CatalogIdentity(recorded.identity)), Replacement.NONE)
+                else -> return StoreOpenResult.Opened(OpenedStoreFile(opened, CatalogIdentity(recorded.identity)), Replacement.NONE)
             }
-            driver.close()
+            opened.close()
             deleteFileAndSiblings()
             return create(reason)
         } catch (e: Exception) {
-            closeQuietly(driver)
+            driver?.let { closeQuietly(it) }
             return when {
                 SqliteFailures.isNoSuchTable(e) -> {
                     deleteFileAndSiblings()
@@ -86,12 +88,13 @@ class DevelopmentStoreFile(
             is IdentityRule.OwnNewIdentity -> newIdentity()
             is IdentityRule.FilledFor -> identityRule.identity
         }
-        val driver = newDriver()
+        var driver: SqlDriver? = null
         return try {
+            val created = newDriver().also { driver = it }
             // One transaction, so a failure never leaves a store with a schema but no meta row.
-            object : TransacterImpl(driver) {}.transaction {
-                schema.create(driver).value
-                driver.execute(
+            object : TransacterImpl(created) {}.transaction {
+                schema.create(created).value
+                created.execute(
                     null,
                     "INSERT INTO store_meta(id, generation, catalog_identity) VALUES (1, ?, ?)",
                     2,
@@ -100,9 +103,9 @@ class DevelopmentStoreFile(
                     bindString(1, identity.value)
                 }.value
             }
-            StoreOpenResult.Opened(OpenedStoreFile(driver, identity), reason)
+            StoreOpenResult.Opened(OpenedStoreFile(created, identity), reason)
         } catch (e: Exception) {
-            closeQuietly(driver)
+            driver?.let { closeQuietly(it) }
             deleteFileAndSiblings()
             StoreOpenResult.Failed(e)
         }

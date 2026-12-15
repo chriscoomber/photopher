@@ -20,12 +20,15 @@ import photopher.media.thumb.PreviewMaker
 
 /** What [AppRoot.open] made. */
 sealed interface RootOpenResult {
+    /** Everything opened; [skeleton] is ready to start. */
     data class Opened(val skeleton: SkeletonStateHolder) : RootOpenResult
+
+    /** Something could not be opened; the window shows [problem]. */
     data class Failed(val problem: StartProblem) : RootOpenResult
 }
 
 /**
- * C-Root's wiring of the skeleton: the only place that knows the concrete classes.
+ * The start-up wiring of the skeleton: the only place that knows the concrete classes.
  *
  * [open] and [close] are meant for the start-up thread, one after the other (no concurrent use).
  */

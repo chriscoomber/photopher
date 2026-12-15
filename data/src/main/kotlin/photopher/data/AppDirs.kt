@@ -5,7 +5,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 /**
- * C-AppDirs: where Photopher's own files are. Paths only; creates nothing.
+ * Where Photopher's own files are. Paths only; creates nothing.
  *
  * @property appData the per-user app data folder (catalog and previews live here)
  * @property resources the app's bundled files folder (`natives`, `models`, `licences`)

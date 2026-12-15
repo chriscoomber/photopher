@@ -33,7 +33,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 /**
- * C-CatalogDb (partial): owns `catalog.db`. Writes run on the writer context (one at a time),
+ * Owns `catalog.db`. Writes run on the writer context (one at a time),
  * reads on the IO context, each on its own connection (the file is in WAL mode).
  */
 class CatalogDb private constructor(

@@ -17,6 +17,7 @@ data class ImageLocation(val drive: DriveIdentity, val folderPath: String, val f
 
 /** The comparison key of a path. Pure. */
 fun interface PathKeyPolicy {
+    /** The key two paths share when the OS treats them as the same path. */
     fun keyOf(path: String): PathKey
 }
 

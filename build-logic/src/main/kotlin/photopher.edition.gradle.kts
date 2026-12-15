@@ -1,9 +1,12 @@
 import com.github.jk1.license.render.JsonReportRenderer
+import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import photopher.build.EditionChecksExtension
 import photopher.build.InstallFolderName
 import photopher.build.PhotopherEditionExtension
+import photopher.build.SkikoRequest
 
 /*
  * One edition of the app: the Compose desktop application and its Windows installer, the files
@@ -60,6 +63,24 @@ checks.classpathProjectPaths.set(
 checks.classpathArtifactGroups.set(
     runtimeClasspath.map { configuration ->
         configuration.incoming.resolutionResult.allComponents.mapNotNull { it.moduleVersion?.group }.toSet()
+    },
+)
+
+checks.pinnedSkikoVersion.set(libs.findVersion("skiko").get().requiredVersion)
+checks.skikoRequests.set(
+    runtimeClasspath.map { configuration ->
+        configuration.incoming.resolutionResult.allDependencies
+            .filterIsInstance<ResolvedDependencyResult>()
+            .mapNotNull { dependency ->
+                val requested = dependency.requested as? ModuleComponentSelector ?: return@mapNotNull null
+                if (requested.group != "org.jetbrains.skiko") return@mapNotNull null
+                SkikoRequest(
+                    requestedBy = dependency.from.id.displayName,
+                    module = "${requested.group}:${requested.module}",
+                    requestedVersion = requested.version,
+                    selectedVersion = dependency.selected.moduleVersion?.version ?: "unknown",
+                )
+            }
     },
 )
 

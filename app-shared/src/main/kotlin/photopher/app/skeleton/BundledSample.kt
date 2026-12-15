@@ -11,8 +11,11 @@ enum class BundledSample(val resourcePath: String, val fileName: String) {
 
 /** The placeholder drive and folder the samples' rows hang off. */
 object SampleLocation {
+    /** The made-up drive every sample is on. */
     val DRIVE = DriveIdentity("photopher-bundled-samples")
+    /** The made-up folder every sample is in. */
     const val FOLDER_PATH = "bundled-samples"
 
+    /** Where [sample] lives in the catalog. */
     fun of(sample: BundledSample) = ImageLocation(DRIVE, FOLDER_PATH, sample.fileName)
 }

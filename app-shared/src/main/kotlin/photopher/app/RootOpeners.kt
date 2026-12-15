@@ -15,8 +15,11 @@ import java.nio.file.Path
  * fail. Production: [ProductionOpeners]. All three block.
  */
 interface RootOpeners {
+    /** Opens (or creates) the catalog store at [file]. */
     fun openCatalog(file: Path): StoreOpenResult<CatalogDb>
+    /** Opens (or creates) the preview store at [file], filled for the catalog with [catalogIdentity]. */
     fun openPreviews(file: Path, catalogIdentity: CatalogIdentity): StoreOpenResult<ThumbStore>
+    /** Loads the HEIC libraries from [nativeDir]. */
     fun loadHeif(nativeDir: Path): HeifLoadResult
 }
 

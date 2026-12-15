@@ -8,7 +8,7 @@ data class ReportedDependency(
     val licenceUrls: List<String>,
 )
 
-/** The one place that decides whether a dependency's licence is allowed (ADR 0003). */
+/** The one place that decides whether a dependency's licence is allowed. */
 object DependencyLicenceRule {
     /**
      * Each offending dependency as a readable line; empty means all pass.

@@ -39,6 +39,10 @@ val checkEditionContents = tasks.register<CheckEditionContentsTask>("checkEditio
     runtimeClasspath.from(checks.runtimeClasspath)
     bundledFilesDir.set(checks.bundledFilesDir)
 }
+val checkSkikoVersion = tasks.register<CheckSkikoVersionTask>("checkSkikoVersion") {
+    requests.set(checks.skikoRequests)
+    pinnedVersion.set(checks.pinnedSkikoVersion)
+}
 tasks.register<WriteThirdPartyNoticeTask>("writeThirdPartyNotice") {
     edition.set(checks.edition)
     reportFile.set(checks.licenceReportFile)
@@ -47,7 +51,7 @@ tasks.register<WriteThirdPartyNoticeTask>("writeThirdPartyNotice") {
 }
 
 tasks.named("check") {
-    dependsOn(checkDependencyLicences, checkBundledParts, checkNativeFileSet)
+    dependsOn(checkDependencyLicences, checkBundledParts, checkNativeFileSet, checkSkikoVersion)
     // Only the standard edition must be free of AI parts; the AI edition has them on purpose.
     dependsOn(checks.edition.map { if (it == "standard") listOf(checkEditionContents) else emptyList() })
 }

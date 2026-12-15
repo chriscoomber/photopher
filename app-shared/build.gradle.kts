@@ -1,4 +1,4 @@
-// C-Root and C-Skeleton: start-up wiring and the temporary skeleton window shared by both editions.
+// Start-up wiring and the temporary skeleton window shared by both editions.
 plugins {
     id("photopher.kotlin-jvm")
     id("photopher.compose")

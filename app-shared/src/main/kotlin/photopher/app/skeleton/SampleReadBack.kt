@@ -33,6 +33,10 @@ class SampleReadBack(
     private val store: ThumbnailStore,
     private val bitmaps: PreviewBitmaps,
 ) {
+    /**
+     * Reads [sample]'s row and preview back by [id] and decodes the preview. Gives
+     * [SampleOutcome.NotShown] when either store has nothing for [id] or the preview cannot be decoded.
+     */
     suspend fun readBack(sample: BundledSample, id: PhotoId): SampleOutcome {
         val image = reader.image(id)
         val preview = store.get(id)

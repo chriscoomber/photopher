@@ -51,4 +51,8 @@ class CheckTasksTestKitTest {
     @Test
     fun `checkProjectLicence fails the build on a non-MIT licence`() =
         assertFailsNaming("project-licence", "checkProjectLicence", "not the MIT licence")
+
+    @Test
+    fun `checkSkikoVersion fails the build on a second Skiko version`() =
+        assertFailsNaming("skiko-version", "checkSkikoVersion", "compose-desktop:1.0", "0.9.2")
 }

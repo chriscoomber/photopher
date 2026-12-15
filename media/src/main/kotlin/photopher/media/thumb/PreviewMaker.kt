@@ -21,7 +21,7 @@ import photopher.media.decode.CoverScaling
 import photopher.media.decode.SkiaPictures
 
 /**
- * C-ThumbMaker. Decodes through the [ImageDecoder] port, crops the centre square, encodes a JPEG of
+ * Makes a preview. Decodes through the [ImageDecoder] port, crops the centre square, encodes a JPEG of
  * exactly [PreviewSpec.EDGE_PX] square and stores it in the [ThumbnailStore].
  *
  * Runs on [cpu]; the store switches to its own writer context. Never throws for bad input.

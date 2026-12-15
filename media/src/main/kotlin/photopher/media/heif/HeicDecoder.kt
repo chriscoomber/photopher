@@ -13,7 +13,7 @@ sealed interface HeicDecodeResult {
 }
 
 /**
- * C-Heif's boundary: decodes a HEIC file from its bytes (never a path). Blocking, so call it on the
+ * The HEIC boundary: decodes a HEIC file from its bytes (never a path). Blocking, so call it on the
  * CPU context. The container's transformations (rotation, mirroring) are applied, never the EXIF
  * orientation. Never throws for bad input.
  */

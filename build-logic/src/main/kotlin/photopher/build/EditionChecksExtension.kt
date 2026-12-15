@@ -3,6 +3,7 @@ package photopher.build
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 
@@ -28,8 +29,16 @@ abstract class EditionChecksExtension {
 
     /** The edition's runtime classpath, searched for model files. */
     abstract val runtimeClasspath: ConfigurableFileCollection
+    /** Gradle project paths on the runtime classpath. */
     abstract val classpathProjectPaths: SetProperty<String>
+    /** Groups of the external artifacts on the runtime classpath. */
     abstract val classpathArtifactGroups: SetProperty<String>
+
+    /** Every request for a Skiko module on the runtime classpath. */
+    abstract val skikoRequests: ListProperty<SkikoRequest>
+
+    /** The one Skiko version the build pins (the version catalog's `skiko`). */
+    abstract val pinnedSkikoVersion: Property<String>
 
     /** Where `writeThirdPartyNotice` puts the notice. */
     abstract val noticeFile: RegularFileProperty

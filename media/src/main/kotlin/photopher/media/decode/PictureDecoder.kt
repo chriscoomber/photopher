@@ -25,7 +25,7 @@ import photopher.media.heif.HeicDecodeResult
 import photopher.media.heif.HeicDecoder
 
 /**
- * C-Decoder. Finds the format from the bytes; JPEG, PNG and WebP are decoded with Skia, HEIC with
+ * Finds the format from the bytes; JPEG, PNG and WebP are decoded with Skia, HEIC with
  * [heic]. The result is upright (orientation applied once) and scaled so the short side is the target.
  *
  * Runs on [cpu]. Never throws for bad input: damaged, cut-off or unknown bytes give `Damaged`.

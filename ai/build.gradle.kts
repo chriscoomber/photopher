@@ -1,4 +1,4 @@
-// C-ClipModel and C-Embedder: the CLIP image encoder on ONNX Runtime. Only the AI edition uses this module.
+// The CLIP image encoder on ONNX Runtime. Only the AI edition uses this module.
 plugins { id("photopher.kotlin-jvm") }
 
 dependencies {

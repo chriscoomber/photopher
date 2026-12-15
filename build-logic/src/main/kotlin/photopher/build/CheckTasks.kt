@@ -5,6 +5,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
@@ -166,6 +167,18 @@ abstract class CheckEditionContentsTask : DefaultTask() {
         val bundled = root?.walkTopDown()?.filter { it.isFile }?.map { it.relativeTo(root).invariantSeparatorsPath }?.toSet() ?: emptySet()
         val lines = EditionContentsRule.violations(projectPaths.get(), artifactGroups.get(), classpathNames, bundled)
         if (lines.isNotEmpty()) failWith("The standard edition contains AI parts:", lines)
+    }
+}
+
+/** Fails when a Skiko module on the runtime classpath is not at the catalog's pinned Skiko version. A thin wrapper over [SkikoVersionRule]. */
+abstract class CheckSkikoVersionTask : DefaultTask() {
+    @get:Input abstract val requests: ListProperty<SkikoRequest>
+    @get:Input abstract val pinnedVersion: Property<String>
+
+    @TaskAction
+    fun check() {
+        val lines = SkikoVersionRule.violations(requests.get(), pinnedVersion.get())
+        if (lines.isNotEmpty()) failWith("Skiko is not at the one pinned version:", lines)
     }
 }
 

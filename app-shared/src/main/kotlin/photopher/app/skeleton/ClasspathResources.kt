@@ -11,6 +11,7 @@ class ClasspathResources(
     private val io: CoroutineDispatcher,
     private val anchor: Class<*> = ClasspathResources::class.java,
 ) {
+    /** The bytes of the resource at [path] (absolute, starting with `/`), or null when it is absent. */
     suspend fun read(path: String): ByteArray? = withContext(io) {
         anchor.getResourceAsStream(path)?.use { it.readBytes() }
     }

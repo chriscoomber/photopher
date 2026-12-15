@@ -1,7 +1,7 @@
 import photopher.build.JextractTask
 
 /*
- * C-Metadata, C-Decoder, C-Heif, C-ThumbMaker. HEIC is decoded through Java 25's foreign function
+ * Reading details, decoding, HEIC and making previews. HEIC is decoded through Java 25's foreign function
  * API; its bindings are generated from libheif's header by jextract (never checked in).
  * The `fixtureMaker` source set is a development-only tool that draws and encodes the test and
  * sample images; it is on no shipped classpath.
