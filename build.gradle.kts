@@ -16,3 +16,10 @@ tasks.named("check") {
 tasks.named("build") {
     leafProjects.forEach { dependsOn("${it.path}:build") }
 }
+
+// One command builds both installers (`.msi`), one per edition.
+tasks.register("packageInstallers") {
+    group = "distribution"
+    description = "Builds the Windows installer of each edition."
+    dependsOn(":app-standard:packageMsi", ":app-ai:packageMsi")
+}

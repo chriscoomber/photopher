@@ -1,0 +1,56 @@
+package photopher.app.skeleton
+
+import photopher.core.photo.Fingerprint
+import photopher.core.photo.PhotoId
+import photopher.core.photo.Verdict
+import photopher.core.place.PathKeyPolicy
+import photopher.core.place.locationKeyOf
+import photopher.core.ports.CatalogWriter
+import photopher.core.ports.ImageRecord
+import photopher.core.ports.MetadataReader
+import photopher.core.ports.MetadataResult
+import photopher.core.ports.PreviewSource
+import photopher.core.ports.SaveResult
+import photopher.core.ports.ThumbResult
+import photopher.core.ports.ThumbnailMaker
+
+/** The result of taking one sample in. */
+sealed interface IntakeResult {
+    data class Stored(val id: PhotoId) : IntakeResult
+    data class Failed(val problem: SampleProblem) : IntakeResult
+}
+
+/**
+ * Takes one sample into the stores: its details go to the catalog, its preview to the preview
+ * store. Every step is a port, so each can be faked. Runs wherever the caller runs; each port
+ * switches to its own context.
+ */
+class SampleIntake(
+    private val readResource: suspend (String) -> ByteArray?,
+    private val metadata: MetadataReader,
+    private val writer: CatalogWriter,
+    private val thumbs: ThumbnailMaker,
+    private val pathKeys: PathKeyPolicy,
+) {
+    suspend fun takeIn(sample: BundledSample): IntakeResult {
+        val bytes = readResource(sample.resourcePath) ?: return IntakeResult.Failed(SampleProblem.NotBundled)
+        val read = when (val result = metadata.read(bytes)) {
+            is MetadataResult.Read -> result
+            MetadataResult.Damaged -> return IntakeResult.Failed(SampleProblem.DetailsUnreadable)
+        }
+        val location = SampleLocation.of(sample)
+        // A resource has no file time; a constant keeps the row unchanged between starts.
+        val fingerprint = Fingerprint(bytes.size.toLong(), 0)
+        val record = ImageRecord(read.format, fingerprint, read.details, metadata.detailsVersion, Verdict.PHOTO)
+        val id = when (val saved = writer.putImageAt(location, record)) {
+            is SaveResult.Ok -> saved.value
+            SaveResult.DiskFull -> return IntakeResult.Failed(SampleProblem.DiskFull)
+        }
+        val source = PreviewSource(id, pathKeys.locationKeyOf(location), fingerprint, bytes, read.details.orientation)
+        return when (thumbs.make(source)) {
+            ThumbResult.Made -> IntakeResult.Stored(id)
+            ThumbResult.Damaged -> IntakeResult.Failed(SampleProblem.PreviewNotMade)
+            ThumbResult.DiskFull -> IntakeResult.Failed(SampleProblem.DiskFull)
+        }
+    }
+}
