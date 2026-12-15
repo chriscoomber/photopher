@@ -1,6 +1,6 @@
 # ADR 0020: Schemas edited in place until the first release, then migrated
 
-- **Status:** Proposed (Step 4a for the walking skeleton; owner approves at the gate)
+- **Status:** Accepted (owner, F00 gate, 2026-12-15)
 - **Date:** 2026-12-15
 
 ## Context

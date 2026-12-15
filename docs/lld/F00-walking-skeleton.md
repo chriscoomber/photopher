@@ -1996,8 +1996,7 @@ None: there is no code yet. The repository's `LICENSE` (MIT) and `.gitignore` st
 ## 17. Open questions
 
 **Blocking implementation start:** none. Both earlier blocking questions are now covered by ADR 0021
-(Proposed; the owner approves it at this gate with the HLD changes). If the owner does **not**
-accept ADR 0021, B1 and B2 become blocking again.
+(accepted by the owner).
 
 **Conditional (blocking only if they happen; the implementer stops and returns them):**
 

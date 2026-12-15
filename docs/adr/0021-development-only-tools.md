@@ -1,6 +1,6 @@
 # ADR 0021: Development-only tools: an HEVC encoder for the fixture maker, and the one-off CLIP export
 
-- **Status:** Proposed (Step 4a for the walking skeleton; owner approves at the gate). The x265
+- **Status:** Accepted (owner, F00 gate, 2026-12-15). The x265
   fallback below is **pending the owner's explicit approval** (ADR 0003).
 - **Date:** 2026-12-15
 
