@@ -104,9 +104,24 @@ Gradle modules keep dependencies pointing inwards and leave the AI code out of o
 | `ui` | Theme, UI kit, strings, screens and their state holders, navigation, selection, messages, input gate, key routing | `core`, `services` |
 | `ai` | CLIP model, tokenizer, embedder, embedding store, search (AI edition only) | `core` |
 | `app-shared` | The composition root and window bootstrap shared by both editions | all except `ai` |
-| `app-standard`, `app-ai` | One `main` and one installer configuration per edition. Each builds its `EditionFeatures` and calls `app-shared` | `app-shared` (`app-ai` also `ai`) |
-| `tools:perf-dataset` | Generator for the large test library (never shipped) | `core` |
+| `app-standard`, `app-ai` | One `main` and one installer configuration per edition. Each builds its `EditionFeatures` and calls `app-shared`. Outside the main source set: the edition's end-to-end tests and its `perfReport` entry (7.6) | `app-shared` (`app-ai` also `ai`); the `perfReport` source set also `tools:perf-report` |
+| `tools:perf-dataset` | C-PerfData: the generator of the large test library (never shipped) | `core`, `platform` (C-Files' attribute read, for the synced-folder refusal, 7.4), Skiko, Apache Commons Imaging (ADR 0018); its tests also `media` |
+| `tools:perf-report` | C-PerfReport: the timing harness, the same for both editions (never shipped) | `app-shared`, `tools:perf-dataset` |
 | `tools:source-rules` | The source-rule tests (7.2): plain JUnit tests that read every first-party source folder (never shipped) | — |
+
+**Tools and the shipped modules.** No shipped module's main source set depends on a `tools` module.
+Only each edition's `perfReport` source set does. It is meant to sit on no runtime classpath that
+the edition checks read (6.13), so the standard edition's contents check is unaffected.
+**Unproven until built:** that a source set added by the edition convention plugin stays off the
+`runtimeClasspath` configuration the checks resolve. The implementer confirms it first, with the
+edition contents check still passing. C-PerfReport has no edition of its own: each edition's entry
+passes it the `EditionFeatures` that edition's `main` builds, so the standard run has no `ai`
+module on its classpath at all.
+
+**Source rules cover the tools too.** `tools:perf-report`, `tools:perf-dataset` and the editions'
+`perfReport` source sets are outside the file-opening rule (7.2), but every other source rule
+(IDs, networking) scans them. The rules' coverage names every source set, so a new one is never
+silently skipped.
 
 The build logic itself (C-Build, C-Licences) is not a code module: it lives in Gradle convention
 plugins in an included `build-logic` build, applied by the modules above (6.13).
@@ -290,7 +305,7 @@ It owns these rules:
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-WorkQueue** | The **scan lock** (ADR 0012). It takes lock jobs from the lock-job channel and runs them **one at a time** through the matching `JobRunner`. Queued ReachableAgain jobs merge into one. It publishes the lock state, and emits what changed when a job ends. It knows nothing of how a job does its work. | `lockState: StateFlow<LockState>`; `outcomes: SharedFlow<LockOutcome>` | lock-job channel (receive side), `List<JobRunner>` |
-| **C-Scanner** | Bring the catalog in line with the reachable tracked folders in a scope, applying ADR 0007's identity rule (details below the table). Idempotent and resumable. It is the `JobRunner` for FirstScan, StartupCheck, FolderAdded, LookForNewPhotos and ReachableAgain. | `reconcile(scope, progress): ScanResult` | ports: `FileSystemPort`, `MetadataReader`, `ThumbnailMaker`, `CountryLocator`, `CatalogReader`, `CatalogWriter`, `List<PhotoAnalyzer>`; C-Classifier, C-IdentityRule, C-Reachability (probe) |
+| **C-Scanner** | Bring the catalog in line with the reachable tracked folders in a scope, applying ADR 0007's identity rule (details below the table). Idempotent and resumable. It is the `JobRunner` for FirstScan, StartupCheck, FolderAdded, LookForNewPhotos and ReachableAgain. | `reconcile(scope, progress): ScanResult`; its pipeline (below the table) | ports: `FileSystemPort`, `MetadataReader`, `ImageDecoder`, `ThumbnailMaker`, `ThumbnailStore`, `CountryLocator`, `CatalogReader`, `CatalogWriter`, `List<PhotoAnalyzer>`; C-Classifier, C-IdentityRule, C-Reachability (probe) |
 | **C-Reachability** | The **one owner of whether each tracked folder can be reached** (ADR 0008). Every 3 seconds it probes each tracked folder: the folder exists, and the drive there has the identity recorded when it was tracked. It publishes each tracked folder's `RootState`. When a folder goes from unreachable to reachable it sends ReachableAgain, unless a running job found the change. It also offers an on-demand probe. | `states: StateFlow<Map<TrackedFolderId, RootState>>`; `probe(root): RootState` | `FileSystemPort`, `DriveInfo` ports; `LockJobs`; `Clock` |
 | **C-GoneFile** | When a user action finds a photo's (or left-out image's) file gone or stored only online, it probes the tracked folder (details below the table). No lock, and no other file is checked (REQ-SCAN-09, UX-33). | `markGone(photoId): GoneResult` (MarkedMissing, FolderUnreachable) | C-Reachability, `CatalogWriter` |
 | **C-Library** | The in-memory, read-only **library snapshot**: every **present** photo's summary, the folder tree with per-folder photo counts, album memberships, the tracked folders with their friendly names, reachability and "holds files stored only online" flag, and the count of left-out images waiting for review. Missing photos are not in it. It is built from the catalog at startup, then changed only by applying the catalog writer's change sets and C-Reachability's states. It republishes at most every 300 ms during a lock, and at once otherwise. | `snapshot: StateFlow<LibrarySnapshot>` | `CatalogReader`, catalog change sets, C-Reachability |
@@ -321,6 +336,47 @@ C-Scanner, for each reachable tracked folder in the scope:
   stored only online is never listed (2.3, C-Files). C-Library derives each tracked folder's flag from the
   folders it covers, so a nested tracked folder has its own flag and the outer folder's flag
   includes it. This drives the Folders line (REQ-SCAN-30); nothing else about those files is kept.
+
+**C-Scanner's pipeline.** The walk-and-process part of C-Scanner is built first, for the
+performance baseline. The first-run feature then completes C-Scanner on top of it (the rules
+above, probes, missing marking, skipped items, change sets) without replacing it. A scope given to
+the pipeline is a list of root folders, each with its drive identity: the performance baseline
+passes its generated library with a placeholder identity; later, each tracked folder brings its
+recorded drive. The stages each have one role and are joined by bounded channels (5):
+
+1. **Walker** (one coroutine, on IO). It lists folders depth first through `FileSystemPort` and goes
+   into `Directory` entries only (a `Link` is never entered). For each file it reads, in bulk per
+   folder or per scope (the LLD decides which), the catalog's stored fingerprint and photo ID
+   (`CatalogReader`) and whether that photo has a preview (`ThumbnailStore`). A file is
+   **unchanged** only when its fingerprint matches **and** its preview is there; every other file
+   (new, changed, or with its preview missing) goes on. This holds from the performance baseline
+   on. It counts what it finds as it goes, for the early "about" total.
+2. **Readers** (up to 8, on IO). Each reads one file's bytes, once, through C-Files.
+3. **Processors** (up to 3, on CPU). Each reads the details (`MetadataReader`), then **decodes once**
+   at the preview's cover size (`ImageDecoder`: orientation applied, scaled decoding or a HEIC
+   thumbnail where possible, 6.5), then renders the preview JPEG (`ThumbnailMaker.render`). Nothing
+   is stored here.
+4. **Analyzers** (AI edition only, on the AI context). Each `PhotoAnalyzer` gets the same decoded
+   picture; nothing is decoded a second time.
+5. **Batch writer** (one coroutine; its writes run on the writer context). It collects results into
+   batches of a few hundred, and also writes a part batch after about a second so progress keeps
+   moving. For each batch it writes one catalog transaction, which gives the rows their photo IDs.
+   Then it writes one preview transaction (and later one embedding transaction) keyed by those IDs.
+   The catalog goes first. A stop between the two, whether a cancel or the process ending, leaves
+   rows without previews. The next run's walker finds those previews missing and sends the files on
+   again, so the rows are updated in place and the previews made.
+
+More rules for the pipeline:
+- **Per-file problems** (damaged bytes, a failed read) become a per-file result, never a stopped
+  scan. The decoded picture is let go as soon as the preview and the analyzers have it.
+- **The stages are separate classes**, so the timing harness can also run the walker alone and the
+  processors alone on chosen files (6.5).
+- **The performance baseline's part applies no rules.** It does no classification (rows are written
+  as photos), identity, presence, hidden or system skipping, or guards. Its comparison is the
+  fingerprint plus preview presence (stage 1), and a changed file is updated in place. The
+  first-run feature adds these inside the same stages. The walker's comparison becomes the full
+  decision of what each file needs (4.2: missing rows coming back, a missing embedding too), and
+  the writer gains missing marking and change sets.
 
 C-GoneFile: if the tracked folder is reachable on its own drive, it marks that one row missing
 through the catalog writer. Otherwise it reports that the folder can't be reached (the photo is
@@ -375,10 +431,10 @@ C-Failures shows:
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-AppDirs** | Where Photopher keeps its own files, where its bundled files are, and where the copies folder is (ADR 0005). The app data root is given to it by C-Root, so tests pass a temp folder. `nativeDir` and `modelDir` are inside the app's resources folder, read from the `compose.application.resources.dir` property, which Compose sets both in the installed app and when run from Gradle (6.13). | `appData`, `catalogFile`, `backupDir`, `previewFile`, `settingsFile`, `logDir`, `nativeDir`, `modelDir` (AI), `copiesFolder` (Stretch) | — |
-| **C-CatalogDb** | The SQLite catalog (SQLDelight; more below the table). It owns the schema and migrations, the store's development generation and its catalog identity (3.6), and implements `CatalogReader` and `CatalogWriter`. Disk-full and damaged-data SQLite errors come back as results. | SQLDelight queries behind the two ports; `changes: SharedFlow<ChangeSet>`; `identity` | sqlite-jdbc, SQLDelight |
+| **C-CatalogDb** | The SQLite catalog (SQLDelight; more below the table). It owns the schema and migrations, the store's development generation and its catalog identity (3.6), and implements `CatalogReader` and `CatalogWriter`. Disk-full and damaged-data SQLite errors come back as results. | SQLDelight queries behind the two ports, including a batch write (one transaction, the batch's photo IDs in order) and the stored fingerprints of a folder or scope; `changes: SharedFlow<ChangeSet>`; `identity`; `quickCheck()` and `compactCopy(to)` (C-Repair's and C-Backup's operations, timed by the performance baseline before those exist) | sqlite-jdbc, SQLDelight |
 | **C-Backup** | Keep the backup of the catalog and settings taken at each clean start, and give it back for a restore. It never replaces the last good backup until the new one is complete. | `takeBackup(): BackupResult`; `latestUsable(): Backup?` | sqlite-jdbc (`VACUUM INTO`), C-AppDirs |
 | **C-SessionMarker** | Tell whether the last run ended unexpectedly: a marker file created at start and removed at a normal close. Also the "repair requested" marker, written when damage is found while running. | `startSession(): LastRun` (Normal, StoppedUnexpectedly, RepairRequested); `endSession()`; `requestRepair()` | file in app data |
-| **C-ThumbStore** | The preview store: one 240 px square JPEG per **present photo**, in its own SQLite file, through SQLDelight (ADR 0006). It follows the catalog's change sets: a preview is deleted when its photo is removed, becomes missing, or stops being a photo. It is opened with the catalog's identity and starts empty when that differs from the one it recorded (3.6). | `open(catalogIdentity)`, `get(id)`, `put(id, locationKey, fingerprint, bytes)`, `staleOrMissing(catalog)`, `pruneOrphans(catalog)` | SQLDelight, sqlite-jdbc |
+| **C-ThumbStore** | The preview store: one 240 px square JPEG per **present photo**, in its own SQLite file, through SQLDelight (ADR 0006). It follows the catalog's change sets: a preview is deleted when its photo is removed, becomes missing, or stops being a photo. It is opened with the catalog's identity and starts empty when that differs from the one it recorded (3.6). | `open(catalogIdentity)`, `get(id)`, `put(id, locationKey, fingerprint, bytes)`, `putAll(previews)` (one transaction, for the scanner's batches), which of a set of photo IDs have a preview (for the walker), `staleOrMissing(catalog)`, `pruneOrphans(catalog)` | SQLDelight, sqlite-jdbc |
 | **C-SettingsFile** | Read and write `settings.json` atomically (kotlinx.serialization). It reports a damaged file to C-Repair instead of silently using defaults. | `load(): SettingsLoad` (Ok, Missing, Damaged), `save(settings): SaveResult` | kotlinx.serialization |
 
 C-CatalogDb is **the single writer**. Every write runs on it. After each committed transaction it
@@ -393,9 +449,9 @@ emits a `ChangeSet`, which C-Library and the derived stores apply. A change set 
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-Metadata** | Read a photo's own recorded details from bytes given by C-Files: date taken, camera, GPS, orientation, pixel size, classifier facts (REQ-BROWSE-04). It never uses file dates for the photo's date. | `read(source): MetadataResult` | metadata-extractor |
-| **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. Its core works on bytes already read; its path form reads only through C-Files. | `decode(bytes, orientation, maxSize): DecodeResult`; `decode(path, maxSize)` (reads through `FileSystemPort`, from F01) | Skia (Skiko), C-Heif, `FileSystemPort` |
+| **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. Its core works on bytes already read; its path form reads only through C-Files. A JPEG is decoded at a reduced scale when the target allows it and Skiko offers it (6.5). | `decode(bytes, orientation, target): DecodeResult`, where the target is a cover size (previews) or a fit-within size (views; it may arrive with the performance baseline's photo-open timing); `decode(path, target)` (reads through `FileSystemPort`, from the performance baseline) | Skia (Skiko), C-Heif, `FileSystemPort` |
 | **C-Heif** | The HEIC boundary. It decodes HEIC **from bytes** (read by C-Files; it never opens the path itself) through the bundled libheif, via the FFM API. It uses the file's embedded thumbnail when that is large enough. | `decode(bytes, maxSize)` | libheif + libde265 (native, decode only), JDK FFM |
-| **C-ThumbMaker** | Make one preview: decode at reduced size, orient, centre-crop to a 240 × 240 square, encode JPEG at the one fixed quality (6.6), and store it. It takes the bytes its caller already read (the scanner reads a file once, 4.2), or a path when it has none (C-Review). | `make(id, source): ThumbResult` | C-Decoder, C-ThumbStore |
+| **C-ThumbMaker** | Make one preview: decode at reduced size, orient, centre-crop to a 240 × 240 square, encode JPEG at the one fixed quality (6.6), and store it. It takes the bytes its caller already read, or a path when it has none (C-Review). The scanner uses only its **render** step (crop and encode a picture already decoded) and stores previews in its writer's batches (C-Scanner's pipeline), so a file is read and decoded once. | `make(id, source): ThumbResult`; `render(picture): preview JPEG or Damaged` | C-Decoder, C-ThumbStore |
 | **C-Country** (Should) | Country from a GPS position, offline: the containing country, else the closest (REQ-GROUP-08). | `countryAt(lat, lon)` | JTS, bundled Natural Earth data (ADR 0014) |
 
 #### platform
@@ -440,6 +496,52 @@ C-Files:
     plus existence checks of suggested folders;
   - it **asks C-OnlineOnlyProbe immediately before every open**, and returns `Absent` for a file
     stored only online (REQ-SCAN-30).
+
+**How C-Files is built.** The listing and plain reads come with the performance baseline. The
+online-only flag and the guard come when the scanner is completed.
+- **What a listing gives.** `list(dir)` returns the directory's entries, or the reason it could not
+  be listed: absent, not allowed, another failure, and later `OnlineOnlyFolder`. Each entry is a
+  `core` value: name, kind (`File`, `Directory` or `Link`), size, modified time and the hidden and
+  system flags (the online-only flag joins them with the probe). The modified time is in epoch
+  milliseconds, truncated, as the catalog stores it. A `Link` is reported so the walker can pass it
+  by; it is never followed or read.
+- **Two parts inside C-Files, one role each:**
+  - **A lister per platform** returns the raw listing data.
+    - Windows: `FindFirstFileExW` (with `FindExInfoBasic` and `FIND_FIRST_EX_LARGE_FETCH`), then
+      `FindNextFileW` and `FindClose`, as hand-written FFM downcalls (ADR 0010). Each
+      `WIN32_FIND_DATAW` gives the attribute bits, size, last-write time and, for a reparse point,
+      the reparse tag (in `dwReserved0`). Paths go in the `\\?\` form so long paths work (`\\?\UNC\` for network paths). That prefix turns
+      off Windows' path normalisation, so the lister takes only absolute, normalised paths (detail
+      for the LLD). The
+      Windows error code is taken with the FFM linker's call-state capture, because the JVM may
+      overwrite it. **Unproven until built:** the struct layout and these options through FFM,
+      the tag in `dwReserved0`, and the error capture. The implementer first proves them on a
+      real temp folder.
+    - Portable stub (macOS, Linux): `Files.newDirectoryStream` with
+      `readAttributes(..., NOFOLLOW_LINKS)`. Hidden means the name starts with "."; there is no
+      system flag. It is never used on Windows, where NIO can't tell a junction from a folder.
+  - **A pure entry rule** turns raw data into the `core` entry. It decides the kind from the
+    directory bit and the reparse tag (the list above), sets the flags, and does the one
+    conversion from the Windows file time to milliseconds. Unit tests cover every reparse-tag case
+    with raw data, so the decision is tested whether or not the test machine can make links. How
+    real-file tests cover links is settled in the LLD.
+- **Raw bits stay available.** The Windows lister keeps each entry's raw attribute bits inside
+  `platform`. C-OnlineOnlyProbe can then decide from the listing's own data, with no further system
+  call.
+- **Attributes of one path.** `attributes(path)` (Windows `GetFileAttributesExW`) goes through the
+  same entry rule. A fingerprint taken from it agrees with one taken from a listing.
+- **Reads.** `read(path)` reads the whole file into memory with NIO. It returns the bytes or a
+  `ReadResult` problem. The scanner reads each file once and passes the bytes on (C-Scanner's
+  pipeline).
+- **Not following a link at open time.** The open must not follow a link put in place since the
+  listing, while a cloud file kept on the computer still reads normally. How C-Files does that is
+  settled with the guard. **Unproven until built:** the JDK's `NOFOLLOW_LINKS` on Windows opens the
+  reparse point itself, which may not read a cloud-tagged file's data the normal way.
+- **The guard** (allowed places, and the online-only check before every open) is a layer inside
+  C-Files over the reads. It is added when the scanner is completed. From then on the timing
+  harness passes its generated library as the one allowed place.
+- **Source rule.** Outside C-Files, shipped code never opens, reads or lists a file by path, apart
+  from a short named list of owners of the app's own files (7.2).
 
 #### ui
 
@@ -490,7 +592,7 @@ C-AfterChange applies:
 |---|---|---|---|
 | **C-ClipModel** | Run the bundled CLIP image and text encoders in ONNX Runtime (ADR 0015). | `imageEmbedding(pixels)`, `textEmbedding(tokens)` | ONNX Runtime |
 | **C-Tokenizer** | CLIP's byte-pair tokenizer. | `tokenize(text)` | bundled vocabulary |
-| **C-Embedder** | The scan's AI stage (`PhotoAnalyzer`): an image embedding for each new, edited or returning photo (REQ-AI-02). | `analyze(photo, pixels)` | C-ClipModel, C-EmbeddingDb |
+| **C-Embedder** | The scan's AI stage (`PhotoAnalyzer`): an image embedding for each new, edited or returning photo (REQ-AI-02). It works on the processors' already-decoded picture (short side 240), resized and centre-cropped to the encoder's 224 × 224 input, so nothing is decoded twice. Until C-EmbeddingDb exists, the embedding is worked out (so the performance baseline times it) and not kept. | `prepare()`; `analyze(photo, picture)` | C-ClipModel, C-EmbeddingDb |
 | **C-EmbeddingDb** | Embeddings in their own SQLite file (SQLDelight), keyed by photo ID, loaded into memory for search. It follows the catalog's change sets: an embedding is deleted when its photo is removed or becomes missing. Orphans are pruned after a repair. It is opened with the catalog's identity and starts empty when that differs from the one it recorded (3.6). | `open(catalogIdentity)`, `put`, `pruneOrphans(catalog)`, `all()` | SQLDelight, sqlite-jdbc |
 | **C-SemanticSearch** | Search by words: cosine similarity, a fixed good-match level, best first (REQ-AI-04, 05). It implements `PhotoSearch` and searches only photos in the snapshot. | `search(text)` | C-ClipModel, C-Tokenizer, C-EmbeddingDb, C-Library |
 
@@ -498,19 +600,20 @@ C-AfterChange applies:
 
 | ID | Responsibility | Depends on |
 |---|---|---|
-| **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. | everything |
+| **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. Its **scan wiring** (its own small part, from the performance baseline) builds C-Scanner's pipeline with its real collaborators: C-Files for the platform, C-Metadata, C-Decoder, C-ThumbMaker, C-CatalogDb, C-ThumbStore, the edition's analyzers and the work contexts. C-PerfReport uses the same wiring, so it has none of its own. | everything |
 | **C-Logging** | Local rotating logs; uncaught exception handlers feeding C-Failures (ADR 0017). | SLF4J, Logback |
 | **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016; layout in 6.13). Each edition installs into its own single-level folder under `%LOCALAPPDATA%` (`Photopher App`, `Photopher with AI`), apart from app data (6.13). Development-only tools (the fixture maker's HEIC encoder, the one-off CLIP export) never reach a shipped build (ADR 0021). Convention plugins in `build-logic`. | Gradle, Compose plugin, vcpkg, jextract |
 | **C-Licences** | Lists every bundled part with its licence, and fails the build on a licence outside ADR 0003. Checks that the bundled native files match the curated list exactly, and that the standard edition contains no AI parts (ADR 0016). Checks that the project's own `LICENSE` is MIT. Convention plugin in `build-logic`, attached to `check` (6.13). | gradle-license-report |
-| **C-SourceRules** | The source-rule tests of 7.2, in `tools:source-rules`: each rule is a test that scans first-party source and fails with the file and line. Rules arrive with what they guard (no networking and no IDs from the start; file opening with C-Files; theme rules with C-Theme). | JUnit 5 |
-| **C-PerfData** | Dev-only generator of the large test library (7.4). | Apache Commons Imaging |
+| **C-SourceRules** | The source-rule tests of 7.2, in `tools:source-rules`: each rule is a test that scans first-party source and fails with the file and line. Rules arrive with what they guard (no networking and no IDs from the start; file opening with C-Files, from the performance baseline; theme rules with C-Theme). | JUnit 5 |
+| **C-PerfData** | Dev-only generator of the large test library (7.4): `generatePerfLibrary` makes it, or reuses one made with the same seed and count, in a target folder outside the repository, and `--mutate` changes it. It refuses targets it must not write to (including folders kept in sync with an online service), and writes or changes nothing it did not make. | C-Files (attribute read), Skiko, Apache Commons Imaging (ADR 0018) |
+| **C-PerfReport** | Dev-only timing harness, `perfReport` (6.5, 4.15). It starts as the app does: C-AppDirs with its own app data folder in the generated library's run folder (never the user's), the native library paths, `ProductionDispatchers`. It builds the pipeline through C-Root's scan wiring, so it times the app's own code. It runs one edition per process, with the `EditionFeatures` of that edition's `main`. It times each measurement in 6.5, compares each with its target or estimate in plain words, and prints and saves the report. | C-Root (scan wiring), C-PerfData |
 | **C-Skeleton** (temporary) | The walking skeleton's window content (4.14): on start, it takes in the two bundled sample photos and shows each preview with its date taken and camera, read back from the stores. It lives in its own package in `app-shared`, with its samples as classpath resources of that package, so removing it removes them. Its screen is a thin composable over a state holder, built on Compose Foundation (no Material). **Removed by the first feature that shows a UX screen** (4.14). | `MetadataReader`, `ThumbnailMaker`, `CatalogReader`, `CatalogWriter`, `ThumbnailStore`; C-Strings |
 
 ### 2.4 Ports
 
 | Port | Implemented by | Why it is a port |
 |---|---|---|
-| `FileSystemPort` | C-Files | Temp folders and a recording fake in tests. The allowed-places and online-only guards live behind it. |
+| `FileSystemPort` | C-Files | Temp folders and a recording fake in tests (the fake shows which files were read, so "unchanged files are not opened" is tested). The allowed-places and online-only guards live behind it. Its listing entries are platform-neutral `core` values (2.3, C-Files). |
 | `OnlineOnlyProbe` | C-OnlineOnlyProbe | Online-only files can't be made by automated tests. A fake marks files as online only. |
 | `DriveInfo` | C-Drives | Drives can't be swapped by automated tests. A fake gives any identity and label for any place, so "a different drive under the same letter" is tested. |
 | `LockJobs` | the send side of the lock-job channel (C-Root) | Components that start lock jobs don't depend on the work queue. |
@@ -521,7 +624,7 @@ C-AfterChange applies:
 | `ThumbnailStore`, `SettingsFile`, `BackupStore`, `SessionMarker` | C-ThumbStore, C-SettingsFile, C-Backup, C-SessionMarker | Storage boundaries. Failure cases are injected in tests. |
 | `KnownFolders`, `FolderPicker`, `Clipboard`, `SystemAppearance` | platform components | OS boundaries. |
 | `UserNotices` | C-Messages + C-Dialogs (through the UI layer) | Lets C-Failures (services) reach the UI without depending on it. |
-| `PhotoAnalyzer`, `PhotoSearch` | C-Embedder, C-SemanticSearch (AI edition only) | Edition boundary (ADR 0002). |
+| `PhotoAnalyzer`, `PhotoSearch` | C-Embedder, C-SemanticSearch (AI edition only) | Edition boundary (ADR 0002). `PhotoAnalyzer` has `prepare()` and, from the performance baseline, `analyze(photo, picture)` on the processors' decoded picture. |
 | `Clock` | system clock | Timing rules tested in virtual time. |
 
 ---
@@ -940,6 +1043,9 @@ sequenceDiagram
 
 Notes:
 
+- **The diagram follows one file.** In the running pipeline (2.3, C-Scanner's pipeline) the file is
+  decoded once. The processor renders its preview, and the analyzers get the same decoded picture.
+  The writer then stores the row, and after it the preview (and embedding), in batches.
 - **Unchanged files are not opened.** Unchanged means the same fingerprint, a present preview and,
   in the AI edition, a present embedding. A missing row whose file is back with the same
   fingerprint becomes present again; its preview and embedding are remade.
@@ -1373,6 +1479,54 @@ sequenceDiagram
   and the theme. Startup in 4.1 grows into place as those arrive; 4.1 is the target, not this
   flow.
 
+### 4.15 A performance baseline run (development only)
+
+One run times one edition. The owner runs it for each edition in turn, never both at once.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Owner
+    participant L as 2-core launcher
+    participant PR as C-PerfReport
+    participant PD as C-PerfData
+    participant Root as C-Root scan wiring
+    participant Pipe as C-Scanner pipeline
+    participant St as C-CatalogDb and C-ThumbStore
+    Owner->>L: perfReport for one edition, with target, count and seed
+    L->>PR: start a JVM already limited to 2 cores, with the edition's classpath, heap limit and app resources
+    PR->>PR: record the run conditions, logical processors seen, worker counts
+    PR->>PD: generate or reuse the library, restoring it if an earlier run mutated it
+    PD-->>PR: library and manifest
+    PR->>PR: new run folder with fresh app data, native library paths set
+    PR->>Root: scan wiring with the run's app data, dispatchers and the edition's features
+    Root-->>PR: pipeline and collaborators
+    PR->>Pipe: walker alone over the library
+    PR->>Pipe: first scan of the whole library, heap and process memory sampled
+    Pipe->>St: batches of rows, then their previews
+    PR->>Pipe: processors alone on the manifest's JPEG photos, then its HEIC photos
+    PR->>St: average stored preview size, one screenful of previews cold then warm
+    PR->>St: quickCheck and compactCopy on the catalog
+    PR->>Pipe: rescan with no changes
+    PR->>PD: mutate a small share
+    PR->>Pipe: rescan after the changes
+    PR->>PR: photo open decodes, scaled decoding check, preview quality sweep
+    PR-->>Owner: report with each number beside its target or estimate, also saved in the run folder
+```
+
+- **Nothing of the user's is touched.** The app data is a fresh folder under the generated
+  library's `runs\` folder (7.4), and only the generated library is read. A target under a
+  folder kept in sync with an online service is refused before anything is written (7.4).
+- **The end of the run.** The report closes with:
+  - the target's size, and that the owner deletes it when finished;
+  - whether antivirus scanning and indexing were found to be excluded for the target, with a
+    recommendation to exclude it from both.
+- **The mutation stays** in the library after the run; the next run that needs the original
+  library has C-PerfData put it back first (7.4).
+- **"Cold" previews** means the preview store closed and opened again, so SQLite's own cache is
+  empty, and nothing decoded yet. The operating system's file cache can't be emptied without
+  administrator rights, so the report says the disk may still be warm.
+
 ---
 
 ## 5. Threading and concurrency
@@ -1387,7 +1541,7 @@ their own (Skia, ONNX Runtime).
 | **CPU** (`Dispatchers.Default.limitedParallelism(3)` on the reference computer: hardware threads − 1, at least 1) | Decoding, scaling, encoding, libheif, large grouping computations | Leaves room for the UI. Each libheif decode has its own context. |
 | **Writer** (one coroutine, `limitedParallelism(1)`) | Every write to `catalog.db`, `previews.db` and `embeddings.db`; emits change sets | Single writer: SQLite allows one, and change sets stay ordered. Reads use separate connections (WAL). |
 | **Library** (one coroutine) | Applies change sets and reachability states, publishes snapshots | The only mutator of the snapshot model. |
-| **AI** (one coroutine; ONNX intra-op threads = 2) | CLIP inference | Shares the CPU budget (6.5). |
+| **AI** (one coroutine; ONNX intra-op threads = 2, inter-op 1) | CLIP inference | Shares the CPU budget (6.5). Intra-op threads don't spin while waiting (ONNX Runtime's `session.intra_op.allow_spinning` set to off). Otherwise they would take time from the 3 CPU workers on the 4 logical processors. **Unproven until built:** the setting's name and effect in the pinned ONNX Runtime; the AI baseline run shows whether it helps. |
 | **Work queue** (one coroutine) | Runs lock jobs one at a time | Never two locks at once. |
 | **Reachability** (one coroutine) | Polls every 3 s on IO; sends ReachableAgain | Never blocks on the queue. A probe asked for by a job or C-GoneFile runs on the caller's context. |
 
@@ -1396,9 +1550,41 @@ C-Tracking, C-Reachability, C-Shell (Look for new photos) and C-Edit send to it 
 `LockJobs`. With `JobRunner` and `LockJobs` as ports, the work queue depends on no component that
 feeds it.
 
-**Pipeline and back-pressure.** The pipeline runs walker → processors → writer, joined by bounded
-channels. The walker runs ahead and gives the "about" total early. Memory stays flat at 50,000
-photos.
+**Pipeline and back-pressure.** The pipeline runs walker → readers → processors (→ analyzers) →
+batch writer, joined by bounded channels (stages in 2.3, C-Scanner's pipeline).
+- **The walker runs ahead.** Its queue holds small items, so it can run far ahead and give the
+  "about" total early.
+- **File bytes are bounded.** The queue between readers and processors holds file bytes, so it is
+  short: about two items per CPU worker. At most (8 reads in flight + that queue) files' bytes are
+  in memory, about 60 MB with 12 MP photos.
+- **The writer's queue** holds finished results (a preview is about 20 KB) up to one batch.
+- **Full-size decoding uses native memory.** Skia and libheif decode outside the Java heap: about
+  48 MB per CPU worker for a 12 MP picture decoded at full size. So the performance baseline
+  reports process memory as well as heap (6.5).
+- **Memory stays flat at 50,000 photos.** Nothing in the pipeline grows with the library except
+  the walker's fingerprints for the folder or scope it is comparing, and its count.
+
+**Which threads run what.** Each stage runs on its own context. The coroutines that only
+coordinate (starting stages, moving items between channels, the application scope's own work) run
+on IO or Main, **never on `Dispatchers.Default`**. The CPU and AI contexts are views of
+`Dispatchers.Default`, whose thread count is the number of logical processors. Under the 2-core
+limit that is 4, and the CPU context (3) and the AI context (1) can keep all 4 busy with blocking
+native work, so anything else queued on `Default` would wait.
+
+**Limiting Photopher to 2 cores** (CHG-02, 6.5). The limit is the process's processor affinity, and
+it must be in force **before the JVM starts**. The JVM sizes its view of the processors, its
+garbage-collector threads and `Dispatchers.Default` when it starts. The app's CPU context (hardware
+threads − 1, so 3 on 4 logical processors) and ONNX Runtime's pools follow from those numbers.
+- **Applied from outside.** A development-only launcher applies the limit and starts the process.
+  Neither the app nor the timing harness changes its own affinity.
+- **Shown in the report.** The harness prints what it sees (logical processors, CPU and IO worker
+  counts), so a run that is not limited says so.
+- **Unproven until built:**
+  - that HotSpot on Windows takes its processor count from an affinity set before start (fallback:
+    the launcher also passes `-XX:ActiveProcessorCount`);
+  - that a process started this way from a Gradle task gets the launcher's affinity.
+- **Left to the LLD:** which cores, and the launcher's exact form. The same launcher also starts the
+  app itself, limited, for the owner's checks.
 
 **One update path for the snapshot.** C-Library applies two inputs, on its one coroutine:
 - the catalog writer's change sets, from scans, albums, choices, renaming, stopping a folder and
@@ -1576,6 +1762,55 @@ such.
 There is no time limit for showing changes made by other programs, because they are taken in only
 at the set times (REQ-SCAN-09, REQ-NFR-PERF-02).
 
+**How the performance baseline measures** (C-PerfReport, flow 4.15). It runs on the generated
+10,000-photo library (7.4), once per edition, under the 2-core limit (5).
+
+| Measurement | How | Checked against |
+|---|---|---|
+| First scan | The whole pipeline over the library, from fresh app data: wall time, wall ms per photo, process CPU ms per photo, peak heap, peak process memory | Standard 144 ms per photo, AI 288; heap limit 1 GB standard, 2 GB AI; the wall-time and CPU estimates in the table above |
+| Per format | The processor stage alone (with the analyzer stage in the AI edition), with the app's worker counts, on the manifest's JPEG photos, then its HEIC photos: wall and process CPU ms per photo; which HEIC path made the previews (embedded thumbnail or full image) | JPEG about 150 CPU ms, HEIC about 500; AI adds about 80 to 125 |
+| Walk | The walker alone over the library | Part of the startup check estimate |
+| Startup rescan | The pipeline again with no changes; then again after `--mutate` with a small share changed (changed files opened once) | Under 5 min at 50,000; estimate 15 to 45 s plus about 0.1 s per changed photo |
+| Previews | One screenful (the LLD sets the count from the photo grid), read from `previews.db` and decoded with Skia, cold and warm (4.15) | Within 5 s; estimate under 100 ms |
+| Preview size | Average stored preview of the manifest's photos (non-photos and damaged files left out) | At most 19 KB (6.6) |
+| Photo open | One JPEG and one HEIC (full image), read through C-Files and decoded at a typical view size through C-Decoder | Within 10 s; estimate JPEG under 0.5 s, HEIC under 1.5 s |
+| Startup safety work | `quickCheck()` and `compactCopy(to)` on the catalog the first scan made | Estimate well under 1 s at 10,000 (4.1, 6.2) |
+| Scaled decoding | JPEG decode to the preview's cover size with and without scaled decoding, on generated 12 MP and 48 MP pictures (made in memory, not in the library) | The 24 to 48 MP risk in the first-scan estimate (above) |
+
+- **Words beside each number.** Against a target, the margin is the target divided by the measured
+  value:
+  - at least 1.5: "within target";
+  - 1.0 to 1.5: "within target, little margin" (the development machine's cores may be faster than
+    the reference laptop's, as said above);
+  - below 1.0: "misses target".
+
+  Against an estimate, the words are "as estimated" or "slower than estimated (n times)".
+- **From 10,000 to 50,000.** The 10,000-photo numbers are also scaled to 50,000 for the targets set
+  at 50,000. They are marked as worked out, not measured; the 50,000 run comes later.
+- **Run conditions** head the report: edition, logical processors seen, CPU and IO workers, heap
+  limit, Java version, processor name, the library's seed, count and generator version, and
+  whether scaled decoding was used, whether the library folder is marked not to be indexed, and
+  whether the target is excluded from antivirus real-time scanning ("unknown" when that can't be
+  read, 7.4). The report is printed and saved in the run folder, so it can
+  be pasted into the gate report.
+- **How things are measured.** Process CPU time comes from the JDK's
+  `com.sun.management.OperatingSystemMXBean`, which counts every thread of the process, native
+  ones too (**unproven until built** on Windows). Peak heap comes from the heap memory pools' peak
+  usage. Process memory is the committed memory, sampled while the scan runs.
+- **What the baseline's scan leaves out.** The rescan after `--mutate` processes new and changed
+  files only. Deletions mark nothing missing until the scanner is completed, so the cost of that
+  write is not included; it is small. Non-photos get previews too, because nothing classifies yet.
+  The report says both.
+
+**Scaled JPEG decoding.** libjpeg-turbo inside Skia can decode at 1/8 steps of full size. C-Decoder
+uses this for any reduced-size JPEG decode if both hold:
+- Skiko's documented codec API offers it;
+- the check above shows it faster.
+
+It chooses the smallest step whose short side is still at least the target, so previews lose no
+sharpness. Otherwise C-Decoder decodes at full size and then scales, and HQ-10 is the
+follow-up. **Unproven until built:** whether Skiko offers this at all.
+
 ### 6.6 Disk use and previews
 
 Previews have **one fixed quality** (ADR 0006).
@@ -1587,6 +1822,19 @@ Previews have **one fixed quality** (ADR 0006).
   given photo-like texture so preview sizes are representative (7.4).
 - The expected average is about 12 to 18 KB, so `previews.db` is about 0.6 to 0.9 GB at 50,000
   photos.
+
+**How the quality is fixed** (in the performance baseline):
+1. C-PerfReport renders previews of the generated library's photos (from the manifest, JPEG and
+   HEIC in the library's proportion) with C-ThumbMaker's render step, at a range of qualities (for
+   example 70 to 90). It stores none of them, and prints the average size for each quality.
+2. The highest quality whose average is at most 19 KB becomes C-ThumbMaker's constant. That
+   constant is the only place the quality is set. The render step accepts another quality only so
+   the harness can try several.
+3. The first scan then stores previews at that constant, and the stored average (6.5) is the number
+   checked.
+
+The current value is the starting value, 80 (ADR 0006). The baseline's gate replaces it with
+the fixed one.
 
 **Previews exist only for present photos.**
 - A missing photo's preview is deleted, and remade if the photo comes back.
@@ -1736,6 +1984,7 @@ project's equipment (REQ-NFR-PLAT-06, 08, 10 are Stretch). REQ-NFR-PLAT-07 still
 | C-OnlineOnlyProbe | `GetFileAttributesW` recall and offline bits | macOS: iCloud's `NSURLUbiquitousItemDownloadingStatusKey`. Linux: no common equivalent, so treat files as local. |
 | C-Drives (identity, label, drive top) | `GetVolumePathNameW`, `GetVolumeInformationW`: volume serial and label | macOS: the volume UUID and name from `URL` resource values. Linux: the file system UUID and label of the mount (`/dev/disk/by-uuid`, `/dev/disk/by-label`), with mount points from `/proc/mounts`. |
 | C-Reachability | Portable code over C-Files and C-Drives | The same. |
+| Directory listing (C-Files) | `FindFirstFileExW` / `FindNextFileW` through FFM: attributes, size, times and reparse tag from the listing itself | The portable stub: `Files.newDirectoryStream` with attributes read with `NOFOLLOW_LINKS` (2.3, C-Files) |
 | Hidden and system folders | Hidden or system attribute bits from the directory listing's own data | Name starts with "." (REQ-SCAN-29). macOS can also read the hidden flag. |
 | Links and junctions (C-Files) | Reparse tag from the listing: `IO_REPARSE_TAG_SYMLINK`, `IO_REPARSE_TAG_MOUNT_POINT` excluded; every other tag, including cloud tags, treated as an ordinary file or directory by its directory attribute; a directory with `RECALL_ON_DATA_ACCESS` never listed | `lstat` with `NOFOLLOW_LINKS`: symbolic links excluded. |
 | C-KnownFolders | `SHGetKnownFolderPath` | `~/Pictures`, `~/Desktop`, `~/Downloads`; XDG user dirs on Linux. |
@@ -1813,6 +2062,10 @@ the Start menu entry and the launcher) stays as it is:
 | Edition contents (C-Licences) | `app-standard`'s runtime classpath and prepared app resources | It holds the `ai` module, ONNX Runtime, or any model file |
 | Source rules (C-SourceRules) | Every first-party source folder | A rule in 7.2 is broken |
 
+The edition checks resolve the edition's `runtimeClasspath`. The edition's end-to-end and
+`perfReport` source sets are not on it (2.1; **unproven until built** for the `perfReport` source
+set), so neither the timing harness nor the tools can reach a shipped build.
+
 The checks read the **prepared** files Compose packages (the distributable's inputs), not the
 `.msi`, so `check` does not build installers. The installers are built by their own task (7.6),
 from the same prepared files.
@@ -1831,7 +2084,7 @@ from the same prepared files.
 | End to end | The wired app on a temp library: first run to browsing in both editions; Look for new photos after files change; repair after a damaged catalog | `app-standard`, `app-ai` | Gradle `check` |
 | Build checks | Licences, exact native file set, edition contents | Gradle tasks | Gradle `check` |
 | Installers | Both editions' `.msi` build | Compose packaging tasks | When an installer is wanted |
-| Performance | **Not automated** (requirements section 3.1). `perfReport` prints timings on the generated library for the owner. | `tools:perf-dataset` | On demand |
+| Performance | **Not automated** (requirements section 3.1). `perfReport` prints timings on the generated library for the owner (6.5). The generator and the harness have ordinary unit tests, which run in `check` | `tools:perf-dataset` (generator), `tools:perf-report` (harness), run through each edition's `perfReport` entry | On demand |
 | Manual | Owner's release checks (7.5) | Checklist | Before each release |
 
 Everything runs on the development machine, on Windows 11 only (7.6).
@@ -1844,11 +2097,11 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | C-IdentityRule | Same date and camera gives Same; changed date, make or model gives Different; make or model unrecorded on both sides counts as a match; no date before, now or both gives Different | — (pure) |
 | C-NameRules | End spaces dropped; empty and spaces-only; 40 characters; taken, ignoring case and end spaces; a folder's own current name is not "taken"; the copies group's name is reserved; album rules | — (pure) |
 | C-Grouping | Ordering; date, camera and country levels; loose photos; the hide rule; chain combining, including a top-level chain; friendly names at the top level and in the first breadcrumb part only; nested tracked folders under real names; **a tracked folder inside a hidden or system folder of another is its own top-level group under its friendly name**; the copies folder; **left-out images never change folder groups**; counts include unavailable photos and exclude missing ones; collages; `nearestExisting`; sequences | — (pure) |
-| C-Scanner | Identity and missing (list below the table); other cases (list below the table) | Temp trees (list below the table) |
+| C-Scanner | The pipeline (list below the table); identity and missing (list below the table); other cases (list below the table) | Temp trees (list below the table); the pipeline over a temp tree of media fixtures with real stores and decoders |
 | C-Reachability | Reachable and Unreachable from a fake `DriveInfo` (folder gone, or another identity at the place); **a different drive under the same letter is unreachable and nothing on it is read**; back on its own drive sends one ReachableAgain; several at once merge; a change found by a job's probe sends nothing; polling interval in virtual time | Real temp folder deleted and recreated (stands in for unplugging); the real C-Drives reads the identity of the temp folder's drive |
 | C-GoneFile | Gone file in a reachable folder is marked missing, with no lock and no other file read; unreachable folder gives FolderUnreachable and changes nothing | With real SQLite: the photo leaves the snapshot and its preview is deleted |
 | C-WorkQueue | One job at a time; ReachableAgain merging; lock state timing (virtual time); `JobStopped` outcome on disk full or exception; the M-31 summary | With C-Scanner and real SQLite |
-| C-Files, C-OnlineOnlyProbe, C-Drives | Allowed-places guard; probe consulted before every read; decision from attribute bits; link versus file decided by reparse tag | Windows: attributes of a real file; **a reparse-point file that is not a link (made with a custom reparse tag, standing in for a cloud file kept locally) is listed and read as an ordinary file, and a non-link reparse-point directory (custom tag, standing in for a OneDrive folder kept locally) is walked as a directory, while a symbolic link and a junction are not followed**; a directory the fake probe marks as stored only online is never listed, sets the online-only flag, and is not a skipped item, including when it is the tracked folder itself; attribute reads never open the file (a recording fake); every open goes through the guard; the drive top and label of the system drive |
+| C-Files, C-OnlineOnlyProbe, C-Drives | The entry rule from raw listing data: every reparse-tag case, the hidden and system bits, the file-time conversion; allowed-places guard; probe consulted before every read; decision from attribute bits; link versus file decided by reparse tag | Windows lister on a temp folder: each entry's size, modified time and hidden and system flags, the same as `attributes(path)` gives, and a long path (over 260 characters) listed; the portable stub on a temp folder (it runs on Windows too, without junction cases); attributes of a real file; **a reparse-point file that is not a link (made with a custom reparse tag, standing in for a cloud file kept locally) is listed and read as an ordinary file, and a non-link reparse-point directory (custom tag, standing in for a OneDrive folder kept locally) is walked as a directory, while a symbolic link and a junction are not followed** (how each of these is made on the development machine, or skipped with a stated reason where it can't be, is settled in the LLD; the entry rule's unit tests cover every case either way); a directory the fake probe marks as stored only online is never listed, sets the online-only flag, and is not a skipped item, including when it is the tracked folder itself; attribute reads never open the file (a recording fake); every open goes through the guard; the drive top and label of the system drive |
 | C-Library | Applying each kind of change set and reachability state; missing photos never in the snapshot; left-out count; a tracked folder's online-only flag derived from its covered folders, nested folders included; publication throttling | Load from a real catalog with missing rows |
 | C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (`SamePlaceOnOtherDrive` carries the existing folder and its drive's stored label, and the folder is added as a separate one); the drive label is stored on add and refreshed when the drive is seen; **`reached_by_outer` is set on add**: false for a folder added inside a hidden or system folder of a tracked folder, true otherwise, and set for existing inner folders when an outer folder is added; rename with no lock; stop impact counts unavailable but not missing photos, and the choices box comes from the catalog, counting present images only; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
 | C-Albums, C-Review, C-Prefs | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores the waiting state; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades; settings round trip |
@@ -1856,15 +2109,69 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | C-Failures | Classification of exceptions and SQLite codes; routing to M-25, M-26, M-27, D-15, M-28 and M-29; one M-25 at a time; **no M-28 or M-29 after the catalog started afresh, and nothing after a silent settings reset** | — |
 | C-WelcomeUi | M-33 shows while the started-again flag is set; it shows again after closing the window on S-01; completing Welcome clears it | — |
 | C-Repair, C-Backup, C-SessionMarker | Outcomes per part: catalog clean, restored or started afresh; settings clean, restored or reset; **settings-only damage keeps a healthy catalog**; **`repair.requested` with a catalog that passes `integrity_check` keeps it**; catalog afresh keeps healthy settings | Real files (list below the table) |
-| C-CatalogDb | — | From the first release, every migration from every earlier released schema (3.6); before it, a file with another development generation is replaced by an empty one with a new catalog identity; cascades; location uniqueness with non-ASCII case pairs; tracked folder name uniqueness; `SQLITE_FULL` simulated with a size-limited database |
+| C-CatalogDb | — | From the first release, every migration from every earlier released schema (3.6); before it, a file with another development generation is replaced by an empty one with a new catalog identity; cascades; location uniqueness with non-ASCII case pairs; tracked folder name uniqueness; `SQLITE_FULL` simulated with a size-limited database; a batch write gives each row's photo ID in order and, on a full disk, changes nothing; the stored fingerprints of a folder; `quickCheck()` and `compactCopy(to)` on a real file |
 | C-ThumbStore, C-EmbeddingDb | Follow change sets: delete on removed, missing or no longer a photo | Real files; a store filled for another catalog identity, or with another development generation, opens empty (3.6) |
-| C-Metadata, C-Decoder, C-Heif, C-ThumbMaker | Orientation and crop maths | Every fixture; all 8 EXIF orientations; HEIC rotation applied once; damaged gives Damaged; C-Heif decodes from bytes; C-PhotoAccess decodes a changed file as it is now |
+| C-Metadata, C-Decoder, C-Heif, C-ThumbMaker | Orientation and crop maths | Every fixture; all 8 EXIF orientations; HEIC rotation applied once; damaged gives Damaged; C-Heif decodes from bytes; C-PhotoAccess decodes a changed file as it is now; with scaled JPEG decoding in use, every orientation fixture still comes out upright with a short side at least the target; the render step gives a 240 × 240 JPEG from an already-decoded picture |
+| C-PerfData | The same seed and count give the same names, folders, details and modified times; each file depends only on its index, so one can be made again alone; refusals (a target inside the repository or containing it, a folder holding anything else); reuse, and restoring after a mutation; each kind of mutation, and a restored file has its old fingerprint; the mix and tree shape of 7.4 within tolerance | Generated JPEGs' Exif (date, make, model, orientation, GPS) read back with C-Metadata; a patched HEIC copy reads back its date, make and model (and no date for an undated copy) with C-Metadata, and decodes with C-Decoder |
+| C-PerfReport | The words for each margin; scaling from 10,000 to 50,000; choosing the highest quality whose average is at most 19 KB; the run-conditions header, including a run that is not limited to 2 cores | — (it is the performance run itself) |
 | Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
 | Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02) |
 | Theme | Contrast ratios recomputed from tokens; all four combinations complete | — |
-| Source rules (C-SourceRules) | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement, UX or feature IDs in code or test names; file opening outside C-Files. "First-party" means the project's own source folders, including tests and build logic, but not jextract's generated bindings | — |
+| Source rules (C-SourceRules) | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement, UX or feature IDs in code or test names; file opening outside C-Files (scope below the table). "First-party" means the project's own source folders, including tests and build logic, but not jextract's generated bindings | — |
+
+**The file-opening rule** (from the performance baseline). It keeps C-Files the only way to the
+user's files (6.10, 6.11).
+- **Scope.** The main source sets of the shipped modules (`core`, `services`, `data`, `media`,
+  `platform`, `ui`, `ai`, `app-*`). These are outside it:
+  - tests;
+  - `tools` (including `tools:perf-report`, `tools:perf-dataset` and the editions' `perfReport`
+    source sets);
+  - `build-logic`;
+  - the fixture maker.
+
+  They never meet user files (tests use temp folders), and they must make files. They are still
+  scanned by every other source rule (IDs, networking).
+- **No source set is skipped silently.** The rules' coverage names every source set, and says
+  which rules apply to it. A source set that isn't named fails the rules' own test, so a new one
+  can't slip through unscanned.
+- **What it fails on.** Any API that opens, reads, lists or walks a file or folder by path. That
+  covers the JDK's `Files` read, channel, stream, list and walk calls, `FileInputStream`,
+  `FileReader`, `RandomAccessFile`, `FileChannel.open`, `File.list` and `File.listFiles`, and
+  library calls that take a file path (for example Skia's `Data.makeFromFileName`). It also covers
+  Windows `CreateFileW` and `FindFirstFile*` bindings. The exact list is in the LLD and the rule's
+  own matcher tests.
+- **Where it is allowed.** In C-Files' package, and in a short named list of owners of the app's own
+  files, each with its reason in the rule:
+  - the `data` stores and the settings, backup and session marker files;
+  - C-AppDirs;
+  - C-Instance;
+  - C-Logging's set-up;
+  - C-ClipModel's model file;
+  - the native library loaders.
+
+  A new entry in that list is a design decision for the LLD, never a quiet exception.
+- **Limit.** Like the networking rule, it matches text. It can't see a call made through an alias.
+  The safety-of-originals hash test and review cover what it misses.
+
+**C-Scanner unit tests: the pipeline** (fakes, test dispatchers):
+- new files go through every stage, and each file is read once;
+- files whose fingerprint is unchanged and whose preview is there are never read (the recording
+  fake); a file with an unchanged fingerprint but no preview is read once and gets its preview;
+- a changed file is read once and its row updated in place (until the identity rule arrives);
+- a `Link` entry is never entered or read;
+- when processors are slow, readers wait: file bytes held never exceed the bound in 5;
+- one batch writes its catalog rows first, then the previews under the IDs those rows got;
+- a part batch is written after the time limit;
+- a damaged or unreadable file gives a per-file result, and the scan goes on;
+- the analyzers get the same decoded picture as the preview, and with no analyzers there is no
+  analyzer stage;
+- cancelling keeps the batches already committed, and a second run finishes the rest. This is
+  tested at each cut point, driven by the fake stores: before a batch's catalog transaction,
+  between the catalog and preview transactions, and after both. After the second run, every file
+  has exactly one row and one preview, and no file whose row and preview were both committed is
+  read again.
 
 **C-Scanner unit tests: identity and missing** (ADR 0007):
 - **a replaced file is forgotten**: a new ID, and the old albums and choice are gone;
@@ -1966,7 +2273,7 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
 | Folder trees | Built in code in `@TempDir`: nested roots, chains, left-out-only folders, permission-denied, hidden and system folders, links, files replaced and restored | test code |
 | Drives | A fake `DriveInfo` with any identity and label per place | test code |
 | Damaged app data | Built in code: a catalog with overwritten pages, a truncated settings file, an interrupted backup | test code |
-| **Generated large library** (C-PerfData) | Built by `generatePerfLibrary --count 50000 --target <dir> --seed n` (details below the table) | Generator code and its one HEIC template in `tools/perf-dataset`; the library itself only under `<dir>` |
+| **Generated large library** (C-PerfData) | Built by `generatePerfLibrary --count n --target <dir> --seed s` (10,000 for the performance baseline, 50,000 later; details below the table) | Generator code and its one HEIC template in `tools/perf-dataset`; the library itself only under `<dir>` |
 
 The generated large library:
 - **Generated on demand, never committed.** Every file in it (JPEG, PNG and HEIC alike) is made
@@ -1989,8 +2296,10 @@ The generated large library:
 
   Each copy is then unique in content, in its identity fingerprint (ADR 0007), and in date and
   camera (the copies share one file size, which is harmless: the staleness fingerprint only
-  compares a file with its own row), and decodes at real cost. All copies show the same pixels, which is fine for
-  timing: libheif keeps no cache across files. Conditions on the template and the patcher:
+  compares a file with its own row), and decodes at real cost. All copies show the same pixels,
+  which is fine for timing: libheif keeps no cache across files. An undated copy has its date
+  digits overwritten with spaces, which C-Metadata reads as no date. Make and model variants are
+  padded with NULs, which C-Metadata trims. Conditions on the template and the patcher:
   - The Exif is an item of the HEIC's `meta` box, located through `iinf` and `iloc` (usually in
     `mdat`, possibly in `idat`, possibly in more than one extent); its payload starts with a
     4-byte offset to the TIFF header. The generator finds it with a small box reader of its own
@@ -2000,15 +2309,105 @@ The generated large library:
   - It must be a full-size phone photo (about 12 MP, tiled as phones write it), or the decode
     cost is not real. Whether it carries an embedded thumbnail decides which preview path is
     timed (6.5), so it should match what phones write.
+  - **Unproven until built:** the box reader on the real template, and that every patched field
+    reads back through C-Metadata. The generator's tests check both (7.2).
 
-  Where the template comes from is left to the LLD.
+  **Where the template comes from.** The fixture maker makes it with the development-only HEVC
+  encoder (ADR 0021). It has the generator's photo-like texture: the texture code is written once
+  and shared, not copied, and the LLD decides where it lives. The template has about 12 MP, long
+  Make and Model fields, a DateTimeOriginal, no DateTimeDigitized and no XMP. It carries an
+  embedded thumbnail whose short side is at least 240 px, as phones write. It is committed once in
+  `tools/perf-dataset`, with its source recorded beside it (below). It is tiled as a grid, as
+  phones write it, if the pinned libheif's encoder interface can write a grid image (**unproven
+  until built**). Otherwise it is one coded image, and the report says so. Only the photo-open
+  timing depends on this, because previews come from the thumbnail.
+
+  **Also unproven until built:**
+  - that the pinned libheif encoder (through the fixture maker's existing thumbnail call) writes
+    an embedded thumbnail with a short side of at least 240 px;
+  - that the Exif block the fixture maker attaches survives encoding unchanged: the long Make and
+    Model fields, and no DateTimeDigitized.
+
+  The fixture maker checks the finished template for each of these, with C-Metadata and the
+  shipped decoder, before it is committed. If the thumbnail can't be written, HEIC previews are
+  made from the full image. The baseline still runs, and the report says that HEIC previews were
+  full decodes, so they cost more than phone files would.
 - **Size:** about 2 to 4 MB per 12 MP picture with this texture, so roughly 100 to 200 GB at
   50,000 and 20 to 40 GB at 10,000 (the minimum library, `--count 10000`). The target folder
   needs that much free space.
 - **Changes:** a `--mutate` option changes, deletes, replaces and restores a given share of files,
-  for timing Look for new photos.
+  for timing Look for new photos:
+  - a **changed** file keeps its date and camera, with new bytes (same photo, ADR 0007);
+  - a **replaced** file gets a different date (a different photo);
+  - **deleted** files go;
+  - **restored** files are ones deleted in an earlier round, put back exactly as they were, with
+    the same fingerprint (the Recycle Bin case).
+
+  HEIC copies are changed by patching their Exif again, never by re-encoding. Each round is decided
+  by the seed and the round number, and the marker records the rounds.
 - **Not used by automated tests**; it is made on demand for the performance baseline and the
   owner's checks. HEIC test fixtures (above) are separate and unaffected.
+
+**Life cycle of the generated library.**
+- **What is in the target folder.** A target `<dir>` holds only:
+  - `library\`, the folder that is scanned;
+  - a marker file, with the generator version, seed, count, mutation rounds and whether generation
+    finished;
+  - a manifest listing every file: its path, kind (photo, non-photo or damaged), format, and the
+    details it records;
+  - `runs\`, where each timing run gets its own app data and report.
+
+  The owner deletes the whole folder when finished. Every run ends by saying how big it is and that
+  it is the owner's to delete; nothing deletes it automatically.
+- **Every file depends only on (generator version, seed, index).** That fixes its folder, name,
+  details, pixels and **modified time**: the time is set explicitly, not left as the time of
+  writing. So:
+  - the same seed and count give the same library;
+  - an interrupted generation picks up where it stopped;
+  - a mutated file can be made again exactly;
+  - a restored file has its old fingerprint.
+- **Reuse.** A run asking for a seed and count reuses a target whose marker matches the generator
+  version, seed and count and says generation finished. A walk first confirms that every file in
+  the manifest is there with its size. A mutated library is put back to its original state first.
+  A target made by an older generator version is generated again in place, since it holds only
+  what the generator made.
+- **Refusals, before anything is written:**
+  - a target inside the repository, or one that contains it (the build passes the repository's
+    root);
+  - a target that exists and holds anything besides the generator's own marker, manifest,
+    `library\` and `runs\` (a new or empty folder is fine);
+  - a target under a folder kept in sync with an online service (OneDrive and similar). This
+    includes Documents, Pictures or Desktop when they have been redirected into OneDrive. The sync
+    client would upload 20 to 40 GB, and it could turn files into online-only placeholders in the
+    middle of a run.
+
+  **Refuse, never warn, and no override.** The owner can always pick a plain folder.
+
+  **How a synced folder is found, offline:**
+  - the target lies under a sync root named by the user's environment (OneDrive's `OneDrive`,
+    `OneDriveConsumer` and `OneDriveCommercial` variables);
+  - or the target, or any of its existing parent folders, carries a cloud reparse tag or the
+    recall attribute bits, read through C-Files' attribute read. For this, `tools:perf-dataset`
+    also depends on `platform`.
+
+  **Unproven until built:** that this finds every sync client the development machine has, other
+  than OneDrive (Dropbox, Google Drive). Any it misses are named in the LLD.
+
+  The generator never changes or deletes a file that is not in its manifest.
+- **Scanners that slow the timings.** Antivirus real-time scanning and the Windows search indexer
+  both read new files, so they can slow generation and blur the timings.
+  - The run-conditions header (6.5) records what can be found out offline:
+    - whether the library folder has the "not content indexed" attribute, read through C-Files;
+    - whether the target is excluded from Microsoft Defender's real-time scanning. Reading that
+      exclusion list usually needs administrator rights, so this is usually reported as
+      "unknown". **Unproven until built:** what a standard account can read.
+  - The note at the end of each run recommends excluding the target from both, and says what was
+    found.
+- **Pictures.** JPEGs are drawn and encoded with Skia, at a quality like a phone's. Their Exif
+  (date, make, model, orientation, GPS) is written with Apache Commons Imaging (ADR 0018). **Unproven
+  until built:** that every field it writes reads back through C-Metadata; the generator's tests
+  check it. Hidden folders get NIO's `dos:hidden` attribute.
+- **Generation is not timed.** It may use every core.
 
 Tests never touch real user folders.
 
@@ -2067,7 +2466,8 @@ decision; REQ-NFR-PLAT-06, 08, 10). Section 6.12 keeps them possible.
 | `check` (root) | Builds both editions; runs unit, integration (with the native libheif), UI, end-to-end and source-rule tests; runs the licence check, the exact native file set check and the edition contents check (6.13) |
 | The Compose MSI packaging task in `app-standard` and `app-ai` | Builds each edition's `.msi` |
 | The native libraries task (C-Build) | Builds libheif and libde265 decode-only with vcpkg (below) |
-| `generatePerfLibrary`, `perfReport` (`tools:perf-dataset`) | The generated library and its timings (7.4), on demand |
+| `generatePerfLibrary` (`tools:perf-dataset`) | Makes, reuses or mutates the generated library (7.4), on demand |
+| `perfReport` in `app-standard` and in `app-ai`, and a root task that runs them one after the other, never together | Runs C-PerfReport for that edition (6.5, 4.15) in its own JVM, started through the 2-core launcher (5). The JVM gets the edition's runtime classpath and `EditionFeatures`, and the edition's launcher options (heap limit, native access), taken from the edition's build settings rather than copied. It also gets the edition's prepared app resources (natives, model) and Skia's library folder, set up the same way as for the end-to-end tests. The run's app data is in the target's `runs\` folder. **Unproven until built:** that a Gradle task can start this process under the 2-core launcher with the launcher's affinity (5); that the run gets exactly the edition's classpath, launcher options, prepared resources and Skia folder, as the end-to-end suite does; and that its source set stays off the edition's checked runtime classpath (2.1) |
 | The fixture maker task | Draws the committed test fixtures, the bundled samples and the HEIC template (7.4), on demand, with the development-only HEIC encoder (below) |
 
 **Native libraries** (ADR 0009):
@@ -2246,12 +2646,12 @@ no rows.
 
 | Requirement | Components |
 |---|---|
-| REQ-NFR-PERF-01 | C-Scanner, C-ThumbMaker, C-Decoder, C-Library, C-PerfData (6.5) |
-| REQ-NFR-PERF-02 | C-Library, C-Grouping, C-ThumbCache, C-PhotoAccess |
-| REQ-NFR-PERF-03 | C-Scanner, C-WorkQueue (startup check and Look for new photos) |
+| REQ-NFR-PERF-01 | C-Scanner, C-Files, C-ThumbMaker, C-Decoder, C-Library, C-PerfData, C-PerfReport (6.5) |
+| REQ-NFR-PERF-02 | C-Library, C-Grouping, C-ThumbCache, C-PhotoAccess, C-PerfReport (previews, photo open) |
+| REQ-NFR-PERF-03 | C-Scanner, C-Files, C-WorkQueue (startup check and Look for new photos), C-PerfReport |
 | REQ-NFR-PERF-04 | C-Library, C-ThumbCache, C-Share (copy cap), C-Build (heap limit) |
-| REQ-NFR-PERF-05 | C-Scanner, C-Embedder |
-| REQ-NFR-DISK-01 | C-ThumbMaker (fixed size and quality), C-ThumbStore (present photos only) |
+| REQ-NFR-PERF-05 | C-Scanner, C-Embedder, C-ClipModel, C-PerfReport |
+| REQ-NFR-DISK-01 | C-ThumbMaker (fixed size and quality), C-ThumbStore (present photos only), C-PerfReport (quality sweep and average size, 6.6) |
 | REQ-NFR-DISK-02 | C-AppDirs, C-Backup |
 | REQ-NFR-OFF-01 | All (no networking); C-Instance; C-Licences; C-OnlineOnlyProbe; C-SourceRules |
 | REQ-NFR-OFF-02 | C-Build |
@@ -2260,7 +2660,7 @@ no rows.
 | REQ-NFR-PLAT-04 | C-Build |
 | REQ-NFR-PLAT-05 | C-Licences |
 | REQ-NFR-PLAT-06 (Stretch) | Not built: no macOS or Linux installer can be tested. C-Build's configuration is where they would go (6.12) |
-| REQ-NFR-PLAT-07 | `platform` module ports and stubs (C-OnlineOnlyProbe, C-Drives and others), library choices (6.12) |
+| REQ-NFR-PLAT-07 | `platform` module ports and stubs (C-Files' listing, C-OnlineOnlyProbe, C-Drives and others), library choices (6.12) |
 | REQ-NFR-PLAT-08 (Stretch) | Not built: only Windows is built and tested (7.6) |
 | REQ-NFR-PLAT-10 (Stretch) | Not built: only Windows is built and tested (7.6) |
 | REQ-NFR-USE-01 | C-Strings |
@@ -2337,6 +2737,10 @@ What is fixed now for EDIT:
 
 ## 11. Open questions
 
-None open.
+- **HQ-10 (deferred, to the performance baseline's gate).** Suppose Skiko offers no scaled JPEG
+  decoding (6.5), and the baseline shows that large phone photos (24 to 48 MP) put the first-scan
+  target at risk. Is another JPEG decoding route wanted? An example is libjpeg-turbo called through
+  FFM: a new bundled native library, which needs an ADR and the owner's approval. This can only be
+  answered with the baseline's numbers.
 
 **Retired:** HQ-01 to HQ-09.

@@ -398,10 +398,12 @@ fixed within the disk budget.
   stub; reads through C-Files only. The full guard (allowed places, online-only) comes in F02.
 - **The scan pipeline**, as the first part of C-Scanner: walker → processors → single writer,
   joined by bounded queues, with 8 IO and 3 CPU workers and batched catalog transactions
-  (HLD 5). It handles new files only and applies no rules (no classification, identity, presence,
-  hidden or system skipping, or guards). F02 completes C-Scanner on top of it; nothing in it is
+  (HLD 5). It adds new files and updates changed ones in place, skipping unchanged files by
+  fingerprint, and applies no rules (no classification, identity, presence, hidden or system
+  skipping, or guards). F02 completes C-Scanner on top of it; nothing in it is
   thrown away.
-- **The timing harness** (`perfReport`, run on demand from `tools:perf-dataset`), using the same
+- **The timing harness** (C-PerfReport in `tools:perf-report`, run on demand through each
+  edition's `perfReport` task), using the same
   listing, metadata, decoding and preview code and the scan pipeline the app will use. On the
   generated 10,000-photo library, in
   each edition, it measures:
@@ -440,9 +442,10 @@ fixed within the disk budget.
 
 **UX items covered.** None.
 
-**Components touched.** C-PerfData, C-Files (p), C-Scanner (p: the pipeline), C-Metadata,
-C-Decoder, C-Heif, C-ThumbMaker, C-ThumbStore, C-CatalogDb (p), C-ClipModel (p: image encoder,
-timing only), C-Domain (p).
+**Components touched.** C-PerfData, C-PerfReport, C-Files (p), C-Scanner (p: the pipeline),
+C-Metadata, C-Decoder, C-Heif, C-ThumbMaker, C-ThumbStore, C-CatalogDb (p), C-ClipModel (p: image
+encoder, timing only), C-Embedder (p: analysis without storage), C-Root (p: scan wiring),
+C-AppDirs (p), C-SourceRules (p), C-Domain (p).
 
 **Acceptance criteria.**
 1. `generatePerfLibrary --count 10000 --seed n` makes a library with the HLD 7.4 mix (JPEG and HEIC
