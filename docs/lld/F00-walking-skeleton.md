@@ -2,7 +2,11 @@
 
 > Inputs: F00 and section 4 of `docs/04-features.md`, `docs/03-hld.md`, `docs/adr/` (0001 to 0021),
 > `docs/changes.md` (CHG-01, CHG-02), `CLAUDE.md`. F00 cites no UX items, so nothing from
-> `docs/02-ux/` is used. There is no existing code.
+> `docs/02-ux/` is used. First written with no existing code; revised after step 4c for the
+> single-level install folders (ADR 0016 amended again) and the implementer's findings; revised
+> again after the step 4c pre-review (the owner's decision on ONNX Runtime's empty `%TEMP%` folder,
+> the review's findings and the implementer's deviations judged sound). §16 lists the code changes
+> this revision needs.
 >
 > The "test author before implementer" trial (`docs/process.md` §4) does **not** apply to F00.
 
@@ -77,7 +81,15 @@ core/ services/ data/ media/ platform/ ui/ ai/
 app-shared/ app-standard/ app-ai/
 tools/perf-dataset/ tools/source-rules/
 tools/clip-export/             README.md, requirements.txt, export_image_encoder.py (not a Gradle module)
+.gitignore                     .gitattributes
 ```
+
+`.gitignore` ignores `build/` everywhere but un-ignores `build-logic/src/**/build/`: the
+build-logic classes live in the package `photopher.build`, whose source folder is named `build`
+and must be committed. `.gitattributes` stores text with LF (`* text=auto eol=lf`; `*.bat`, `*.cmd`
+CRLF) and marks images, models and jars `binary`, with **upper-case patterns too** (`*.JPG`,
+`*.JPEG`, `*.PNG`, `*.HEIC`, `*.WEBP`): attribute patterns are case-sensitive and the fixtures have
+upper-case extensions on purpose (§11.3).
 
 `settings.gradle.kts`: `pluginManagement { includeBuild("build-logic"); repositories {
 gradlePluginPortal(); mavenCentral(); google() } }`; `dependencyResolutionManagement {
@@ -100,28 +112,46 @@ the constraint below. Record the chosen versions in the implementer's report.
 | JDK | 25 (toolchain for every module, Java and Kotlin; Compose packaging `javaHome` = that toolchain) |
 | Kotlin + Compose compiler plugin | a release whose `JvmTarget` includes `JVM_25` (2.2.20 or later); same version for both |
 | Compose Multiplatform (plugin + libs) | latest stable compatible with the Kotlin above; resources in `kotlin("jvm")` modules |
-| Skiko | exactly the version the pinned Compose release depends on (one Skiko version on every classpath) |
+| Skiko | exactly the version the pinned Compose release depends on (one Skiko version on every classpath); enforced by `checkSkikoVersion` (below) |
 | kotlinx-coroutines (core, swing, test) | latest 1.10.x or later |
 | SQLDelight (plugin, `sqlite-driver`, `sqlite-3-38-dialect`) | 2.1 or later |
 | sqlite-jdbc | latest 3.x |
 | metadata-extractor | 2.19 or later (HEIF support) |
 | ONNX Runtime Java (`com.microsoft.onnxruntime:onnxruntime`, CPU) | latest stable; the Python `onnxruntime` used for quantising is the same minor version |
-| JUnit Jupiter (BOM), kotlin-test-junit5, MockK | latest stable |
+| JUnit (`org.junit:junit-bom`), MockK | latest stable (the JUnit BOM is the 6.x line at the time of writing; JUnit 6 keeps the Jupiter API and the JUnit Platform) |
+| kotlin-test-junit5 | the Kotlin version; it runs on the JUnit Platform under the JUnit BOM (the artifact's name says JUnit 5, but it only needs the Jupiter API, which JUnit 6 keeps). `junit-jupiter` and `junit-platform-launcher` take their versions from the BOM |
 | gradle-license-report (`com.github.jk1.dependency-license-report`) | latest release supporting the pinned Gradle |
 | libheif / libde265 (vcpkg overrides) | libheif 1.19 or later; libde265 latest in the baseline |
 | jextract | the build for JDK 25 |
 
+**How one Skiko version is enforced.** The catalog pins `skiko` on its own (it is used directly by
+`media`, `app-shared` and the end-to-end Skiko extraction), so a Compose upgrade that changes
+Compose's Skiko would otherwise go unnoticed: Gradle would silently pick the higher version. Each
+edition's `check` therefore runs **`checkSkikoVersion`** (registered by `photopher.edition-checks`,
+§4.3; rule in §5.9). The edition plugin collects, from
+`runtimeClasspath.incoming.resolutionResult.allDependencies`, every `ResolvedDependencyResult`
+whose requested selector is a `ModuleComponentSelector` in group `org.jetbrains.skiko`, as a
+`SkikoRequest(requestedBy = from.id.displayName, module = "<group>:<name>", requestedVersion =
+selector.version, selectedVersion = selected.moduleVersion.version)`, and sets the pinned version
+from `libs.findVersion("skiko")`. The build fails when any request or selection differs from the
+pin; the message lists `requestedBy → module:requestedVersion (selected selectedVersion)` for each.
+Upgrading Compose therefore means setting the catalog's `skiko` to the version Compose asks for.
+The test and fixture-maker classpaths of `media` take Skiko only from the catalog, so the
+editions' runtime classpaths are the only place a second version can come from.
+
 ### 4.3 Convention plugins (`build-logic`)
 
-Kotlin DSL precompiled script plugins plus a few Kotlin classes for the checks. `build-logic` has
-its own `src/test` (JUnit 5, plus Gradle TestKit) for the check logic and wiring (§13.8).
+Kotlin DSL precompiled script plugins plus a few Kotlin classes for the checks (package
+`photopher.build`). `build-logic` has its own `src/test` (JUnit Jupiter under the JUnit BOM, plus
+Gradle TestKit) for the check logic and wiring (§13.8).
 
 | Plugin id | Applied by | Does |
 |---|---|---|
-| `photopher.kotlin-jvm` | every module except `tools:source-rules` (which applies `java` + JUnit only) | `kotlin("jvm")`, `jvmToolchain(25)`; test dependencies (JUnit BOM, kotlin-test-junit5, MockK, coroutines-test); `useJUnitPlatform()`; an `integrationTest` JVM test suite (`src/integrationTest`) wired into `check` and run after `test`; on every `Test` task: `--enable-native-access=ALL-UNNAMED`, system properties `org.sqlite.lib.path`/`org.sqlite.lib.name` pointing at `rootProject/build/natives/standard`, and `photopher.nativeDir` = the same folder, with a `dependsOn(":prepareNativesStandard")` |
+| `photopher.kotlin-jvm` | every module except `tools:source-rules` (which applies `java` + JUnit only) | `kotlin("jvm")`, `jvmToolchain(25)`; test dependencies (`platform(junit-bom)`, `junit-jupiter`, kotlin-test-junit5, MockK, coroutines-test; `junit-platform-launcher` as `testRuntimeOnly`); `useJUnitPlatform()`; an `integrationTest` JVM test suite (`src/integrationTest`) wired into `check` and run after `test`; on every `Test` task: `--enable-native-access=ALL-UNNAMED`, system properties `org.sqlite.lib.path`/`org.sqlite.lib.name` pointing at `rootProject/build/natives/standard`, and `photopher.nativeDir` = the same folder, with a `dependsOn(":prepareNativesStandard")` |
 | `photopher.compose` | `ui`, `app-shared` | Compose plugin and Compose compiler plugin |
 | `photopher.natives` | root project | the native library tasks (§4.4) |
-| `photopher.edition` | `app-standard`, `app-ai` | Compose application config, bundled files, licence report and checks, `endToEndTest` suite (§4.6, §4.7) |
+| `photopher.edition` | `app-standard`, `app-ai` | applies `photopher.kotlin-jvm`, `photopher.edition-checks`, `photopher.compose` and gradle-license-report; Compose application config, bundled files, the licence report, `endToEndTest` suite (§4.6); points the `editionChecks` extension at the real build (report file, `build/bundled-files`, runtime classpath and its resolution result, pinned Skiko version) |
+| `photopher.edition-checks` | `photopher.edition`; and **directly** by the TestKit fixture projects (§13.8) | the `editionChecks` extension (`EditionChecksExtension`: edition, parts, allowed-SPDX and normaliser files with conventions under the root `licences/`, licence report file, bundled files folder, own classpath, runtime classpath, classpath project paths and artifact groups, Skiko requests and pinned Skiko version, notice file) and the check tasks of §4.7 attached to `check` (`checkEditionContents` only when the edition is `standard`). Split from `photopher.edition` so a fixture can exercise one check with tiny inputs and no Compose application, licence report or natives |
 | `photopher.project-licence` | root project | `checkProjectLicence` (§4.7) |
 
 Root `build.gradle.kts` applies `base`, `photopher.natives`, `photopher.project-licence`, and:
@@ -144,9 +174,10 @@ fail with that advice when the cache path contains a space or a non-ASCII charac
 ### 4.4 Native libraries (`photopher.natives`, root project)
 
 **Shipped decode-only build** (`native/vcpkg/`):
-- `vcpkg.json`: `libheif` with `"default-features": false` and only the feature that enables the
-  libde265 decoder in the pinned port (named `hevc` in current ports), plus `libde265` as an
-  explicit dependency; `builtin-baseline` pinned; `overrides` pin libheif and libde265.
+- `vcpkg.json`: `libheif` with `"default-features": false` and only the feature `libde265` (the
+  pinned port's libde265 decoder; its `hevc` feature is the x265 **encoder** and must stay off),
+  plus `libde265` as an explicit dependency; `builtin-baseline` pinned; `overrides` pin libheif
+  and libde265.
 - `triplets/x64-windows-photopher.cmake`: `VCPKG_TARGET_ARCHITECTURE x64`,
   `VCPKG_LIBRARY_LINKAGE dynamic`, `VCPKG_CRT_LINKAGE static`; and for `PORT STREQUAL "libheif"`
   append to `VCPKG_CMAKE_CONFIGURE_OPTIONS`: `-DENABLE_PLUGIN_LOADING=OFF`, `-DWITH_X265=OFF`,
@@ -167,8 +198,9 @@ Tasks:
 | Task | Does |
 |---|---|
 | `buildHeifNatives` | Runs `%VCPKG_ROOT%\vcpkg.exe install --x-manifest-root=native/vcpkg --overlay-triplets=native/vcpkg/triplets --triplet=x64-windows-photopher --x-install-root=<cache>/natives/<key>/installed`. `<key>` = SHA-256 (hex, first 16 chars) of `vcpkg.json` + `vcpkg-configuration.json` + the triplet file. Up to date when `<cache>/natives/<key>/installed/x64-windows-photopher/bin/heif.dll` exists. Fails with "vcpkg not found: install vcpkg and set VCPKG_ROOT" when `VCPKG_ROOT` is unset or has no `vcpkg.exe`. Never under `build/`, so `clean` keeps it. |
-| `prepareNativesStandard` | `Sync` into `build/natives/standard/`: `sqlitejdbc.dll` (from the pinned sqlite-jdbc jar, entry `org/sqlite/native/Windows/x86_64/sqlitejdbc.dll`, flattened), `heif.dll`, `libde265.dll` from the vcpkg `bin`. Also copies the vcpkg `share/libheif/copyright` and `share/libde265/copyright` to `build/natives-licences/libheif-COPYING.txt` and `libde265-COPYING.txt`. |
-| `prepareNativesAi` | `Sync` into `build/natives/ai/`: everything in the standard set plus every file in the pinned ONNX Runtime jar's `ai/onnxruntime/native/win-x64/` (expected `onnxruntime.dll`, `onnxruntime4j_jni.dll`). |
+| `prepareNativesStandard` | `Sync` into `build/natives/standard/`: `sqlitejdbc.dll` (from the pinned sqlite-jdbc jar, entry `org/sqlite/native/Windows/x86_64/sqlitejdbc.dll`, flattened) and **every** `*.dll` in the vcpkg `bin` (expected: `heif.dll`, `libde265.dll`). Deliberately not a fixed pair: an encoder, codec or helper DLL (for example a `sharpyuv` DLL) that creeps into the vcpkg build is copied too, so `checkNativeFileSet` fails on it instead of it being filtered out silently. Finalized by `prepareNativeLicences`. |
+| `prepareNativeLicences` | `Sync` into `build/natives-licences/`: the vcpkg `share/libheif/copyright` and `share/libde265/copyright` as `libheif-COPYING.txt` and `libde265-COPYING.txt` (input to each edition's `prepareBundledFiles`). |
+| `prepareNativesAi` | `Sync` into `build/natives/ai/`: everything in the standard set plus every file in the pinned ONNX Runtime jar's `ai/onnxruntime/native/win-x64/` (expected `onnxruntime.dll`, `onnxruntime4j_jni.dll`, `onnxruntime_providers_shared.dll`; see "Curated native lists" below for why the third ships). |
 | `prepareModel` | Verifies `<cache>/models/clip-vit-b32-image-int8.onnx` exists and its SHA-256 equals the pin in `licences/bundled-parts.json`; fails otherwise with "CLIP image encoder missing or changed: see tools/clip-export/README.md". Output: the cached file (no copy). |
 | `buildHeicMakerNatives` | As `buildHeifNatives` for `native/heic-maker/`, with **its own triplet** `x64-windows-photopher-maker` (`--overlay-triplets=native/heic-maker/triplets`), into `<cache>/heic-maker/<key>/` (key over the maker's manifest, configuration and triplet). Used only by `:media:makeFixtures`; nothing else depends on it, and no shipped module, shipped test or `natives\` folder reads that cache. |
 
@@ -189,9 +221,20 @@ coordinates, so the DLLs always match the jars on the classpath.
 
 **Curated native lists** (exact names; the native file set check compares with them):
 `licences/bundled-parts.json` entries with `"path": "natives/<file>"` and their `editions`.
-Expected: standard `sqlitejdbc.dll`, `heif.dll`, `libde265.dll`; AI adds the ONNX Runtime files.
+Expected: standard `sqlitejdbc.dll`, `heif.dll`, `libde265.dll`; AI adds the three ONNX Runtime
+files `onnxruntime.dll`, `onnxruntime4j_jni.dll` and `onnxruntime_providers_shared.dll`.
 If vcpkg or the jar produces a different set (for example a `sharpyuv` DLL), the implementer
 does **not** extend the list: it is a question back to this LLD.
+
+**Why `onnxruntime_providers_shared.dll` ships although the CPU provider never loads it.** It is
+in the same jar folder as the other two and is part of ONNX Runtime (MIT, same version). ONNX
+Runtime's Java loader looks for it at start: when `onnxruntime.native.path` holds it, nothing more
+happens; when it doesn't, the loader **unpacks it from the jar into a temporary folder** under
+`%TEMP%` (the jar is on the AI edition's classpath either way, so leaving the file out of
+`natives\` does not remove it). Bundling it is what keeps the AI edition from writing native code
+to `%TEMP%` (ADR 0016, criterion 5): the loader still creates its one temporary folder at start,
+but it stays empty (§14 step 3, accepted by the owner). It also keeps `prepareNativesAi` a plain copy of the jar's
+folder with no exclusion list to maintain. Cost: one small DLL in the AI edition only.
 
 **jextract** (in `media`): task `generateHeifBindings` (`Exec`, depends on `:buildHeifNatives`)
 runs `%JEXTRACT_HOME%\bin\jextract.bat` (fails with "jextract for JDK 25 not found: set
@@ -205,8 +248,10 @@ only these:
   `heif_image_handle_get_number_of_thumbnails`, `heif_image_handle_get_list_of_thumbnail_IDs`,
   `heif_image_handle_get_thumbnail`, `heif_image_handle_get_width`, `heif_image_handle_get_height`,
   `heif_decode_image`, `heif_image_get_primary_width`, `heif_image_get_primary_height`,
-  `heif_image_get_plane_readonly` (or the pinned version's non-deprecated equivalent),
-  `heif_image_release`, `heif_have_decoder_for_format`, `heif_have_encoder_for_format`;
+  `heif_image_get_plane_readonly2` (the pinned version's non-deprecated form of
+  `heif_image_get_plane_readonly`), `heif_image_release`, `heif_have_decoder_for_format`,
+  `heif_have_encoder_for_format`, `heif_get_encoder_descriptors` (used only by
+  `LibheifBuildTest`, §13.3);
 - `--include-struct heif_error`;
 - `--include-constant`: `heif_error_Ok`, `heif_colorspace_RGB`, `heif_chroma_interleaved_RGBA`,
   `heif_channel_interleaved`, `heif_compression_HEVC`.
@@ -225,10 +270,19 @@ The generated Java folder is added to `media`'s `main` Java sources; `compileJav
 | `media` | `core`, metadata-extractor, `skiko-awt`, coroutines; tests add `skiko-awt-runtime-windows-x64` |
 | `ui` | `core`, `services`, Compose `runtime`, `foundation`, `components-resources` |
 | `ai` | `core`, onnxruntime, coroutines |
-| `app-shared` | `core`, `services`, `data`, `media`, `platform`, `ui`, `compose.desktop.currentOs`, `kotlinx-coroutines-swing` |
+| `app-shared` | `core` (api), `data` (api: editions build `EditionFeatures` from `EditionContext`, which holds `AppDirs`), `services`, `media`, `platform`, `ui`, `org.jetbrains.compose.desktop:desktop` (catalog `compose-desktop`), `components-resources`, `kotlinx-coroutines-swing`, and `skiko-awt-runtime-windows-x64` (catalog) |
 | `app-standard` | `app-shared` |
 | `app-ai` | `app-shared`, `ai` |
 | `tools:source-rules` | JUnit only |
+
+**Compose's desktop artifact.** `app-shared` uses the plain coordinates
+`org.jetbrains.compose.desktop:desktop` plus the Skiko runtime artifact named explicitly, not the
+Compose plugin's `compose.desktop.currentOs` shortcut, which the pinned Compose plugin deprecates.
+The explicit `skiko-awt-runtime-windows-x64` **pins the app to Windows x64** (the only platform built
+so far). When macOS or Linux builds are added, the runtime artifact must be
+chosen per target platform (for example one edition build per OS, each with its own
+`skiko-awt-runtime-<os>-<arch>`); that is the job of the feature that adds the platform, together
+with its natives.
 
 The `fixtureMaker` source set of `media` (§11.2) and its natives are on no shipped module's runtime
 classpath and in no `natives\` folder; `checkEditionContents` and `checkNativeFileSet` would show
@@ -239,7 +293,12 @@ No module imports `androidx.compose.material*` (Foundation only, ADR 0013).
 
 ### 4.6 Editions and installers (`photopher.edition`)
 
-Extension `photopherEdition { edition = "standard" | "ai"; packageName; upgradeUuid; maxHeap }`.
+Extension `photopherEdition { edition = "standard" | "ai"; packageName; upgradeUuid; maxHeap;
+installFolder }`. Every property is required. `installFolder` has no default (HLD 6.13: both
+editions set it, so neither relies on jpackage's package-name default); the plugin reads it with
+`.get()`, so an edition that leaves it unset fails at configuration, and it passes the value
+through `InstallFolderName.require` (§5.9), which fails the build when the name is blank or
+contains `\` or `/`.
 
 | | `app-standard` | `app-ai` |
 |---|---|---|
@@ -249,23 +308,22 @@ Extension `photopherEdition { edition = "standard" | "ai"; packageName; upgradeU
 | `jvmArgs` | `-Xmx1g`, `--enable-native-access=ALL-UNNAMED`, `-XX:-UsePerfData` | `-Xmx2g`, the same two others |
 | natives | `build/natives/standard` | `build/natives/ai` |
 | models | — | the verified cached image encoder |
-| install subfolder (jpackage `--install-dir`, relative to `%LOCALAPPDATA%` for a per-user install) | `Programs\Photopher` | `Programs\Photopher with AI` |
+| `installFolder` (jpackage's install directory; for a per-user install a single folder name directly under `%LOCALAPPDATA%`) | `Photopher App` | `Photopher with AI` |
 
 Common configuration:
 - `nativeDistributions { targetFormats(TargetFormat.Msi); packageVersion = "0.1.0";
   appResourcesRootDir.set(<prepareBundledFiles output>); modules(…) }`. The JDK module list is
   the output of Compose's `suggestRuntimeModules` for each edition, written out explicitly.
 - `windows { perUserInstall = true; upgradeUuid = …; menu = true; menuGroup = "Photopher";
-  dirChooser = false }`, plus the install subfolder above (HLD 6.13 "Install folders", ADR 0016
-  amended), set through the Compose DSL's own property for jpackage's install directory where the
-  pinned Compose version has one. **If the pinned Compose version offers no documented way to pass
-  it, the implementer stops and returns that as an open question**; it does not rename the package,
-  post-process the `.msi`, or ship the default (which would put the standard edition's install in
-  the app data folder). The package names stay `Photopher` and `Photopher with AI`.
+  dirChooser = false; installationPath = <installFolder> }` (HLD 6.13 "Install folders", ADR 0016
+  amended again). The value is one folder name with no path separator: jpackage's per-user MSI
+  supports only that without a custom WiX template, and no custom WiX template is used. The
+  implementer does not rename the package, post-process the `.msi`, or ship the default (which
+  would put the standard edition's install in the app data folder). The package names stay
+  `Photopher` and `Photopher with AI`.
 - **Verify on the first installer build** (reported by the implementer): both editions install to
-  `%LOCALAPPDATA%\Programs\Photopher\` and `%LOCALAPPDATA%\Programs\Photopher with AI\`; nothing is
-  installed into `%LOCALAPPDATA%\Photopher\`; uninstalling leaves `%LOCALAPPDATA%\Photopher\` as it
-  was.
+  `%LOCALAPPDATA%\Photopher App\` and `%LOCALAPPDATA%\Photopher with AI\`; nothing is installed
+  into `%LOCALAPPDATA%\Photopher\`; uninstalling leaves `%LOCALAPPDATA%\Photopher\` as it was.
 - No icon in F00 (default). No licence dialog in the installer.
 - `javaHome` = the JDK 25 toolchain's installation path.
 - `prepareBundledFiles` (`Sync`) into `build/bundled-files/`:
@@ -290,6 +348,11 @@ Common configuration:
   recreated before the task runs). The tests build `AppDirs` through `AppDirs.of(tempAppData,
   System::getProperty)` and `NativeLibraryPaths.configure(dirs.nativeDir)`, as C-Root does.
 
+`app-ai` adds `app-standard/src/endToEndTest/kotlin` to its own `endToEndTest` Kotlin sources
+(`kotlin.sourceSets.named("endToEndTest") { kotlin.srcDir(…) }`), so the shared skeleton tests run
+in both editions, against each edition's own bundled files; its AI-only tests sit beside them in
+`app-ai/src/endToEndTest` (§13.7).
+
 The `ai` module's `integrationTest` gets `onnxruntime.native.path` = `build/natives/ai` and
 `photopher.modelFile` = the verified cached model file (it depends on `:prepareNativesAi` and
 `:prepareModel`); it tests `ClipModel` directly and needs no `AppDirs`.
@@ -305,6 +368,7 @@ never the `.msi`.
 | `checkBundledParts` | each edition | a curated entry for this edition has a licence not in `licences/allowed-spdx.txt`; a file in `build/bundled-files/**/natives/` or `**/models/` has no curated entry; an image resource (`*.jpg, *.jpeg, *.png, *.webp, *.heic`, any case) on the edition's own project classpath has no curated entry; a curated `sha256` does not match its file |
 | `checkNativeFileSet` | each edition | the set of file names in `build/bundled-files/windows/natives/` differs from the curated `natives/…` entries for this edition; the message lists missing and extra names |
 | `checkEditionContents` | `app-standard` only | the runtime classpath contains project `:ai` or any artifact of group `com.microsoft.onnxruntime`, or any file named `*.onnx`; or `build/bundled-files` contains a `models` folder, any `*.onnx`, or any file whose name starts with `onnxruntime` |
+| `checkSkikoVersion` | each edition | a Skiko module on the runtime classpath is requested or selected at a version other than the catalog's `skiko` (§4.2; `SkikoVersionRule`, §5.9) |
 | `checkProjectLicence` | root | `LICENSE` is not the MIT licence text (§6.9) |
 | `writeThirdPartyNotice` | each edition (input to `prepareBundledFiles`) | — (writes the notice: the licence report's dependencies with name, version, licence and URL, then every curated entry for the edition) |
 
@@ -315,6 +379,15 @@ The plugin's own `checkLicense` task is not used: the allow-list decision is mad
 `licence-normalizer.json` maps licence names and URLs as POMs write them (for example "The Apache
 Software License, Version 2.0", `https://opensource.org/licenses/MIT`) to SPDX ids. A dependency
 with several licences (dual licensing) passes when any one is allowed.
+
+**The normaliser holds only mappings that a real dependency needs**: each entry is a name or URL
+that some dependency in an edition's licence report actually writes, mapped to the one SPDX id it
+unambiguously means. No speculative entries "for later", and no entry that guesses between
+licences (for example "The BSD License", which does not say which BSD clauses apply, or `CC0-1.0`
+treated as public domain): such a dependency fails `checkDependencyLicences` and goes to the owner.
+A new dependency that writes another spelling of an already-allowed licence gets its entry in the
+same change that adds the dependency. The rule's unit tests (§13.8) use their own small maps; the
+real file is only parsed (`the real curated files parse and every curated licence is allowed`).
 
 `licences/allowed-spdx.txt` (one per line, ADR 0003): `MIT`, `Apache-2.0`, `BSD-2-Clause`,
 `BSD-3-Clause`, `EPL-1.0`, `EPL-2.0`, `LGPL-2.1-only`, `LGPL-2.1-or-later`, `LGPL-3.0-only`,
@@ -329,9 +402,10 @@ owner's decision (ADR 0003), never the implementer's. (There is no `allowed-lice
 [
   {"path": "natives/sqlitejdbc.dll", "editions": ["standard", "ai"], "name": "SQLite (inside sqlite-jdbc)", "version": "<pinned>", "licence": "LicenseRef-PublicDomain", "source": "org.xerial:sqlite-jdbc jar"},
   {"path": "natives/heif.dll", "editions": ["standard", "ai"], "name": "libheif (decode only)", "version": "<pinned>", "licence": "LGPL-3.0-or-later", "source": "built by vcpkg from native/vcpkg"},
-  {"path": "natives/libde265.dll", "editions": ["standard", "ai"], "name": "libde265", "version": "<pinned>", "licence": "LGPL-3.0-or-later", "source": "built by vcpkg from native/vcpkg"},
+  {"path": "natives/libde265.dll", "editions": ["standard", "ai"], "name": "libde265", "version": "<pinned>", "licence": "LGPL-3.0-only", "source": "built by vcpkg from native/vcpkg"},
   {"path": "natives/onnxruntime.dll", "editions": ["ai"], "name": "ONNX Runtime", "version": "<pinned>", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},
   {"path": "natives/onnxruntime4j_jni.dll", "editions": ["ai"], "name": "ONNX Runtime Java binding", "version": "<pinned>", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},
+  {"path": "natives/onnxruntime_providers_shared.dll", "editions": ["ai"], "name": "ONNX Runtime shared provider loader", "version": "<pinned>", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},
   {"path": "models/clip-vit-b32-image-int8.onnx", "editions": ["ai"], "name": "OpenAI CLIP ViT-B/32 image encoder, int8", "version": "openai/CLIP <commit>", "licence": "MIT", "source": "exported and quantised by the Photopher project (tools/clip-export)", "sha256": "<recorded after the export>"},
   {"path": "classpath:photopher/app/skeleton/samples/sample-jpeg.jpg", "editions": ["standard", "ai"], "name": "Sample photo (JPEG)", "licence": "MIT", "source": "made by the Photopher project (media fixture maker)"},
   {"path": "classpath:photopher/app/skeleton/samples/sample-heic.heic", "editions": ["standard", "ai"], "name": "Sample photo (HEIC)", "licence": "MIT", "source": "made by the Photopher project (media fixture maker)"},
@@ -345,7 +419,13 @@ The project licence check and the comparison logic are plain Kotlin classes in `
 ## 5. Classes and interfaces
 
 Every public type below gets KDoc stating its purpose, contract, and threading or side effects;
-the one-line contracts here are the KDoc's substance.
+the one-line contracts here are the KDoc's substance. **KDoc, comments and build-file comments
+carry no traceability ID of any kind** (none of the prefixes in `CLAUDE.md`'s ID register: no
+`C-…` component names, `ADR NNNN`, `HQ-nn`, `REQ-…` and so on; the source rule of §13.9 fails on
+them). They say the role and the reason in plain words: "the catalog's write side", not
+"C-CatalogDb's write side"; "decodes each picture once, the right way up", not "(ADR 0009)". The
+headings of this section name components only for the reader of this LLD. References to HLD
+section numbers are left out of code too.
 
 ```mermaid
 classDiagram
@@ -423,7 +503,7 @@ data class PhotoDetails(
     val pixelSize: PixelSize?,        // stored (not oriented) size; null when the header has none
 )
 
-/** Staleness fingerprint (ADR 0007). */
+/** A file's size and modified time: shows when a file has changed since it was last read. */
 data class Fingerprint(val sizeBytes: Long, val modifiedAtMillis: Long)
 
 enum class Presence { PRESENT, MISSING }
@@ -443,13 +523,13 @@ package photopher.core.place
 
 @JvmInline value class DriveIdentity(val value: String)
 @JvmInline value class PathKey(val value: String)
-/** Drive identity plus the file's path key; stored beside previews (HLD 3.2). */
+/** Drive identity plus the file's path key; stored beside previews. */
 @JvmInline value class LocationKey(val value: String)
 
 /** Where an image file is: its drive, its folder's path as given by the OS, its file name. */
 data class ImageLocation(val drive: DriveIdentity, val folderPath: String, val fileName: String)
 
-/** The comparison key of a path (HLD 3.2). Pure. */
+/** The key two paths are compared by: equal keys mean the same place. Pure. */
 fun interface PathKeyPolicy { fun keyOf(path: String): PathKey }
 /** Windows: each UTF-16 unit through Character.toUpperCase(char); no normalisation. */
 object UpperCaseUtf16PathKeys : PathKeyPolicy
@@ -469,7 +549,7 @@ sealed interface SaveResult<out T> {
     data object DiskFull : SaveResult<Nothing>
 }
 
-/** C-Metadata's port. Reads from bytes only; switches to its own context. */
+/** Reads a photo's recorded details. Reads from bytes only; switches to its own context. */
 interface MetadataReader {
     /** Version of the reading rules; stored as IMAGE_FILE.details_version. */
     val detailsVersion: Int
@@ -491,7 +571,7 @@ data class ImageRecord(
 )
 data class CatalogImage(val id: PhotoId, val location: ImageLocation, val presence: Presence, val record: ImageRecord)
 
-/** C-CatalogDb's write side. The single writer: every call runs on the writer context. */
+/** The catalog's write side. The single writer: every call runs on the writer context. */
 interface CatalogWriter {
     /**
      * Inserts a PRESENT row at [location], creating its drive and folder rows if absent (folder
@@ -501,11 +581,12 @@ interface CatalogWriter {
      */
     suspend fun putImageAt(location: ImageLocation, record: ImageRecord): SaveResult<PhotoId>
 }
-/** C-CatalogDb's read side. Reads run on the IO context, on their own connections. */
+/** The catalog's read side. Reads run on the IO context, on their own connections. */
 interface CatalogReader { suspend fun image(id: PhotoId): CatalogImage? }
 
 /** One stored preview. equals/hashCode compare [jpeg] by content. */
 data class StoredPreview(val photoId: PhotoId, val locationKey: LocationKey, val fingerprint: Fingerprint, val jpeg: ByteArray)
+/** The preview store: one preview per photo. Writes on the writer context, reads on the IO context. */
 interface ThumbnailStore {
     /** Inserts or replaces the photo's preview. */
     suspend fun put(preview: StoredPreview): SaveResult<Unit>
@@ -515,7 +596,7 @@ interface ThumbnailStore {
 /** The bytes of one file, already read by the caller, and what the preview is stored under. equals by content. */
 data class PreviewSource(val id: PhotoId, val locationKey: LocationKey, val fingerprint: Fingerprint, val bytes: ByteArray, val orientation: Orientation)
 sealed interface ThumbResult { data object Made : ThumbResult; data object Damaged : ThumbResult; data object DiskFull : ThumbResult }
-/** C-ThumbMaker's port. */
+/** Makes a photo's preview from bytes already read and stores it. */
 interface ThumbnailMaker { suspend fun make(source: PreviewSource): ThumbResult }
 
 /** Upright pixels: 8-bit RGBA, unpremultiplied, rows packed (4 × width bytes). equals/hashCode by content. Library-free. */
@@ -525,10 +606,10 @@ sealed interface TargetSize {
     data class Cover(val edge: Int) : TargetSize
 }
 sealed interface DecodeResult { data class Decoded(val picture: RgbaPicture) : DecodeResult; data object Damaged : DecodeResult }
-/** C-Decoder's port (ADR 0009): decodes bytes already read, the right way up, scaled. Never throws for bad input; switches to its own context. */
+/** Decodes bytes already read, the right way up (orientation applied exactly once), scaled. Never throws for bad input; switches to its own context. */
 interface ImageDecoder { suspend fun decode(bytes: ByteArray, orientation: Orientation, target: TargetSize): DecodeResult }
 
-/** A catalog file's random identity, made when the file is created (HLD 3.6). */
+/** A catalog file's random identity, made when the file is created; stores keyed by its photo IDs record it. */
 @JvmInline value class CatalogIdentity(val value: String)
 
 /** An edition's scan stage. Only the preparation step exists so far; the analysis call is added with the first analyzer run. */
@@ -545,7 +626,7 @@ sealed interface AppDataRoot { data class Found(val path: Path) : AppDataRoot; d
 
 ```kotlin
 package photopher.core.concurrency
-/** The contexts of HLD 5, created once by C-Root; tests pass test dispatchers. */
+/** The app's coroutine contexts, created once at start-up; tests pass test dispatchers. */
 data class AppDispatchers(val io: CoroutineDispatcher, val cpu: CoroutineDispatcher, val writer: CoroutineDispatcher, val ai: CoroutineDispatcher)
 ```
 
@@ -557,7 +638,7 @@ enum class OsFamily { WINDOWS, MAC, LINUX; companion object { fun of(osName: Str
 
 /** %LOCALAPPDATA%\Photopher. NotFound when the variable is unset or blank. */
 class WindowsAppDataLocation(private val env: (String) -> String?) : AppDataLocation
-/** macOS: ~/Library/Application Support/Photopher; Linux: $XDG_DATA_HOME/photopher, else ~/.local/share/photopher (ADR 0005). Stub: never run. */
+/** macOS: ~/Library/Application Support/Photopher; Linux: $XDG_DATA_HOME/photopher, else ~/.local/share/photopher. Stub: never run. */
 class PortableAppDataLocation(private val os: OsFamily, private val env: (String) -> String?, private val userHome: String) : AppDataLocation
 ```
 
@@ -566,7 +647,7 @@ class PortableAppDataLocation(private val os: OsFamily, private val env: (String
 ```kotlin
 package photopher.data
 
-/** C-AppDirs. Paths only; creates nothing. */
+/** Where Photopher's own files are. Paths only; creates nothing. */
 data class AppDirs(val appData: Path, val resources: Path) {
     val catalogFile: Path get() = appData.resolve("catalog.db")
     val previewFile: Path get() = appData.resolve("previews.db")
@@ -578,7 +659,7 @@ data class AppDirs(val appData: Path, val resources: Path) {
     }
 }
 
-/** Why an existing store file was replaced by an empty one on open (HLD 3.6). */
+/** Why an existing store file was replaced by an empty one on open. */
 enum class Replacement { NONE, OTHER_GENERATION, OTHER_CATALOG }
 
 sealed interface StoreOpenResult<out T> {
@@ -603,7 +684,7 @@ data class OpenedStoreFile(val driver: SqlDriver, val catalogIdentity: CatalogId
 
 /**
  * Opens one store file, replacing it with an empty one when its development generation differs or
- * (for [IdentityRule.FilledFor]) it was filled for another catalog (HLD 3.6). Used only by the store
+ * (for [IdentityRule.FilledFor]) it was filled for another catalog. Used only by the store
  * owners. Blocking; call off the UI thread. [newIdentity] is injected so tests can fix it.
  */
 class DevelopmentStoreFile(
@@ -624,7 +705,7 @@ internal fun storeConnectionProperties(extra: Map<String, String> = emptyMap()):
 
 ```kotlin
 package photopher.data.catalog
-/** C-CatalogDb (partial). Owns catalog.db. Writes on dispatchers.writer, reads on dispatchers.io. */
+/** Owns catalog.db. Writes on dispatchers.writer, reads on dispatchers.io. */
 class CatalogDb private constructor(…) : CatalogReader, CatalogWriter, AutoCloseable {
     /** This file's catalog identity, recorded when it was created. */
     val identity: CatalogIdentity
@@ -639,7 +720,7 @@ class CatalogDb private constructor(…) : CatalogReader, CatalogWriter, AutoClo
 }
 
 package photopher.data.previews
-/** C-ThumbStore (partial). Owns previews.db. Same context rules. */
+/** Owns previews.db. Same context rules. */
 class ThumbStore private constructor(…) : ThumbnailStore, AutoCloseable {
     companion object {
         const val GENERATION: Long = 1
@@ -655,13 +736,13 @@ Change sets (`changes: SharedFlow<ChangeSet>`) are not in F00: nothing follows t
 
 ```kotlin
 package photopher.media.metadata
-/** C-Metadata. metadata-extractor on bytes; runs on [cpu]. detailsVersion = 1. */
+/** Reads recorded details with metadata-extractor, from bytes; runs on [cpu]. detailsVersion = 1. */
 class ExifMetadataReader(private val cpu: CoroutineDispatcher) : MetadataReader
 internal object RecordedDate { fun parse(text: String?): LocalDateTime? }   // §6.3
 internal object CameraText { fun clean(text: String?): String? }           // trims spaces and NULs; blank → null
 
 package photopher.media.decode
-/** C-Decoder. Format from bytes; JPEG/PNG/WebP via Skia, HEIC via [heic]. Runs on [cpu]. Never throws for bad input. */
+/** Decodes pictures. Format from bytes; JPEG/PNG/WebP via Skia, HEIC via [heic]. Runs on [cpu]. Never throws for bad input. */
 class PictureDecoder(private val heic: HeicDecoder, private val cpu: CoroutineDispatcher) : ImageDecoder {
     override suspend fun decode(bytes: ByteArray, orientation: Orientation, target: TargetSize): DecodeResult
 }
@@ -690,7 +771,7 @@ object CoverScaling {
 
 package photopher.media.heif
 sealed interface HeicDecodeResult { data class Decoded(val pixels: RgbaPicture) : HeicDecodeResult; data object Damaged : HeicDecodeResult }
-/** C-Heif's boundary. Decodes from bytes, never a path. Blocking: call on the CPU context. Container transformations are applied. */
+/** The boundary around the native HEIC decoder. Decodes from bytes, never a path. Never throws for bad input. Blocking: call on the CPU context. Container transformations are applied. */
 interface HeicDecoder {
     /** [minShortSide]: use the smallest embedded thumbnail whose short side is at least this; null = primary image. */
     fun decode(bytes: ByteArray, minShortSide: Int?): HeicDecodeResult
@@ -700,6 +781,8 @@ interface HeicDecoder {
 }
 internal class LibheifDecoder internal constructor() : HeicDecoder
 internal object ThumbnailChoice { fun choose(sizes: List<PixelSize>, minShortSide: Int): Int? }   // index or null
+/** Packed RGBA byte count (4 × width × height) for a decoded plane; null when width or height is not positive, stride < 4 × width, or 4L × width × height or stride.toLong() × height exceeds Int.MAX_VALUE. Pure. */
+internal object RgbaLayout { fun packedSize(width: Int, height: Int, stride: Int): Int? }
 
 sealed interface HeifLoadResult {
     data class Loaded(val decoder: HeicDecoder) : HeifLoadResult
@@ -716,9 +799,9 @@ class LibheifLoader(private val loadLibrary: (String) -> Unit = System::load) { 
 object HeifNativeFiles { const val LIBDE265 = "libde265.dll"; const val LIBHEIF = "heif.dll" }   // Windows names; other platforms add theirs when built
 
 package photopher.media.thumb
-/** Preview size and JPEG quality: one fixed value each (ADR 0006). The quality is the starting value until the performance baseline fixes it. */
+/** Preview size and JPEG quality: one fixed value each, used for every preview. The quality is the starting value until the performance baseline fixes it. */
 object PreviewSpec { const val EDGE_PX = 240; const val JPEG_QUALITY = 80 }
-/** C-ThumbMaker. Decodes through the ImageDecoder port, crops the centre square, encodes JPEG and stores it. */
+/** Makes previews: decodes through the ImageDecoder port, crops the centre square, encodes JPEG and stores it. */
 class PreviewMaker(private val decoder: ImageDecoder, private val store: ThumbnailStore, private val cpu: CoroutineDispatcher) : ThumbnailMaker
 ```
 
@@ -736,12 +819,12 @@ sealed interface ClipOpenResult {
     data class FileMissing(val file: Path) : ClipOpenResult
     data class Unusable(val reason: String) : ClipOpenResult
 }
-/** C-ClipModel (partial). Holds one ONNX Runtime session on the image encoder. Blocking open; close releases the session. */
+/** Holds one ONNX Runtime session on the image encoder. Blocking open; close releases the session. */
 class ClipModel(private val imageEncoderFile: Path, private val intraOpThreads: Int = 2) : AutoCloseable {
     fun open(): ClipOpenResult      // idempotent
     override fun close()
 }
-/** C-Embedder (partial): the AI edition's analyzer. prepare() opens the model on [aiContext]. */
+/** The AI edition's analyzer. prepare() opens the model on [aiContext]. */
 class ClipImageEmbedder(private val model: ClipModel, private val aiContext: CoroutineDispatcher) : PhotoAnalyzer
 ```
 
@@ -761,12 +844,12 @@ data class EditionContext(val dirs: AppDirs, val dispatchers: AppDispatchers)
 /** The entry both editions' main call. Blocks until the window closes. */
 fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures)
 
-/** Sets the library path properties before any of those libraries loads (HLD 6.12). */
+/** Sets the library path properties before any of those libraries loads, so each loads from the natives folder. */
 object NativeLibraryPaths {
     fun configure(nativeDir: Path, setProperty: (String, String) -> Unit = System::setProperty)
 }
 
-/** Production contexts (HLD 5). */
+/** The production coroutine contexts. */
 object ProductionDispatchers {
     fun cpuWorkers(hardwareThreads: Int): Int = max(1, hardwareThreads - 1)
     fun create(hardwareThreads: Int = Runtime.getRuntime().availableProcessors()): AppDispatchers
@@ -786,7 +869,7 @@ interface RootOpeners {
 }
 class ProductionOpeners(private val pathKeys: PathKeyPolicy, private val dispatchers: AppDispatchers) : RootOpeners
 
-/** C-Root's wiring of the skeleton: the only place that knows the concrete classes. */
+/** Wires the skeleton: the only place that knows the concrete classes. */
 class AppRoot(private val dirs: AppDirs, private val dispatchers: AppDispatchers, private val pathKeys: PathKeyPolicy, private val openers: RootOpeners) : AutoCloseable {
     /** Opens catalog.db, then previews.db with the catalog's identity, then loads libheif (blocking). */
     fun open(uiScope: CoroutineScope): RootOpenResult
@@ -802,7 +885,7 @@ enum class BundledSample(val resourcePath: String, val fileName: String) {
     JPEG("/photopher/app/skeleton/samples/sample-jpeg.jpg", "sample-jpeg.jpg"),
     HEIC("/photopher/app/skeleton/samples/sample-heic.heic", "sample-heic.heic"),
 }
-/** The placeholder drive and folder the samples' rows hang off (HLD 4.14). */
+/** The placeholder drive and folder the samples' rows hang off. */
 object SampleLocation {
     val DRIVE = DriveIdentity("photopher-bundled-samples")
     const val FOLDER_PATH = "bundled-samples"
@@ -899,6 +982,8 @@ object BundledPartsRules {
     fun disallowed(parts: List<BundledPart>, edition: String, allowed: Set<String>): List<BundledPart>
     /** Bundled paths (natives/…, models/…, classpath:…) with no entry for [edition]. */
     fun unlisted(parts: List<BundledPart>, edition: String, bundled: Set<String>): Set<String>
+    /** Each entry for [edition] with a `sha256` whose bundled file is missing or has another SHA-256, as a readable line; empty = passes. [actualSha256] maps bundled path to its file's SHA-256. */
+    fun checksumProblems(parts: List<BundledPart>, edition: String, actualSha256: Map<String, String>): List<String>
 }
 data class FileSetDifference(val missing: Set<String>, val extra: Set<String>) { val matches: Boolean get() = missing.isEmpty() && extra.isEmpty() }
 object NativeFileSet { fun compare(expected: Set<String>, actual: Set<String>): FileSetDifference }   // exact, case-sensitive
@@ -908,6 +993,17 @@ object EditionContentsRule {
 }
 object ProjectLicenceRule { fun isMit(text: String): Boolean }
 object CacheKey { fun of(files: List<ByteArray>): String }   // SHA-256 hex, first 16 chars
+object InstallFolderName {
+    /** Returns [name] when it is one non-blank folder name; otherwise throws GradleException("installFolder must be one folder name with no path separator: '<name>'"). Called by the edition plugin at configuration. */
+    fun require(name: String): String   // rejects blank, '\' and '/'
+}
+
+/** One request for a Skiko module on a resolved classpath. Serializable: it is a task input. */
+data class SkikoRequest(val requestedBy: String, val module: String, val requestedVersion: String, val selectedVersion: String) : java.io.Serializable
+object SkikoVersionRule {
+    /** One line per request whose requested or selected version differs from [pinned]; empty = passes. An empty [requests] list fails too ("no Skiko module found"), since every edition draws with Skiko. */
+    fun violations(requests: List<SkikoRequest>, pinned: String): List<String>
+}
 
 /** One runtime dependency as gradle-license-report's JSON lists it. */
 data class ReportedDependency(val module: String, val version: String, val licenceNames: List<String>, val licenceUrls: List<String>)
@@ -918,7 +1014,9 @@ object DependencyLicenceRule {
 ```
 
 Each check task is a thin wrapper: it reads its files and calls one rule above, failing with the
-rule's lines.
+rule's lines. `checkSkikoVersion` takes `@Input requests: ListProperty<SkikoRequest>` and
+`@Input pinnedVersion: Property<String>` from the `editionChecks` extension, so a TestKit fixture
+can set them directly without resolving any real dependency.
 
 ## 6. Behaviour
 
@@ -1072,7 +1170,10 @@ Orientation transform (stored pixel `(x, y)` in a `W × H` picture → upright p
 `LibheifLoader.load(nativeDir)`: if the process-wide flag is set, return `Loaded(LibheifDecoder())`
 at once. Otherwise, for `libde265.dll` then `heif.dll`: missing file → `FileMissing`;
 `loadLibrary(absolutePath)` (production: `System.load`), `UnsatisfiedLinkError` →
-`LoadFailed(message)`. Then `heif_init(NULL)`; an error code → `LoadFailed`. Then set the flag.
+`LoadFailed(message)`. Then `heif_init(NULL)`; an error code → `LoadFailed("libheif could not start
+(code n)")`; a `LinkageError` from the generated bindings (a symbol missing from the loaded
+library, for example a libheif of the wrong version) → `LoadFailed(message)`, so a broken native
+build becomes a start problem shown in the window instead of an uncaught error. Then set the flag.
 Loading libde265 first means Windows finds libheif's dependency already in the process, with no
 search path change (HLD 6.12). The generated bindings find symbols through
 `SymbolLookup.loaderLookup()`, which sees libraries loaded by the same class loader. The flag is
@@ -1092,7 +1193,10 @@ loader instance must not call `heif_init` again.
    thumbnail item's own `irot`/`imir`, so a thumbnail comes out upright like the primary image
    (proved by `heic/rotated-with-thumbnail.heic`, §13.3). Its EXIF orientation is never applied.
 6. `w`, `h` from `heif_image_get_primary_width/height`; plane with `heif_channel_interleaved`;
-   copy each row (`stride` may exceed `4 * w`) into a packed `ByteArray`.
+   copy each row (`stride` may exceed `4 * w`) into a packed `ByteArray` of
+   `RgbaLayout.packedSize(w, h, stride)` bytes. When that is null (sizes computed in `Long`: `4L *
+   w * h` or `stride.toLong() * h` exceeds `Int.MAX_VALUE`, or `stride < 4 * w`) the result is
+   `Damaged` (a header can claim any size; the decoder must never throw for it).
 7. Any `heif_error.code != heif_error_Ok`, NULL pointer or non-positive size → `Damaged`.
    `finally`: release the image, every handle, free the context.
 
@@ -1116,7 +1220,10 @@ For `catalog.db`, `catalog_identity` is its own identity; for `previews.db`, the
 catalog it was filled for.
 
 1. If `file` exists: open `JdbcSqliteDriver("jdbc:sqlite:$file", properties)` and run
-   `SELECT generation, catalog_identity FROM store_meta WHERE id = 1` through the driver.
+   `SELECT generation, catalog_identity FROM store_meta WHERE id = 1` through the driver. Creating
+   the driver is inside the same exception handling as the query (a driver that can't be made,
+   for example because sqlite-jdbc's DLL doesn't load, gives `Failed`, never an exception out of
+   `open()`); "close" below closes the driver only if it was made.
    - another generation, no row, or "no such table" (SQLITE_ERROR) → replace, reason
      `OTHER_GENERATION`;
    - same generation, rule `FilledFor(identity)` and a different `catalog_identity` → replace,
@@ -1130,7 +1237,8 @@ catalog it was filled for.
 2. Create: the identity to record is `newIdentity()` for `OwnNewIdentity`, or the given identity for
    `FilledFor`. New driver; in one transaction `schema.create(driver)` then
    `INSERT INTO store_meta(id, generation, catalog_identity) VALUES (1, :generation, :identity)` →
-   `Opened(OpenedStoreFile(driver, identity), reason or NONE)`. An exception → close the driver,
+   `Opened(OpenedStoreFile(driver, identity), reason or NONE)`. An exception (creating the driver
+included) → close the driver if made,
    delete the half-made file (and its `-wal`, `-shm`, `-journal`), `Failed(e)`.
 
 This runs before anything else uses the file and is neither damage nor a message: no flag, nothing
@@ -1149,8 +1257,15 @@ until the first release.
 2. `insertFolderIfAbsent(driveId, folderPath, pathKeys.keyOf(folderPath), parent = null)`;
    `folderId = folderIdAt(driveId, folderKey)`.
 3. `upsertImage(...)` with `name_key = pathKeys.keyOf(fileName)`; `imageIdAt(folderId, nameKey)`.
-4. → `Ok(PhotoId(id))`. A `SQLiteException` with `isDiskFull` → `DiskFull` (the transaction has
-   rolled back). Other exceptions propagate (C-Failures classifies them in a later feature).
+4. → `Ok(PhotoId(id))`. On a `SQLException`, classify **the first `SQLException` thrown inside the
+   transaction body**, not the one that leaves `transactionWithResult`: on SQLITE_FULL, SQLite has
+   already rolled the transaction back itself, so SQLDelight's own rollback then throws an
+   unrelated "no transaction is active" `SQLException` that hides the real cause. The body
+   therefore catches `SQLException`, records it in a local `firstFailure` and rethrows; the outer
+   `catch (e: SQLException)` classifies `firstFailure ?: e`: `isDiskFull` → `DiskFull` (nothing was
+   changed); otherwise that first exception is rethrown (C-Failures classifies it in a later
+   feature). `ThumbStore.put` follows the same rule if it ever wraps more than one statement in a
+   transaction; with its single `upsertPreview` it classifies the exception it gets.
 
 `image(id)`: `withContext(io)`, `imageById(id)` joined to folder and drive; null when absent.
 Mapping: `taken_at` ISO-8601 local date-time text (`DateTimeFormatter.ISO_LOCAL_DATE_TIME`,
@@ -1381,6 +1496,12 @@ Each sample column (8 dp between lines):
 | `skeleton_start_previews` | its preview store could not be opened (%1$s) |
 | `skeleton_start_heic` | the HEIC decoder could not be loaded (%1$s) |
 
+The texts above are what the window shows. In `strings.xml` the apostrophe of
+`skeleton_problem_not_read_back` ("Photopher's files") is written as the character reference
+`&#39;`, so the XML holds no bare `'` and Compose's resource reader shows a plain apostrophe
+(`<string name="skeleton_problem_not_read_back">it could not be read back from Photopher&#39;s files</string>`).
+Any later string with an apostrophe is written the same way.
+
 Only `app_name` outlives the skeleton. The first feature that shows a UX screen deletes the
 `photopher.app.skeleton` package, its sample resources, every `skeleton_` string and the two sample
 entries in `licences/bundled-parts.json`, and raises both store generations (HLD 4.14).
@@ -1416,20 +1537,24 @@ sample is caught at its boundary (§6.2) and cancels nothing else.
 | sqlite-jdbc DLL missing or wrong (load fails) | store open throws | `StartFailed(CatalogUnusable(…))` |
 | `catalog.db` / `previews.db` damaged (CORRUPT, NOTADB) | `DevelopmentStoreFile` | `StartFailed(CatalogUnusable / PreviewsUnusable)`; the file is kept (repair is a later feature) |
 | Store file has another generation, or none; or `previews.db` was filled for another catalog | `DevelopmentStoreFile` | nothing: replaced by an empty file |
-| libheif or libde265 missing or not loadable | `LibheifLoader` | `StartFailed(HeicDecoderUnavailable)` |
+| libheif or libde265 missing or not loadable, `heif_init` fails, or a bound function is missing (`LinkageError`) | `LibheifLoader` | `StartFailed(HeicDecoderUnavailable)` |
 | Sample resource missing | `ClasspathResources` | that sample `NotShown(NotBundled)` |
 | Details unreadable | `MetadataResult.Damaged` | `NotShown(DetailsUnreadable)` |
 | Picture damaged or unsupported | `DecodeResult.Damaged` | `NotShown(PreviewNotMade)` |
 | Disk full on a catalog or preview write | `SaveResult.DiskFull` (SQLITE_FULL) | `NotShown(DiskFull)`; nothing changed by that write (F23 connects it to the real messages) |
 | Row or preview not found on read-back, or preview doesn't decode | `SampleReadBack` | `NotShown(NotReadBack)` |
 | Any other exception in a sample | the holder's per-sample boundary | `NotShown(Unexpected(message))` |
-| CLIP model missing or unusable (AI) | `ClipModel.open` | `AnalyzerReadiness.Unavailable`, written to stderr; nothing in the window (no AI feature is visible) |
+| CLIP model missing or unusable, or ONNX Runtime's libraries not loadable (`LinkageError`) (AI) | `ClipModel.open` | `AnalyzerReadiness.Unavailable`, written to stderr; nothing in the window (no AI feature is visible) |
+| A HEIC header claiming a size too large for one array | `LibheifDecoder` | `Damaged` → `NotShown(PreviewNotMade)` (§6.5 step 6) |
 | A crash inside native code | — | the process ends (ADR 0009); nothing more in F00 |
 | Model file missing or changed at build time | `prepareModel` | build fails with the message in §4.4 |
 | vcpkg, jextract or JDK 25 missing at build time | their tasks / toolchain | build fails naming what is missing |
+| Compose asks for a Skiko version other than the catalog's | `checkSkikoVersion` | build fails listing each mismatching request (§4.2) |
 
 `ClipModel.open` details: file missing → `FileMissing`; `OrtException` while creating the session
-→ `Unusable(message)`; after opening, the session must have exactly one input with shape
+→ `Unusable(message)`; a `LinkageError` (ONNX Runtime's own libraries can't be loaded from the
+natives folder, for example `UnsatisfiedLinkError`) → `Unusable(message)`, so the analyzer reports
+`Unavailable` instead of an uncaught error ending its coroutine; after opening, the session must have exactly one input with shape
 `[-1, 3, 224, 224]` (float) and one output with shape `[-1, 512]` (float), else `Unusable("unexpected
 model shape")` and the session is closed. Session options: `setIntraOpNumThreads(intraOpThreads)`,
 `setInterOpNumThreads(1)`, CPU execution provider (the default).
@@ -1454,10 +1579,13 @@ contains (the tables below). `SOURCES.md` is excluded from the jar (`processReso
   jextract task `generateHeicMakerBindings` (as §4.4, target package
   `photopher.media.fixtures.heif.bindings`, output `build/generated/jextract-maker`, header from
   the heic-maker cache) adding: `heif_context_get_encoder_for_format`, `heif_encoder_set_lossy_quality`,
-  `heif_encoder_release`, `heif_image_create`, `heif_image_add_plane`, `heif_image_get_plane`,
+  `heif_encoder_release`, `heif_image_create`, `heif_image_add_plane`, `heif_image_get_plane2`
+  (the pinned version's non-deprecated form of `heif_image_get_plane`),
   `heif_encoding_options_alloc`, `heif_encoding_options_free`, `heif_context_encode_image`,
   `heif_context_encode_thumbnail`, `heif_context_add_exif_metadata`, `heif_context_write_to_file`,
-  struct `heif_encoding_options`, constants `heif_chroma_interleaved_RGB` and the `heif_orientation`
+  structs `heif_encoding_options` plus `heif_color_conversion_options`, `heif_color_profile_nclx`
+  and `heif_unci_image_parameters` (needed by the pinned header's declarations of the calls above),
+  constants `heif_chroma_interleaved_RGB` and the `heif_orientation`
   values. Its natives (libheif with kvazaar built in, libde265, kvazaar) load from the heic-maker
   cache's `bin`, through `photopher.heicMakerNativeDir`: libde265 and the kvazaar DLL before
   libheif. It asks for the HEVC encoder with `heif_context_get_encoder_for_format(…,
@@ -1574,7 +1702,8 @@ If the int8 session still won't open (step 5, or `ClipModel.open` returning `Unu
 another quantisation, the fp32 or fp16 file, or other operator lists on its own (ADR 0015 names the
 fallback, which is an owner-visible size change).
 
-Steps for the owner or implementer, once, on the development machine: install Python 3.12, create a
+Steps for the owner or implementer, once, on the development machine: install Python 3.12 or 3.13 (the
+pinned `requirements.txt` works on either), create a
 virtual environment, `pip install -r requirements.txt`, run the script with
 `--out <photopher.buildCache>\models` (by default `%USERPROFILE%\.photopher-build\models`), then record the printed SHA-256 and the CLIP commit
 in the model's entry of `licences/bundled-parts.json`. The fp32 file may be deleted. If the cache is
@@ -1664,6 +1793,12 @@ Unit (`src/test`, Skia available):
 - `picks the smallest thumbnail whose short side covers the size`
 - `picks none when every thumbnail is too small`
 - `picks none when there are no thumbnails`
+
+`RgbaLayoutTest`
+- `gives the packed size of a picture whose rows are padded`
+- `refuses a picture too large for one array` (e.g. 40000 × 40000)
+- `refuses a row stride shorter than the row`
+- `refuses a zero or negative size`
 
 `SkiaPicturesTest`
 - `converts an RGBA picture to a Skia image and back unchanged`
@@ -1850,7 +1985,11 @@ closeable fakes that record `close()`)
 ### 13.7 End to end (`app-standard`, `app-ai`: `src/endToEndTest`)
 
 Wired as C-Root wires it (`AppRoot` with real stores in a temp app data folder, real natives,
-production-like dispatchers; no window).
+production-like dispatchers; no window). The skeleton tests below live in
+`app-standard/src/endToEndTest`; `app-ai` compiles the same folder into its own `endToEndTest` (§4.6,
+`srcDir`), so they run in both editions against each edition's bundled files. The AI-only tests
+live in `app-ai/src/endToEndTest`. All tests of one edition's suite run in one JVM, so ONNX
+Runtime may already be loaded when a skeleton test runs in `app-ai`.
 - `takes in both samples and shows them read back from the stores` (state `Done` with two `Shown`;
   dates 2024-05-18T10:30 and 2023-08-02T16:45; models "Sample JPEG" and "Sample HEIC"; both
   `catalog.db` and `previews.db` exist in the temp app data folder)
@@ -1865,12 +2004,29 @@ production-like dispatchers; no window).
 - AI only: `the AI edition prepares the image encoder at start` (calls the `app-ai` main's
   `buildFeatures` lambda, extracted as a top-level `aiEditionFeatures(context)` function the `main`
   passes, with an `EditionContext` built from the test's `AppDirs`; then `prepare()` → `Ready`)
+- AI only: `preparing the image encoder leaves nothing in the temporary folder but an empty ONNX
+  Runtime folder`. After `prepare()` returns `Ready` (same set-up as the test above; analyzer
+  closed afterwards), walk `java.io.tmpdir` (the task's `build/e2e-tmp`), **skipping the test's own
+  app data folder and everything in it** (JUnit's `@TempDir` makes it under `java.io.tmpdir`; it
+  holds the test's `catalog.db`/`previews.db`, not unpacked code). Then:
+  - there is **no regular file** at any depth (so no `.dll` either);
+  - every directory directly in `java.io.tmpdir`, other than the app data folder, has a name
+    matching `onnxruntime-java\d+` and is **empty**; there is at most one such directory; its absence is
+    not a failure (it is the loader's behaviour, not ours, and a later ONNX Runtime may drop it);
+  - the failure message lists every unexpected path relative to `java.io.tmpdir`.
+
+  ONNX Runtime 1.32.0's loader always creates that one empty folder with
+  `Files.createTempDirectory` in `OnnxRuntime.init()` and removes it only through `deleteOnExit`,
+  so it stays while the JVM runs; with every library in `natives\` nothing is written into it. The
+  owner has accepted the empty folder as meeting criterion 5 (§14 step 3). If the test finds
+  anything else in `java.io.tmpdir` that no first-party code wrote (for example Gradle's own worker
+  files), the implementer does **not** widen the exclusion: it reports it back to this LLD.
 
 `AppDirs` comes from `AppDirs.of(tempAppData, System::getProperty)`, so the bundled files are the
 merged `build/e2e-resources/` folder the task sets in `compose.application.resources.dir` (§4.6),
 the same layout the installer ships; `NativeLibraryPaths.configure(dirs.nativeDir)` runs first.
 
-### 13.8 `build-logic` (JUnit 5; run by the root `check`, §4.3)
+### 13.8 `build-logic` (JUnit Jupiter under the JUnit BOM; run by the root `check`, §4.3)
 
 Unit:
 
@@ -1893,25 +2049,56 @@ Unit:
 - `rejects another licence`
 - `rejects an altered MIT text`
 - `the cache key changes when a manifest changes`
+- `accepts a single install folder name with spaces`
+- `rejects an install folder name with a path separator` (parameterised: `Programs\Photopher`,
+  `Programs/Photopher`)
+- `rejects a blank install folder name`
+- `passes when every Skiko request is the pinned version`
+- `fails when a library asks for another Skiko version` (the line names the requester and the version)
+- `fails when another Skiko version is selected`
+- `fails when no Skiko module is on the classpath`
+- `the real curated files parse and every curated licence is allowed` (reads the repository's
+  `licences/` files through `photopher.repoRoot`)
 
 TestKit (`GradleRunner` on small fixture projects under `build-logic/src/test/resources/projects/`,
-each applying only the plugin under test with tiny inputs; each asserts `buildAndFail()` and that
-the output names the offending item, and a matching good fixture passes):
+each with tiny inputs; each asserts `buildAndFail()` and that the output names the offending item,
+and a matching good fixture passes). The fixtures for the edition checks apply **only
+`photopher.edition-checks`** and set the `editionChecks` extension's inputs directly (§4.3); the
+project licence fixture applies only `photopher.project-licence`:
 - `checkDependencyLicences fails the build on a disallowed licence` (a hand-written report JSON
   with one GPL-3.0 dependency; the report task is not run)
 - `checkBundledParts fails the build on an unlisted bundled file`
 - `checkNativeFileSet fails the build on an extra file`
 - `checkEditionContents fails the build on a model file in the standard edition`
 - `checkProjectLicence fails the build on a non-MIT licence`
+- `checkSkikoVersion fails the build on a second Skiko version` (the fixture sets two
+  `SkikoRequest`s, one at another version, and a pinned version)
 
 ### 13.9 Source rules (`tools:source-rules`, C-SourceRules)
 
 The test task gets `photopher.repoRoot` and declares the scanned files as inputs.
 
-**First-party files**: under the repository root, every file with extension `kt`, `kts`, `java`,
-`sq`, `xml`, `py`, `json`, `cmake`, `toml`, `properties` inside: each module's `src/`, `build-logic/`
-(except its `build/`), `tools/*/` (except `build/`), `native/`, `licences/`, and the root `*.kts` and
-`gradle/libs.versions.toml`. Never: any `build/`, `.gradle/`, `.idea/`, `docs/`, `*.md`.
+**Test names in this module.** It is a Java module (`java` + JUnit only), so backtick names are not
+available: each test method has a plain camel-case name and carries the name listed below,
+verbatim, in `@DisplayName("…")`. The listed names are what reports show and what this LLD means.
+
+**First-party files** (`FirstPartyFiles`, decided from the path relative to the repository root
+alone, so it is unit tested): a file whose extension is one of `kt`, `kts`, `java`, `sq`, `xml`,
+`py`, `json`, `cmake`, `toml`, `properties`, and that is
+- a file directly in the repository root (`settings.gradle.kts`, `build.gradle.kts`,
+  `gradle.properties`), or `gradle/libs.versions.toml`; or
+- anywhere under `build-logic/`, `tools/`, `native/` or `licences/`; or
+- in a module folder (any other top-level folder): its own build file
+  (`<module>/build.gradle.kts`) or anything under its `src/`;
+
+and that is **not** inside
+- a Gradle output folder: a folder named `build` **with no `src` folder above it** (`build/`,
+  `core/build/`, `build-logic/build/`, `tools/source-rules/build/`). A folder named `build` inside
+  a `src/` folder is source: `build-logic/src/main/kotlin/photopher/build/` (the package
+  `photopher.build`) is first-party and scanned;
+- `.gradle/`, `.idea/`, `.git/`, `.kotlin/`, `docs/`, `.claude/`.
+
+`*.md` is never scanned (not a listed extension).
 
 `NoNetworkingTest`
 - `first-party code uses no network socket, URL connection or HTTP client type` (Kotlin and Java
@@ -1921,16 +2108,48 @@ The test task gets `photopher.repoRoot` and declares the scanned files as inputs
   instead of naming a type.
 
 `NoTraceabilityIdsTest`
-- `first-party code and test names contain no requirement, UX or feature IDs` (all first-party
-  files, including this module's). Fails on any match of: `\bREQ-[A-Z]+(-[A-Z]+)*-\d{2}\b`,
-  `\bOQ-\d{2}\b`, `\bUX-\d{2}\b`, `\b[SDMTQ]-\d{2}\b`, `\bV-[DTU]\d{2}\b`, `(?<![\w.#])F\d{2}\b`
-  (so `Key.F11` and `0xFF00` don't match).
+- `first-party code and test names contain no traceability IDs` (all first-party files, including
+  this module's). Fails on any match of the ID rule below.
 
-Each failure message lists `path:line: matched text`. Matcher tests (same module):
+**The ID rule covers every prefix in `CLAUDE.md`'s ID register**, one pattern per row (all
+case-sensitive; IDs are written in upper case):
+
+| Register prefix | Pattern |
+|---|---|
+| `REQ-<AREA>-nn`, `REQ-NFR-<AREA>-nn` | `\bREQ-[A-Z]+(-[A-Z]+)*-\d{2,}\b` |
+| `OQ-nn` | `\bOQ-\d{2,}\b` |
+| `UX-nn` | `\bUX-\d{2,}\b` |
+| `S-nn`, `D-nn`, `M-nn`, `T-nn`, `Q-nn` | `\b[SDMTQ]-\d{2,}\b` |
+| `V-Dnn`, `V-Tnn`, `V-Unn` | `\bV-[DTU]\d{2,}\b` |
+| `C-…` (HLD component) | `\bC-[A-Z][A-Za-z]+\b` |
+| `HQ-nn` | `\bHQ-\d{2,}\b` |
+| `CHG-nn` | `\bCHG-\d{2,}\b` |
+| `Fnn` | `(?<![\w.#])F\d{2,}\b` (so `Key.F11`, `VK_F11` and `0xFF00` don't match) |
+| `ADR NNNN` | `\bADR[ -]?\d{4}\b` (also catches `ADR-0016` and `ADR0016`) |
+
+When the register gains a prefix, the change that adds it adds its pattern here, in `Rules`, and a
+matcher case, so the rule and the register never drift apart. HLD section numbers ("HLD 3.6") are
+not register IDs and are not matched; §5 keeps them out of code anyway.
+
+Each failure message lists `path:line: matched text`. Tests in the same module (`RuleMatchersTest`):
 - `the network rule matches socket, URL connection and HTTP client types`
 - `the network rule ignores URI and file paths`
-- `the ID rule matches each kind of ID`
-- `the ID rule ignores key names, hex numbers and dates`
+- `the ID rule matches every prefix in the ID register` (at least one example per row of the table
+  above, including both `REQ` forms, each of `S`, `D`, `M`, `T`, `Q`, each of `V-D`, `V-T`, `V-U`, a
+  component such as `C-Metadata`, `ADR` with a space and with a hyphen, and an `F` ID inside a
+  sentence)
+- `the ID rule ignores key names, hex numbers and dates` (at least `Key.F11`, `x.F11`, `0xFF00`,
+  `0xF1`, `2026-12-15`, `ISO-8601`, `UTF-16`, `SHA-256`, `ABC-Def`, `the C runtime`, `ADR` alone)
+- `the file selection takes module sources and build files but not build output or docs` (first
+  party: `core/src/main/kotlin/A.kt`, `core/build.gradle.kts`, `build.gradle.kts`,
+  `gradle/libs.versions.toml`, `licences/bundled-parts.json`, `tools/clip-export/export.py`,
+  `build-logic/src/main/kotlin/photopher/build/CacheKey.kt`; not: `core/build/generated/A.kt`,
+  `build-logic/build/classes/A.kt`, `build/tmp/A.kt`, `docs/example.json`, `README.md`,
+  `gradle/wrapper/gradle-wrapper.properties`)
+- `the scan of the real repository finds its source files` (through `photopher.repoRoot`:
+  `licences/bundled-parts.json`, a module source such as `CatalogDb.kt`, a module build file such
+  as `core/build.gradle.kts`, and a build-logic class in `photopher/build/` are all in the list; so
+  a selection bug that silently scans nothing fails)
 
 This module's own tests build example IDs by concatenation (for example `"REQ" + "-SCAN-01"`), so
 the ID rule does not match its own source.
@@ -1943,7 +2162,7 @@ the ID rule does not match its own source.
 | 2 Each edition opens a window titled "Photopher" with both previews right way up, details read back from `%LOCALAPPDATA%\Photopher\` | §13.7 end-to-end tests; manual `.\gradlew :app-standard:run` and `:app-ai:run` (owner sees the window, the title, the two upright scenes and their details; both `.db` files appear in `%LOCALAPPDATA%\Photopher\`) |
 | 3 A task builds one `.msi` per edition | `.\gradlew packageInstallers` (manual, reported) |
 | 4 Owner: install, start, uninstall on a clean standard account | §14 |
-| 5 Owner: nothing unpacked to `%TEMP%` | §14; supported by `nothing native is unpacked into the temporary folder` |
+| 5 Owner: nothing unpacked to `%TEMP%` | §14; supported by `nothing native is unpacked into the temporary folder` (both editions) and, for the AI edition, `preparing the image encoder leaves nothing in the temporary folder but an empty ONNX Runtime folder` |
 | 6 Decoding, orientations, HEIC rotation, Damaged, no date | §13.3 |
 | 7 Licence, native file set and edition checks fail when they should | §13.8 unit and TestKit tests (each check fails the build on bad input); the checks run in `check`; `LibheifBuildTest` (no encoder) |
 | 8 Source rules | §13.9 |
@@ -1958,11 +2177,22 @@ from `app-standard/build/compose/binaries/main/msi/` and `app-ai/…`:
 2. Start Photopher (or "Photopher with AI") from the Start menu: the window titled "Photopher" shows
    both samples the right way up (sun top-left), with their dates and cameras.
 3. With Process Monitor (filter: process name is the app's `.exe`; path begins with `%TEMP%`):
-   no file is created or written. With the filter "Operation is Load Image": `sqlitejdbc.dll`,
+   **no file** is created or written there; any file at all (a `.dll` or anything else, at any
+   depth) is a failure; in particular (AI) no `onnxruntime_providers_shared.dll` or other
+   `onnxruntime…` file appears. **Expected and acceptable (AI edition only):** one **empty folder**
+   named `onnxruntime-java` followed by digits. ONNX Runtime 1.32.0's Java loader always creates
+   it at start (`Files.createTempDirectory` in `OnnxRuntime.init()`), writes nothing into it when
+   every library is in `natives\`, and deletes it only through `deleteOnExit`, so it stays while
+   the app runs and is left behind after a crash or a forced kill. The owner has accepted this
+   as meeting criterion 5. A file inside that folder is a failure like any other. The standard
+   edition is not expected to create anything in `%TEMP%`; any other folder from either edition is
+   reported back to this LLD. With the filter "Operation is Load Image": `sqlitejdbc.dll`,
    `libde265.dll`, `heif.dll`, Skiko's DLL and (AI) `onnxruntime.dll` and `onnxruntime4j_jni.dll`
-   load from the install folder.
-4. The install folders are `%LOCALAPPDATA%\Programs\Photopher\` (standard) and
-   `%LOCALAPPDATA%\Programs\Photopher with AI\` (AI) (HLD 6.13). The installer put nothing in
+   load from the install folder. (`onnxruntime_providers_shared.dll` is bundled only so it is never
+   unpacked, §4.4; with the CPU provider it is not expected to load, and it is not a failure either
+   way.)
+4. The install folders are `%LOCALAPPDATA%\Photopher App\` (standard) and
+   `%LOCALAPPDATA%\Photopher with AI\` (AI) (HLD 6.13). The installer put nothing in
    `%LOCALAPPDATA%\Photopher\`: only the app's own `catalog.db` and `previews.db` (with their
    `-wal`/`-shm`) appear there once it runs.
 5. Close the window; uninstall from Settings › Apps. The install folder is gone;
@@ -1978,6 +2208,12 @@ edition fails to load it on the clean account, report it: the fix (bundling the 
 `msvcp140.dll`/`vcruntime140*.dll` from the JDK in `natives\`) changes the curated list and comes
 back to this LLD.
 
+**ONNX Runtime's empty `%TEMP%` folder (settled, owner decision).** The AI edition's empty
+`onnxruntime-java<digits>` folder (step 3) is accepted. No workaround is added (for example
+pointing `java.io.tmpdir` elsewhere in the launcher, or deleting the folder ourselves), and the
+end-to-end test of §13.7 checks that it stays empty. If a later ONNX Runtime version writes into
+it, or creates more than that one folder, that is a criterion 5 failure and comes back to this LLD.
+
 ## 15. Clarity versus polish
 
 - **The skeleton window is plain and shows technical reasons** ("its catalog could not be opened
@@ -1990,8 +2226,65 @@ back to this LLD.
 
 ## 16. Changes to existing code
 
-None: there is no code yet. The repository's `LICENSE` (MIT) and `.gitignore` stay as they are
-(`build/`, `.gradle/` are already ignored; the build cache lives outside the repository).
+F00 was first written against an empty repository; the repository's `LICENSE` (MIT) stays as it
+is. `.gitignore` and `.gitattributes` are as §4.1 describes (the build cache lives outside the
+repository).
+
+The previous revision's changes (single-level install folders, `InstallFolderName`, the
+`onnxruntime_providers_shared.dll` entry) are in the code (commit c937a22). The implementer's
+deviations the review judged sound are now part of this design and need **no** code change:
+`photopher.edition-checks` split from `photopher.edition` (§4.3); `prepareNativesStandard` copying
+every vcpkg `bin/*.dll` and `prepareNativeLicences` (§4.4); `kotlin-test-junit5` under the JUnit 6
+BOM (§4.2); `org.jetbrains.compose.desktop:desktop` plus `skiko-awt-runtime-windows-x64` (§4.5);
+`app-ai` compiling `app-standard`'s end-to-end sources (§4.6, §13.7); `CatalogDb.putImageAt`
+keeping the first `SQLException` (§6.8); `LinkageError` handling in `LibheifLoader` and
+`ClipModel.open` (§6.5, §10); `&#39;` in `strings.xml` (§8.2); the `.gitignore` and
+`.gitattributes` patterns (§4.1).
+
+This revision needs these code changes:
+
+1. **No traceability IDs in code** (§5, §13.9). Remove every register ID from KDoc, comments and
+   build-file comments, rewording in plain words: at least `core/.../ports/Ports.kt` (component
+   names in the port KDoc), `data/.../AppDirs.kt`, `CatalogDb.kt`, `ThumbStore.kt`,
+   `media/build.gradle.kts`, `PictureDecoder.kt`, `HeicDecoder.kt`, `PreviewMaker.kt`,
+   `ai/build.gradle.kts`, `app-shared/build.gradle.kts`, `AppRoot.kt`, `SkeletonEndToEndTest.kt`,
+   `build-logic/.../DependencyLicenceRule.kt` (`ADR 0003`); the widened rule (item 2) lists every
+   remaining one. Drop HLD section numbers from code comments while there.
+2. **Source rules** (`tools/source-rules`, §13.9):
+   - `Rules.TRACEABILITY_IDS`: the full pattern table (adds `C-…`, `HQ-nn`, `CHG-nn`, `ADR NNNN`;
+     `\d{2,}` where the table says so).
+   - `FirstPartyFiles.isFirstParty`: a `build` folder is excluded only when no `src` folder is
+     above it (today every `build` segment is excluded, so `build-logic/src/main/kotlin/photopher/build/`
+     is never scanned); module build files (`<module>/build.gradle.kts`) are first-party (today
+     excluded); `.claude/` and `docs/` excluded.
+   - `@DisplayName` with the listed name on every test method in the module; rename the ID test to
+     `first-party code and test names contain no traceability IDs` and its assertion message to
+     match.
+   - `RuleMatchersTest`: the example lists of §13.9 (every register row; the extra negatives), the
+     corrected file-selection cases (`core/build.gradle.kts` and the `photopher/build/` class are
+     now first-party), and the real-repository scan's extra assertions.
+3. **AI end-to-end test** (§13.7): add `preparing the image encoder leaves nothing in the
+   temporary folder but an empty ONNX Runtime folder` to `app-ai/src/endToEndTest`.
+4. **Skiko version check** (§4.2, §4.7, §5.9, §13.8): `SkikoRequest`, `SkikoVersionRule` and their
+   unit tests; `CheckSkikoVersionTask`; `EditionChecksExtension` gains `skikoRequests:
+   ListProperty<SkikoRequest>` and `pinnedSkikoVersion: Property<String>`;
+   `photopher.edition-checks` registers `checkSkikoVersion` on `check`; `photopher.edition` fills
+   both from the runtime classpath's resolution result and `libs.findVersion("skiko")`; a TestKit
+   fixture pair under `build-logic/src/test/resources/projects/skiko-version/`.
+5. **Licence normaliser** (§4.7): remove `"CC0-1.0"` and `"The BSD License"` from
+   `licences/licence-normalizer.json`. Then check the remaining entries against both editions'
+   licence reports (`build/licence-report/licence-report.json`) and remove every entry no current
+   dependency writes; list the removed entries in the report. If a removal makes
+   `checkDependencyLicences` fail, the entry was needed: put it back and say which dependency uses
+   it.
+6. **`LibheifDecoder`** (§5.4, §6.5): add `RgbaLayout.packedSize` and its tests; the decoder returns
+   `Damaged` when it is null instead of overflowing `Int` or throwing.
+7. **`DevelopmentStoreFile`** (§6.7): create the driver inside the exception handling in both the
+   open and the create path, so a driver that can't be made gives `Failed`.
+8. **KDoc**: add KDoc to every public type that still lacks it (CLAUDE.md coding rule 2), worded
+   without IDs.
+9. **build-logic tests** (§13.8): add the four Skiko rule tests and the Skiko TestKit test; the
+   other listed tests are unchanged.
 
 ## 17. Open questions
 
@@ -2011,10 +2304,16 @@ None: there is no code yet. The repository's `LICENSE` (MIT) and `.gitignore` st
   model file it produces. It blocks the AI edition's build only until that run is done. If the
   int8 session won't open even with `MatMul`/`Gemm`-only quantisation, the implementer stops and
   returns it to this LLD (§12).
-- **B3. Install folder not settable.** If the Compose `nativeDistributions` DSL has no documented
-  way to set jpackage's install directory to `Programs\Photopher` / `Programs\Photopher with AI`
-  (§4.6), or the first installer build puts it elsewhere, the implementer stops and returns it as
-  an open question to the architect (HLD 6.13). No workaround on its own.
+- **B3. Install folder (settled).** The pinned Compose DSL sets jpackage's install directory
+  through `windows { installationPath }`, which takes one folder name; HLD 6.13 and ADR 0016
+  (amended again) now use single-level names, `Photopher App` and `Photopher with AI` (§4.6). Still
+  conditional: if the first installer build puts either edition anywhere other than
+  `%LOCALAPPDATA%\Photopher App\` / `%LOCALAPPDATA%\Photopher with AI\`, the implementer stops and
+  returns it to the architect. No workaround on its own.
+
+**Settled in this revision:** ONNX Runtime's empty `onnxruntime-java<digits>` folder in `%TEMP%`
+is accepted by the owner as meeting criterion 5 (§14 step 3); it replaces the earlier conditional
+risk.
 
 **Deferred:** none new. (F01 decides the HEIC template's parameters, §11.5.)
 
