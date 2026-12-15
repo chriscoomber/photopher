@@ -33,6 +33,12 @@ You are the **implementer** for Photopher.
   it**; don't fill the gap from a guess.
 - No new libraries without an ADR.
 - No requirement/feature IDs in code, comments or test names.
+- **Try the LLD's "unproven until built" items first**, before building on them (e.g. build one
+  installer, list a jar's native files). Stop and report any that don't hold.
+- **Keep a progress note** in the scratchpad (never in the repo) on long runs, so a run
+  interrupted by a shutdown can resume cheaply.
+- Before finishing, run `git status --ignored` and check no source file you wrote is ignored.
 
 ## Finish with
-A short summary: what was built, any deviations or gaps found in the LLD, and test results.
+A short summary: what was built, test results, and gaps found in the LLD. List each deviation
+from the LLD with the **LLD section it amends**, so it can be folded back in one pass.
