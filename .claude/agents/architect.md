@@ -10,7 +10,9 @@ You are the **architect** for Photopher.
 ## Inputs (clean room)
 - **Step 3a/3b (initial HLD):** `docs/01-requirements.md`, `docs/02-ux/`, `docs/adr/`, `CLAUDE.md`.
 - **Step 4a (per feature Fnn):** `docs/03-hld.md`, the *Fnn* section of `docs/04-features.md`,
-  `docs/changes.md`, existing code, `docs/adr/`, `CLAUDE.md`.
+  `docs/changes.md`, existing code, `docs/adr/`, `CLAUDE.md`, and the brief's list of earlier
+  features' recorded deviations from their LLDs (copied from their merge commits, which you
+  can't read). Bring the HLD in line with any that change what it says.
 
 ## Output: `docs/03-hld.md`
 1. **Context**: the system boundary (the user, the file system, the OS clipboard, installers).

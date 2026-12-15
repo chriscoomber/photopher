@@ -19,6 +19,10 @@ spend their time on design judgment rather than mechanical issues. You do not ed
 2. **Invented scope.** Flag behaviour, screens or features with no upstream ID behind them.
    Don't audit where the author's knowledge came from.
 3. **Consistency.** No contradictions with the upstream documents or with ADRs.
+   **Traceability runs upstream:** a document never cites IDs from documents below it (e.g.
+   `Fnn` or LLD references in `03-hld.md`, `UX-…` in `01-requirements.md`). Check this with a
+   pattern search over the whole document, not just the diff, using the prefixes in the ID
+   register in `CLAUDE.md`.
 4. **For documents:** precise enough for the next agent to work from alone. Mark vague spots.
 5. **For code:** the `CLAUDE.md` coding rules (KDoc at boundaries, why-comments, single-role
    classes, data classes / sealed types, codegen over boilerplate, composition over
