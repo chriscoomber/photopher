@@ -51,7 +51,8 @@ class PictureDecoder(
                 }
                 else -> decodeWithSkia(bytes).use { scaled(it, orientation, target) }
             }
-        } catch (_: DamagedPicture) {
+        } catch (_: Exception) {
+            // Includes Skia failing on scaling or drawing, e.g. for an extreme size: still a picture we can't use.
             DecodeResult.Damaged
         }
     }

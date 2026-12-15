@@ -27,6 +27,20 @@ object BundledPartsRules {
         val listed = parts.filter { edition in it.editions }.map { it.path }.toSet()
         return bundled - listed
     }
+
+    /**
+     * Each entry for [edition] with a `sha256` whose bundled file is missing or has another SHA-256, as a
+     * readable line; empty means it passes. [actualSha256] maps a bundled path to its file's SHA-256.
+     */
+    fun checksumProblems(parts: List<BundledPart>, edition: String, actualSha256: Map<String, String>): List<String> =
+        parts.filter { edition in it.editions && it.sha256 != null }.mapNotNull { part ->
+            val actual = actualSha256[part.path]
+            when {
+                actual == null -> "${part.path} has a checksum but the file is not bundled."
+                !actual.equals(part.sha256, ignoreCase = true) -> "${part.path} does not match its curated checksum."
+                else -> null
+            }
+        }
 }
 
 /** What differs between two sets of file names. */

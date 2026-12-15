@@ -8,6 +8,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import photopher.core.ports.CatalogIdentity
 import photopher.data.Replacement
 import photopher.data.StoreOpenResult
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Properties
@@ -61,9 +62,11 @@ class DevelopmentStoreFile(
         } catch (e: Exception) {
             driver?.let { closeQuietly(it) }
             return when {
-                SqliteFailures.isNoSuchTable(e) -> {
+                SqliteFailures.isNoSuchTable(e) -> try {
                     deleteFileAndSiblings()
                     create(Replacement.OTHER_GENERATION)
+                } catch (deleteFailure: IOException) {
+                    StoreOpenResult.Failed(deleteFailure)
                 }
                 SqliteFailures.isDamaged(e) -> StoreOpenResult.Damaged(e)
                 else -> StoreOpenResult.Failed(e)
@@ -106,7 +109,11 @@ class DevelopmentStoreFile(
             StoreOpenResult.Opened(OpenedStoreFile(created, identity), reason)
         } catch (e: Exception) {
             driver?.let { closeQuietly(it) }
-            deleteFileAndSiblings()
+            try {
+                deleteFileAndSiblings()
+            } catch (_: IOException) {
+                // The creation failure is the one worth reporting.
+            }
             StoreOpenResult.Failed(e)
         }
     }

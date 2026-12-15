@@ -106,12 +106,8 @@ val prepareBundledFiles = tasks.register<Sync>("prepareBundledFiles") {
 // The AI edition's model comes from the root project's `prepareModel` task (it verifies the pinned file).
 afterEvaluate {
     if (edition.edition.get() == "ai") {
-        val prepareModel = rootTasks.findByName("prepareModel")
-        if (prepareModel != null) {
-            prepareBundledFiles.configure { from(prepareModel) { into("common/models") } }
-        } else {
-            logger.warn("The AI edition is built WITHOUT its model: the root project has no prepareModel task yet.")
-        }
+        // The model's own task verifies the pinned file, so the bundled copy is always the checked one.
+        prepareBundledFiles.configure { from(rootTasks.named("prepareModel")) { into("common/models") } }
     }
 }
 

@@ -147,6 +147,17 @@ class DevelopmentStoreFileTest {
     }
 
     @Test
+    fun `reports a failed result when the old file cannot be removed`() {
+        val plain = store().open().opened().store
+        plain.driver.execute(null, "DROP TABLE store_meta", 0).value
+        plain.driver.close()
+        // A non-empty folder where a leftover journal would be makes the delete fail, on every system.
+        val blocker = Files.createDirectories(dir.resolve("store.db-journal"))
+        Files.writeString(blocker.resolve("keep.txt"), "x")
+        assertIs<StoreOpenResult.Failed>(store().open())
+    }
+
+    @Test
     fun `turns on write-ahead logging and foreign keys`() {
         val opened = store().open().opened().store
         assertEquals("wal", opened.driver.scalar("PRAGMA journal_mode"))

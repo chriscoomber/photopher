@@ -83,11 +83,10 @@ abstract class CheckBundledPartsTask : DefaultTask() {
         BundledPartsRules.unlisted(parts, edition, bundledPaths).sorted()
             .forEach { problems += "$it is bundled but has no curated entry for $edition." }
 
-        parts.filter { edition in it.editions && it.sha256 != null }.forEach { part ->
-            val file = bundledFiles[part.path]
-            if (file == null) problems += "${part.path} has a checksum but the file is not bundled."
-            else if (!file.sha256().equals(part.sha256, ignoreCase = true)) problems += "${part.path} does not match its curated checksum."
-        }
+        // Only files that have a curated checksum are hashed.
+        val checksummed = parts.filter { edition in it.editions && it.sha256 != null }.map { it.path }.toSet()
+        val actualSha256 = bundledFiles.filterKeys { it in checksummed }.mapValues { it.value.sha256() }
+        problems += BundledPartsRules.checksumProblems(parts, edition, actualSha256)
         if (problems.isNotEmpty()) failWith("Bundled parts problems:", problems)
     }
 

@@ -66,6 +66,20 @@ class LicenceRulesTest {
     }
 
     @Test
+    fun `a curated checksum that does not match fails`() {
+        val parts = listOf(part("natives/a.dll").copy(sha256 = "AA11"), part("natives/b.dll").copy(sha256 = "bb22"), part("natives/c.dll"))
+        val problems = BundledPartsRules.checksumProblems(parts, "standard", mapOf("natives/a.dll" to "aa11", "natives/b.dll" to "ff00"))
+        assertEquals(listOf("natives/b.dll does not match its curated checksum."), problems)
+    }
+
+    @Test
+    fun `a checksummed file that is not bundled fails`() {
+        val parts = listOf(part("natives/a.dll").copy(sha256 = "aa11"), part("natives/x.dll", editions = setOf("ai")).copy(sha256 = "cc"))
+        val problems = BundledPartsRules.checksumProblems(parts, "standard", emptyMap())
+        assertEquals(listOf("natives/a.dll has a checksum but the file is not bundled."), problems)
+    }
+
+    @Test
     fun `the native file set passes when the names match exactly`() {
         assertTrue(NativeFileSet.compare(setOf("a.dll", "b.dll"), setOf("b.dll", "a.dll")).matches)
         assertFalse(NativeFileSet.compare(setOf("a.dll"), setOf("A.DLL")).matches)
