@@ -1,0 +1,15 @@
+# Exact versions for the one-off CLIP image encoder export (see README.md).
+# torch from PyPI is the CPU build on Windows. onnxruntime is the same minor version as the
+# Java library (com.microsoft.onnxruntime:onnxruntime 1.32.0 in gradle/libs.versions.toml).
+torch==2.15.0
+torchvision==0.29.2
+onnx==1.23.2
+onnxruntime==1.32.0
+# What OpenAI's clip package imports.
+ftfy==6.3.1
+regex==2026.12.10
+tqdm==4.70.2
+packaging==26.4
+# OpenAI's CLIP code (MIT), pinned to one commit. Keep this commit in step with
+# licences/bundled-parts.json.
+clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6

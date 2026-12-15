@@ -117,3 +117,11 @@ tasks.register<Sync>("prepareNativesAi") {
         includeEmptyDirs = false
     }
 }
+
+// The AI edition's CLIP image encoder: exported once by tools/clip-export into the cache, then pinned by SHA-256.
+tasks.register<photopher.build.VerifyModelTask>("prepareModel") {
+    description = "Checks the cached CLIP image encoder against its pinned checksum."
+    group = "native"
+    modelFile.set(buildCache.map { it.file("models/clip-vit-b32-image-int8.onnx") })
+    partsFile.set(layout.projectDirectory.file("licences/bundled-parts.json"))
+}

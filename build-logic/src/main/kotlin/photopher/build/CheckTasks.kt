@@ -25,7 +25,7 @@ private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic")
 private fun failWith(title: String, lines: Collection<String>): Nothing =
     throw GradleException("$title\n" + lines.joinToString("\n") { "  - $it" })
 
-private fun File.sha256(): String =
+internal fun File.sha256(): String =
     inputStream().use { input ->
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(1 shl 16)
