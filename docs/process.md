@@ -123,8 +123,12 @@ delegates steps, relays questions and keeps the process moving, and it has two s
    of the agents' fix rounds.
    **Small changes skip the agent and the reviewer.** A wording fix, a single value or a
    cross-reference that doesn't change behaviour is made by the main session directly; the
-   owner sees it in the gate diff.
-6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
+   owner sees it in the gate diff. When an upstream change only renames values whose places
+   the upstream agent has already listed, the downstream revision may be a short patch of just
+   those places rather than a full pass.
+   **Unproven until built.** An HLD or LLD decision that rests on a build tool's or
+   third-party package's detailed behaviour is marked so, and the implementer tries it first
+   in step 4c, before code is built on it.6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
    diff. The owner comments in chat, the agent addresses the comments, and the cycle repeats
    until the owner approves.
    - **One round per gate.** The main session gathers all feedback for a round (the owner's

@@ -38,7 +38,8 @@ what, and the clean-room rule about which documents you may read.
   comments or test names**.
 - **ID register.** Each kind of ID has its own prefix, so any document can cite any ID without
   ambiguity. Before inventing a new kind of ID, pick a prefix not listed here and add it to this
-  table in your output (the owner approves it at the gate).
+  table in your output (the owner approves it at the gate). Once code exists, a new prefix
+  also needs its pattern (and a matcher test) in the source rule that keeps IDs out of code.
 
   | Prefix | Meaning | Defined in |
   |---|---|---|
@@ -108,7 +109,8 @@ explicit approval (ADR 0003).
 
 - Every class containing logic has unit tests.
 - Test names describe behaviour, using backtick names:
-  `` `skips folders it has no permission to read` ``.
+  `` `skips folders it has no permission to read` ``. In Java, put the same name in
+  `@DisplayName`.
 - Tests never touch real user folders. Use temp directories and fixture images under
   `src/test/resources`.
 - UI composables keep logic in testable state holders. Composables themselves stay thin.

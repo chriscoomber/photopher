@@ -42,7 +42,15 @@ You are the **LLD writer** for Photopher.
 - Assume the reader already knows Kotlin, Gradle, Compose and the libraries. Don't explain tools.
 - Follow the `CLAUDE.md` coding rules in the design: data classes, sealed types, codegen,
   composition, single-role classes.
-- Don't mention requirement IDs in proposed code or test names.
+- Don't mention requirement IDs, or any other ID from the `CLAUDE.md` register (including
+  `C-…` component names), in proposed code, KDoc examples or test names.
+- Name an exact third-party detail (a vcpkg feature, a file shipped in a jar, a tool option)
+  only after checking it in the pinned version; otherwise describe what it must do and mark it
+  **unproven until built** (list these in §17 so the implementer tries them first).
+- For test modules that can't use backtick names (e.g. Java), say how the names are carried
+  (`@DisplayName`).
+- A revision that only renames values the upstream change already pinpoints may be a short
+  patch: change just those places and list them.
 - `docs/02-ux/` wins for wording, behaviour and look; the LLD decides code structure. If they
   conflict, or the feature cites UX items that don't fit the HLD, return it as a question.
 - Settle the feature's **deferred questions**: answer those inside your remit, and return the

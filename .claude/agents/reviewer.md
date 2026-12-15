@@ -23,7 +23,11 @@ spend their time on design judgment rather than mechanical issues. You do not ed
 5. **For code:** the `CLAUDE.md` coding rules (KDoc at boundaries, why-comments, single-role
    classes, data classes / sealed types, codegen over boilerplate, composition over
    inheritance, no hidden globals, unsurprising library use), no IDs in code, tests present
-   and behaviour-named. Run the build and tests (`./gradlew build`) and report the results.
+   and behaviour-named. Run the build and tests so they really execute, not from Gradle's
+   up-to-date cache: `./gradlew cleanTest cleanIntegrationTest cleanEndToEndTest check` plus
+   `./gradlew :build-logic:test --rerun` (cleaning doesn't reach the included build). Report
+   the results. Check that each source rule actually scans the files it claims to (a rule
+   that silently skips folders passes for the wrong reason).
 6. **For visual design (Step 2b):** re-run the step's own check scripts in
    `docs/02-ux/visual/checks/` (see its `README.md`) rather than computing contrast or measuring
    by hand, and base contrast findings on their output. If a script looks wrong, say so as a
