@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Photopher</string>
+    <string name="skeleton_sample_jpeg">JPEG sample</string>
+    <string name="skeleton_sample_heic">HEIC sample</string>
+    <string name="skeleton_taken">Date taken: %1$s</string>
+    <string name="skeleton_taken_none">Date taken: none recorded</string>
+    <string name="skeleton_camera">Camera: %1$s</string>
+    <string name="skeleton_camera_none">Camera: none recorded</string>
+    <string name="skeleton_not_shown">Not shown: %1$s</string>
+    <string name="skeleton_problem_not_bundled">the sample is missing from the app</string>
+    <string name="skeleton_problem_details">its details could not be read</string>
+    <string name="skeleton_problem_preview">its preview could not be made</string>
+    <string name="skeleton_problem_disk_full">the disk is full</string>
+    <string name="skeleton_problem_not_read_back">it could not be read back from Photopher&#39;s files</string>
+    <string name="skeleton_problem_unexpected">something unexpected went wrong (%1$s)</string>
+    <string name="skeleton_start_failed">Photopher could not start: %1$s</string>
+    <string name="skeleton_start_app_data">its data folder could not be found (%1$s)</string>
+    <string name="skeleton_start_app_data_not_writable">its data folder could not be made (%1$s)</string>
+    <string name="skeleton_start_bundled_files">its bundled files could not be found</string>
+    <string name="skeleton_start_catalog">its catalog could not be opened (%1$s)</string>
+    <string name="skeleton_start_previews">its preview store could not be opened (%1$s)</string>
+    <string name="skeleton_start_heic">the HEIC decoder could not be loaded (%1$s)</string>
+</resources>

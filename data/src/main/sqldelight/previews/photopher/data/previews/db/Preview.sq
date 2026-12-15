@@ -1,0 +1,21 @@
+CREATE TABLE store_meta (
+  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  generation INTEGER NOT NULL,
+  catalog_identity TEXT NOT NULL        -- the catalog these previews were filled for
+);
+
+CREATE TABLE preview (
+  photo_id INTEGER PRIMARY KEY NOT NULL,
+  location_key TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  modified_at INTEGER NOT NULL,
+  jpeg BLOB NOT NULL
+);
+
+upsertPreview:
+INSERT INTO preview(photo_id, location_key, size_bytes, modified_at, jpeg) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(photo_id) DO UPDATE SET location_key = excluded.location_key,
+  size_bytes = excluded.size_bytes, modified_at = excluded.modified_at, jpeg = excluded.jpeg;
+
+previewById:
+SELECT * FROM preview WHERE photo_id = ?;

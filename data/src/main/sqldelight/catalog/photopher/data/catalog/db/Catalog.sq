@@ -1,0 +1,96 @@
+import photopher.core.photo.ImageFormat;
+import photopher.core.photo.Presence;
+import photopher.core.photo.Verdict;
+
+CREATE TABLE store_meta (
+  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  generation INTEGER NOT NULL,
+  catalog_identity TEXT NOT NULL        -- this catalog's own random identity
+);
+
+CREATE TABLE drive (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  identity TEXT NOT NULL UNIQUE,
+  label TEXT
+);
+
+CREATE TABLE tracked_folder (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  drive_id INTEGER NOT NULL REFERENCES drive(id),
+  path TEXT NOT NULL,
+  path_key TEXT NOT NULL,
+  name TEXT,
+  name_key TEXT UNIQUE,
+  kind TEXT NOT NULL CHECK (kind IN ('USER', 'COPIES')),
+  reached_by_outer INTEGER NOT NULL CHECK (reached_by_outer IN (0, 1)),
+  added_at INTEGER NOT NULL,
+  UNIQUE (drive_id, path_key)
+);
+
+CREATE TABLE folder (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  drive_id INTEGER NOT NULL REFERENCES drive(id),
+  path TEXT NOT NULL,
+  path_key TEXT NOT NULL,
+  parent_id INTEGER REFERENCES folder(id),
+  holds_online_only INTEGER NOT NULL DEFAULT 0 CHECK (holds_online_only IN (0, 1)),
+  UNIQUE (drive_id, path_key)
+);
+
+CREATE TABLE image_file (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  folder_id INTEGER NOT NULL REFERENCES folder(id),
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL,
+  presence TEXT AS Presence NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  modified_at INTEGER NOT NULL,              -- epoch milliseconds
+  format TEXT AS ImageFormat NOT NULL,
+  auto_verdict TEXT AS Verdict NOT NULL CHECK (auto_verdict IN ('PHOTO', 'LEFT_OUT')),
+  user_verdict TEXT AS Verdict CHECK (user_verdict IN ('PHOTO', 'NOT_PHOTO')),
+  taken_at TEXT,                             -- ISO-8601 local date-time, as recorded
+  camera_make TEXT,
+  camera_model TEXT,
+  latitude REAL,
+  longitude REAL,
+  country_code TEXT,
+  width INTEGER,
+  height INTEGER,
+  orientation INTEGER NOT NULL CHECK (orientation BETWEEN 1 AND 8),
+  details_version INTEGER NOT NULL,
+  UNIQUE (folder_id, name_key)
+);
+
+insertDriveIfAbsent:
+INSERT INTO drive(identity, label) VALUES (?, ?) ON CONFLICT(identity) DO NOTHING;
+
+driveIdByIdentity:
+SELECT id FROM drive WHERE identity = ?;
+
+insertFolderIfAbsent:
+INSERT INTO folder(drive_id, path, path_key, parent_id) VALUES (?, ?, ?, ?)
+ON CONFLICT(drive_id, path_key) DO NOTHING;
+
+folderIdAt:
+SELECT id FROM folder WHERE drive_id = ? AND path_key = ?;
+
+upsertImage:
+INSERT INTO image_file(folder_id, name, name_key, presence, size_bytes, modified_at, format,
+  auto_verdict, taken_at, camera_make, camera_model, width, height, orientation, details_version)
+VALUES (?, ?, ?, 'PRESENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(folder_id, name_key) DO UPDATE SET
+  name = excluded.name, presence = 'PRESENT', size_bytes = excluded.size_bytes,
+  modified_at = excluded.modified_at, format = excluded.format, auto_verdict = excluded.auto_verdict,
+  taken_at = excluded.taken_at, camera_make = excluded.camera_make, camera_model = excluded.camera_model,
+  width = excluded.width, height = excluded.height, orientation = excluded.orientation,
+  details_version = excluded.details_version;
+
+imageIdAt:
+SELECT id FROM image_file WHERE folder_id = ? AND name_key = ?;
+
+imageById:
+SELECT image_file.*, folder.path AS folder_path, drive.identity AS drive_identity
+FROM image_file
+JOIN folder ON folder.id = image_file.folder_id
+JOIN drive ON drive.id = folder.drive_id
+WHERE image_file.id = ?;
