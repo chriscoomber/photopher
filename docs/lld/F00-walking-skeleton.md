@@ -982,6 +982,8 @@ object BundledPartsRules {
     fun disallowed(parts: List<BundledPart>, edition: String, allowed: Set<String>): List<BundledPart>
     /** Bundled paths (natives/…, models/…, classpath:…) with no entry for [edition]. */
     fun unlisted(parts: List<BundledPart>, edition: String, bundled: Set<String>): Set<String>
+    /** Each entry for [edition] with a `sha256` whose bundled file is missing or has another SHA-256, as a readable line; empty = passes. [actualSha256] maps bundled path to its file's SHA-256. */
+    fun checksumProblems(parts: List<BundledPart>, edition: String, actualSha256: Map<String, String>): List<String>
 }
 data class FileSetDifference(val missing: Set<String>, val extra: Set<String>) { val matches: Boolean get() = missing.isEmpty() && extra.isEmpty() }
 object NativeFileSet { fun compare(expected: Set<String>, actual: Set<String>): FileSetDifference }   // exact, case-sensitive
