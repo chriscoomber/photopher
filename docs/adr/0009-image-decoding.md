@@ -51,3 +51,10 @@ vcpkg, from a manifest in the repository that pins the versions and the decode-o
 The result is cached locally outside the build folders and rebuilt only when the manifest changes;
 the DLLs are not committed (HLD 7.6). The development machine needs vcpkg and the Visual C++ build
 tools; neither is shipped. Everything else in this ADR stands.
+
+## Amended (2026-12-15)
+"No x265 or other encoders" holds for the **shipped** build: the libheif and libde265 that are
+bundled, tested as the app's decoder, and checked against the curated native file set. A separate
+libheif build with an HEVC encoder is allowed on the development machine only, to make the
+project's own HEIC fixtures, samples and template (ADR 0021). It is never bundled, never part of
+the shipped vcpkg manifest or cache, and no shipped module depends on it.

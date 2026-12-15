@@ -61,3 +61,7 @@ that the app chooses" (REQ-SHARE-03).
 - When the copies folder is inside a tracked Pictures folder, REQ-GROUP-12 and REQ-SHARE-05 apply;
   the design handles that case (it is the common one).
 - Both editions writing the same files must not run together: ADR 0016's single-instance rule.
+
+## Amended (2026-12-15)
+Forward-only migrations apply from the first release. Before it, schemas are edited in place and
+a store with a different development generation is replaced by an empty one (ADR 0020).
