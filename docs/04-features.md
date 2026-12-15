@@ -3,8 +3,8 @@
 > **What this document is.** The order in which Photopher is built, as vertical slices. Each
 > slice gives the user (or, for F00 and F01, the owner) something they can see or use, and cuts
 > through UI, services and storage. It is built from `docs/01-requirements.md`, `docs/02-ux/`
-> (with `visual/`), `docs/changes.md` (CHG-01: no CI) and `docs/03-hld.md`, with the ADRs it
-> cites.
+> (with `visual/`), `docs/changes.md` (CHG-01: no CI; CHG-02: performance checked on the owner's
+> development machine limited to 2 cores) and `docs/03-hld.md`, with the ADRs it cites.
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 details only the **current batch**: F00
@@ -66,7 +66,7 @@ lists only direct dependencies.
 | **F01** | Performance baseline | The owner has real timings for 10,000 generated JPEG and HEIC photos (first scan, startup rescan, previews) in both editions, and the preview quality is fixed. | REQ-NFR-PERF-01 (p), 02 (p), 03 (p) (measured); REQ-NFR-DISK-01 (p); REQ-NFR-PLAT-07 (p) | F00 | Must |
 | **F02** | First run: find the photos in the suggested folders | She ticks the folders Photopher suggests, sees it working, and then sees a tile for each folder with her photos. Includes the owner's first HEIC timing. | REQ-SCAN-01 (p), 02, 04 (p), 05 (p), 06, 11 (p), 13, 16, 17, 26 (p), 29 (p), 30 (p), 33 (p); REQ-BROWSE-01 (p), 04 (p); REQ-GROUP-01 (p), 04 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-01 (p); REQ-NFR-DISK-01 (p); REQ-NFR-USE-01 (p), 02 (p), 03 (p), 06 (p), 07 (p), 08 (p), 09 (p), 10, 12 (p); REQ-NFR-SAFE-01 (p), 02 (p); REQ-NFR-PLAT-07 (p) | F01 | Must |
 | **F03** | Browse by folder | She goes into her folders and back out, and sees the photos in each as previews. | REQ-GROUP-01 (p), 02 (p), 04 (p), 05, 09 (p), 11, 13; REQ-BROWSE-01 (p), 05 (p); REQ-SCAN-05 (p), 27 (p), 33 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p) | F02 | Must |
-| **F04** | Look at a photo large and copy it | She opens a photo large, steps through its folder, sees its details, and copies it to paste into an email. | REQ-BROWSE-02 (p), 06 (p), 07; REQ-SHARE-01 (p); REQ-SCAN-09 (p), 11 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p), 12 (p) | F03 | Must |
+| **F04** | Look at a photo large and copy it | She opens a photo large, steps through its folder, sees its details, and copies it to paste into an email. | REQ-BROWSE-02 (p), 04 (p), 06 (p), 07; REQ-SHARE-01 (p); REQ-SCAN-09 (p), 11 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p), 12 (p) | F03 | Must |
 | F05 | Startup check | Photos added, changed or deleted while Photopher was closed are taken in each time it starts, and opening it twice never gives two windows. | REQ-SCAN-08, 10 (p), 18, 26 (p), 31, 32 (p); REQ-ALBUM-06 (p); REQ-NFR-PERF-03 (p) | F02 | Must |
 | F06 | Add a folder at any time | She adds another folder from anywhere she browses, names it, and its photos appear. (M-19's "only left-out images" wording and **Check them** can't occur until F08 adds the filter; F08 adds them.) | REQ-SCAN-01 (p), 03, 12 (p), 26 (p), 27 (p), 29 (p), 33 (p); REQ-GROUP-04 (p); REQ-NFR-USE-02 (p) | F03 | Must |
 | F07 | Show by date taken and camera | She switches between Folder, Date taken and Camera, and the choice is remembered. | REQ-BROWSE-03 (p), 04 (p), 05 (p); REQ-GROUP-02 (p), 03, 06, 07, 09 (p); REQ-SETTINGS-02 (p); REQ-NFR-USE-02 (p) | F04 | Must |
@@ -148,7 +148,7 @@ requirement is left without a feature.** Flagged:
 | REQ-BROWSE-01 | Must | F00, F02, F03 |
 | REQ-BROWSE-02 | Must | F04, F16 (removed after a lock) |
 | REQ-BROWSE-03 | Must | F07, F25 (country choice) |
-| REQ-BROWSE-04 | Must | F00, F02, F07 |
+| REQ-BROWSE-04 | Must | F00, F02, F04 (details in the photo view), F07 |
 | REQ-BROWSE-05 | Must | F03, F07 |
 | REQ-BROWSE-06 | Must | F04, F10 (album sets), F32 (search results, Stretch part) |
 | REQ-BROWSE-07 | Must | F04 |
@@ -203,13 +203,13 @@ requirement is left without a feature.** Flagged:
 | REQ-NFR-PERF-03 | Must | F01 (measured), F05 (startup check), F16 (look for new photos) |
 | REQ-NFR-PERF-04 | Stretch | F33 |
 | REQ-NFR-PERF-05 | Stretch | F33 |
-| REQ-NFR-DISK-01 | Must | F01 (quality fixed, budget test), F02 |
+| REQ-NFR-DISK-01 | Must | F01 (quality fixed so `perfReport`'s average stored preview is at most 19 KB), F02 |
 | REQ-NFR-DISK-02 | Must | F00 |
 | REQ-NFR-OFF-01 | Must | F00 (source rule), every feature (section 4) |
 | REQ-NFR-OFF-02 | Must | F00, F25 (country data), F31 (model) |
 | REQ-NFR-PLAT-01 | Must | F00, every feature |
 | REQ-NFR-PLAT-02 | — | **Retired by CHG-01** (no CI) |
-| REQ-NFR-PLAT-03 | Must | F00 |
+| REQ-NFR-PLAT-03 | Must | F00, every feature (the installer still builds) |
 | REQ-NFR-PLAT-04 | Must | F00 |
 | REQ-NFR-PLAT-05 | Must | F00, every feature adding a dependency (section 4) |
 | REQ-NFR-PLAT-06 | Stretch | F34 (**cannot be built or tested with current equipment**) |
@@ -391,14 +391,19 @@ fixed within the disk budget.
   committed HEIC template, each with its Exif date, make and model patched in place, so every file
   is unique and decodes at real cost), and `--mutate`. Everything it makes is generated when a
   run needs it, in a folder outside the repository, and is never committed; only the generator and
-  its template files are committed.
+  its one HEIC template file are committed.
 - **C-Files, the listing and guarded reads**: the directory listing with per-entry size, modified
   time and hidden, system and reparse attributes from the listing's own data (on Windows
   `FindFirstFileExW` / `FindNextFileW` via FFM, HLD 2.3), behind `FileSystemPort`, with a portable
   stub; reads through C-Files only. The full guard (allowed places, online-only) comes in F02.
+- **The scan pipeline**, as the first part of C-Scanner: walker → processors → single writer,
+  joined by bounded queues, with 8 IO and 3 CPU workers and batched catalog transactions
+  (HLD 5). It handles new files only and applies no rules (no classification, identity, presence,
+  hidden or system skipping, or guards). F02 completes C-Scanner on top of it; nothing in it is
+  thrown away.
 - **The timing harness** (`perfReport`, run on demand from `tools:perf-dataset`), using the same
-  listing, metadata, decoding, preview and batched catalog-writing code the app will use, with the
-  threading of HLD 5 (IO 8, CPU 3, a single writer). On the generated 10,000-photo library, in
+  listing, metadata, decoding and preview code and the scan pipeline the app will use. On the
+  generated 10,000-photo library, in
   each edition, it measures:
   - **first scan**: walk, read details, make previews (and, in the AI edition, the CLIP image
     embedding through C-ClipModel and ONNX Runtime), write the catalog; wall time, average per
@@ -406,7 +411,7 @@ fixed within the disk budget.
   - **startup rescan**: walk and attribute comparison with no changes, and again after `--mutate`
     with a small share of changes (changed files opened once);
   - **previews**: time to load one screenful of previews from `previews.db`, cold and warm, and
-    the average stored preview size;
+    the average stored preview size (the disk budget check, HLD 7.2);
   - **photo open**: decode of a JPEG and a HEIC at a typical view size;
   - **startup safety work**: SQLite `quick_check` and `VACUUM INTO` on the resulting catalog
     (HLD 4.1, 6.2);
@@ -416,9 +421,10 @@ fixed within the disk budget.
   JPEG and HEIC are reported separately as well as together, so each format's per-photo cost can
   be compared with its HLD 6.5 estimate. Each number is printed beside the HLD 6.5 target or
   estimate it checks, with plain words where a target looks at risk.
-- **The preview JPEG quality is fixed** at the highest value that keeps the average stored preview
-  at or under 19 KB (HLD 6.6) on generated pictures with photo-like texture (HLD 7.4), and the
-  disk-budget test (HLD 7.2) passes.
+- **The preview JPEG quality is fixed** at the highest value for which `perfReport` reports an
+  average stored preview of at most 19 KB (HLD 6.6, 7.2) on the generated library's pictures,
+  which have photo-like texture (HLD 7.4). This is checked once, here; it is not an automated
+  test.
 - **Source-rule test**: no file opening outside C-Files.
 
 **Scope: out.**
@@ -428,13 +434,15 @@ fixed within the disk budget.
 **Requirements covered.**
 - REQ-NFR-PERF-01 (p), 02 (p), 03 (p): measured only, for JPEG and HEIC; real numbers for the
   owner, not yet met by the app.
-- REQ-NFR-DISK-01 (p: fixed preview size and quality; budget test).
+- REQ-NFR-DISK-01 (p: fixed preview size and quality, checked against the budget by
+  `perfReport`).
 - REQ-NFR-PLAT-07 (p: the listing behind `FileSystemPort`, with a portable stub).
 
 **UX items covered.** None.
 
-**Components touched.** C-PerfData, C-Files (p), C-Metadata, C-Decoder, C-ThumbMaker,
-C-ThumbStore, C-CatalogDb (p), C-ClipModel (p: image encoder, timing only), C-Domain (p).
+**Components touched.** C-PerfData, C-Files (p), C-Scanner (p: the pipeline), C-Metadata,
+C-Decoder, C-Heif, C-ThumbMaker, C-ThumbStore, C-CatalogDb (p), C-ClipModel (p: image encoder,
+timing only), C-Domain (p).
 
 **Acceptance criteria.**
 1. `generatePerfLibrary --count 10000 --seed n` makes a library with the HLD 7.4 mix (JPEG and HEIC
@@ -443,27 +451,44 @@ C-ThumbStore, C-CatalogDb (p), C-ClipModel (p: image encoder, timing only), C-Do
    replaces and restores the share asked for.
 2. Generated files are made at run time, only in the target folder given, which is outside the
    repository; nothing generated is committed. The repository holds only the generator and its
-   template files (checked by `.gitignore` and by the generator refusing a target inside the
-   repository).
-3. Integration tests on temp folders: the listing gives each entry's size, modified time and
-   hidden and system flags without opening the file (a recording fake confirms no open); a
-   symbolic link and a junction are reported as links by their reparse tag.
-4. `perfReport` on that library prints, for each edition, every measurement listed in scope next
+   one HEIC template file (checked by `.gitignore` and by the generator refusing a target inside
+   the repository).
+3. The generated library's life cycle: a run reuses an existing library made with the same seed
+   and count instead of making it again; the generator refuses to write into a folder that holds
+   anything other than a library it made; and the owner deletes the library when finished (it is
+   about 20 to 40 GB at 10,000 photos), as the run's instructions say.
+4. Integration tests on temp folders: the listing gives each entry's size, modified time and
+   hidden and system flags without opening the file (a recording fake confirms no open); links
+   are reported by their reparse tag, for the cases settled in deferred question 2.
+5. `perfReport` on that library prints, for each edition, every measurement listed in scope next
    to the HLD 6.5 target or estimate it checks, with JPEG and HEIC shown separately.
-5. The preview JPEG quality is fixed as HLD 6.6 says, and the disk-budget test (average stored
-   preview at most 19 KB on generated pictures with photo-like texture) passes.
-6. The source-rule test fails on file opening outside C-Files.
-7. The build, all automated tests and all build checks pass on the development machine.
-8. **Owner check:** `perfReport` is run on the owner's development machine in both editions, with
-   Photopher limited to 2 cores (HLD 6.5, CHG-02; the run sets the processor affinity itself), and
-   its output is in the F01 gate report, so the owner sees real numbers before F05 onwards is
-   detailed.
+6. `perfReport` reports an average stored preview of at most 19 KB, and the preview JPEG quality
+   is fixed at the highest value that meets it (HLD 6.6).
+7. The source-rule test fails on file opening outside C-Files.
+8. The build, all automated tests and all build checks pass on the development machine.
+9. **Owner check:** `perfReport` is run on the owner's development machine in both editions, with
+   Photopher limited to 2 cores (HLD 6.5, CHG-02; how the limit is applied is deferred question
+   1), and its output is in the F01 gate report, so the owner sees real numbers before F05 onwards
+   is detailed.
 
 **Depends on.** F00.
 
 **Priority.** Must.
 
-**Deferred questions.** None.
+**Deferred questions** (for the F01 LLD).
+1. **Limiting Photopher to 2 cores** (CHG-02).
+   - Which cores? The development machine may have a hybrid CPU with performance and efficiency
+     cores; two performance cores (with their logical processors where hyper-threading is on) are
+     preferred, because the targets assume ordinary full-speed cores.
+   - How does the timing run apply the limit: does `perfReport` set the processor affinity
+     itself, or is it started under a limit set from outside?
+   - How does the owner start the app itself limited to 2 cores, for the owner checks in F02 to
+     F04? A documented way is needed, for example a launcher script or a Gradle task.
+2. **Testing links and reparse points on Windows.** Making a symbolic link needs Developer Mode or
+   administrator rights; a junction needs neither; a reparse-point file that is not a link is hard
+   to make in a temp folder. For each case: create it for real where the development machine
+   allows, skip the test (saying so) where it can't be created, or test with a fake that records
+   reparse tags? The answer also applies to F02 criterion 7.
 
 ---
 
@@ -484,7 +509,8 @@ her photos.
   and the progress panel after about a second, with the first-scan heading and "N of about M";
   every control greyed out and all input ignored (C-InputGate); the window's close button still
   works.
-- **The scanner, for new files only** (C-Scanner), building on F01's listing and pipeline: walks
+- **The scanner, for new files only** (C-Scanner), completing it on top of F01's listing and
+  scan pipeline (the first part of C-Scanner): walks
   each tracked folder at any depth; finds JPEG, PNG, HEIC and WebP whatever the extension's case;
   skips hidden and system folders below the root and everything in them, without reporting them;
   always scans the picked root even if hidden; never follows symbolic links or junctions; never
@@ -630,7 +656,8 @@ C-Grouping (p: folder top level), C-Domain (p), C-AppDirs.
    a junction are not followed; a non-link reparse-point file is scanned; a file the fake probe
    marks as online-only is never opened and not shown; a folder it marks as online-only is never
    listed; a damaged file and a folder without read permission are recorded as skipped items and
-   every other photo is found.
+   every other photo is found. (How the link and reparse-point cases are made on Windows is F01
+   deferred question 2.)
 8. With a recording `FileSystemPort`, no file outside the tracked folders and app data is opened,
    apart from existence checks of the suggested folders.
 9. The hash test passes: after a first scan, every original is unchanged and no file was added in
@@ -640,9 +667,9 @@ C-Grouping (p: folder top level), C-Domain (p), C-AppDirs.
     from the tokens; the theme source-rule tests pass and fail as HLD 6.8 says. S-01, S-02 (top
     level, with and without tiles, and both empty states) and S-10 fit at 1024 × 640 in all four
     combinations, with no clipped text. The pseudo-language run passes.
-12. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): the first scan of the generated
-    10,000-photo library (JPEG and HEIC) finishes in under 24 minutes in the standard edition
-    (REQ-NFR-PERF-01).
+12. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): the first
+    scan of the generated 10,000-photo library (JPEG and HEIC) finishes in under 24 minutes in the
+    standard edition (REQ-NFR-PERF-01).
 
 **Depends on.** F01.
 
@@ -757,10 +784,9 @@ C-Library, C-KeyRouting (p), C-Shell (p), C-Kit (p), C-Strings.
    loads for tiles scrolled away cancelled.
 9. S-02 at a level with tiles and photos, with a long chain name and with a long path, fits at
    1024 × 640 in all four appearance combinations.
-10. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02) with the generated 10,000-photo library:
-    going in and out and
-    scrolling show no noticeable lag, and previews appear within 5 seconds of coming into view
-    (REQ-NFR-PERF-02).
+10. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): with the
+    generated 10,000-photo library, going in and out and scrolling show no noticeable lag, and
+    previews appear within 5 seconds of coming into view (REQ-NFR-PERF-02).
 
 **Depends on.** F02.
 
@@ -817,7 +843,7 @@ into an email or a document.
 **Requirements covered.**
 - REQ-BROWSE-02 (p: open any photo from a folder group and go back exactly where she was; the
   removed-after-lock exception is F16), REQ-BROWSE-06 (p: folder groups; arrow keys),
-  REQ-BROWSE-07.
+  REQ-BROWSE-07, REQ-BROWSE-04 (p: details shown in the photo view).
 - REQ-SHARE-01 (p: photos; videos are F28; pasting checked manually by the owner).
 - REQ-SCAN-09 (p: a file changed since the last check opens as it is now), REQ-SCAN-11 (p: a photo
   that can't be read now shows a plain message and the app keeps working).
@@ -882,8 +908,8 @@ C-Heif, C-Files, C-Library, C-Shell (p: message area), C-Kit (p), C-Strings.
 8. A file changed by another program since the last check opens as it is now, with nothing said.
 9. S-03 in both layouts, with the reason line, and the message bar with M-01, fit at 1024 × 640 in
    all four appearance combinations, with the button row in view.
-10. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): a JPEG and a HEIC photo from the generated
-    library each open within 10 seconds (REQ-NFR-PERF-02).
+10. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): a JPEG and a
+    HEIC photo from the generated library each open within 10 seconds (REQ-NFR-PERF-02).
 11. **Owner check:** a copied photo pastes as a picture into Outlook (or Mail), Word and a chat app
     (REQ-SHARE-01, HLD 7.5).
 
