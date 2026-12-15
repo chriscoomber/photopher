@@ -14,3 +14,6 @@ dependencies {
     implementation(libs.compose.desktop)
     implementation(libs.coroutines.swing)
 }
+
+// The notes beside the sample photos describe them for people; they are not part of the app.
+tasks.processResources { exclude("**/SOURCES.md") }

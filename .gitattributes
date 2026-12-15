@@ -15,3 +15,9 @@
 *.onnx binary
 *.jar binary
 *.ico binary
+# Patterns are case-sensitive: the fixtures include upper-case extensions on purpose.
+*.JPG binary
+*.JPEG binary
+*.PNG binary
+*.HEIC binary
+*.WEBP binary

@@ -1,0 +1,19 @@
+{
+  "name": "photopher-heic-maker",
+  "version": "0.1.0",
+  "description": "Development-only: libheif with the kvazaar HEVC encoder, used by the fixture maker to write test HEIC files. Never shipped.",
+  "builtin-baseline": "b0ef446e4e2c635028554d83979316ed42fc2709",
+  "dependencies": [
+    {
+      "name": "libheif",
+      "default-features": false,
+      "features": ["libde265", "kvazaar"]
+    },
+    "libde265",
+    "kvazaar"
+  ],
+  "overrides": [
+    { "name": "libheif", "version": "1.23.7", "port-version": 1 },
+    { "name": "libde265", "version": "1.1.3" }
+  ]
+}

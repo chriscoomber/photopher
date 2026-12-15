@@ -1,6 +1,8 @@
 # Gradle / Kotlin
 .gradle/
 build/
+# ...but not the build-logic package that is named `build` (photopher.build)
+!build-logic/src/**/build/
 .kotlin/
 local.properties
 
