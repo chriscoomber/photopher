@@ -347,9 +347,10 @@ recorded drive. The stages each have one role and are joined by bounded channels
 1. **Walker** (one coroutine, on IO). It lists folders depth first through `FileSystemPort` and goes
    into `Directory` entries only (a `Link` is never entered). For each file it reads, in bulk per
    folder or per scope (the LLD decides which), the catalog's stored fingerprint and photo ID
-   (`CatalogReader`) and whether that photo has a preview (`ThumbnailStore`). A file is
-   **unchanged** only when its fingerprint matches **and** its preview is there; every other file
-   (new, changed, or with its preview missing) goes on. This holds from the performance baseline
+   (`CatalogReader`), and the fingerprint each photo's stored preview was made for
+   (`ThumbnailStore`, the same comparison as `staleOrMissing`). A file is **unchanged** only when
+   its fingerprint matches the catalog's **and** it has a preview made for that fingerprint. Every
+   other file goes on: new, changed, with no preview, or with a stale one. This holds from the performance baseline
    on. It counts what it finds as it goes, for the early "about" total.
 2. **Readers** (up to 8, on IO). Each reads one file's bytes, once, through C-Files.
 3. **Processors** (up to 3, on CPU). Each reads the details (`MetadataReader`), then **decodes once**
@@ -363,8 +364,9 @@ recorded drive. The stages each have one role and are joined by bounded channels
    moving. For each batch it writes one catalog transaction, which gives the rows their photo IDs.
    Then it writes one preview transaction (and later one embedding transaction) keyed by those IDs.
    The catalog goes first. A stop between the two, whether a cancel or the process ending, leaves
-   rows without previews. The next run's walker finds those previews missing and sends the files on
-   again, so the rows are updated in place and the previews made.
+   rows whose previews are missing, or, for a changed file, made for its old fingerprint. The next
+   run's walker finds each of those previews missing or stale and sends the file on again. The row
+   is updated in place and the preview made for the current fingerprint.
 
 More rules for the pipeline:
 - **Per-file problems** (damaged bytes, a failed read) become a per-file result, never a stopped
@@ -373,7 +375,7 @@ More rules for the pipeline:
   processors alone on chosen files (6.5).
 - **The performance baseline's part applies no rules.** It does no classification (rows are written
   as photos), identity, presence, hidden or system skipping, or guards. Its comparison is the
-  fingerprint plus preview presence (stage 1), and a changed file is updated in place. The
+  fingerprint plus a preview made for that fingerprint (stage 1), and a changed file is updated in place. The
   first-run feature adds these inside the same stages. The walker's comparison becomes the full
   decision of what each file needs (4.2: missing rows coming back, a missing embedding too), and
   the writer gains missing marking and change sets.
@@ -434,7 +436,7 @@ C-Failures shows:
 | **C-CatalogDb** | The SQLite catalog (SQLDelight; more below the table). It owns the schema and migrations, the store's development generation and its catalog identity (3.6), and implements `CatalogReader` and `CatalogWriter`. Disk-full and damaged-data SQLite errors come back as results. | SQLDelight queries behind the two ports, including a batch write (one transaction, the batch's photo IDs in order) and the stored fingerprints of a folder or scope; `changes: SharedFlow<ChangeSet>`; `identity`; `quickCheck()` and `compactCopy(to)` (C-Repair's and C-Backup's operations, timed by the performance baseline before those exist) | sqlite-jdbc, SQLDelight |
 | **C-Backup** | Keep the backup of the catalog and settings taken at each clean start, and give it back for a restore. It never replaces the last good backup until the new one is complete. | `takeBackup(): BackupResult`; `latestUsable(): Backup?` | sqlite-jdbc (`VACUUM INTO`), C-AppDirs |
 | **C-SessionMarker** | Tell whether the last run ended unexpectedly: a marker file created at start and removed at a normal close. Also the "repair requested" marker, written when damage is found while running. | `startSession(): LastRun` (Normal, StoppedUnexpectedly, RepairRequested); `endSession()`; `requestRepair()` | file in app data |
-| **C-ThumbStore** | The preview store: one 240 px square JPEG per **present photo**, in its own SQLite file, through SQLDelight (ADR 0006). It follows the catalog's change sets: a preview is deleted when its photo is removed, becomes missing, or stops being a photo. It is opened with the catalog's identity and starts empty when that differs from the one it recorded (3.6). | `open(catalogIdentity)`, `get(id)`, `put(id, locationKey, fingerprint, bytes)`, `putAll(previews)` (one transaction, for the scanner's batches), which of a set of photo IDs have a preview (for the walker), `staleOrMissing(catalog)`, `pruneOrphans(catalog)` | SQLDelight, sqlite-jdbc |
+| **C-ThumbStore** | The preview store: one 240 px square JPEG per **present photo**, in its own SQLite file, through SQLDelight (ADR 0006). It follows the catalog's change sets: a preview is deleted when its photo is removed, becomes missing, or stops being a photo. It is opened with the catalog's identity and starts empty when that differs from the one it recorded (3.6). | `open(catalogIdentity)`, `get(id)`, `put(id, locationKey, fingerprint, bytes)`, `putAll(previews)` (one transaction, for the scanner's batches), the fingerprint each of a set of photos' previews was made for (for the walker; the same comparison as `staleOrMissing`), `staleOrMissing(catalog)`, `pruneOrphans(catalog)` | SQLDelight, sqlite-jdbc |
 | **C-SettingsFile** | Read and write `settings.json` atomically (kotlinx.serialization). It reports a damaged file to C-Repair instead of silently using defaults. | `load(): SettingsLoad` (Ok, Missing, Damaged), `save(settings): SaveResult` | kotlinx.serialization |
 
 C-CatalogDb is **the single writer**. Every write runs on it. After each committed transaction it
@@ -510,11 +512,10 @@ online-only flag and the guard come when the scanner is completed.
     - Windows: `FindFirstFileExW` (with `FindExInfoBasic` and `FIND_FIRST_EX_LARGE_FETCH`), then
       `FindNextFileW` and `FindClose`, as hand-written FFM downcalls (ADR 0010). Each
       `WIN32_FIND_DATAW` gives the attribute bits, size, last-write time and, for a reparse point,
-      the reparse tag (in `dwReserved0`). Paths go in the `\\?\` form so long paths work (`\\?\UNC\` for network paths). That prefix turns
-      off Windows' path normalisation, so the lister takes only absolute, normalised paths (detail
-      for the LLD). The
-      Windows error code is taken with the FFM linker's call-state capture, because the JVM may
-      overwrite it. **Unproven until built:** the struct layout and these options through FFM,
+      the reparse tag (in `dwReserved0`). Paths go in the `\\?\` form so long paths work
+      (`\\?\UNC\` for network paths). That prefix turns off Windows' path normalisation, so the
+      lister takes only absolute, normalised paths (detail for the LLD). The Windows error code is
+      taken with the FFM linker's call-state capture, because the JVM may overwrite it. **Unproven until built:** the struct layout and these options through FFM,
       the tag in `dwReserved0`, and the error capture. The implementer first proves them on a
       real temp folder.
     - Portable stub (macOS, Linux): `Files.newDirectoryStream` with
@@ -2158,7 +2159,8 @@ user's files (6.10, 6.11).
 **C-Scanner unit tests: the pipeline** (fakes, test dispatchers):
 - new files go through every stage, and each file is read once;
 - files whose fingerprint is unchanged and whose preview is there are never read (the recording
-  fake); a file with an unchanged fingerprint but no preview is read once and gets its preview;
+  fake); a file with an unchanged fingerprint but no preview, or a preview made for another
+  fingerprint, is read once and gets a preview for its current fingerprint;
 - a changed file is read once and its row updated in place (until the identity rule arrives);
 - a `Link` entry is never entered or read;
 - when processors are slow, readers wait: file bytes held never exceed the bound in 5;
@@ -2172,6 +2174,9 @@ user's files (6.10, 6.11).
   between the catalog and preview transactions, and after both. After the second run, every file
   has exactly one row and one preview, and no file whose row and preview were both committed is
   read again.
+- the changed-file variant of that test: start from a file whose catalog row and preview are from
+  an earlier run, change the file, and cut between the catalog and preview transactions. After the
+  second run, its preview is the new one, made for the new fingerprint.
 
 **C-Scanner unit tests: identity and missing** (ADR 0007):
 - **a replaced file is forgotten**: a new ID, and the old albums and choice are gone;

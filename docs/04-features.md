@@ -387,8 +387,8 @@ fixed within the disk budget.
 
 **Scope: in.**
 - **The performance dataset generator** (C-PerfData): `generatePerfLibrary --count 10000 --target
-  <dir> --seed n`, with the folder tree and mix of HLD 7.4, including HEIC (copies of one small
-  committed HEIC template, each with its Exif date, make and model patched in place, so every file
+  <dir> --seed n`, with the folder tree and mix of HLD 7.4, including HEIC (copies of one committed
+  phone-sized HEIC template, each with its Exif date, make and model patched in place, so every file
   is unique and decodes at real cost), and `--mutate`. Everything it makes is generated when a
   run needs it, in a folder outside the repository, and is never committed; only the generator and
   its one HEIC template file are committed.
@@ -410,7 +410,7 @@ fixed within the disk budget.
   - **first scan**: walk, read details, make previews (and, in the AI edition, the CLIP image
     embedding through C-ClipModel and ONNX Runtime), write the catalog; wall time, average per
     photo, and peak heap;
-  - **startup rescan**: walk and attribute comparison with no changes, and again after `--mutate`
+  - **startup rescan**: walk and comparison (fingerprint, and a preview made for it) with no changes, and again after `--mutate`
     with a small share of changes (changed files opened once);
   - **previews**: time to load one screenful of previews from `previews.db`, cold and warm, and
     the average stored preview size (the disk budget check, HLD 7.2);
@@ -445,7 +445,7 @@ fixed within the disk budget.
 **Components touched.** C-PerfData, C-PerfReport, C-Files (p), C-Scanner (p: the pipeline),
 C-Metadata, C-Decoder, C-Heif, C-ThumbMaker, C-ThumbStore, C-CatalogDb (p), C-ClipModel (p: image
 encoder, timing only), C-Embedder (p: analysis without storage), C-Root (p: scan wiring),
-C-AppDirs (p), C-SourceRules (p), C-Domain (p).
+C-SourceRules (p), C-Domain (p).
 
 **Acceptance criteria.**
 1. `generatePerfLibrary --count 10000 --seed n` makes a library with the HLD 7.4 mix (JPEG and HEIC
@@ -458,13 +458,16 @@ C-AppDirs (p), C-SourceRules (p), C-Domain (p).
    the repository).
 3. The generated library's life cycle: a run reuses an existing library made with the same seed
    and count instead of making it again; the generator refuses to write into a folder that holds
-   anything other than a library it made; and the owner deletes the library when finished (it is
+   anything other than a library it made, or into a folder kept in sync with an online service
+   (such as OneDrive); and the owner deletes the library when finished (it is
    about 20 to 40 GB at 10,000 photos), as the run's instructions say.
 4. Integration tests on temp folders: the listing gives each entry's size, modified time and
    hidden and system flags without opening the file (a recording fake confirms no open); links
    are reported by their reparse tag, for the cases settled in deferred question 2.
 5. `perfReport` on that library prints, for each edition, every measurement listed in scope next
-   to the HLD 6.5 target or estimate it checks, with JPEG and HEIC shown separately.
+   to the HLD 6.5 target or estimate it checks, with JPEG and HEIC shown separately, under a
+   header giving the run conditions (HLD 6.5), including whether the target is left out of
+   antivirus scanning and search indexing.
 6. `perfReport` reports an average stored preview of at most 19 KB, and the preview JPEG quality
    is fixed at the highest value that meets it (HLD 6.6).
 7. The source-rule test fails on file opening outside C-Files.
@@ -492,6 +495,9 @@ C-AppDirs (p), C-SourceRules (p), C-Domain (p).
    to make in a temp folder. For each case: create it for real where the development machine
    allows, skip the test (saying so) where it can't be created, or test with a fake that records
    reparse tags? The answer also applies to F02 criterion 7.
+3. **Another JPEG decoding route** (HLD HQ-10, for the F01 gate). If Skiko offers no scaled JPEG
+   decoding and the measured first scan of 24 to 48 MP photos puts the target at risk, is another
+   route wanted (for example libjpeg-turbo through FFM, which needs an ADR)?
 
 ---
 
