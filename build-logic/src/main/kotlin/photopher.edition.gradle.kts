@@ -2,6 +2,7 @@ import com.github.jk1.license.render.JsonReportRenderer
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import photopher.build.EditionChecksExtension
+import photopher.build.InstallFolderName
 import photopher.build.PhotopherEditionExtension
 
 /*
@@ -116,7 +117,7 @@ compose.desktop {
                     menu = true
                     menuGroup = "Photopher"
                     dirChooser = false
-                    installationPath = edition.installFolder.orNull
+                    installationPath = InstallFolderName.require(edition.installFolder.get())
                 }
             }
         }

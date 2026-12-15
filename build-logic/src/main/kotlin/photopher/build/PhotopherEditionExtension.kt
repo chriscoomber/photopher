@@ -23,7 +23,10 @@ abstract class PhotopherEditionExtension {
     /** The Java heap limit, for example `1g`. */
     abstract val maxHeap: Property<String>
 
-    /** jpackage's install folder, relative to `%LOCALAPPDATA%` for a per-user install. */
+    /**
+     * jpackage's install folder: one folder name (no path separator) directly under `%LOCALAPPDATA%` for a
+     * per-user install. Required; checked by [InstallFolderName].
+     */
     abstract val installFolder: Property<String>
 
     /** The Java runtime modules the app needs: the output of Compose's `suggestRuntimeModules`, written out. */
