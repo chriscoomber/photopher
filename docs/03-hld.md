@@ -21,7 +21,7 @@
 6. Cross-cutting concerns: 6.1 Errors and Photopher's own failures · 6.2 Backup and repair ·
    6.3 Logging · 6.4 Settings · 6.5 Performance · 6.6 Disk use · 6.7 Editions · 6.8 Visual
    style and the shared theme · 6.9 Words and languages · 6.10 Offline and files stored only
-   online · 6.11 Safety of originals · 6.12 Platforms
+   online · 6.11 Safety of originals · 6.12 Platforms · 6.13 Build, packaging and build checks
 7. Test strategy
 8. Traceability: requirements to components
 9. Decisions deferred to stretch features
@@ -106,6 +106,10 @@ Gradle modules keep dependencies pointing inwards and leave the AI code out of o
 | `app-shared` | The composition root and window bootstrap shared by both editions | all except `ai` |
 | `app-standard`, `app-ai` | One `main` and one installer configuration per edition. Each builds its `EditionFeatures` and calls `app-shared` | `app-shared` (`app-ai` also `ai`) |
 | `tools:perf-dataset` | Generator for the large test library (never shipped) | `core` |
+| `tools:source-rules` | The source-rule tests (7.2): plain JUnit tests that read every first-party source folder (never shipped) | — |
+
+The build logic itself (C-Build, C-Licences) is not a code module: it lives in Gradle convention
+plugins in an included `build-logic` build, applied by the modules above (6.13).
 
 ```mermaid
 flowchart TB
@@ -370,7 +374,7 @@ C-Failures shows:
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
-| **C-AppDirs** | Where Photopher keeps its own files, and where the copies folder is (ADR 0005). | `appData`, `catalogFile`, `backupDir`, `previewFile`, `settingsFile`, `logDir`, `nativeDir`, `copiesFolder` (Stretch) | — |
+| **C-AppDirs** | Where Photopher keeps its own files, where its bundled files are, and where the copies folder is (ADR 0005). The app data root is given to it by C-Root, so tests pass a temp folder. `nativeDir` and `modelDir` are inside the app's resources folder, read from the `compose.application.resources.dir` property, which Compose sets both in the installed app and when run from Gradle (6.13). | `appData`, `catalogFile`, `backupDir`, `previewFile`, `settingsFile`, `logDir`, `nativeDir`, `modelDir` (AI), `copiesFolder` (Stretch) | — |
 | **C-CatalogDb** | The SQLite catalog (SQLDelight; more below the table). It owns the schema and migrations, and implements `CatalogReader` and `CatalogWriter`. Disk-full and damaged-data SQLite errors come back as results. | SQLDelight queries behind the two ports; `changes: SharedFlow<ChangeSet>` | sqlite-jdbc, SQLDelight |
 | **C-Backup** | Keep the backup of the catalog and settings taken at each clean start, and give it back for a restore. It never replaces the last good backup until the new one is complete. | `takeBackup(): BackupResult`; `latestUsable(): Backup?` | sqlite-jdbc (`VACUUM INTO`), C-AppDirs |
 | **C-SessionMarker** | Tell whether the last run ended unexpectedly: a marker file created at start and removed at a normal close. Also the "repair requested" marker, written when damage is found while running. | `startSession(): LastRun` (Normal, StoppedUnexpectedly, RepairRequested); `endSession()`; `requestRepair()` | file in app data |
@@ -389,9 +393,9 @@ emits a `ChangeSet`, which C-Library and the derived stores apply. A change set 
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-Metadata** | Read a photo's own recorded details from bytes given by C-Files: date taken, camera, GPS, orientation, pixel size, classifier facts (REQ-BROWSE-04). It never uses file dates for the photo's date. | `read(source): MetadataResult` | metadata-extractor |
-| **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. It reads only through C-Files. | `decode(path, maxSize): DecodeResult` | Skia (Skiko), C-Heif, `FileSystemPort` |
+| **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. Its core works on bytes already read; its path form reads only through C-Files. | `decode(bytes, orientation, maxSize): DecodeResult`; `decode(path, maxSize)` (reads through `FileSystemPort`, from F01) | Skia (Skiko), C-Heif, `FileSystemPort` |
 | **C-Heif** | The HEIC boundary. It decodes HEIC **from bytes** (read by C-Files; it never opens the path itself) through the bundled libheif, via the FFM API. It uses the file's embedded thumbnail when that is large enough. | `decode(bytes, maxSize)` | libheif + libde265 (native, decode only), JDK FFM |
-| **C-ThumbMaker** | Make one preview: decode at reduced size, orient, centre-crop to a 240 × 240 square, encode JPEG at the one fixed quality (6.6), and store it. | `make(id): ThumbResult` | C-Decoder, C-ThumbStore |
+| **C-ThumbMaker** | Make one preview: decode at reduced size, orient, centre-crop to a 240 × 240 square, encode JPEG at the one fixed quality (6.6), and store it. It takes the bytes its caller already read (the scanner reads a file once, 4.2), or a path when it has none (C-Review). | `make(id, source): ThumbResult` | C-Decoder, C-ThumbStore |
 | **C-Country** (Should) | Country from a GPS position, offline: the containing country, else the closest (REQ-GROUP-08). | `countryAt(lat, lon)` | JTS, bundled Natural Earth data (ADR 0014) |
 
 #### platform
@@ -496,9 +500,11 @@ C-AfterChange applies:
 |---|---|---|
 | **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. | everything |
 | **C-Logging** | Local rotating logs; uncaught exception handlers feeding C-Failures (ADR 0017). | SLF4J, Logback |
-| **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016). | Gradle, Compose plugin, vcpkg |
-| **C-Licences** | Lists every bundled part with its licence, and fails the build on a licence outside ADR 0003. Checks that the bundled native files match the curated list exactly, and that the standard edition contains no AI parts (ADR 0016). | gradle-license-report |
+| **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016; layout in 6.13). Convention plugins in `build-logic`. | Gradle, Compose plugin, vcpkg, jextract |
+| **C-Licences** | Lists every bundled part with its licence, and fails the build on a licence outside ADR 0003. Checks that the bundled native files match the curated list exactly, and that the standard edition contains no AI parts (ADR 0016). Checks that the project's own `LICENSE` is MIT. Convention plugin in `build-logic`, attached to `check` (6.13). | gradle-license-report |
+| **C-SourceRules** | The source-rule tests of 7.2, in `tools:source-rules`: each rule is a test that scans first-party source and fails with the file and line. Rules arrive with what they guard (no networking and no IDs from the start; file opening with C-Files; theme rules with C-Theme). | JUnit 5 |
 | **C-PerfData** | Dev-only generator of the large test library (7.4). | Apache Commons Imaging |
+| **C-Skeleton** (temporary) | The walking skeleton's window content (4.14): on start, it takes in the two bundled sample photos and shows each preview with its date taken and camera, read back from the stores. It lives in its own package in `app-shared`, with its samples as classpath resources of that package, so removing it removes them. Its screen is a thin composable over a state holder, built on Compose Foundation (no Material). **Removed by the first feature that shows a UX screen** (4.14). | `MetadataReader`, `ThumbnailMaker`, `CatalogReader`, `CatalogWriter`, `ThumbnailStore`; C-Strings |
 
 ### 2.4 Ports
 
@@ -537,7 +543,8 @@ All of Photopher's own data is in one app data folder outside every tracked fold
 | `logs\` | Rolling text logs | C-Logging | Diagnostics |
 | `session.open`, `repair.requested` | Marker files | C-SessionMarker | Unexpected stop; repair needed |
 | `instance.lock`, `wake` | Marker files | C-Instance | Single instance |
-| `natives\` (in the install folder, not app data) | DLLs | C-Build | sqlite-jdbc, libheif, libde265, ONNX Runtime (AI), JNA (6.12) |
+| `natives\` (in the install folder's app resources, not app data; 6.13) | DLLs | C-Build | sqlite-jdbc, libheif, libde265, ONNX Runtime (AI), JNA (6.12) |
+| `models\` (AI edition; in the install folder's app resources, not app data) | ONNX files | C-Build | The CLIP encoders (ADR 0015) |
 | `edit-journal.json` (Stretch) | JSON | C-Edit | An in-progress "change the original" (section 9) |
 
 Both editions share the app data folder (ADR 0005). The **copies folder** (Stretch) is
@@ -740,6 +747,30 @@ The same place on a different drive can be a separate tracked folder (REQ-SCAN-0
 | Navigation, scroll positions | C-Nav | Process (Show by also in settings) |
 | Selection, messages | C-Selection, C-Messages | Process |
 | Pending edit (Stretch) | C-Edit | Edit session |
+
+### 3.6 Schema changes before and after the first release
+
+(ADR 0020)
+
+The **first release** is the first installer the owner gives anyone to use as their own photo
+app. The owner marks it; until then, the only app data in existence is on the development machine.
+
+- **Before the first release, the schemas are edited in place, never migrated.** Each feature
+  that needs a table or column changes the SQLDelight schema files directly. There are no
+  migration files.
+- **Each store records a development generation** in its file (`catalog.db`, `previews.db`, later
+  `embeddings.db`), kept apart from SQLDelight's own schema version. Any LLD that changes a schema
+  raises that store's generation.
+- **A file whose generation differs is replaced by an empty one** when its owner (C-CatalogDb,
+  C-ThumbStore, C-EmbeddingDb) opens it. This happens before C-Repair's checks, is not damage,
+  sets no started-again flag and shows nothing. It only ever meets the owner's own development
+  data.
+- **At the first release:**
+  - the released schema becomes each store's SQLDelight version 1, the baseline;
+  - generations are no longer raised. The released build replaces a file that carries any
+    development generation with an empty one, so development data is never taken for a user's;
+  - from then on every schema change ships a forward-only SQLDelight migration, and 7.2's test
+    runs every migration from every **released** schema.
 
 ---
 
@@ -1262,6 +1293,55 @@ sequenceDiagram
     Fail->>Fail: close without removing session.open, so M-28 or M-29 shows next time
 ```
 
+### 4.14 The walking skeleton (temporary)
+
+Before any UX screen exists, C-Root wires only what the skeleton needs and fills the window with
+C-Skeleton. The flow proves the whole path from bytes to a stored preview and stored details,
+read back, in both editions.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Main as Edition main
+    participant Root as C-Root
+    participant Dirs as C-AppDirs
+    participant Cat as C-CatalogDb
+    participant TS as C-ThumbStore
+    participant Sk as C-Skeleton
+    participant Meta as C-Metadata
+    participant TM as C-ThumbMaker
+    Main->>Root: start(EditionFeatures)
+    Root->>Dirs: resolve app data and the bundled native folder
+    Root->>Root: point sqlite-jdbc and (AI) ONNX Runtime at natives, before either loads (6.13)
+    Root->>Cat: open catalog.db, an empty one if its generation differs (3.6)
+    Root->>TS: open previews.db, the same rule
+    Root->>Sk: open the window titled from C-Strings, content empty while working
+    loop each bundled sample, on IO and CPU
+        Sk->>Sk: read the sample's bytes from its classpath resource
+        Sk->>Meta: read(bytes)
+        Sk->>Cat: write the sample's row through the writer, the same row every start
+        Sk->>TM: make(id, bytes)
+        TM->>TS: put the 240 px preview
+    end
+    Sk->>Cat: read each row back
+    Sk->>TS: get each preview back
+    Sk-->>Root: state shows two previews, each with date taken and camera
+```
+
+- **The samples are not user files.** They are resources of the app, read as bytes, so the C-Files
+  guard does not apply and nothing is unpacked to disk. The same code reads them from Gradle and
+  from the installed app.
+- **Their catalog rows hang off one placeholder drive and folder** that stand for the bundled
+  samples. Each start writes the same rows again, so the catalog does not grow. The first feature
+  that adds the real first run raises the catalog's and the preview store's development
+  generation (3.6), so no sample row reaches its catalog.
+- **Threading follows section 5 from the start.** C-Root creates the application scope and the
+  IO, CPU and writer contexts. Every catalog and preview write goes through the one writer, and the
+  UI thread never waits on a file or a decode.
+- **What is not wired yet:** C-Files, C-Repair, C-SessionMarker, C-Instance, C-Logging, settings
+  and the theme. Startup in 4.1 grows into place as those arrive; 4.1 is the target, not this
+  flow.
+
 ---
 
 ## 5. Threading and concurrency
@@ -1636,12 +1716,52 @@ project's equipment (REQ-NFR-PLAT-06, 08, 10 are Stretch). REQ-NFR-PLAT-07 still
 
 **Native libraries are never unpacked at runtime.**
 - sqlite-jdbc, ONNX Runtime and JNA unpack to `%TEMP%` by default. C-Build bundles their DLLs in
-  the install folder's `natives\`, and the launcher sets the documented properties:
+  `natives\` (6.13), and C-Root sets the documented properties to that folder as the first thing
+  the edition's `main` does, before any of those libraries loads:
   - `org.sqlite.lib.path` / `org.sqlite.lib.name`;
   - `onnxruntime.native.path`;
   - `jna.boot.library.path`, with `jna.nounpack=true`.
-- libheif is loaded by FFM from the same folder.
+
+  Setting them in `main` rather than in the launcher's options means the same paths apply when the
+  app runs from Gradle, where the launcher is not used (ADR 0016, amended).
+- libheif is loaded by FFM from the same folder, **libde265 first**, so Windows finds libheif's
+  dependency already loaded without any change to the search path.
 - Skiko's library is placed by Compose's packaging (`skiko.library.path`).
+
+### 6.13 Build, packaging and build checks
+
+**Bundled files.** Each edition's bundled files are Compose **app resources**
+(`nativeDistributions` `appResourcesRootDir`). Compose copies them into the install folder and,
+both in the installed app and when run from Gradle, gives their folder to the app in
+`compose.application.resources.dir`, which C-AppDirs reads.
+
+| Folder in the app resources | Standard | AI | Comes from |
+|---|---|---|---|
+| `natives\` | sqlite-jdbc's DLL, libheif, libde265 | the same, plus ONNX Runtime's DLLs | sqlite-jdbc's and ONNX Runtime's DLLs taken from their own jars at build time; libheif and libde265 from the local vcpkg cache (7.6) |
+| `models\` | — | the CLIP encoders (ADR 0015) | a local cache outside the build folders, pinned by checksum (HQ-08) |
+| licence notice and LGPL licence texts | yes | yes | C-Licences |
+
+- `app-shared`'s build logic supplies the common part; `app-ai` adds its extras. So the standard
+  edition's folders are built from a graph with no `ai` module and no ONNX Runtime dependency.
+- JNA's DLL joins `natives\` when a dependency brings JNA (6.12).
+- Integration tests that need native code (for example C-Heif's) get the same `natives\` folder
+  from C-Build, so tests and the app load the same files.
+- The launcher options carry only what can't be set from `main`: the heap limit and
+  `--enable-native-access` (ADR 0010).
+
+**How the build checks attach.** Each check is a Gradle task that root `check` depends on
+(7.6), so one command proves them all:
+
+| Check | Looks at | Fails when |
+|---|---|---|
+| Licences (C-Licences) | Each edition's runtime classpath, plus the curated list of native libraries, model and data files, and any bundled sample or template images | A licence is outside ADR 0003, or a bundled part is missing from the list; the project's own `LICENSE` is not MIT |
+| Exact native file set (C-Licences) | Each edition's prepared `natives\` folder against that edition's curated list | Any file is missing or extra |
+| Edition contents (C-Licences) | `app-standard`'s runtime classpath and prepared app resources | It holds the `ai` module, ONNX Runtime, or any model file |
+| Source rules (C-SourceRules) | Every first-party source folder | A rule in 7.2 is broken |
+
+The checks read the **prepared** files Compose packages (the distributable's inputs), not the
+`.msi`, so `check` does not build installers. The installers are built by their own task (7.6),
+from the same prepared files.
 
 ---
 
@@ -1682,7 +1802,7 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | C-Failures | Classification of exceptions and SQLite codes; routing to M-25, M-26, M-27, D-15, M-28 and M-29; one M-25 at a time; **no M-28 or M-29 after the catalog started afresh, and nothing after a silent settings reset** | — |
 | C-WelcomeUi | M-33 shows while the started-again flag is set; it shows again after closing the window on S-01; completing Welcome clears it | — |
 | C-Repair, C-Backup, C-SessionMarker | Outcomes per part: catalog clean, restored or started afresh; settings clean, restored or reset; **settings-only damage keeps a healthy catalog**; **`repair.requested` with a catalog that passes `integrity_check` keeps it**; catalog afresh keeps healthy settings | Real files (list below the table) |
-| C-CatalogDb | — | Every migration from every earlier schema; cascades; location uniqueness with non-ASCII case pairs; tracked folder name uniqueness; `SQLITE_FULL` simulated with a size-limited database |
+| C-CatalogDb | — | From the first release, every migration from every earlier released schema (3.6); before it, a file with another development generation is replaced by an empty one; cascades; location uniqueness with non-ASCII case pairs; tracked folder name uniqueness; `SQLITE_FULL` simulated with a size-limited database |
 | C-ThumbStore, C-EmbeddingDb | Follow change sets: delete on removed, missing or no longer a photo | Real files |
 | C-Metadata, C-Decoder, C-Heif, C-ThumbMaker | Orientation and crop maths | Every fixture; all 8 EXIF orientations; HEIC rotation applied once; damaged gives Damaged; C-Heif decodes from bytes; C-PhotoAccess decodes a changed file as it is now |
 | Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
@@ -1690,7 +1810,7 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
 | Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02) |
 | Theme | Contrast ratios recomputed from tokens; all four combinations complete | — |
-| Source rules | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement or feature IDs in code or test names; file opening outside C-Files | — |
+| Source rules (C-SourceRules) | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement, UX or feature IDs in code or test names; file opening outside C-Files. "First-party" means the project's own source folders, including tests and build logic, but not jextract's generated bindings | — |
 
 **C-Scanner unit tests: identity and missing** (ADR 0007):
 - **a replaced file is forgotten**: a new ID, and the old albums and choice are gone;
@@ -1838,6 +1958,18 @@ The generated large library:
 
 Tests never touch real user folders.
 
+**Where committed images come from** (fixtures, the skeleton's samples, the HEIC template). Which
+images to use is left to the LLDs that need them; each must respect these rules:
+- each image is made by the project, or found under a licence on ADR 0003's list (public domain
+  counts; a licence not on the list needs the owner);
+- its source and licence are recorded beside it in the repository. Images that ship in an
+  installer (the skeleton's samples) are also on C-Licences' curated list, so they appear in the
+  notice and the licence check sees them;
+- an image used in more than one place is committed **once**, in a folder the modules' builds
+  reference as a resource folder. Shipped code never depends on a `tools` module to get one;
+- no image of an identifiable person, and none that would put a private place or date in the
+  repository.
+
 ### 7.5 Manual checks (owner)
 
 On the owner's development machine, with Photopher limited to 2 cores for every timing (6.5, CHG-02):
@@ -1874,7 +2006,7 @@ decision; REQ-NFR-PLAT-06, 08, 10). Section 6.12 keeps them possible.
 
 | Gradle task (indicative) | What it does |
 |---|---|
-| `check` (root) | Builds both editions; runs unit, integration (with the native libheif), UI and end-to-end tests; runs the licence check, the exact native file set check and the edition contents check |
+| `check` (root) | Builds both editions; runs unit, integration (with the native libheif), UI, end-to-end and source-rule tests; runs the licence check, the exact native file set check and the edition contents check (6.13) |
 | The Compose MSI packaging task in `app-standard` and `app-ai` | Builds each edition's `.msi` |
 | The native libraries task (C-Build) | Builds libheif and libde265 decode-only with vcpkg (below) |
 | `generatePerfLibrary`, `perfReport` (`tools:perf-dataset`) | The generated library and its timings (7.4), on demand |
@@ -1886,6 +2018,10 @@ decision; REQ-NFR-PLAT-06, 08, 10). Section 6.12 keeps them possible.
   them; they are rebuilt only when the manifest changes. They are not committed to Git: the pinned
   manifest is enough to make them again on a new machine.
 - The development machine needs vcpkg and the Visual C++ build tools. Neither is shipped.
+- **Everything the development machine needs** besides Gradle's own downloads: JDK 25, vcpkg with
+  the Visual C++ build tools, jextract (ADR 0010), WiX (ADR 0016) and, for the AI edition, the
+  model file in its local cache (HQ-08). A missing one stops the build with a message saying
+  which. Gradle and vcpkg download at build time only; the app never does (6.10).
 - The packaging and integration tests take the DLLs from the cache, and the native file set check
   compares them with the curated list (ADR 0016).
 
@@ -2036,7 +2172,7 @@ no rows.
 | REQ-NFR-PERF-05 | C-Scanner, C-Embedder |
 | REQ-NFR-DISK-01 | C-ThumbMaker (fixed size and quality), C-ThumbStore (present photos only) |
 | REQ-NFR-DISK-02 | C-AppDirs, C-Backup |
-| REQ-NFR-OFF-01 | All (no networking); C-Instance; C-Licences; C-OnlineOnlyProbe |
+| REQ-NFR-OFF-01 | All (no networking); C-Instance; C-Licences; C-OnlineOnlyProbe; C-SourceRules |
 | REQ-NFR-OFF-02 | C-Build |
 | REQ-NFR-PLAT-01 | All; Windows implementations in `platform` |
 | REQ-NFR-PLAT-03 | C-Build |
@@ -2113,11 +2249,28 @@ What is fixed now for EDIT:
 | 0017 | Logging: SLF4J with Logback to local files |
 | 0018 | Test tooling |
 | 0019 | App data backup at clean start and automatic repair |
+| 0020 | Schemas edited in place until the first release, then migrated |
 
 ---
 
 ## 11. Open questions
 
-None.
+**HQ-08 (deferred, to the walking skeleton's LLD): where the CLIP model file comes from.** The AI
+edition bundles the int8 ONNX export of CLIP ViT-B/32 (ADR 0015) from the walking skeleton on.
+At about 150 MB it is not committed to Git. Is it a published export, fetched once and pinned by
+checksum, or exported on the development machine from OpenAI's weights by a documented one-off
+step? Either way, the architecture needs only that it sits in a local cache outside the build
+folders (like the native libraries, 7.6), is pinned by checksum, and that the export's own licence
+is on ADR 0003's list.
+
+**HQ-09 (deferred, to the walking skeleton's LLD): whether the AI edition loads ONNX Runtime before
+any AI feature uses it.** The skeleton bundles ONNX Runtime and the image encoder but uses neither,
+so the owner's check that ONNX Runtime loads from the install folder, not `%TEMP%`, has nothing to
+watch. Recommended: `app-ai`'s `main` creates C-ClipModel's session on the image encoder while
+building its `EditionFeatures`, off the UI thread, and the app does nothing with it. This needs no
+change to the architecture (ADR 0004 already puts AI construction in `app-ai`'s `main`), but costs
+the AI edition's start some time and memory (estimate: up to a second, and roughly the image
+encoder's size) until a feature uses the model.
+The alternative is to move that part of the check to the first feature that runs the model.
 
 **Retired:** HQ-01 to HQ-07.

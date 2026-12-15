@@ -45,3 +45,13 @@ tested (REQ-NFR-PLAT-06, 08, 10).
 - WiX is needed on the Windows build machine (jpackage requirement).
 - Unsigned installers show a SmartScreen warning; code signing is a later owner decision.
 - The edition contents check (ADR 0004) runs alongside the licence check.
+
+## Amended (2026-12-15)
+- The bundled native files (and, in the AI edition, the model) are Compose app resources, in
+  `natives\` (and `models\`) inside the install folder's app resources (HLD 6.13).
+- The library path properties (`org.sqlite.lib.path` / `org.sqlite.lib.name`,
+  `onnxruntime.native.path`, `jna.boot.library.path` with `jna.nounpack=true`) are set by the
+  composition root as the first thing `main` does, from the app resources folder Compose reports,
+  instead of in the launcher's options. The launcher is not used when the app runs from Gradle, and
+  this way both load the same files. The launcher keeps the heap limit and
+  `--enable-native-access`.
