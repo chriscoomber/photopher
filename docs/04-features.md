@@ -63,7 +63,7 @@ lists only direct dependencies.
 | ID | Name | Goal | Requirements | Depends on | Priority |
 |---|---|---|---|---|---|
 | **F00** | Walking skeleton | The owner installs either edition and sees a window with a JPEG and a HEIC preview and their details. | REQ-NFR-PLAT-01 (p), 03 (p), 04, 05 (p), 07 (p); REQ-NFR-OFF-01 (p), 02 (p); REQ-NFR-DISK-02; REQ-SCAN-06 (p); REQ-BROWSE-01 (p), 04 (p); REQ-AI-01 (p, Stretch part) | — | Must |
-| **F01** | Performance baseline | The owner has real timings for 10,000 JPEG photos (first scan, startup rescan, previews) in both editions, and the preview quality is fixed. **HEIC timing is out here; it is measured in F02.** | REQ-NFR-PERF-01 (p), 02 (p), 03 (p) (measured); REQ-NFR-DISK-01 (p); REQ-NFR-PLAT-07 (p) | F00 | Must |
+| **F01** | Performance baseline | The owner has real timings for 10,000 generated JPEG and HEIC photos (first scan, startup rescan, previews) in both editions, and the preview quality is fixed. | REQ-NFR-PERF-01 (p), 02 (p), 03 (p) (measured); REQ-NFR-DISK-01 (p); REQ-NFR-PLAT-07 (p) | F00 | Must |
 | **F02** | First run: find the photos in the suggested folders | She ticks the folders Photopher suggests, sees it working, and then sees a tile for each folder with her photos. Includes the owner's first HEIC timing. | REQ-SCAN-01 (p), 02, 04 (p), 05 (p), 06, 11 (p), 13, 16, 17, 26 (p), 29 (p), 30 (p), 33 (p); REQ-BROWSE-01 (p), 04 (p); REQ-GROUP-01 (p), 04 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-01 (p); REQ-NFR-DISK-01 (p); REQ-NFR-USE-01 (p), 02 (p), 03 (p), 06 (p), 07 (p), 08 (p), 09 (p), 10, 12 (p); REQ-NFR-SAFE-01 (p), 02 (p); REQ-NFR-PLAT-07 (p) | F01 | Must |
 | **F03** | Browse by folder | She goes into her folders and back out, and sees the photos in each as previews. | REQ-GROUP-01 (p), 02 (p), 04 (p), 05, 09 (p), 11, 13; REQ-BROWSE-01 (p), 05 (p); REQ-SCAN-05 (p), 27 (p), 33 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p) | F02 | Must |
 | **F04** | Look at a photo large and copy it | She opens a photo large, steps through its folder, sees its details, and copies it to paste into an email. | REQ-BROWSE-02 (p), 06 (p), 07; REQ-SHARE-01 (p); REQ-SCAN-09 (p), 11 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p), 12 (p) | F03 | Must |
@@ -198,7 +198,7 @@ requirement is left without a feature.** Flagged:
 | REQ-AI-05 | Stretch | F32 |
 | REQ-SETTINGS-02 | Must | F02 (tracked folders and names), F07 (Show by), F13 ("don't show again"), F22 (text size, high contrast) |
 | REQ-SETTINGS-04 | Must | F13 |
-| REQ-NFR-PERF-01 | Must | F01 (measured, JPEG), F02 (first scan; HEIC timing) |
+| REQ-NFR-PERF-01 | Must | F01 (measured), F02 (first scan) |
 | REQ-NFR-PERF-02 | Must | F01 (measured), F03 (browsing, previews), F04 (photo open) |
 | REQ-NFR-PERF-03 | Must | F01 (measured), F05 (startup check), F16 (look for new photos) |
 | REQ-NFR-PERF-04 | Stretch | F33 |
@@ -369,8 +369,10 @@ C-ThumbStore (p), C-Domain (p), C-Metadata, C-Decoder, C-Heif, C-ThumbMaker, C-S
 **Priority.** Must.
 
 **Deferred questions** (for the F00 LLD).
-1. **The sample photos.** The skeleton needs one JPEG and one HEIC sample (and the fixtures of
-   HLD 7.4). Who provides them, and under what licence?
+1. **The sample photos and the HEIC template.** The skeleton needs one JPEG and one HEIC sample
+   (and the fixtures of HLD 7.4). The owner provides no photos, so they must be made or found
+   under a licence on ADR 0003's list. Where do they come from? The committed HEIC template the
+   generator copies (HLD 7.4, F01) is one possible source for the skeleton's HEIC sample too.
 2. **Schema before the first release.** HLD 7.2 tests every migration from every earlier schema.
    May the schema instead be reset, rather than migrated, until the first release, since F00 to
    the Musts will keep adding to it?
@@ -385,8 +387,11 @@ fixed within the disk budget.
 
 **Scope: in.**
 - **The performance dataset generator** (C-PerfData): `generatePerfLibrary --count 10000 --target
-  <dir> --seed n`, with the folder tree and mix of HLD 7.4 (as updated: JPEG only, no HEIC), and
-  `--mutate`.
+  <dir> --seed n`, with the folder tree and mix of HLD 7.4, including HEIC (copies of one small
+  committed HEIC template, each with its Exif date, make and model patched in place, so every file
+  is unique and decodes at real cost), and `--mutate`. Everything it makes is generated when a
+  run needs it, in a folder outside the repository, and is never committed; only the generator and
+  its template files are committed.
 - **C-Files, the listing and guarded reads**: the directory listing with per-entry size, modified
   time and hidden, system and reparse attributes from the listing's own data (on Windows
   `FindFirstFileExW` / `FindNextFileW` via FFM, HLD 2.3), behind `FileSystemPort`, with a portable
@@ -402,28 +407,27 @@ fixed within the disk budget.
     with a small share of changes (changed files opened once);
   - **previews**: time to load one screenful of previews from `previews.db`, cold and warm, and
     the average stored preview size;
-  - **photo open**: decode of a JPEG at a typical view size;
+  - **photo open**: decode of a JPEG and a HEIC at a typical view size;
   - **startup safety work**: SQLite `quick_check` and `VACUUM INTO` on the resulting catalog
     (HLD 4.1, 6.2);
   - **scaled decoding**: whether Skiko exposes libjpeg-turbo's scaled decoding, and the difference
     it makes (HLD 6.5).
 
-  Each number is printed beside the HLD 6.5 target or estimate it checks, with plain words where a
-  target looks at risk.
-- **The preview JPEG quality is fixed** at the highest value that keeps the realistic set's
-  average at or under 19 KB (HLD 6.6), and the disk-budget test (HLD 7.2) passes.
+  JPEG and HEIC are reported separately as well as together, so each format's per-photo cost can
+  be compared with its HLD 6.5 estimate. Each number is printed beside the HLD 6.5 target or
+  estimate it checks, with plain words where a target looks at risk.
+- **The preview JPEG quality is fixed** at the highest value that keeps the average stored preview
+  at or under 19 KB (HLD 6.6) on generated pictures with photo-like texture (HLD 7.4), and the
+  disk-budget test (HLD 7.2) passes.
 - **Source-rule test**: no file opening outside C-Files.
 
 **Scope: out.**
-- **HEIC timing.** The dataset has no HEIC (HLD 7.4 as updated). HEIC first-scan cost is measured
-  in F02, on real phone photos (F02 acceptance criterion 13). HEIC photo-open time is checked in
-  F04 (criterion 10).
 - Everything the user sees, tracking, the scan lock, classification, identity, presence and
   reachability (F02 onwards). The 50,000-photo run (F33). CI (CHG-01).
 
 **Requirements covered.**
-- REQ-NFR-PERF-01 (p), 02 (p), 03 (p): measured only, for JPEG; real numbers for the owner, not
-  yet met by the app.
+- REQ-NFR-PERF-01 (p), 02 (p), 03 (p): measured only, for JPEG and HEIC; real numbers for the
+  owner, not yet met by the app.
 - REQ-NFR-DISK-01 (p: fixed preview size and quality; budget test).
 - REQ-NFR-PLAT-07 (p: the listing behind `FileSystemPort`, with a portable stub).
 
@@ -433,34 +437,32 @@ fixed within the disk budget.
 C-ThumbStore, C-CatalogDb (p), C-ClipModel (p: image encoder, timing only), C-Domain (p).
 
 **Acceptance criteria.**
-1. `generatePerfLibrary --count 10000 --seed n` makes a library with the HLD 7.4 mix (JPEG photos
-   with varied details, non-photos, undated, damaged, hidden folders, chains, a few huge folders);
-   the same seed gives the same library; `--mutate` changes, deletes, replaces and restores the
-   share asked for.
-2. Integration tests on temp folders: the listing gives each entry's size, modified time and
+1. `generatePerfLibrary --count 10000 --seed n` makes a library with the HLD 7.4 mix (JPEG and HEIC
+   photos with varied details, every file unique, non-photos, undated, damaged, hidden folders,
+   chains, a few huge folders); the same seed gives the same library; `--mutate` changes, deletes,
+   replaces and restores the share asked for.
+2. Generated files are made at run time, only in the target folder given, which is outside the
+   repository; nothing generated is committed. The repository holds only the generator and its
+   template files (checked by `.gitignore` and by the generator refusing a target inside the
+   repository).
+3. Integration tests on temp folders: the listing gives each entry's size, modified time and
    hidden and system flags without opening the file (a recording fake confirms no open); a
    symbolic link and a junction are reported as links by their reparse tag.
-3. `perfReport` on that library prints, for each edition, every measurement listed in scope next
-   to the HLD 6.5 target or estimate it checks.
-4. The preview JPEG quality is fixed as HLD 6.6 says, and the disk-budget test (average stored
-   preview at most 19 KB on the realistic set) passes.
-5. The source-rule test fails on file opening outside C-Files.
-6. The build, all automated tests and all build checks pass on the development machine.
-7. **Owner check:** `perfReport` is run on the reference computer in both editions, and its output
-   is in the F01 gate report, so the owner sees real numbers before F05 onwards is detailed.
+4. `perfReport` on that library prints, for each edition, every measurement listed in scope next
+   to the HLD 6.5 target or estimate it checks, with JPEG and HEIC shown separately.
+5. The preview JPEG quality is fixed as HLD 6.6 says, and the disk-budget test (average stored
+   preview at most 19 KB on generated pictures with photo-like texture) passes.
+6. The source-rule test fails on file opening outside C-Files.
+7. The build, all automated tests and all build checks pass on the development machine.
+8. **Owner check:** `perfReport` is run on the owner's development machine in both editions, and
+   its output is in the F01 gate report, so the owner sees real numbers before F05 onwards is
+   detailed.
 
 **Depends on.** F00.
 
 **Priority.** Must.
 
-**Deferred questions** (for the F01 LLD).
-1. **The realistic set.** Fixing the preview quality needs the realistic set of about 200 photos
-   at 12 to 48 MP (HLD 7.4, "owner-provided or permissively licensed"). Who provides it, and is it
-   ready for F01? If not, the quality stays at HLD 6.6's starting value of 80 and is fixed in a
-   later feature.
-2. **Where the timings come from first.** Agents can't run on the reference computer. Does F01
-   merge with timings from the development machine, with the owner's reference-computer run
-   following before F05 is detailed, or must the owner's run come first?
+**Deferred questions.** None.
 
 ---
 
@@ -547,8 +549,8 @@ her photos.
 - REQ-GROUP-01 (p: top-level tiles), REQ-GROUP-04 (p: top level, friendly names, tracked folders
   with no photos have no tile).
 - REQ-SETTINGS-02 (p: tracked folders and their names kept between uses).
-- REQ-NFR-PERF-01 (p: the first scan of 10,000 photos in under 24 minutes, standard edition;
-  HEIC cost on real photos), REQ-NFR-DISK-01 (p: previews made at the fixed size and quality).
+- REQ-NFR-PERF-01 (p: the first scan of 10,000 photos in under 24 minutes, standard edition),
+  REQ-NFR-DISK-01 (p: previews made at the fixed size and quality).
 - REQ-NFR-USE-01 (p: this feature's screens), 02 (p: "start the app and accept suggested
   folders"), 03 (p: scanning creates and changes no file), 06 (p: the first scan), 07 (p: larger
   text tokens, every layout checked with them), 08 (p: high-contrast tokens, every layout checked
@@ -637,11 +639,9 @@ C-Grouping (p: folder top level), C-Domain (p), C-AppDirs.
     from the tokens; the theme source-rule tests pass and fail as HLD 6.8 says. S-01, S-02 (top
     level, with and without tiles, and both empty states) and S-10 fit at 1024 × 640 in all four
     combinations, with no clipped text. The pseudo-language run passes.
-12. **Owner check** on the reference computer: the first scan of the generated 10,000-photo library
-    finishes in under 24 minutes in the standard edition (REQ-NFR-PERF-01).
-13. **Owner check** on the reference computer: the first scan of a folder of real phone HEIC
-    photos (a few hundred), with the scan log's per-photo time compared with HLD 6.5's HEIC
-    estimate (about 500 CPU ms). This is the first HEIC timing (F01 times JPEG only).
+12. **Owner check** on the owner's development machine: the first scan of the generated
+    10,000-photo library (JPEG and HEIC) finishes in under 24 minutes in the standard edition
+    (REQ-NFR-PERF-01).
 
 **Depends on.** F01.
 
@@ -654,10 +654,6 @@ C-Grouping (p: folder top level), C-Domain (p), C-AppDirs.
 2. **The panel before anything is found.** ux.md section 6 says the "about" total may still grow
    while folders are looked through. What does the panel show in the moment before the walker has
    found any file (for example, the bar empty and no count)?
-3. **HQ-07: how HEIC is timed.** Criterion 13 needs a few hundred real phone HEIC photos: who
-   provides them, and in what mix are they timed? If the measured cost confirms the HLD estimate,
-   a library that is all HEIC goes over the standard edition's per-photo budget, and ADR 0009's
-   HEIC route goes back to the owner.
 
 ---
 
@@ -760,7 +756,8 @@ C-Library, C-KeyRouting (p), C-Shell (p), C-Kit (p), C-Strings.
    loads for tiles scrolled away cancelled.
 9. S-02 at a level with tiles and photos, with a long chain name and with a long path, fits at
    1024 × 640 in all four appearance combinations.
-10. **Owner check** on the reference computer with the 10,000-photo library: going in and out and
+10. **Owner check** on the owner's development machine with the generated 10,000-photo library:
+    going in and out and
     scrolling show no noticeable lag, and previews appear within 5 seconds of coming into view
     (REQ-NFR-PERF-02).
 
@@ -884,8 +881,8 @@ C-Heif, C-Files, C-Library, C-Shell (p: message area), C-Kit (p), C-Strings.
 8. A file changed by another program since the last check opens as it is now, with nothing said.
 9. S-03 in both layouts, with the reason line, and the message bar with M-01, fit at 1024 × 640 in
    all four appearance combinations, with the button row in view.
-10. **Owner check** on the reference computer: a JPEG and a HEIC photo each open within 10 seconds
-    (REQ-NFR-PERF-02).
+10. **Owner check** on the owner's development machine: a JPEG and a HEIC photo from the generated
+    library each open within 10 seconds (REQ-NFR-PERF-02).
 11. **Owner check:** a copied photo pastes as a picture into Outlook (or Mail), Word and a chat app
     (REQ-SHARE-01, HLD 7.5).
 

@@ -810,8 +810,8 @@ sequenceDiagram
   busy sign at once, the panel after about a second, under the startup heading (UX-31 D1). The
   integrity check, any repair, the backup and migrations run behind it, then the startup check
   continues under the same lock, so the user sees one wait.
-- **How long the wait before the check is** (estimate for the reference computer, to confirm in
-  the performance baseline): at 50,000 photos the catalog is 25 to 50 MB. `quick_check` reads every
+- **How long the wait before the check is** (estimate for the reference computer; timed in the
+  performance baseline as 6.5 describes): at 50,000 photos the catalog is 25 to 50 MB. `quick_check` reads every
   page, about 0.5 to 1 s from the SSD; `VACUUM INTO` writes a compacted copy of about 25 MB, about
   1 to 3 s. Together about **1.5 to 4 s**, well under 1 s at 10,000 photos. A repair adds one copy
   of the backup, about 1 s.
@@ -1373,8 +1373,8 @@ Further rules:
 - **Disk use**: about the catalog's size, compacted. That is about 5 MB at 10,000 photos and
   25 MB at 50,000, plus about 0.5 KB for each remembered missing photo. One backup is kept.
 - **Time**: the check and the backup run behind the startup busy sign (4.1): about 1.5 to 4 s at
-  50,000 photos on the reference computer, well under 1 s at 10,000 (estimate, to confirm in the
-  performance baseline).
+  50,000 photos on the reference computer, well under 1 s at 10,000 (estimate; timed in the
+  performance baseline as 6.5 describes).
 - **Damage detection at start**, per part:
   - the catalog is damaged if it fails to open, or `quick_check` is not "ok". A `repair.requested`
     marker (written when damage was met while running) does not by itself mean damage: it makes
@@ -1440,15 +1440,18 @@ with Welcome. A setting that can't be saved
 ### 6.5 Performance
 
 The reference computer is a mid-range laptop about 10 years old with **2 cores (4 threads)**, an
-SSD and Windows 11. These are **estimates, to be confirmed in the performance baseline** with the
-generated library (7.4). The generated library is JPEG only for now, so the baseline confirms the
-JPEG figures; HEIC figures stay estimates until HEIC is timed separately (HQ-07). "CPU ms" is time
-on one core. With 3 worker threads on 2 cores with
-hyper-threading, about 2.3 cores' worth of work runs in parallel.
+SSD and Windows 11. The design and the estimates below are sized for it. "CPU ms" is time on one
+core. With 3 worker threads on 2 cores with hyper-threading, about 2.3 cores' worth of work runs
+in parallel.
+
+**Where the estimates are confirmed.** The performance baseline and the owner's checks (7.5) time
+the generated library (7.4), JPEG and HEIC, on the **owner's development machine**. The owner
+accepts those timings as the check. They are not scaled to the reference computer, which is likely
+slower; for it, the estimates below remain the evidence.
 
 | Target | Design | Estimate | Assessment |
 |---|---|---|---|
-| Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo); HEIC embedded thumbnails where large enough; 3 CPU workers | JPEG 12 MP about 150 CPU ms (decode, scale, encode, details), HEIC about 500. With 10% HEIC, about 185 CPU ms, which is about **80 ms per photo** wall | **Achievable**, with about 1.8× margin. Risk: 24 to 48 MP phone photos decode 2 to 4× slower. libjpeg-turbo scaled decoding, if Skiko exposes it, removes most of that (to check in the performance baseline). HEIC's share is not measured yet (HQ-07). |
+| Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo); HEIC embedded thumbnails where large enough; 3 CPU workers | JPEG 12 MP about 150 CPU ms (decode, scale, encode, details), HEIC about 500. With 10% HEIC, about 185 CPU ms, which is about **80 ms per photo** wall | **Achievable**, with about 1.8× margin. Risk: 24 to 48 MP phone photos decode 2 to 4× slower. libjpeg-turbo scaled decoding, if Skiko exposes it, removes most of that (to check in the performance baseline). The HEIC figure is the least certain; the baseline times it with the generated HEIC copies (7.4). |
 | AI first scan: 10,000 in 48 min, 50,000 in 4 h = **288 ms per photo** | As above, plus CLIP ViT-B/32 int8 sharing the CPU | Plus about 80 to 125 CPU ms: about **115 to 135 ms per photo** wall | **Achievable**, with about 2× margin. |
 | Startup check, and **Look for new photos**, with few changes: under 5 min (REQ-NFR-PERF-03) | Walk plus attributes (including the online-only flag) only. Unchanged files are not opened. Changed files are opened once for the identity check | 50,000 files: about **15 to 45 s**, plus about 0.1 s per changed photo | **Achievable.** |
 | No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms** | **Achievable.** |
@@ -1466,8 +1469,9 @@ Previews have **one fixed quality** (ADR 0006).
 - They are square, centre-cropped JPEGs, **240 × 240 pixels**, twice the 120 px photo tile, so
   they stay sharp up to a 200% display scale.
 - The JPEG quality starts at 80. It is fixed once in the performance baseline, at the highest value
-  that keeps the realistic set's average at or under **19 KB** (10% under REQ-NFR-DISK-01's
-  21 KB).
+  that keeps the generated library's average at or under **19 KB** (10% under REQ-NFR-DISK-01's
+  21 KB). Known limit: generated pictures may compress differently from real photos; they are
+  given photo-like texture so preview sizes are representative (7.4).
 - The expected average is about 12 to 18 KB, so `previews.db` is about 0.6 to 0.9 GB at 50,000
   photos.
 
@@ -1476,8 +1480,9 @@ Previews have **one fixed quality** (ADR 0006).
 - A left-out image never gets one.
 
 So kept data for missing photos adds nothing to the preview budget (REQ-NFR-DISK-01's last
-point). The average is checked by an automated test (7.2). How sharp previews look is checked by
-the owner on the reference computer.
+point). The average is reported by `perfReport` on the generated library and checked in the
+performance baseline (7.2). How sharp previews look is checked by the owner on the development
+machine's screen (7.5).
 
 **Other app data at 50,000 photos:**
 - the catalog: about 25 to 50 MB, depending on free pages and the write-ahead log;
@@ -1678,7 +1683,7 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | C-CatalogDb | — | Every migration from every earlier schema; cascades; location uniqueness with non-ASCII case pairs; tracked folder name uniqueness; `SQLITE_FULL` simulated with a size-limited database |
 | C-ThumbStore, C-EmbeddingDb | Follow change sets: delete on removed, missing or no longer a photo | Real files |
 | C-Metadata, C-Decoder, C-Heif, C-ThumbMaker | Orientation and crop maths | Every fixture; all 8 EXIF orientations; HEIC rotation applied once; damaged gives Damaged; C-Heif decodes from bytes; C-PhotoAccess decodes a changed file as it is now |
-| Disk budget (REQ-NFR-DISK-01) | — | Average preview bytes per photo on the realistic set at the fixed size and quality: at most 19 KB |
+| Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
 | Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02) |
@@ -1781,38 +1786,64 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
 | Identity fixtures | A photo and the same photo re-saved rotated (same date and camera); the same photo with a changed date; with a changed model; an undated PNG and an edited copy of it | `media`, `services` test resources |
 | Problem fixtures | Truncated JPEG, zero-byte file, random bytes with an image extension, broken HEIC | `media` test resources |
 | Details fixtures | GPS in several countries and at sea; make without model; no date; equal date-times | `media` test resources |
-| Realistic set | About 200 photos at 12 to 48 MP (owner-provided or permissively licensed), for the disk budget | `media/src/integrationTest/resources` (Git LFS if large) |
 | AI fixtures | A cat, a dog, a beach, a birthday cake; tokenizer reference lists | `ai` test resources |
 | Folder trees | Built in code in `@TempDir`: nested roots, chains, left-out-only folders, permission-denied, hidden and system folders, links, files replaced and restored | test code |
 | Drives | A fake `DriveInfo` with any identity and label per place | test code |
 | Damaged app data | Built in code: a catalog with overwritten pages, a truncated settings file, an interrupted backup | test code |
-| **Generated large library** (C-PerfData) | Built by `generatePerfLibrary --count 50000 --target <dir> --seed n` (details below the table) | `tools/perf-dataset` |
+| **Generated large library** (C-PerfData) | Built by `generatePerfLibrary --count 50000 --target <dir> --seed n` (details below the table) | Generator code and its one HEIC template in `tools/perf-dataset`; the library itself only under `<dir>` |
 
 The generated large library:
+- **Generated on demand, never committed.** Every file in it (JPEG, PNG and HEIC alike) is made
+  when a performance run needs it, under a target folder outside the repository. Only the
+  generator code and its single template file are committed.
 - **Folder tree:** realistic, with years, events, phone backups, chains, a few huge folders and
   some hidden folders.
-- **Mix:** about 94% JPEG at 12 MP with varied EXIF (20 years of dates, 15 makes and models, GPS
-  for 60%, all orientations); 5% non-photos (icons, screenshots); 1% undated; 0.1% damaged.
-- **No HEIC for now.** The allowed libraries can't write HEIC files, so the library is timed with
-  JPEG only, and HEIC is timed separately later (HQ-07). HEIC test fixtures (above) are
-  unaffected.
-- **Pictures:** synthetic, each unique, and they decode at real cost.
-- **Size:** about 40 GB at 50,000; `--count 10000` gives the minimum library.
+- **Mix:** about 85% JPEG at 12 MP with varied EXIF (20 years of dates, 15 makes and models, GPS
+  for 60%, all orientations); 8% HEIC; 5% non-photos (icons, screenshots, PNG); 1% undated; 0.1%
+  damaged.
+- **JPEG and PNG pictures:** synthetic, each unique, and they decode at real cost. They don't
+  need to look real, but they get photo-like texture (gradients, shapes and noise at several
+  scales, since fine noise alone averages away at 240 px) so that file and preview sizes are
+  representative. Known limit, accepted by the owner: they may still compress differently from
+  real photos, which affects the disk budget figure (6.6).
+- **HEIC pictures, without an encoder.** The generator copies one committed HEIC template and
+  patches each copy's Exif in place, at the same length, so no offset in the file moves:
+  - the DateTimeOriginal digits;
+  - make and model, chosen from variants padded to the template's own string lengths.
+
+  Each copy is then unique in content, in its identity fingerprint (ADR 0007), and in date and
+  camera (the copies share one file size, which is harmless: the staleness fingerprint only
+  compares a file with its own row), and decodes at real cost. All copies show the same pixels, which is fine for
+  timing: libheif keeps no cache across files. Conditions on the template and the patcher:
+  - The Exif is an item of the HEIC's `meta` box, located through `iinf` and `iloc` (usually in
+    `mdat`, possibly in `idat`, possibly in more than one extent); its payload starts with a
+    4-byte offset to the TIFF header. The generator finds it with a small box reader of its own
+    and writes only inside that item. No library is needed.
+  - The template must already contain DateTimeOriginal, Make and Model in its Exif, at lengths
+    the variants fit, and no XMP date that C-Metadata would read instead.
+  - It must be a full-size phone photo (about 12 MP, tiled as phones write it), or the decode
+    cost is not real. Whether it carries an embedded thumbnail decides which preview path is
+    timed (6.5), so it should match what phones write.
+
+  Where the template comes from is left to the LLD.
+- **Size:** about 2 to 4 MB per 12 MP picture with this texture, so roughly 100 to 200 GB at
+  50,000 and 20 to 40 GB at 10,000 (the minimum library, `--count 10000`). The target folder
+  needs that much free space.
 - **Changes:** a `--mutate` option changes, deletes, replaces and restores a given share of files,
   for timing Look for new photos.
 - **Not used by automated tests**; it is made on demand for the performance baseline and the
-  owner's checks.
+  owner's checks. HEIC test fixtures (above) are separate and unaffected.
 
 Tests never touch real user folders.
 
 ### 7.5 Manual checks (owner)
 
-On the reference computer:
+On the owner's development machine (6.5):
 
-1. REQ-NFR-PERF-01 to 05 with the generated 10,000 and 50,000 libraries, in both editions,
-   including Look for new photos after `--mutate` (`perfReport` gives supporting numbers). These
-   libraries are JPEG only; HEIC is timed separately (HQ-07). How
-   sharp previews look on the reference computer's screen.
+1. REQ-NFR-PERF-01 to 05 with the generated 10,000 and 50,000 libraries (JPEG and HEIC), in both
+   editions, including Look for new photos after `--mutate` (`perfReport` gives supporting
+   numbers, including the average preview size). How sharp previews look on the machine's
+   screen.
 2. REQ-SHARE-01: paste into Outlook (or Mail), Word and a chat app.
 3. REQ-NFR-OFF-01: every feature with network activity watched, and with the network unplugged.
 4. REQ-SCAN-30: a folder with a file made online-only by its sync client: it is never downloaded
@@ -2085,13 +2116,6 @@ What is fixed now for EDIT:
 
 ## 11. Open questions
 
-- **HQ-07 (deferred): how HEIC is timed.** The generated library is JPEG only (7.4), because the
-  allowed libraries can't write HEIC. The owner chose to time HEIC separately later. Still open:
-  where the HEIC photos come from (for example the owner's own phone photos copied into a temp
-  library, or an encoding tool, which would need an ADR), and what mix they are timed in. Why it
-  matters: the estimate of about 500 CPU ms per HEIC (6.5) is the largest unconfirmed figure. At
-  that figure a library that is all HEIC (an iPhone user's) would take about 217 ms per photo of
-  wall time (500 CPU ms over about 2.3 cores), above the standard edition's 144 ms budget. If the
-  measurement confirms this, ADR 0009's HEIC route is reopened for the owner to decide.
+None.
 
-**Retired:** HQ-01 to HQ-06.
+**Retired:** HQ-01 to HQ-07.
