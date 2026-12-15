@@ -375,10 +375,10 @@ C-Failures shows:
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-AppDirs** | Where Photopher keeps its own files, where its bundled files are, and where the copies folder is (ADR 0005). The app data root is given to it by C-Root, so tests pass a temp folder. `nativeDir` and `modelDir` are inside the app's resources folder, read from the `compose.application.resources.dir` property, which Compose sets both in the installed app and when run from Gradle (6.13). | `appData`, `catalogFile`, `backupDir`, `previewFile`, `settingsFile`, `logDir`, `nativeDir`, `modelDir` (AI), `copiesFolder` (Stretch) | — |
-| **C-CatalogDb** | The SQLite catalog (SQLDelight; more below the table). It owns the schema and migrations, and implements `CatalogReader` and `CatalogWriter`. Disk-full and damaged-data SQLite errors come back as results. | SQLDelight queries behind the two ports; `changes: SharedFlow<ChangeSet>` | sqlite-jdbc, SQLDelight |
+| **C-CatalogDb** | The SQLite catalog (SQLDelight; more below the table). It owns the schema and migrations, the store's development generation and its catalog identity (3.6), and implements `CatalogReader` and `CatalogWriter`. Disk-full and damaged-data SQLite errors come back as results. | SQLDelight queries behind the two ports; `changes: SharedFlow<ChangeSet>`; `identity` | sqlite-jdbc, SQLDelight |
 | **C-Backup** | Keep the backup of the catalog and settings taken at each clean start, and give it back for a restore. It never replaces the last good backup until the new one is complete. | `takeBackup(): BackupResult`; `latestUsable(): Backup?` | sqlite-jdbc (`VACUUM INTO`), C-AppDirs |
 | **C-SessionMarker** | Tell whether the last run ended unexpectedly: a marker file created at start and removed at a normal close. Also the "repair requested" marker, written when damage is found while running. | `startSession(): LastRun` (Normal, StoppedUnexpectedly, RepairRequested); `endSession()`; `requestRepair()` | file in app data |
-| **C-ThumbStore** | The preview store: one 240 px square JPEG per **present photo**, in its own SQLite file, through SQLDelight (ADR 0006). It follows the catalog's change sets: a preview is deleted when its photo is removed, becomes missing, or stops being a photo. | `get(id)`, `put(id, locationKey, fingerprint, bytes)`, `staleOrMissing(catalog)`, `pruneOrphans(catalog)` | SQLDelight, sqlite-jdbc |
+| **C-ThumbStore** | The preview store: one 240 px square JPEG per **present photo**, in its own SQLite file, through SQLDelight (ADR 0006). It follows the catalog's change sets: a preview is deleted when its photo is removed, becomes missing, or stops being a photo. It is opened with the catalog's identity and starts empty when that differs from the one it recorded (3.6). | `open(catalogIdentity)`, `get(id)`, `put(id, locationKey, fingerprint, bytes)`, `staleOrMissing(catalog)`, `pruneOrphans(catalog)` | SQLDelight, sqlite-jdbc |
 | **C-SettingsFile** | Read and write `settings.json` atomically (kotlinx.serialization). It reports a damaged file to C-Repair instead of silently using defaults. | `load(): SettingsLoad` (Ok, Missing, Damaged), `save(settings): SaveResult` | kotlinx.serialization |
 
 C-CatalogDb is **the single writer**. Every write runs on it. After each committed transaction it
@@ -491,7 +491,7 @@ C-AfterChange applies:
 | **C-ClipModel** | Run the bundled CLIP image and text encoders in ONNX Runtime (ADR 0015). | `imageEmbedding(pixels)`, `textEmbedding(tokens)` | ONNX Runtime |
 | **C-Tokenizer** | CLIP's byte-pair tokenizer. | `tokenize(text)` | bundled vocabulary |
 | **C-Embedder** | The scan's AI stage (`PhotoAnalyzer`): an image embedding for each new, edited or returning photo (REQ-AI-02). | `analyze(photo, pixels)` | C-ClipModel, C-EmbeddingDb |
-| **C-EmbeddingDb** | Embeddings in their own SQLite file (SQLDelight), keyed by photo ID, loaded into memory for search. It follows the catalog's change sets: an embedding is deleted when its photo is removed or becomes missing. Orphans are pruned after a repair. | `put`, `pruneOrphans(catalog)`, `all()` | SQLDelight, sqlite-jdbc |
+| **C-EmbeddingDb** | Embeddings in their own SQLite file (SQLDelight), keyed by photo ID, loaded into memory for search. It follows the catalog's change sets: an embedding is deleted when its photo is removed or becomes missing. Orphans are pruned after a repair. It is opened with the catalog's identity and starts empty when that differs from the one it recorded (3.6). | `open(catalogIdentity)`, `put`, `pruneOrphans(catalog)`, `all()` | SQLDelight, sqlite-jdbc |
 | **C-SemanticSearch** | Search by words: cosine similarity, a fixed good-match level, best first (REQ-AI-04, 05). It implements `PhotoSearch` and searches only photos in the snapshot. | `search(text)` | C-ClipModel, C-Tokenizer, C-EmbeddingDb, C-Library |
 
 #### app, build and tools
@@ -500,7 +500,7 @@ C-AfterChange applies:
 |---|---|---|
 | **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. | everything |
 | **C-Logging** | Local rotating logs; uncaught exception handlers feeding C-Failures (ADR 0017). | SLF4J, Logback |
-| **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016; layout in 6.13). Convention plugins in `build-logic`. | Gradle, Compose plugin, vcpkg, jextract |
+| **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016; layout in 6.13). Each edition installs into its own folder under `%LOCALAPPDATA%\Programs\`, apart from app data (6.13). Development-only tools (the fixture maker's HEIC encoder, the one-off CLIP export) never reach a shipped build (ADR 0021). Convention plugins in `build-logic`. | Gradle, Compose plugin, vcpkg, jextract |
 | **C-Licences** | Lists every bundled part with its licence, and fails the build on a licence outside ADR 0003. Checks that the bundled native files match the curated list exactly, and that the standard edition contains no AI parts (ADR 0016). Checks that the project's own `LICENSE` is MIT. Convention plugin in `build-logic`, attached to `check` (6.13). | gradle-license-report |
 | **C-SourceRules** | The source-rule tests of 7.2, in `tools:source-rules`: each rule is a test that scans first-party source and fails with the file and line. Rules arrive with what they guard (no networking and no IDs from the start; file opening with C-Files; theme rules with C-Theme). | JUnit 5 |
 | **C-PerfData** | Dev-only generator of the large test library (7.4). | Apache Commons Imaging |
@@ -533,9 +533,13 @@ C-AfterChange applies:
 All of Photopher's own data is in one app data folder outside every tracked folder
 (REQ-NFR-DISK-02; ADR 0005): `%LOCALAPPDATA%\Photopher\` on Windows.
 
+The **install folders are elsewhere** and never overlap it (6.13; ADR 0016): each edition installs
+into its own folder under `%LOCALAPPDATA%\Programs\`. Uninstalling removes only that folder; the
+app data stays (ADR 0005).
+
 | File | Format | Owner | Holds |
 |---|---|---|---|
-| `catalog.db` | SQLite (WAL), SQLDelight schema with migrations | C-CatalogDb | Drives, tracked folders with their friendly names, folders, images (present and missing) with their details and the user's choices, albums, skipped items, app-state flags (Welcome completed, started again) |
+| `catalog.db` | SQLite (WAL), SQLDelight schema, edited in place until the first release and migrated after it (3.6) | C-CatalogDb | Drives, tracked folders with their friendly names, folders, images (present and missing) with their details and the user's choices, albums, skipped items, app-state flags (Welcome completed, started again) |
 | `backup\catalog.db`, `backup\settings.json` | Compact SQLite copy, JSON copy | C-Backup | The app data as at the last clean start (REQ-NFR-REL-02; 6.2) |
 | `previews.db` | SQLite, SQLDelight | C-ThumbStore | One square preview per present photo (ADR 0006) |
 | `embeddings.db` | SQLite, AI edition only | C-EmbeddingDb | One image embedding per present photo |
@@ -595,8 +599,8 @@ erDiagram
         real latitude "nullable"
         real longitude "nullable"
         text country_code "nullable, Should"
-        int width
-        int height
+        int width "nullable, may be unknown"
+        int height "nullable, may be unknown"
         int orientation
         int details_version
     }
@@ -765,6 +769,22 @@ app. The owner marks it; until then, the only app data in existence is on the de
   C-ThumbStore, C-EmbeddingDb) opens it. This happens before C-Repair's checks, is not damage,
   sets no started-again flag and shows nothing. It only ever meets the owner's own development
   data.
+- **The stores keyed by photo ID follow the catalog file.** Previews and embeddings are keyed by
+  the catalog's photo IDs, which a new catalog hands out again from 1, so they are only valid
+  with the catalog file they were made for. This holds before and after the first release:
+  - each `catalog.db` records a random **catalog identity**, made when the file is created: on
+    first use, when a generation change replaces it, and when C-Repair creates an empty one with
+    no usable backup. A restore from the backup brings back the backed-up file's identity;
+  - `previews.db` and `embeddings.db` each record the identity of the catalog they were filled
+    for. C-Root opens the catalog first (after C-Repair and any migrations) and passes its
+    identity when it opens C-ThumbStore and C-EmbeddingDb;
+  - a store whose recorded identity differs is replaced by an empty one, in the same quiet way as
+    a generation change, and the startup check fills it again. A store's own generation change
+    empties only that store.
+
+  So a reset catalog never meets previews or embeddings of photos it doesn't hold, whatever order
+  the files were last written in. After a restore the identity matches, and the stale entries
+  are pruned by location key and fingerprint (ADR 0019).
 - **At the first release:**
   - the released schema becomes each store's SQLDelight version 1, the baseline;
   - generations are no longer raised. The released build replaces a file that carries any
@@ -826,6 +846,7 @@ sequenceDiagram
     end
     Rep-->>Root: outcome per part
     Root->>Root: migrate schema, load settings
+    Root->>Root: open the preview and (AI) embedding stores with the catalog's identity, empty ones if it differs (3.6)
     Root->>Reach: probe every tracked folder once, no jobs sent
     Root->>Lib: load snapshot from catalog, present photos only
     Root->>Shell: show Welcome (with M-33 if started again) if Welcome is not completed, else My photos at the top level, still under the busy sign
@@ -1314,8 +1335,11 @@ sequenceDiagram
     Root->>Dirs: resolve app data and the bundled native folder
     Root->>Root: point sqlite-jdbc and (AI) ONNX Runtime at natives, before either loads (6.13)
     Root->>Cat: open catalog.db, an empty one if its generation differs (3.6)
-    Root->>TS: open previews.db, the same rule
+    Root->>TS: open previews.db with the catalog's identity, an empty one if its generation or that identity differs (3.6)
     Root->>Sk: open the window titled from C-Strings, content empty while working
+    opt AI edition
+        Root->>Root: launch the AI analyzer's preparation on the AI context, which opens C-ClipModel's session on the image encoder, held unused until shutdown
+    end
     loop each bundled sample, on IO and CPU
         Sk->>Sk: read the sample's bytes from its classpath resource
         Sk->>Meta: read(bytes)
@@ -1338,6 +1362,12 @@ sequenceDiagram
 - **Threading follows section 5 from the start.** C-Root creates the application scope and the
   IO, CPU and writer contexts. Every catalog and preview write goes through the one writer, and the
   UI thread never waits on a file or a decode.
+- **The AI edition loads ONNX Runtime at start.** `app-ai`'s `main` only passes its analyzer in
+  `EditionFeatures` (ADR 0004); C-Root launches the analyzer's preparation from its launch path,
+  on the AI context, never on the UI thread. It opens an ONNX Runtime session on the bundled
+  image encoder and nothing uses it, so the owner can see ONNX Runtime load from the install
+  folder's `natives\`, not `%TEMP%`. It costs the AI edition's start some time and memory (about
+  a second, and roughly the encoder's size) until a feature uses the model.
 - **What is not wired yet:** C-Files, C-Repair, C-SessionMarker, C-Instance, C-Logging, settings
   and the theme. Startup in 4.1 grows into place as those arrive; 4.1 is the target, not this
   flow.
@@ -1738,7 +1768,7 @@ both in the installed app and when run from Gradle, gives their folder to the ap
 | Folder in the app resources | Standard | AI | Comes from |
 |---|---|---|---|
 | `natives\` | sqlite-jdbc's DLL, libheif, libde265 | the same, plus ONNX Runtime's DLLs | sqlite-jdbc's and ONNX Runtime's DLLs taken from their own jars at build time; libheif and libde265 from the local vcpkg cache (7.6) |
-| `models\` | — | the CLIP encoders (ADR 0015) | a local cache outside the build folders, pinned by checksum (HQ-08) |
+| `models\` | — | the CLIP encoders (ADR 0015) | a local cache outside the build folders, pinned by checksum, filled once by the one-off model export (7.6, ADR 0021) |
 | licence notice and LGPL licence texts | yes | yes | C-Licences |
 
 - `app-shared`'s build logic supplies the common part; `app-ai` adds its extras. So the standard
@@ -1748,6 +1778,28 @@ both in the installed app and when run from Gradle, gives their folder to the ap
   from C-Build, so tests and the app load the same files.
 - The launcher options carry only what can't be set from `main`: the heap limit and
   `--enable-native-access` (ADR 0010).
+
+**Install folders** (ADR 0016). A per-user jpackage installer puts the app in
+`%LOCALAPPDATA%\<install folder name>` by default, and the install folder name defaults to the
+package name. For the standard edition that would be `%LOCALAPPDATA%\Photopher\`, the app data
+folder. So each edition sets an explicit install subfolder, and the package name (which also names
+the Start menu entry and the launcher) stays as it is:
+
+| Edition | Install folder | App data |
+|---|---|---|
+| Standard | `%LOCALAPPDATA%\Programs\Photopher\` | `%LOCALAPPDATA%\Photopher\` (shared) |
+| AI | `%LOCALAPPDATA%\Programs\Photopher with AI\` | `%LOCALAPPDATA%\Photopher\` (shared) |
+
+- `%LOCALAPPDATA%\Programs\` is Windows' usual place for per-user programs. Neither install folder
+  is inside the app data folder or contains it, and the two editions' install folders are apart.
+- The subfolder is set through jpackage's install-directory option (in the Compose DSL where it
+  exposes it), not by renaming the package. If it can't be set in a documented way, the
+  implementer stops and returns that as an open question rather than shipping an overlap; the
+  fallback, a different app data folder name, would change ADR 0005.
+- Uninstalling removes only the install folder. App data stays (ADR 0005).
+- **To verify on the first installer build:** the actual install path of both editions, that the
+  app data folder holds no installed file, and that uninstalling leaves `%LOCALAPPDATA%\Photopher\`
+  untouched (7.5, check 10).
 
 **How the build checks attach.** Each check is a Gradle task that root `check` depends on
 (7.6), so one command proves them all:
@@ -1802,8 +1854,8 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | C-Failures | Classification of exceptions and SQLite codes; routing to M-25, M-26, M-27, D-15, M-28 and M-29; one M-25 at a time; **no M-28 or M-29 after the catalog started afresh, and nothing after a silent settings reset** | — |
 | C-WelcomeUi | M-33 shows while the started-again flag is set; it shows again after closing the window on S-01; completing Welcome clears it | — |
 | C-Repair, C-Backup, C-SessionMarker | Outcomes per part: catalog clean, restored or started afresh; settings clean, restored or reset; **settings-only damage keeps a healthy catalog**; **`repair.requested` with a catalog that passes `integrity_check` keeps it**; catalog afresh keeps healthy settings | Real files (list below the table) |
-| C-CatalogDb | — | From the first release, every migration from every earlier released schema (3.6); before it, a file with another development generation is replaced by an empty one; cascades; location uniqueness with non-ASCII case pairs; tracked folder name uniqueness; `SQLITE_FULL` simulated with a size-limited database |
-| C-ThumbStore, C-EmbeddingDb | Follow change sets: delete on removed, missing or no longer a photo | Real files |
+| C-CatalogDb | — | From the first release, every migration from every earlier released schema (3.6); before it, a file with another development generation is replaced by an empty one with a new catalog identity; cascades; location uniqueness with non-ASCII case pairs; tracked folder name uniqueness; `SQLITE_FULL` simulated with a size-limited database |
+| C-ThumbStore, C-EmbeddingDb | Follow change sets: delete on removed, missing or no longer a photo | Real files; a store filled for another catalog identity, or with another development generation, opens empty (3.6) |
 | C-Metadata, C-Decoder, C-Heif, C-ThumbMaker | Orientation and crop maths | Every fixture; all 8 EXIF orientations; HEIC rotation applied once; damaged gives Damaged; C-Heif decodes from bytes; C-PhotoAccess decodes a changed file as it is now |
 | Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
@@ -1961,7 +2013,8 @@ Tests never touch real user folders.
 **Where committed images come from** (fixtures, the skeleton's samples, the HEIC template). Which
 images to use is left to the LLDs that need them; each must respect these rules:
 - each image is made by the project, or found under a licence on ADR 0003's list (public domain
-  counts; a licence not on the list needs the owner);
+  counts; a licence not on the list needs the owner). Images the project encodes with its
+  development-only HEIC encoder are its own (ADR 0021);
 - its source and licence are recorded beside it in the repository. Images that ship in an
   installer (the skeleton's samples) are also on C-Licences' curated list, so they appear in the
   notice and the licence check sees them;
@@ -1996,7 +2049,9 @@ On the owner's development machine, with Photopher limited to 2 cores for every 
 8. REQ-NFR-USE-02 tasks with a non-technical tester; Windows high contrast and text size settings.
 9. REQ-NFR-REL-01, 02: a nearly full disk; killing the process during a scan (M-28 at the next
    start); a deliberately damaged catalog (repaired, M-29).
-10. Installers: install, upgrade and uninstall, for both editions, on a standard user account.
+10. Installers: install, upgrade and uninstall, for both editions, on a standard user account. Each
+    edition installs under `%LOCALAPPDATA%\Programs\`, never into the app data folder, and
+    uninstalling leaves the app data in place (6.13).
 
 ### 7.6 Running the build locally
 
@@ -2010,6 +2065,7 @@ decision; REQ-NFR-PLAT-06, 08, 10). Section 6.12 keeps them possible.
 | The Compose MSI packaging task in `app-standard` and `app-ai` | Builds each edition's `.msi` |
 | The native libraries task (C-Build) | Builds libheif and libde265 decode-only with vcpkg (below) |
 | `generatePerfLibrary`, `perfReport` (`tools:perf-dataset`) | The generated library and its timings (7.4), on demand |
+| The fixture maker task | Draws the committed test fixtures, the bundled samples and the HEIC template (7.4), on demand, with the development-only HEIC encoder (below) |
 
 **Native libraries** (ADR 0009):
 - vcpkg builds libheif and libde265 on the development machine from a manifest in the repository
@@ -2018,12 +2074,34 @@ decision; REQ-NFR-PLAT-06, 08, 10). Section 6.12 keeps them possible.
   them; they are rebuilt only when the manifest changes. They are not committed to Git: the pinned
   manifest is enough to make them again on a new machine.
 - The development machine needs vcpkg and the Visual C++ build tools. Neither is shipped.
-- **Everything the development machine needs** besides Gradle's own downloads: JDK 25, vcpkg with
-  the Visual C++ build tools, jextract (ADR 0010), WiX (ADR 0016) and, for the AI edition, the
-  model file in its local cache (HQ-08). A missing one stops the build with a message saying
-  which. Gradle and vcpkg download at build time only; the app never does (6.10).
 - The packaging and integration tests take the DLLs from the cache, and the native file set check
   compares them with the curated list (ADR 0016).
+
+**Development-only tools** (ADR 0021). Two tools sit outside the app's stack. They run only on the
+development machine, are never bundled and never part of the shipped vcpkg build, and what they
+produce is the project's own (MIT):
+- **The HEIC encoder for the fixture maker.** A second, separate vcpkg build of libheif with an
+  HEVC encoder, in its own local cache. kvazaar (BSD-3-Clause) is the encoder; x265 only if
+  kvazaar can't be built or its output won't decode, and only with the owner's approval (ADR
+  0021). Only the fixture maker loads it; no shipped module or test of shipped code depends on it.
+  The files it makes (fixtures, samples, the HEIC template) are committed, so it is needed only
+  when they are made again.
+- **The one-off CLIP export** (`tools/clip-export/`, not a Gradle module): Python with PyTorch,
+  onnx, onnxruntime and OpenAI's CLIP package, at pinned versions. Run once per machine (and again
+  only when the model changes), it writes the int8 image encoder into the model cache; the build
+  checks the file's pinned SHA-256 (ADR 0015).
+
+**Everything the development machine needs** besides Gradle's own downloads: JDK 25, vcpkg with
+the Visual C++ build tools, jextract (ADR 0010), WiX (ADR 0016), the model file in its local cache
+(made by the one-off CLIP export, for the AI edition), and, only to remake fixtures, the
+development-only HEIC encoder build. A missing one stops the task that needs it with a message
+saying which. Gradle, vcpkg and the one-off export download at build time only; the app never
+does (6.10).
+
+**"A clean checkout builds both editions in one command"** holds once the one-off CLIP export
+has been run on that machine: the model file is not in Git (about 150 MB) and the export is a
+separate, manual step. With the tools above installed, everything else is fetched or built by
+the one command.
 
 JDK 25 is the build and bundled runtime (ADR 0010). The walking skeleton proves this whole local
 build on Windows: both editions, the native libraries, and both installers.
@@ -2249,28 +2327,13 @@ What is fixed now for EDIT:
 | 0017 | Logging: SLF4J with Logback to local files |
 | 0018 | Test tooling |
 | 0019 | App data backup at clean start and automatic repair |
-| 0020 | Schemas edited in place until the first release, then migrated |
+| 0020 | Schemas edited in place until the first release, then migrated; stores keyed by photo ID follow the catalog file |
+| 0021 | Development-only tools: an HEVC encoder for the fixture maker, and the one-off CLIP export |
 
 ---
 
 ## 11. Open questions
 
-**HQ-08 (deferred, to the walking skeleton's LLD): where the CLIP model file comes from.** The AI
-edition bundles the int8 ONNX export of CLIP ViT-B/32 (ADR 0015) from the walking skeleton on.
-At about 150 MB it is not committed to Git. Is it a published export, fetched once and pinned by
-checksum, or exported on the development machine from OpenAI's weights by a documented one-off
-step? Either way, the architecture needs only that it sits in a local cache outside the build
-folders (like the native libraries, 7.6), is pinned by checksum, and that the export's own licence
-is on ADR 0003's list.
+None open.
 
-**HQ-09 (deferred, to the walking skeleton's LLD): whether the AI edition loads ONNX Runtime before
-any AI feature uses it.** The skeleton bundles ONNX Runtime and the image encoder but uses neither,
-so the owner's check that ONNX Runtime loads from the install folder, not `%TEMP%`, has nothing to
-watch. Recommended: `app-ai`'s `main` creates C-ClipModel's session on the image encoder while
-building its `EditionFeatures`, off the UI thread, and the app does nothing with it. This needs no
-change to the architecture (ADR 0004 already puts AI construction in `app-ai`'s `main`), but costs
-the AI edition's start some time and memory (estimate: up to a second, and roughly the image
-encoder's size) until a feature uses the model.
-The alternative is to move that part of the check to the first feature that runs the model.
-
-**Retired:** HQ-01 to HQ-07.
+**Retired:** HQ-01 to HQ-09.
