@@ -14,7 +14,8 @@ class LibraryTestSupport(private val temp: Path) {
     val noAttributes = RawAttributeReader { RawAttributesResult.Absent }
     val logLines = mutableListOf<String>()
 
-    fun libraries() = PerfLibraries(repo, noAttributes, { null }, parallelism = 2, log = { synchronized(logLines) { logLines += it } }, photoSize = photoSize)
+    fun libraries(freeSpace: photopher.tools.perfdata.guard.FreeSpace = photopher.tools.perfdata.guard.FreeSpace { Long.MAX_VALUE }) =
+        PerfLibraries(repo, noAttributes, { null }, parallelism = 2, log = { synchronized(logLines) { logLines += it } }, photoSize = photoSize, freeSpace = freeSpace)
 
     fun request(count: Int = 40, seed: Long = 1) = LibraryRequest(target, count, seed)
 

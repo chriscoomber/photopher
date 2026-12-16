@@ -27,6 +27,9 @@ sealed interface Refusal {
     /** The target is a file. */
     data object NotAFolder : Refusal
 
+    /** The library needs [neededBytes] and the drive has only [freeBytes] free. */
+    data class NotEnoughSpace(val neededBytes: Long, val freeBytes: Long) : Refusal
+
     /** The folder exists but its contents cannot be read, so it cannot be checked or used. */
     data class Unreadable(val reason: String) : Refusal
 }

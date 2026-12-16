@@ -34,7 +34,7 @@ class GeneratorMainTest {
     @Test
     fun `a refused target exits with code 2`() {
         assertEquals(2, run("--target", support.repo.resolve("inside").toString()))
-        assertTrue(output.single().contains("inside the Photopher repository"), output.toString())
+        assertTrue(output.last().contains("inside the Photopher repository"), output.toString())
         assertEquals(2, run("--target"))
     }
 

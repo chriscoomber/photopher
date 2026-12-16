@@ -96,6 +96,7 @@ internal class PerfRun(
         val parallelism = Runtime.getRuntime().availableProcessors()
         val libraries = PerfLibraries(repoRoot, attributes, System::getenv, parallelism, out)
         val request = LibraryRequest(args.library.target, args.library.count, args.library.seed)
+        out("Estimated library size: about ${String.format(java.util.Locale.ROOT, "%.1f", libraries.estimatedBytes(request) / 1e9)} GB (the whole library, before any is reused).")
         val ready = when (val prepared = libraries.prepare(request)) {
             is PrepareResult.Refused -> { out("The target was refused: ${prepared.refusal}"); return 2 }
             is PrepareResult.Ready -> prepared

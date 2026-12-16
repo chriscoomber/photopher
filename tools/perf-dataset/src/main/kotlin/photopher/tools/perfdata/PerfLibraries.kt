@@ -10,9 +10,12 @@ import photopher.tools.perfdata.files.ManifestFile
 import photopher.tools.perfdata.files.MarkerFile
 import photopher.tools.perfdata.files.MarkerRead
 import photopher.tools.perfdata.files.RoundRecord
+import photopher.tools.perfdata.guard.FreeSpace
 import photopher.tools.perfdata.guard.Refusal
+import photopher.tools.perfdata.guard.SpaceEstimate
 import photopher.tools.perfdata.guard.TargetGuard
 import photopher.tools.perfdata.make.LibraryWriter
+import photopher.tools.perfdata.make.HeicTemplate
 import photopher.tools.perfdata.make.PictureMakers
 import photopher.tools.perfdata.plan.FileKind
 import photopher.tools.perfdata.plan.LibraryPlan
@@ -69,8 +72,16 @@ class PerfLibraries(
     private val parallelism: Int,
     private val log: (String) -> Unit,
     private val photoSize: PixelSize = PixelSize(4000, 3000),
+    private val freeSpace: FreeSpace = FreeSpace.ON_DISK,
+    private val heicBytes: () -> Long = { HeicTemplate.bytes().size.toLong() },
 ) {
     private val guard = TargetGuard(repoRoot, attributes, environment)
+
+    /** The space the whole library of [request] needs, from the plan alone; nothing is written. */
+    fun estimatedBytes(request: LibraryRequest): Long {
+        val plan = LibraryPlan(request.seed, photoSize)
+        return SpaceEstimate.bytesFor((0 until request.count).map(plan::file), photoSize, heicBytes())
+    }
 
     /** Makes the library, or reuses (restoring and repairing) the one already there. */
     fun prepare(request: LibraryRequest): PrepareResult {
@@ -86,14 +97,21 @@ class PerfLibraries(
         }
         val sameLibrary = marker != null && marker.generatorVersion == LibraryPlan.GENERATOR_VERSION && marker.seed == request.seed && marker.count == request.count
         if (marker != null && !sameLibrary) deleteLibrary(target)
+        if (sameLibrary && marker!!.finished) {
+            Files.createDirectories(target.resolve(RUNS))
+            return reuse(request, target, plan, writer, marker)
+        }
+
+        // Only the files still to be made need room. Nothing has been created yet, so a refusal leaves nothing behind.
+        val missing = (0 until request.count).map(plan::file).filter { !Files.exists(libraryDir.resolve(it.relativePath)) }
+        val needed = SpaceEstimate.bytesFor(missing, photoSize, heicBytes())
+        val free = freeSpace.of(target)
+        if (free < needed) return PrepareResult.Refused(Refusal.NotEnoughSpace(needed, free))
         Files.createDirectories(target.resolve(RUNS))
         Files.createDirectories(libraryDir)
 
-        if (sameLibrary && marker!!.finished) return reuse(request, target, plan, writer, marker)
-
         val unfinished = LibraryMarker(LibraryPlan.GENERATOR_VERSION, request.seed, request.count, finished = false, rounds = emptyList())
         MarkerFile.write(target, unfinished)
-        val missing = (0 until request.count).map(plan::file).filter { !Files.exists(libraryDir.resolve(it.relativePath)) }
         log("Making ${missing.size} of ${request.count} files in $libraryDir")
         writer.write(missing, ::logProgress)
         val manifest = writeManifest(target, plan, request.count)

@@ -77,6 +77,7 @@ fun runGenerator(
         val summary = LibraryMutator(parallelism, out, photoSize).mutate(library, parsed.mutateSharePercent)
         out("Round ${summary.round} done: ${summary.changed} changed, ${summary.replaced} replaced, ${summary.deleted} deleted, ${summary.restored} put back.")
     } else {
+        out("Estimated library size: about ${gigabytes(libraries.estimatedBytes(request))} GB.")
         when (val result = libraries.prepare(request)) {
             is PrepareResult.Refused -> { out(describe(result.refusal)); return 2 }
             is PrepareResult.Ready -> { library = result.library; made = result.made; restored = result.restored }
@@ -88,12 +89,15 @@ fun runGenerator(
     return 0
 }
 
+private fun gigabytes(bytes: Long): String = String.format(java.util.Locale.ROOT, "%.1f", bytes / 1e9)
+
 private fun describe(refusal: Refusal): String = when (refusal) {
     is Refusal.InsideRepository -> "That folder is inside the Photopher repository (${refusal.repoRoot}). Choose a folder outside it."
     is Refusal.ContainsRepository -> "That folder holds the Photopher repository (${refusal.repoRoot}). Choose a folder that does not."
     is Refusal.HoldsOtherFiles -> "That folder already holds other files (${refusal.names.joinToString(", ")}). Choose an empty or new folder."
     is Refusal.SyncedFolder -> "That folder is kept in sync with an online service (${refusal.evidence}). Choose a plain local folder."
     Refusal.NotAFolder -> "That path is a file, not a folder."
+    is Refusal.NotEnoughSpace -> "The library needs about ${gigabytes(refusal.neededBytes)} GB but that drive has only ${gigabytes(refusal.freeBytes)} GB free. Choose a folder on a drive with more space, or a smaller --count."
     is Refusal.Unreadable -> "That folder exists but cannot be read (${refusal.reason}). Choose another folder."
 }
 
