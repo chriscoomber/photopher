@@ -23,7 +23,7 @@ data class ScanScope(val roots: List<ScanRoot>)
  * @property batchSize files per catalog and preview transaction
  * @property partBatchAfter how long the first file of a part batch may wait for the batch to fill
  * @property walkQueue how many found files may wait for a reader
- * @property previewEdgePx the preview's size, passed to the decoder as the cover edge; the app wiring passes the media module's value
+ * @property previewEdgePx the preview's size, passed to the decoder as the cover edge; required, so no caller can differ from the media module's value the app wiring passes
  */
 data class PipelineSettings(
     val readers: Int = 8,
@@ -32,7 +32,7 @@ data class PipelineSettings(
     val batchSize: Int = 256,
     val partBatchAfter: Duration = 1.seconds,
     val walkQueue: Int = 4096,
-    val previewEdgePx: Int = 240,
+    val previewEdgePx: Int,
 ) {
     /** The most files whose bytes are held at once: readers + processors x (1 + bytesQueuedPerProcessor). */
     val maxFilesHeld: Int get() = readers + processors * (1 + bytesQueuedPerProcessor)

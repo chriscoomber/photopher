@@ -146,11 +146,12 @@ class WindowsListerTest {
         assertEquals(EntryKind.LINK, listed().single { it.name == "link" }.kind)
     }
 
-    private val thirdPartyTag = 0x000012AB
+    // NTFS refuses a tag without the high bit here (error 4392); this one is unregistered, so no filter handles it.
+    private val thirdPartyTag = 0x8000F001.toInt()
 
     private fun tagOrSkip(path: Path) {
         val refused = TestWindowsCalls.setReparseTag(path, thirdPartyTag)
-        assumeTrue(refused == null, "this machine does not allow setting a test reparse tag without administrator rights")
+        assumeTrue(refused == null, "Windows refused the test reparse tag (error $refused)")
     }
 
     @Test
@@ -167,6 +168,24 @@ class WindowsListerTest {
         val folder = Files.createDirectory(dir.resolve("tagged"))
         tagOrSkip(folder)
         assertEquals(EntryKind.DIRECTORY, listed().single().kind)
+    }
+
+    @Test
+    fun `reading a file with a non-link reparse tag is a plain failure`() = runBlocking {
+        val file = write("tagged.jpg", "123456")
+        tagOrSkip(file)
+        // Windows refuses to open such a file, so the read is a plain failure, not an exception and not an empty file.
+        assertIs<FileResult.Failed>(files.read(file))
+        Unit
+    }
+
+    @Test
+    fun `listing a folder with a non-link reparse tag is a plain failure`() = runBlocking {
+        val folder = Files.createDirectory(dir.resolve("tagged"))
+        tagOrSkip(folder)
+        // Windows refuses to list such a folder (error 1920): a failure the walker counts as a folder it could not list.
+        assertIs<ListResult.Failed>(files.list(folder))
+        Unit
     }
 
     @Test

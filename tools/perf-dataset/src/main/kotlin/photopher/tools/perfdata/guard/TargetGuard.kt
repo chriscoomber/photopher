@@ -4,10 +4,9 @@ import photopher.core.place.PathKeyPolicy
 import photopher.core.place.UnchangedPathKeys
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.platform.files.RawAttributeReader
-import photopher.platform.files.RawAttributesResult
-import photopher.platform.files.WindowsFileAttributes
 import photopher.tools.perfdata.files.ManifestFile
 import photopher.tools.perfdata.files.MarkerFile
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -27,6 +26,9 @@ sealed interface Refusal {
 
     /** The target is a file. */
     data object NotAFolder : Refusal
+
+    /** The folder exists but its contents cannot be read, so it cannot be checked or used. */
+    data class Unreadable(val reason: String) : Refusal
 }
 
 /**
@@ -45,25 +47,27 @@ class TargetGuard(
     private val keys: PathKeyPolicy = if (System.getProperty("os.name").startsWith("Windows")) UpperCaseUtf16PathKeys else UnchangedPathKeys
     private val repository = repoRoot.toAbsolutePath().normalize()
     private val repositoryForms = forms(repository)
+    private val synced = SyncedFolderCheck(attributes, environment, keys, ::forms)
 
     /** Null when [target] may be used. */
     fun check(target: Path): Refusal? {
         val given = target.toAbsolutePath().normalize()
         val targetForms = forms(given)
-        if (targetForms.any { t -> repositoryForms.any { r -> isInside(t, r) } }) return Refusal.InsideRepository(repository)
-        if (targetForms.any { t -> repositoryForms.any { r -> isInside(r, t) } }) return Refusal.ContainsRepository(repository)
+        if (targetForms.any { t -> repositoryForms.any { r -> PathContainment.isInside(keys, t, r) } }) return Refusal.InsideRepository(repository)
+        if (targetForms.any { t -> repositoryForms.any { r -> PathContainment.isInside(keys, r, t) } }) return Refusal.ContainsRepository(repository)
         if (Files.exists(given) && !Files.isDirectory(given)) return Refusal.NotAFolder
-        if (Files.isDirectory(given)) {
-            val others = Files.list(given).use { stream -> stream.map { it.fileName.toString() }.filter { it !in ALLOWED_NAMES }.sorted().limit(10).toList() }
-            if (others.isNotEmpty()) return Refusal.HoldsOtherFiles(others)
-        }
-        for (variable in ONE_DRIVE_VARIABLES) {
-            val folder = environment(variable)?.takeIf { it.isNotBlank() } ?: continue
-            val folderForms = forms(Path.of(folder).toAbsolutePath().normalize())
-            if (targetForms.any { t -> folderForms.any { f -> isInside(t, f) } }) return Refusal.SyncedFolder("inside $variable: $folder")
-        }
-        return cloudEvidence(given)?.let { Refusal.SyncedFolder("$it is kept in sync with an online service") }
+        if (Files.isDirectory(given)) otherFilesRefusal(given)?.let { return it }
+        return synced.check(given, targetForms)
     }
+
+    /** Refuses a folder that holds names outside the generator's own, or whose contents cannot be listed. */
+    private fun otherFilesRefusal(folder: Path): Refusal? =
+        try {
+            val others = Files.list(folder).use { stream -> stream.map { it.fileName.toString() }.filter { it !in ALLOWED_NAMES }.sorted().limit(10).toList() }
+            if (others.isEmpty()) null else Refusal.HoldsOtherFiles(others)
+        } catch (e: IOException) {
+            Refusal.Unreadable(e.message ?: e::class.java.simpleName)
+        }
 
     /** The given path and its resolved form: the deepest existing ancestor made real, then the missing names put back. */
     private fun forms(path: Path): List<Path> {
@@ -75,36 +79,13 @@ class TargetGuard(
         }
         val resolved = try {
             existing?.toRealPath()?.let { real -> missing.fold(real) { acc, name -> acc.resolve(name) } }?.normalize()
-        } catch (_: java.io.IOException) {
+        } catch (_: IOException) {
             null
         }
         return listOfNotNull(path, resolved).distinct()
     }
 
-    /** True when [path] is [folder] or inside it, on separator boundaries. */
-    private fun isInside(path: Path, folder: Path): Boolean {
-        val p = keys.keyOf(path.toString()).value.trimEnd('\\', '/')
-        val f = keys.keyOf(folder.toString()).value.trimEnd('\\', '/')
-        return p == f || p.startsWith(f + "\\") || p.startsWith("$f/")
-    }
-
-    /** The first folder from the target upwards that carries cloud tags or recall attributes; folders that cannot be read are passed over. */
-    private fun cloudEvidence(target: Path): Path? {
-        var at: Path? = target
-        while (at != null) {
-            val result = attributes.read(at)
-            if (result is RawAttributesResult.Found) {
-                val raw = result.raw
-                val recall = WindowsFileAttributes.RECALL_ON_OPEN or WindowsFileAttributes.RECALL_ON_DATA_ACCESS
-                if (WindowsFileAttributes.isCloudTag(raw.reparseTag) || (raw.attributeBits and recall) != 0) return at
-            }
-            at = at.parent
-        }
-        return null
-    }
-
     private companion object {
         val ALLOWED_NAMES = setOf(MarkerFile.NAME, "${MarkerFile.NAME}.tmp", ManifestFile.NAME, "library", "runs")
-        val ONE_DRIVE_VARIABLES = listOf("OneDrive", "OneDriveConsumer", "OneDriveCommercial")
     }
 }

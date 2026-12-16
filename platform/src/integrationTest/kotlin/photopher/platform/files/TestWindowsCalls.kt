@@ -65,13 +65,14 @@ object TestWindowsCalls {
             val handle = createFile.invoke(state, name, 0x40000000, 0, MemorySegment.NULL, 3, 0x00200000 or 0x02000000, MemorySegment.NULL) as MemorySegment
             if (handle.address() == -1L) return state.get(ValueLayout.JAVA_INT, errorOffset)
             try {
-                // REPARSE_GUID_DATA_BUFFER: tag, data length, reserved, a GUID, no data.
-                val buffer = arena.allocate(28)
+                // REPARSE_GUID_DATA_BUFFER: tag (4), data length (2), reserved (2), then the data, which starts
+                // with the tag's GUID (16 bytes). The data length counts the GUID, not the 8-byte header.
+                val buffer = arena.allocate(24)
                 buffer.set(ValueLayout.JAVA_INT, 0, tag)
-                buffer.set(ValueLayout.JAVA_SHORT, 4, 20)
+                buffer.set(ValueLayout.JAVA_SHORT, 4, 16)
                 for (i in 8 until 24) buffer.set(ValueLayout.JAVA_BYTE, i.toLong(), (0x40 + i).toByte())
                 val returned = arena.allocate(4)
-                val ok = deviceIoControl.invoke(state, handle, 0x000900A4, buffer, 28, MemorySegment.NULL, 0, returned, MemorySegment.NULL) as Int
+                val ok = deviceIoControl.invoke(state, handle, 0x000900A4, buffer, 24, MemorySegment.NULL, 0, returned, MemorySegment.NULL) as Int
                 return if (ok != 0) null else state.get(ValueLayout.JAVA_INT, errorOffset)
             } finally {
                 closeHandle.invoke(handle) as Int

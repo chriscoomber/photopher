@@ -30,3 +30,6 @@ tasks.register("perfReport") {
     description = "Runs the timing report of both editions, limited to two cores."
     dependsOn(":app-standard:perfReport", ":app-ai:perfReport")
 }
+
+// The two timing runs never overlap (the shared lock) and always go standard first.
+project(":app-ai").tasks.matching { it.name == "perfReport" }.configureEach { mustRunAfter(":app-standard:perfReport") }

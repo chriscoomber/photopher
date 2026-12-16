@@ -40,7 +40,7 @@ class ScanPipelineTest {
     /** Everything a pipeline needs, with fakes. */
     private inner class Rig(
         val dispatchers: AppDispatchers,
-        val settings: PipelineSettings = PipelineSettings(readers = 2, processors = 2, batchSize = 256),
+        val settings: PipelineSettings = PipelineSettings(previewEdgePx = 240, readers = 2, processors = 2, batchSize = 256),
         val analyzers: List<FakeAnalyzer> = emptyList(),
     ) {
         val tree = FakeTree().also { it.dir(root) }
@@ -57,7 +57,7 @@ class ScanPipelineTest {
     }
 
     private fun TestScope.rig(
-        settings: PipelineSettings = PipelineSettings(readers = 2, processors = 2),
+        settings: PipelineSettings = PipelineSettings(previewEdgePx = 240, readers = 2, processors = 2),
         analyzers: List<FakeAnalyzer> = emptyList(),
     ): Rig {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -207,7 +207,7 @@ class ScanPipelineTest {
 
     @Test
     fun `when processors are slow, readers wait and the files whose bytes are held never exceed the bound`() = runTest {
-        val settings = PipelineSettings(readers = 3, processors = 2, bytesQueuedPerProcessor = 1)
+        val settings = PipelineSettings(previewEdgePx = 240, readers = 3, processors = 2, bytesQueuedPerProcessor = 1)
         val rig = rig(settings)
         (1..40).forEach { rig.tree.file(root.resolve("p$it.jpg"), "photo-$it") }
         val held = AtomicInteger()
@@ -241,7 +241,7 @@ class ScanPipelineTest {
 
     @Test
     fun `a batch is written as soon as it is full`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1, batchSize = 2))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = 2))
         rig.photos("a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg")
         finished(rig.pipeline.run(scope))
         assertEquals(listOf(2, 2, 1), rig.catalog.batches.map { it.size })
@@ -249,7 +249,7 @@ class ScanPipelineTest {
 
     @Test
     fun `a part batch is written after the time limit`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1, batchSize = 100, partBatchAfter = 1.seconds))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = 100, partBatchAfter = 1.seconds))
         rig.photos("a.jpg", "b.jpg", "c.jpg")
         rig.tree.file(root.resolve("slow.jpg"), "photo-slow")
         val writtenAt = mutableListOf<Long>()
@@ -363,7 +363,7 @@ class ScanPipelineTest {
             val (io, cpu, writer, ai) = executors.map { it.asCoroutineDispatcher() }
             val dispatchers = AppDispatchers(io, cpu, writer, ai)
             val analyzer = FakeAnalyzer()
-            val rig = Rig(dispatchers, PipelineSettings(readers = 1, processors = 1), listOf(analyzer))
+            val rig = Rig(dispatchers, PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1), listOf(analyzer))
             rig.photos("a.jpg")
             runBlocking { rig.pipeline.run(scope) }
             assertEquals(setOf("io"), rig.tree.readThreads.map { it.substringBefore(" ") }.toSet())
@@ -378,7 +378,7 @@ class ScanPipelineTest {
 
     @Test
     fun `progress counts files as they are found, before they are processed`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1))
         rig.photos("a.jpg", "b.jpg", "c.jpg")
         val seen = mutableListOf<PipelineProgress>()
         rig.pipeline.run(scope) { synchronized(seen) { seen += it } }
@@ -389,7 +389,7 @@ class ScanPipelineTest {
 
     @Test
     fun `a full disk on the catalog write stops the scan and keeps the batches already written`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1, batchSize = 2))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = 2))
         rig.photos("a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg")
         rig.catalog.afterCommit = { rig.catalog.diskFull = true }
         val result = rig.pipeline.run(scope)
@@ -401,7 +401,7 @@ class ScanPipelineTest {
 
     @Test
     fun `a full disk on the preview write stops the scan and the next run makes the missing previews`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1, batchSize = 3))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = 3))
         rig.photos("a.jpg", "b.jpg", "c.jpg")
         rig.previews.diskFull = true
         assertIs<PipelineResult.StoppedDiskFull>(rig.pipeline.run(scope))
@@ -428,7 +428,7 @@ class ScanPipelineTest {
 
     @Test
     fun `cancelling before a batch's catalog transaction keeps earlier batches and a second run finishes the rest`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1, batchSize = 2))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = 2))
         fiveFilesInBatchesOfTwo(rig)
         val job = runCancellable(rig) { j -> rig.catalog.beforeCommit = { if (it == 2) j.cancel() } }
         joinQuietly(job)
@@ -440,7 +440,7 @@ class ScanPipelineTest {
 
     @Test
     fun `cancelling between the catalog and preview transactions leaves rows the second run gives previews`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1, batchSize = 2))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = 2))
         fiveFilesInBatchesOfTwo(rig)
         val job = runCancellable(rig) { j -> rig.catalog.afterCommit = { if (it == 2) j.cancel() } }
         joinQuietly(job)
@@ -453,7 +453,7 @@ class ScanPipelineTest {
 
     @Test
     fun `cancelling after both transactions means the second run reads none of that batch's files`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1, batchSize = 2))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = 2))
         fiveFilesInBatchesOfTwo(rig)
         val job = runCancellable(rig) { j -> rig.previews.afterCommit = { if (it == 2) j.cancel() } }
         joinQuietly(job)
@@ -466,7 +466,7 @@ class ScanPipelineTest {
 
     @Test
     fun `after a cancelled and a second run every file has exactly one row and one preview`() = runTest {
-        val rig = rig(PipelineSettings(readers = 2, processors = 2, batchSize = 3))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 2, processors = 2, batchSize = 3))
         (1..20).forEach { rig.tree.file(root.resolve("p$it.jpg"), "photo-$it") }
         val job = runCancellable(rig) { j -> rig.previews.afterCommit = { if (it == 3) j.cancel() } }
         joinQuietly(job)
@@ -480,7 +480,7 @@ class ScanPipelineTest {
 
     @Test
     fun `a changed file cut between its catalog and preview transactions gets the new preview on the second run`() = runTest {
-        val rig = rig(PipelineSettings(readers = 1, processors = 1, batchSize = 2))
+        val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = 2))
         rig.photos("a.jpg")
         rig.pipeline.run(scope)
         rig.tree.change(root.resolve("a.jpg"), "photo-a-changed-longer", 3000)

@@ -89,7 +89,7 @@ internal class PerfRun(
     private var endLines: List<String> = emptyList()
 
     /** Runs the steps; 0 done, 2 invalid arguments or a refused target, 3 could not start or stopped. */
-    fun run(): Int = runBlocking(Dispatchers.Default) { runSteps() }
+    fun run(): Int = runBlocking { runSteps() }
 
     private suspend fun runSteps(): Int {
         val repoRoot = Paths.get(requireNotNull(System.getProperty("photopher.repoRoot")) { "photopher.repoRoot is not set" })
@@ -110,17 +110,17 @@ internal class PerfRun(
         val dispatchers = ProductionDispatchers.create()
         val workers = ProductionDispatchers.workerCounts()
         val openers = ProductionOpeners(pathKeys, dispatchers)
-        var parts = when (val opened = RootParts.open(dirs, openers)) {
+        val firstParts = when (val opened = RootParts.open(dirs, openers)) {
             is RootPartsResult.Failed -> { out("Photopher could not start: ${opened.problem}"); return 3 }
             is RootPartsResult.Opened -> opened.parts
         }
         val features = buildFeatures(EditionContext(dirs, dispatchers))
         for (analyzer in features.analyzers) {
             val readiness = analyzer.prepare()
-            if (readiness is AnalyzerReadiness.Unavailable) { out("The AI model could not be prepared: ${readiness.reason}"); parts.close(); return 3 }
+            if (readiness is AnalyzerReadiness.Unavailable) { out("The AI model could not be prepared: ${readiness.reason}"); firstParts.close(); return 3 }
         }
         val files = PlatformFiles.forOs(os, dispatchers.io)
-        var assembly = ScanWiring.build(parts, files, features, pathKeys, dispatchers, workers)
+        var open = OpenStores(firstParts, ScanWiring.build(firstParts, files, features, pathKeys, dispatchers, workers))
         val scope = ScanScope(listOf(ScanRoot(library.libraryDir, drive)))
 
         val conditions = conditions(library, workers.cpu, workers.io)
@@ -134,13 +134,14 @@ internal class PerfRun(
             if (args.preChecks) {
                 firstScanMsPerFile = null
             } else {
-                firstScanMsPerFile = scanSteps(library, libraries, assembly, scope, dispatchers, photos, parallelism, runFolder, parts, features)
-                // The screenful step reopens the stores, so the parts and assembly are taken from it.
-                parts = reopened ?: parts
-                assembly = reopenedAssembly ?: assembly
+                firstScanMsPerFile = firstScanSteps(library, open, scope, photos)
+                // The stores are closed and opened again, so what follows starts cold; the new ones replace the old.
+                open.parts.close()
+                open = reopen(dirs, openers, open.assembly.files, features, dispatchers)
+                laterSteps(library, open, scope, dispatchers, photos, parallelism, runFolder)
             }
-            val times = scaledDecodingTimes(parts)
-            val averages = qualitySweep(library, assembly, dispatchers)
+            val times = scaledDecodingTimes(open.parts)
+            val averages = qualitySweep(library, open.assembly)
             qualityLines = ReportText.qualityLines(averages, PreviewSpec.JPEG_QUALITY)
             routeLines = JpegRouteSection.lines(times, PictureDecoder.SCALED_JPEG_OFFERED, PictureDecoder.SCALED_JPEG_IN_USE, firstScanMsPerFile, wallTarget())
             endLines = ReportText.endLines(library.target, libraries.sizeOnDisk(library), conditions.antivirus, conditions.libraryNotIndexed)
@@ -148,19 +149,25 @@ internal class PerfRun(
             out("The disk is full: the run stopped at ${stopped.reason}")
             exit = 3
         } finally {
-            parts.close()
+            // Whichever stores are current: the first ones, or the reopened ones when a step failed after that.
+            open.parts.close()
             features.analyzers.forEach { it.close() }
         }
-        val report = ReportText.assemble(header, measurements.lines, qualityLines, routeLines, endLines)
-        val file = ReportFile.write(runFolder, report)
-        report.drop(header.size).forEach(out)
+        val file = ReportFile.write(runFolder, ReportText.assemble(header, measurements.lines, qualityLines, routeLines, endLines))
+        // The header was printed at the start; every later line is wrapped on its own, so the rest is assembled without it.
+        ReportText.assemble(emptyList(), measurements.lines, qualityLines, routeLines, endLines).forEach(out)
         out("")
         out("Report saved to $file")
         return exit
     }
 
-    private var reopened: RootParts? = null
-    private var reopenedAssembly: ScanAssembly? = null
+    /** The open stores and the scan wired over them. */
+    private class OpenStores(val parts: RootParts, val assembly: ScanAssembly)
+
+    private fun reopen(dirs: AppDirs, openers: ProductionOpeners, files: photopher.core.ports.FileSystemPort, features: EditionFeatures, dispatchers: AppDispatchers): OpenStores {
+        val opened = (RootParts.open(dirs, openers) as? RootPartsResult.Opened)?.parts ?: throw IllegalStateException("The stores could not be opened again")
+        return OpenStores(opened, ScanWiring.build(opened, files, features, pathKeys, dispatchers, ProductionDispatchers.workerCounts()))
+    }
 
     private fun wallTarget() = if (edition == Edition.STANDARD) 144.0 else 288.0
 
@@ -198,11 +205,10 @@ internal class PerfRun(
         is PipelineResult.StoppedDiskFull -> throw Stopped(step)
     }
 
-    /** Steps 6 to 15. Returns the first scan's wall time per file. */
-    private suspend fun scanSteps(
-        library: GeneratedLibrary, libraries: PerfLibraries, assembly: ScanAssembly, scope: ScanScope, dispatchers: AppDispatchers,
-        photos: List<ManifestEntry>, parallelism: Int, runFolder: Path, parts: RootParts, features: EditionFeatures,
-    ): Double {
+    /** Steps 6 to 9, on the first stores. Returns the first scan's wall time per file. */
+    private suspend fun firstScanSteps(library: GeneratedLibrary, open: OpenStores, scope: ScanScope, photos: List<ManifestEntry>): Double {
+        val assembly = open.assembly
+        val parts = open.parts
         val count = library.count
         val standard = edition == Edition.STANDARD
         val note = Scaling.workedOutNote(count)
@@ -244,12 +250,18 @@ internal class PerfRun(
         val sizes = ids.values.mapNotNull { id -> parts.previews.get(id)?.jpeg?.size }
         if (sizes.isNotEmpty()) measurements.againstTarget("Average stored preview", sizes.average(), "bytes", 19_000.0)
 
-        // 10. Previews screenful, cold (stores reopened) then warm.
-        parts.close()
-        val newParts = (RootParts.open(AppDirs(runFolder.resolve("appdata"), appResources(parts)), ProductionOpeners(pathKeys, dispatchers)) as? RootPartsResult.Opened)?.parts
-            ?: throw IllegalStateException("The stores could not be opened again")
-        reopened = newParts
-        reopenedAssembly = ScanWiring.build(newParts, assembly.files, features, pathKeys, dispatchers, ProductionDispatchers.workerCounts())
+        return wallPerFile
+    }
+
+    /** Steps 10 to 15, on stores opened again. */
+    private suspend fun laterSteps(
+        library: GeneratedLibrary, open: OpenStores, scope: ScanScope, dispatchers: AppDispatchers,
+        photos: List<ManifestEntry>, parallelism: Int, runFolder: Path,
+    ) {
+        val newParts = open.parts
+        val count = library.count
+        val note = Scaling.workedOutNote(count)
+        // 10. Previews screenful, cold (stores just opened) then warm.
         val screenful = Samples.screenful(library.manifest)
         val screenIds = idsOf(screenful, newParts, library)
         val cold = timeScreenful(screenful, screenIds, newParts, dispatchers)
@@ -265,7 +277,7 @@ internal class PerfRun(
         measurements.plain("Compact copy size", (if (Files.exists(compactFile)) Files.size(compactFile) else 0L) / MB, "MB", 1)
 
         // 12. Rescan with no changes.
-        val (rescanResult, rescan) = meter.measure { reopenedAssembly!!.pipeline.run(scope) }
+        val (rescanResult, rescan) = meter.measure { open.assembly.pipeline.run(scope) }
         val rescanSummary = requireFinished(rescanResult, "the rescan with no changes")
         measurements.againstBoth(
             "Rescan with no changes, total scaled to 50,000", Scaling.toFiftyThousand(rescan.wallMs, count) / 1000, "s", 300.0, Estimate.range(15.0, 45.0), 1, note,
@@ -277,7 +289,7 @@ internal class PerfRun(
         measurements.text("Changed for the next rescan: ${summary.changed} changed, ${summary.replaced} replaced, ${summary.deleted} deleted, ${summary.restored} put back")
 
         // 14. Rescan after the changes.
-        val (changedResult, changed) = meter.measure { reopenedAssembly!!.pipeline.run(scope) }
+        val (changedResult, changed) = meter.measure { open.assembly.pipeline.run(scope) }
         val changedSummary = requireFinished(changedResult, "the rescan after changes")
         val read = changedSummary.process.processed + changedSummary.process.damaged
         val extra = 0.1 * read * (50_000.0 / count)
@@ -293,14 +305,11 @@ internal class PerfRun(
             Triple(ImageFormat.HEIC, "HEIC", Estimate.under(1500.0)),
         )) {
             val entry = photos.firstOrNull { it.format == format } ?: continue
-            val timings = (0 until 6).map { openPhoto(library.libraryDir.resolve(entry.relativePath), reopenedAssembly!!) }
+            val timings = (0 until 6).map { openPhoto(library.libraryDir.resolve(entry.relativePath), open.assembly) }
             measurements.againstBoth("Photo open $label, cold", timings.first(), "ms", 10_000.0, estimate, 1)
             measurements.plain("Photo open $label, median of the next five", timings.drop(1).sorted()[2], "ms", 1)
         }
-        return wallPerFile
     }
-
-    private fun appResources(parts: RootParts): Path = Paths.get(System.getProperty("compose.application.resources.dir"))
 
     private suspend fun idsOf(entries: List<ManifestEntry>, parts: RootParts, library: GeneratedLibrary): Map<ManifestEntry, PhotoId> {
         val result = mutableMapOf<ManifestEntry, PhotoId>()
@@ -359,7 +368,7 @@ internal class PerfRun(
     }
 
     /** Step 17: mean preview size at each quality from 70 to 95 over the sample. */
-    private suspend fun qualitySweep(library: GeneratedLibrary, assembly: ScanAssembly, dispatchers: AppDispatchers): Map<Int, Double> {
+    private suspend fun qualitySweep(library: GeneratedLibrary, assembly: ScanAssembly): Map<Int, Double> {
         val sample = Samples.forQualitySweep(library.manifest)
         val totals = (70..95).associateWith { 0L }.toMutableMap()
         var decoded = 0

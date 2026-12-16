@@ -49,8 +49,6 @@ internal class LocalFiles(
             FileResult.NotAllowed
         } catch (e: IOException) {
             FileResult.Failed(e.message ?: e::class.java.simpleName)
-        } catch (e: OutOfMemoryError) {
-            FileResult.Failed("too large to read")
         }
     }
 

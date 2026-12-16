@@ -108,4 +108,18 @@ class TargetGuardTest {
         assertNull(guard(unreadable).check(temp.resolve("target")))
         assertNull(guard(RawAttributeReader { RawAttributesResult.NotSupported }).check(temp.resolve("target")))
     }
+
+    @Test
+    fun `a target folder that cannot be listed is refused plainly`() {
+        if (!System.getProperty("os.name").startsWith("Windows")) return
+        val locked = Files.createDirectories(temp.resolve("locked"))
+        val user = System.getProperty("user.name")
+        val denied = ProcessBuilder("icacls", locked.toString(), "/deny", "$user:(RD)").redirectErrorStream(true).start().let { it.inputStream.readAllBytes(); it.waitFor() }
+        org.junit.jupiter.api.Assumptions.assumeTrue(denied == 0, "this machine does not allow changing a folder's permissions")
+        try {
+            assertIs<Refusal.Unreadable>(guard().check(locked))
+        } finally {
+            ProcessBuilder("icacls", locked.toString(), "/remove:d", user).redirectErrorStream(true).start().let { it.inputStream.readAllBytes(); it.waitFor() }
+        }
+    }
 }

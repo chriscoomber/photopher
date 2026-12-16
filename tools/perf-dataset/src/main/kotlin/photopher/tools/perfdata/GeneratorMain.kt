@@ -94,6 +94,7 @@ private fun describe(refusal: Refusal): String = when (refusal) {
     is Refusal.HoldsOtherFiles -> "That folder already holds other files (${refusal.names.joinToString(", ")}). Choose an empty or new folder."
     is Refusal.SyncedFolder -> "That folder is kept in sync with an online service (${refusal.evidence}). Choose a plain local folder."
     Refusal.NotAFolder -> "That path is a file, not a folder."
+    is Refusal.Unreadable -> "That folder exists but cannot be read (${refusal.reason}). Choose another folder."
 }
 
 /** Reads the repository root from the `photopher.repoRoot` property the Gradle task sets. */
