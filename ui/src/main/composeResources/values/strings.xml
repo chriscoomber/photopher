@@ -1,24 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Photopher</string>
-    <string name="skeleton_sample_jpeg">JPEG sample</string>
-    <string name="skeleton_sample_heic">HEIC sample</string>
-    <string name="skeleton_taken">Date taken: %1$s</string>
-    <string name="skeleton_taken_none">Date taken: none recorded</string>
-    <string name="skeleton_camera">Camera: %1$s</string>
-    <string name="skeleton_camera_none">Camera: none recorded</string>
-    <string name="skeleton_not_shown">Not shown: %1$s</string>
-    <string name="skeleton_problem_not_bundled">the sample is missing from the app</string>
-    <string name="skeleton_problem_details">its details could not be read</string>
-    <string name="skeleton_problem_preview">its preview could not be made</string>
-    <string name="skeleton_problem_disk_full">the disk is full</string>
-    <string name="skeleton_problem_not_read_back">it could not be read back from Photopher&#39;s files</string>
-    <string name="skeleton_problem_unexpected">something unexpected went wrong (%1$s)</string>
-    <string name="skeleton_start_failed">Photopher could not start: %1$s</string>
-    <string name="skeleton_start_app_data">its data folder could not be found (%1$s)</string>
-    <string name="skeleton_start_app_data_not_writable">its data folder could not be made (%1$s)</string>
-    <string name="skeleton_start_bundled_files">its bundled files could not be found</string>
-    <string name="skeleton_start_catalog">its catalog could not be opened (%1$s)</string>
-    <string name="skeleton_start_previews">its preview store could not be opened (%1$s)</string>
-    <string name="skeleton_start_heic">the HEIC decoder could not be loaded (%1$s)</string>
+
+    <string name="welcome_title">Welcome to Photopher</string>
+    <string name="welcome_lead">Photopher shows you the photos that are already on your computer.</string>
+    <string name="welcome_reassurance">It never moves, changes or deletes them.</string>
+    <string name="welcome_heading">Where are your photos?</string>
+    <string name="welcome_instruction">We found these folders on your computer. Tick the ones you&#39;d like Photopher to look in.</string>
+    <plurals name="welcome_look_for_photos">
+        <item quantity="one">Look for photos in %1$s folder</item>
+        <item quantity="other">Look for photos in %1$s folders</item>
+    </plurals>
+    <string name="welcome_not_now">Not now</string>
+
+    <string name="my_photos">My photos</string>
+    <string name="empty_no_folders_heading">No photos yet.</string>
+    <string name="empty_no_folders_body">Tell Photopher which folder your photos are in.</string>
+    <string name="empty_nothing_found_heading">We didn&#39;t find any photos in your folders.</string>
+    <string name="empty_nothing_found_body">Photopher only shows photos (JPEG, PNG and some other kinds), not icons or screenshots.</string>
+    <plurals name="tile_photo_count">
+        <item quantity="one">%1$s photo</item>
+        <item quantity="other">%1$s photos</item>
+    </plurals>
+    <plurals name="tile_photo_count_so_far">
+        <item quantity="one">%1$s photo so far</item>
+        <item quantity="other">%1$s photos so far</item>
+    </plurals>
+
+    <string name="busy_please_wait">Please wait</string>
+    <string name="first_scan_heading">Please wait: Photopher is looking for your photos.</string>
+    <string name="first_scan_second_line">Finding photos and making small previews of them.</string>
+    <string name="progress_count">%1$s of about %2$s</string>
+    <string name="first_scan_note_after_count">· You can look around once this is finished.</string>
+    <string name="first_scan_note_alone">You can look around once this is finished.</string>
+
+    <string name="start_failed">Photopher couldn&#39;t start, because %1$s</string>
+    <string name="start_app_data">it couldn&#39;t find the folder where it keeps its own information.</string>
+    <string name="start_app_data_not_writable">it couldn&#39;t make the folder where it keeps its own information.</string>
+    <string name="start_bundled_files">some of its own files are missing. Please install Photopher again.</string>
+    <string name="start_catalog">it couldn&#39;t open its own information about your photos.</string>
+    <string name="start_previews">it couldn&#39;t open its small previews of your photos.</string>
+    <string name="start_heic">it couldn&#39;t load the part that reads photos from iPhones.</string>
+    <string name="start_photos_safe">Your photos on your computer have not been touched.</string>
 </resources>

@@ -16,12 +16,12 @@ import java.util.stream.Stream;
  */
 final class SourceSetCoverage {
     /** The rules a source set can be covered by. */
-    enum Rule { NETWORKING, IDS, FILE_OPENING }
+    enum Rule { NETWORKING, IDS, FILE_OPENING, THEME }
 
     private static final Set<String> TOOLS =
             Set.of("perf-dataset", "perf-report", "source-rules", "two-cores", "photo-texture");
     private static final Set<String> SET_NAMES =
-            Set.of("main", "test", "integrationTest", "endToEndTest", "fixtureMaker", "perfReport");
+            Set.of("main", "test", "integrationTest", "uiTest", "endToEndTest", "fixtureMaker", "perfReport");
 
     private SourceSetCoverage() {}
 
@@ -46,7 +46,7 @@ final class SourceSetCoverage {
         boolean tool = module.startsWith("tools/") && TOOLS.contains(module.substring("tools/".length()));
         if (!(shipped || tool || module.equals("build-logic")) || !SET_NAMES.contains(set)) return Optional.empty();
         return Optional.of(shipped && set.equals("main")
-                ? Set.of(Rule.NETWORKING, Rule.IDS, Rule.FILE_OPENING)
+                ? Set.of(Rule.NETWORKING, Rule.IDS, Rule.FILE_OPENING, Rule.THEME)
                 : Set.of(Rule.NETWORKING, Rule.IDS));
     }
 

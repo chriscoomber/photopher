@@ -12,6 +12,8 @@ dependencies {
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
     implementation(libs.compose.components.resources)
+    // Skia's Windows library: SkiaPreviewDecoderTest and the theme tests (which ask the system for fonts) load it.
+    testImplementation(libs.skiko.awt.runtime.windows.x64)
 }
 
 // The pseudo-language (en-XA) is generated from values/strings.xml. It is compiled into the main

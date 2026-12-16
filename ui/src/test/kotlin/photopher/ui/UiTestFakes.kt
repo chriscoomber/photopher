@@ -1,6 +1,9 @@
 package photopher.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -156,9 +159,17 @@ class FakeThumbnailStore(private val readDispatcher: RecordingDispatcher? = null
 fun storedPreview(id: PhotoId, marker: Byte = id.value.toByte()): StoredPreview =
     StoredPreview(id, LocationKey("key-${id.value}"), Fingerprint(1, 1), byteArrayOf(marker))
 
+/**
+ * A blank square image made through Skia directly. `ImageBitmap(width, height)` needs the Compose window runtime
+ * to have registered its graphics, which a plain unit test never starts; the Skia route is the one the real
+ * decoder takes.
+ */
+fun previewBitmap(edge: Int = FakePreviewDecoder.PREVIEW_EDGE): ImageBitmap =
+    Image.makeRaster(ImageInfo.makeN32Premul(edge, edge), ByteArray(edge * edge * 4), edge * 4).toComposeImageBitmap()
+
 /** A decoder fake: counts decodes and answers with [answer]. */
 class FakePreviewDecoder(
-    var answer: (ByteArray) -> ImageBitmap? = { ImageBitmap(PREVIEW_EDGE, PREVIEW_EDGE) },
+    var answer: (ByteArray) -> ImageBitmap? = { previewBitmap() },
 ) : PreviewDecoder {
     var decodeCalls = 0
         private set

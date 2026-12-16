@@ -11,6 +11,7 @@ import photopher.core.photo.PhotoId
 import photopher.ui.FakePreviewDecoder
 import photopher.ui.FakeThumbnailStore
 import photopher.ui.RecordingDispatcher
+import photopher.ui.previewBitmap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -168,7 +169,7 @@ class ThumbCacheTest {
         r.decoder.answer = { null }
         assertNull(r.cache.preview(one))
 
-        r.decoder.answer = { androidx.compose.ui.graphics.ImageBitmap(FakePreviewDecoder.PREVIEW_EDGE, FakePreviewDecoder.PREVIEW_EDGE) }
+        r.decoder.answer = { previewBitmap() }
         assertNotNull(r.cache.preview(one))
         assertNotNull(r.cache.cached(one))
     }

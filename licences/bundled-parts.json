@@ -6,7 +6,5 @@
   {"path": "natives/onnxruntime4j_jni.dll", "editions": ["ai"], "name": "ONNX Runtime Java binding", "version": "1.32.0", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},
   {"path": "natives/onnxruntime_providers_shared.dll", "editions": ["ai"], "name": "ONNX Runtime shared provider loader", "version": "1.32.0", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},
   {"path": "models/clip-vit-b32-image-int8.onnx", "editions": ["ai"], "name": "OpenAI CLIP ViT-B/32 image encoder, int8", "version": "openai/CLIP d05afc436d78f1c48dc0dbf8e5980a9d471f35f6", "licence": "MIT", "source": "exported and quantised by the Photopher project (tools/clip-export)", "sha256": "9c0ff85ad04bf1d2f138187f058417c070b9234e060ae59ed81d99d79400fd63"},
-  {"path": "classpath:photopher/app/skeleton/samples/sample-jpeg.jpg", "editions": ["standard", "ai"], "name": "Sample photo (JPEG)", "licence": "MIT", "source": "made by the Photopher project (media fixture maker)"},
-  {"path": "classpath:photopher/app/skeleton/samples/sample-heic.heic", "editions": ["standard", "ai"], "name": "Sample photo (HEIC)", "licence": "MIT", "source": "made by the Photopher project (media fixture maker)"},
   {"path": "runtime", "editions": ["standard", "ai"], "name": "Java runtime (JDK 25)", "version": "25.0.2", "licence": "GPL-2.0-with-classpath-exception", "source": "the JDK 25 toolchain, trimmed by jpackage"}
 ]

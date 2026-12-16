@@ -1,6 +1,6 @@
 package photopher.app
 
-import photopher.app.skeleton.StartProblem
+import photopher.app.start.StartProblem
 import photopher.core.ports.AppDataLocation
 import photopher.core.ports.AppDataRoot
 import photopher.data.AppDirs

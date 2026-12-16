@@ -1,77 +1,103 @@
 package photopher.app
 
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
-import photopher.app.skeleton.SkeletonScreen
-import photopher.app.skeleton.SkeletonState
+import photopher.app.start.StartProblem
+import photopher.app.start.StartProblemScreen
+import photopher.core.appearance.Appearance
 import photopher.core.place.PathKeyPolicy
 import photopher.core.place.UnchangedPathKeys
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AnalyzerReadiness
+import photopher.core.work.LockState
 import photopher.platform.OsFamily
+import photopher.platform.PlatformPorts
 import photopher.platform.PortableAppDataLocation
 import photopher.platform.WindowsAppDataLocation
+import photopher.platform.files.PlatformFiles
+import photopher.ui.app.PhotopherApp
+import photopher.ui.app.UiParts
+import photopher.ui.shell.InputGate
 import photopher.ui.strings.Res
 import photopher.ui.strings.app_name
+import photopher.ui.theme.PhotopherTheme
+import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import kotlin.time.Duration.Companion.seconds
+
+/** What start-up made: the window's content, or why there is none. */
+private sealed interface Started {
+    data class Ready(val parts: UiParts) : Started
+    data class Failed(val problem: StartProblem) : Started
+}
 
 /**
  * The entry both editions' `main` call. Blocks until the window closes.
  *
  * Start-up runs on the calling thread, never the UI thread: locate the folders, point the native
- * libraries at the app's own copies (before anything loads one), open the stores, load libheif,
- * start the skeleton, start each analyzer's preparation, show the window. Afterwards it waits up to
- * five seconds for running work, closes the analyzers, then the stores.
+ * libraries at the app's own copies (before anything loads one), open and wire everything (see [AppRoot]),
+ * start each analyzer's preparation, show the window. Afterwards it waits up to five seconds for running work,
+ * closes the analyzers, then the stores.
  *
  * @param buildFeatures builds the edition's parts; it runs after the library paths are set, so it
  *   may construct classes that load native code later
  */
 fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     val os = OsFamily.of(System.getProperty("os.name"))
+    val userHome = System.getProperty("user.home")
     val location = if (os == OsFamily.WINDOWS) WindowsAppDataLocation(System::getenv)
-    else PortableAppDataLocation(os, System::getenv, System.getProperty("user.home"))
+    else PortableAppDataLocation(os, System::getenv, userHome)
 
     val located = AppBootstrap.locate(location, System::getProperty)
     if (located is BootstrapResult.Located) NativeLibraryPaths.configure(located.dirs.nativeDir)
 
     val dispatchers = ProductionDispatchers.create()
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val uiScope = appScope + Dispatchers.Main
+    // Long-lived coordination (the work queue, the library) must never queue behind file reads or use Default.
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     var features = EditionFeatures(emptyList())
     var root: AppRoot? = null
-    val state: StateFlow<SkeletonState>
-    when (located) {
-        is BootstrapResult.Failed -> state = MutableStateFlow(SkeletonState.StartFailed(located.problem))
+    val started: Started = when (located) {
+        is BootstrapResult.Failed -> Started.Failed(located.problem)
         is BootstrapResult.Located -> {
             features = buildFeatures(EditionContext(located.dirs, dispatchers))
             val pathKeys: PathKeyPolicy = if (os == OsFamily.WINDOWS) UpperCaseUtf16PathKeys else UnchangedPathKeys
-            val appRoot = AppRoot(located.dirs, dispatchers, pathKeys, ProductionOpeners(pathKeys, dispatchers))
+            val platform = PlatformParts(
+                files = { allowed -> PlatformFiles.forOs(os, dispatchers.io, allowed) },
+                drives = PlatformPorts.drives(os, dispatchers.io),
+                knownFolders = PlatformPorts.knownFolders(os, dispatchers.io, System::getenv, userHome),
+            )
+            val appRoot = AppRoot(
+                located.dirs, dispatchers, pathKeys, ProductionOpeners(pathKeys, dispatchers), platform,
+                features, ProductionDispatchers.workerCounts(),
+            )
             root = appRoot
-            when (val opened = appRoot.open(uiScope)) {
-                is RootOpenResult.Opened -> {
-                    state = opened.skeleton.state
-                    opened.skeleton.start()
-                }
-                is RootOpenResult.Failed -> state = MutableStateFlow(SkeletonState.StartFailed(opened.problem))
+            when (val opened = runBlocking { appRoot.open(appScope) }) {
+                is RootOpenResult.Opened -> Started.Ready(opened.parts)
+                is RootOpenResult.Failed -> Started.Failed(opened.problem)
             }
         }
     }
+    // The window says why in plain words; the detail (paths, exception text) is for whoever looks at the error output.
+    if (started is Started.Failed) System.err.println("Photopher could not start: ${started.problem}")
 
     // Until a logging component exists, a model that did not load is reported on stderr only.
     features.analyzers.forEach { analyzer ->
@@ -81,13 +107,34 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
         }
     }
 
+    val usable = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
     application {
+        val windowState = rememberWindowState(
+            position = WindowPosition.Aligned(Alignment.Center),
+            size = WindowSizing.opening(DpSize(usable.width.dp, usable.height.dp)),
+        )
         Window(
             onCloseRequest = ::exitApplication,
             title = stringResource(Res.string.app_name),
-            state = rememberWindowState(width = 760.dp, height = 520.dp),
+            state = windowState,
+            // During a lock every key is stopped except Alt+F4, so the window can always be closed.
+            onPreviewKeyEvent = { event ->
+                val lock = (started as? Started.Ready)?.parts?.lockState?.value ?: LockState.Idle
+                InputGate.blocksKey(lock, event.isAltPressed, event.key)
+            },
         ) {
-            SkeletonScreen(state.collectAsState().value)
+            // The frame's size is known only once the window is showing, so the minimum is set then.
+            LaunchedEffect(window) {
+                while (!window.isShowing) delay(WINDOW_SHOWING_POLL_MILLIS)
+                val insets = window.insets
+                window.minimumSize = WindowSizing.minimum(insets.left + insets.right, insets.top + insets.bottom, Dimension(usable.width, usable.height))
+            }
+            PhotopherTheme(Appearance.DEFAULT) {
+                when (started) {
+                    is Started.Ready -> PhotopherApp(started.parts, Appearance.DEFAULT)
+                    is Started.Failed -> StartProblemScreen(started.problem)
+                }
+            }
         }
     }
 
@@ -96,3 +143,5 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     features.analyzers.forEach { it.close() }
     root?.close()
 }
+
+private const val WINDOW_SHOWING_POLL_MILLIS = 20L

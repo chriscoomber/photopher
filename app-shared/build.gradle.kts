@@ -1,4 +1,4 @@
-// Start-up wiring and the temporary skeleton window shared by both editions.
+// Start-up wiring and the window shared by both editions.
 plugins {
     id("photopher.kotlin-jvm")
     id("photopher.compose")
@@ -19,9 +19,6 @@ dependencies {
     // Skia's Windows library: the window draws with it, and tests make real bitmaps with it.
     implementation(libs.skiko.awt.runtime.windows.x64)
 }
-
-// The notes beside the sample photos describe them for people; they are not part of the app.
-tasks.processResources { exclude("**/SOURCES.md") }
 
 // The wired-scan integration tests scan the media module's committed fixture images (formats, problems,
 // HEIC); they are read from there rather than copied, so each image stays committed once.

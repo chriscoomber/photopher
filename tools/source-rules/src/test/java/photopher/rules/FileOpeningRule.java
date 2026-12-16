@@ -32,6 +32,8 @@ final class FileOpeningRule {
     private static Map<String, String> allowedOwners() {
         Map<String, String> owners = new LinkedHashMap<>();
         owners.put("platform/src/main/kotlin/photopher/platform/files/", "the file gateway itself");
+        owners.put("platform/src/main/kotlin/photopher/platform/windows/SystemLibraries.kt",
+                "loads Windows system libraries for drive details and known folders; neither call opens a user file");
         owners.put("data/src/main/", "Photopher's own stores and files in its app data folder");
         owners.put("media/src/main/kotlin/photopher/media/heif/LibheifLoader.kt", "loads the bundled native libraries");
         owners.put("ai/src/main/kotlin/photopher/ai/clip/ClipModel.kt", "opens the bundled model file");
