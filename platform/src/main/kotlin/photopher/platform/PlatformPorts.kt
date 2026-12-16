@@ -1,0 +1,21 @@
+package photopher.platform
+
+import kotlinx.coroutines.CoroutineDispatcher
+import photopher.core.ports.DriveInfo
+import photopher.core.ports.KnownFolders
+import photopher.platform.windows.WindowsDrives
+import photopher.platform.windows.WindowsKnownFolders
+
+/** Builds the platform's drive and known-folder ports. */
+object PlatformPorts {
+    /** Windows: volume serial and label; other systems: a stub named by the path's root. Calls run on [io]. */
+    fun drives(os: OsFamily, io: CoroutineDispatcher): DriveInfo =
+        if (os == OsFamily.WINDOWS) WindowsDrives(io) else PortableDrives()
+
+    /**
+     * Windows: the system's known folders and the OneDrive sync roots from [env]; other systems: folders
+     * under [userHome] and no sync roots. Calls run on [io].
+     */
+    fun knownFolders(os: OsFamily, io: CoroutineDispatcher, env: (String) -> String?, userHome: String): KnownFolders =
+        if (os == OsFamily.WINDOWS) WindowsKnownFolders(io, env) else PortableKnownFolders(userHome)
+}

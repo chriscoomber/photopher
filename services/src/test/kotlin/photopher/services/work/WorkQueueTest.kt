@@ -5,7 +5,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import photopher.core.place.TrackedFolderId
@@ -35,6 +35,15 @@ class WorkQueueTest {
     private class Runner(var body: suspend (LockJob, LockProgress) -> JobResult) : JobRunner {
         override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN)
         override suspend fun run(job: LockJob, progress: LockProgress): JobResult = body(job, progress)
+    }
+
+    /**
+     * Runs everything that is due, including work started in `backgroundScope`. The library's own
+     * `advanceUntilIdle` stops as soon as only background work is left, so it would never run the queue.
+     */
+    private fun TestScope.advanceUntilIdle() {
+        advanceTimeBy(60_000)
+        runCurrent()
     }
 
     private fun TestScope.virtualClock() = Clock { Instant.ofEpochMilli(testScheduler.currentTime) }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -261,7 +262,8 @@ class LibraryTest {
                 changes.emit(ChangeSet(photosAdded = listOf(photo(1))))
                 withTimeout(10_000) { library.snapshot.first { it.version >= 2 } }
                 watcher.cancel()
-                assertEquals(setOf("library-under-test"), publishedOn.toSet())
+                // Coroutine debugging adds " @coroutine#N" to the name of a thread that is running a coroutine.
+                assertEquals(setOf("library-under-test"), publishedOn.map { it.substringBefore(" ") }.toSet())
             }
         } finally {
             scope.cancel()

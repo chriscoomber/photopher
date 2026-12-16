@@ -353,7 +353,7 @@ class CatalogDbFirstRunTest {
 
         assertEquals(SaveResult.Ok(Unit), catalog.replaceSkippedItems(drive, fotos, emptyList(), listOf(skipped("$fotos\\new.jpg")), 2L))
 
-        assertEquals(listOf("C:\\Other\\keep.jpg", "$fotos\\new.jpg"), select("SELECT path FROM skipped_item ORDER BY path"))
+        assertEquals(listOf("$fotos\\new.jpg", "C:\\Other\\keep.jpg"), select("SELECT path FROM skipped_item ORDER BY path"))
         catalog.close()
     }
 

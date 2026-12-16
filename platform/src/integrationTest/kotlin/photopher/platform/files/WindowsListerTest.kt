@@ -10,6 +10,9 @@ import photopher.core.files.DirEntry
 import photopher.core.files.EntryKind
 import photopher.core.files.FileResult
 import photopher.core.files.ListResult
+import photopher.core.place.PlaceList
+import photopher.core.place.UnchangedPathKeys
+import photopher.platform.OsFamily
 import photopher.platform.files.windows.WindowsLister
 import java.nio.file.Files
 import java.nio.file.Path
@@ -27,7 +30,10 @@ class WindowsListerTest {
     lateinit var dir: Path
 
     private val lister = WindowsLister()
-    private val files = LocalFiles(lister, Dispatchers.IO)
+    // The temp folder is only known once the test starts, so the guard is built on first use.
+    private val files by lazy {
+        LocalFiles(lister, Dispatchers.IO, PlaceList(listOf(dir), UnchangedPathKeys), PlatformFiles.onlineOnlyProbe(OsFamily.WINDOWS))
+    }
 
     private fun listed(folder: Path = dir): List<DirEntry> =
         assertIs<ListResult.Listed>(runBlocking { files.list(folder) }).entries

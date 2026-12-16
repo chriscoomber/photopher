@@ -6,6 +6,7 @@ import photopher.core.photo.Verdict
 import photopher.core.place.PathKeyPolicy
 import photopher.core.place.locationKeyOf
 import photopher.core.ports.CatalogWriter
+import photopher.core.ports.ImageAtLocation
 import photopher.core.ports.ImageRecord
 import photopher.core.ports.MetadataReader
 import photopher.core.ports.MetadataResult
@@ -50,8 +51,9 @@ class SampleIntake(
         // A resource has no file time; a constant keeps the row unchanged between starts.
         val fingerprint = Fingerprint(bytes.size.toLong(), 0)
         val record = ImageRecord(read.format, fingerprint, read.details, metadata.detailsVersion, Verdict.PHOTO)
-        val id = when (val saved = writer.putImageAt(location, record)) {
-            is SaveResult.Ok -> saved.value
+        // Interim: the skeleton goes when the first-run screens arrive; its sample is its own chain.
+        val id = when (val saved = writer.putImagesAt(location.folderPath, listOf(ImageAtLocation(location, record)))) {
+            is SaveResult.Ok -> saved.value.single()
             SaveResult.DiskFull -> return IntakeResult.Failed(SampleProblem.DiskFull)
         }
         val source = PreviewSource(id, pathKeys.locationKeyOf(location), fingerprint, bytes, read.details.orientation)

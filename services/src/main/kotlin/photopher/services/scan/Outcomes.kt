@@ -5,6 +5,18 @@ import photopher.core.ports.DecodeRoute
 import photopher.core.ports.ImageRecord
 import photopher.core.ports.RgbaPicture
 
+/** Why a file's bytes could not be read. */
+internal enum class ReadFailure {
+    /** The file was gone: no row and no skipped item. */
+    ABSENT,
+
+    /** Not allowed, or failed with the root still there: a skipped item. */
+    NOT_ALLOWED,
+
+    /** The guard refused: a skipped item and a bug report. */
+    REFUSED,
+}
+
 /** A file's bytes between the readers and the processors. */
 internal class FileBytes(val file: PendingFile, val bytes: ByteArray)
 
@@ -24,8 +36,8 @@ internal sealed interface FileOutcome {
         val format: ImageFormat get() = record.format
     }
 
-    /** The bytes could not be read. */
-    class ReadProblem(override val file: PendingFile) : FileOutcome
+    /** The bytes could not be read, for [why]. */
+    class ReadProblem(override val file: PendingFile, val why: ReadFailure) : FileOutcome
 
     /** Details, decode or render gave Damaged. */
     class Damaged(override val file: PendingFile) : FileOutcome

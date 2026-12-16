@@ -8,6 +8,8 @@ import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
+import photopher.core.place.PlaceList
+import photopher.core.place.TrackedFolderId
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AnalysisResult
 import photopher.core.ports.AnalyzerReadiness
@@ -19,6 +21,7 @@ import photopher.data.previews.ThumbStore
 import photopher.media.heif.HeifLoadResult
 import photopher.media.heif.LibheifLoader
 import photopher.platform.OsFamily
+import photopher.platform.PlatformPorts
 import photopher.platform.files.PlatformFiles
 import photopher.services.scan.PipelineResult
 import photopher.services.scan.ScanRoot
@@ -75,13 +78,14 @@ class ScanWiringTest {
         val previews = (ThumbStore.open(appData.resolve("previews.db"), catalog.identity, dispatchers) as StoreOpenResult.Opened).store
         val heic = assertIs<HeifLoadResult.Loaded>(LibheifLoader().load(nativeDir)).decoder
         RootParts(catalog, previews, heic).use { parts ->
-            val files = PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io)
-            val assembly = ScanWiring.build(parts, files, EditionFeatures(analyzers), UpperCaseUtf16PathKeys, dispatchers, workers)
+            val files = PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io, PlaceList(listOf(temp), UpperCaseUtf16PathKeys))
+            val drives = PlatformPorts.drives(OsFamily.WINDOWS, dispatchers.io)
+            val assembly = ScanWiring.build(parts, files, drives, EditionFeatures(analyzers), UpperCaseUtf16PathKeys, dispatchers, workers)
             return body(parts, assembly)
         }
     }
 
-    private fun scope(root: Path) = ScanScope(listOf(ScanRoot(root, drive)))
+    private fun scope(root: Path) = ScanScope(listOf(ScanRoot(root, drive, TrackedFolderId(1))))
 
     @Test
     fun `the wired pipeline scans a temp tree into the catalog and the preview store`() {

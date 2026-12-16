@@ -8,6 +8,8 @@ import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import photopher.core.place.DriveIdentity
+import photopher.core.place.PlaceList
+import photopher.core.place.TrackedFolderId
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.photo.ImageFormat
 import photopher.core.ports.DecodeRoute
@@ -17,6 +19,7 @@ import photopher.data.previews.ThumbStore
 import photopher.media.heif.HeifLoadResult
 import photopher.media.heif.LibheifLoader
 import photopher.platform.OsFamily
+import photopher.platform.PlatformPorts
 import photopher.platform.files.PlatformFiles
 import photopher.services.scan.PendingReason
 import photopher.services.scan.PipelineResult
@@ -71,14 +74,15 @@ class ScanWiringTreeCasesTest {
         val previews = (ThumbStore.open(appData.resolve("previews.db"), catalog.identity, dispatchers) as StoreOpenResult.Opened).store
         val heic = assertIs<HeifLoadResult.Loaded>(LibheifLoader().load(nativeDir)).decoder
         RootParts(catalog, previews, heic).use { parts ->
-            val files = PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io)
-            val assembly = ScanWiring.build(parts, files, EditionFeatures(emptyList()), UpperCaseUtf16PathKeys, dispatchers, workers)
+            val files = PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io, PlaceList(listOf(temp), UpperCaseUtf16PathKeys))
+            val drives = PlatformPorts.drives(OsFamily.WINDOWS, dispatchers.io)
+            val assembly = ScanWiring.build(parts, files, drives, EditionFeatures(emptyList()), UpperCaseUtf16PathKeys, dispatchers, workers)
             return body(parts, assembly)
         }
     }
 
     private fun scan(assembly: ScanAssembly, root: Path) =
-        assertIs<PipelineResult.Finished>(runBlocking { assembly.pipeline.run(ScanScope(listOf(ScanRoot(root, drive)))) }).summary
+        assertIs<PipelineResult.Finished>(runBlocking { assembly.pipeline.run(ScanScope(listOf(ScanRoot(root, drive, TrackedFolderId(1))))) }).summary
 
     private fun icacls(path: Path, vararg args: String): Int =
         ProcessBuilder("icacls", path.toString(), *args).redirectErrorStream(true).start().let { it.inputStream.readAllBytes(); it.waitFor() }

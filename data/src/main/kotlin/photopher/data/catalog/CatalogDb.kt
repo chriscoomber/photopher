@@ -5,6 +5,14 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.withContext
 import photopher.core.concurrency.AppDispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import photopher.core.library.AppState
+import photopher.core.library.ChangeSet
+import photopher.core.library.FolderNode
+import photopher.core.library.LibraryContents
+import photopher.core.library.PhotoSummary
+import photopher.core.library.TrackedFolder
 import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.Orientation
@@ -12,6 +20,11 @@ import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
 import photopher.core.photo.PixelSize
 import photopher.core.place.DriveIdentity
+import photopher.core.place.FolderId
+import photopher.core.place.TrackedFolderId
+import photopher.core.place.covers
+import photopher.core.scan.SkippedItem
+import photopher.core.tracking.NewTrackedFolder
 import photopher.core.place.ImageLocation
 import photopher.core.place.PathKey
 import photopher.core.place.PathKeyPolicy
@@ -61,22 +74,108 @@ class CatalogDb private constructor(
 
     private val queries = database.catalogQueries
 
-    override suspend fun putImageAt(location: ImageLocation, record: ImageRecord): SaveResult<PhotoId> =
-        writeInTransaction { PhotoId(upsert(location, record)) }
+    private val changeSets = MutableSharedFlow<ChangeSet>(replay = 0, extraBufferCapacity = CHANGE_BUFFER)
 
-    override suspend fun putImagesAt(items: List<ImageAtLocation>): SaveResult<List<PhotoId>> =
-        writeInTransaction { items.map { PhotoId(upsert(it.location, it.record)) } }
+    override val changes: SharedFlow<ChangeSet> get() = changeSets
+
+    /** What a transaction returns to its caller, and the change set to announce once it has committed. */
+    private class Written<T>(val value: T, val change: ChangeSet?)
+
+    override suspend fun putImagesAt(chainFrom: String, items: List<ImageAtLocation>): SaveResult<List<PhotoId>> {
+        val fromKey = pathKeys.keyOf(chainFrom)
+        val separator = PathText.separatorOf(chainFrom)
+        items.forEach {
+            // A programming error, found before anything is written.
+            require(fromKey.covers(pathKeys.keyOf(it.location.folderPath), separator)) {
+                "The folder ${it.location.folderPath} is not inside $chainFrom"
+            }
+        }
+        if (items.isEmpty()) return SaveResult.Ok(emptyList())
+        return write {
+            val chains = FolderChains(queries, pathKeys)
+            val added = mutableListOf<PhotoSummary>()
+            val changed = mutableListOf<PhotoSummary>()
+            val ids = items.map { item ->
+                queries.insertDriveIfAbsent(item.location.drive.value, null)
+                val driveId = queries.driveIdByIdentity(item.location.drive.value).executeAsOne()
+                val folderId = chains.ensure(item.location.drive, driveId, chainFrom, item.location.folderPath)
+                val nameKey = pathKeys.keyOf(item.location.fileName)
+                val existed = queries.imageIdAt(folderId, nameKey.value).executeAsOneOrNull() != null
+                val id = upsert(folderId, nameKey, item.location, item.record)
+                val summary = PhotoSummary(PhotoId(id), FolderId(folderId), nameKey, item.record.details.takenAt?.truncatedTo(ChronoUnit.SECONDS))
+                if (existed) changed += summary else added += summary
+                PhotoId(id)
+            }
+            Written(ids, ChangeSet(photosAdded = added, photosChanged = changed, foldersPut = chains.foldersPut()))
+        }
+    }
+
+    override suspend fun addTrackedFolders(
+        folders: List<NewTrackedFolder>,
+        completingWelcome: Boolean,
+    ): SaveResult<List<TrackedFolderId>> = write {
+        val added = folders.map { folder ->
+            queries.upsertDrive(folder.drive.identity.value, folder.drive.label)
+            val driveId = queries.driveIdByIdentity(folder.drive.identity.value).executeAsOne()
+            val key = pathKeys.keyOf(folder.path)
+            queries.insertTrackedFolder(
+                driveId, folder.path, key.value, folder.name, folder.nameKey,
+                if (folder.reachedByOuter) 1 else 0, folder.addedAtMillis,
+            )
+            val id = TrackedFolderId(queries.trackedFolderIdAt(driveId, key.value).executeAsOne())
+            TrackedFolder(id, folder.drive.identity, folder.path, key, folder.name, folder.reachedByOuter)
+        }
+        if (completingWelcome) queries.completeWelcome()
+        Written(
+            added.map { it.id },
+            ChangeSet(trackedFoldersAdded = added, appState = if (completingWelcome) AppState(true, false) else null),
+        )
+    }
+
+    override suspend fun completeWelcome(): SaveResult<Unit> = write {
+        queries.completeWelcome()
+        Written(Unit, ChangeSet(appState = AppState(welcomeCompleted = true, startedAgain = false)))
+    }
+
+    override suspend fun replaceSkippedItems(
+        drive: DriveIdentity,
+        under: String,
+        except: List<String>,
+        items: List<SkippedItem>,
+        foundAtMillis: Long,
+    ): SaveResult<Unit> = write {
+        queries.insertDriveIfAbsent(drive.value, null)
+        val driveId = queries.driveIdByIdentity(drive.value).executeAsOne()
+        val separator = PathText.separatorOf(under)
+        val underKey = pathKeys.keyOf(under)
+        val exceptKeys = except.map { pathKeys.keyOf(it) }
+        queries.skippedItemKeysOn(driveId).executeAsList()
+            .filter { row ->
+                val key = PathKey(row.path_key)
+                underKey.covers(key, separator) && exceptKeys.none { it.covers(key, separator) }
+            }
+            .forEach { queries.deleteSkippedItem(it.id) }
+        items.forEach {
+            queries.insertSkippedItem(driveId, it.path, pathKeys.keyOf(it.path).value, it.kind.name, it.reason.name, foundAtMillis)
+        }
+        Written(Unit, ChangeSet(skippedItemsReplaced = true))
+    }
 
     /**
-     * Runs [body] in one transaction on the writer context. When the disk is full SQLite rolls the
-     * transaction back by itself, so SQLDelight's own rollback then fails with an unrelated "no
-     * transaction is active" error that hides the real cause. The first failure inside the
+     * Runs [body] in one transaction on the writer context, then announces its change set. When the disk
+     * is full SQLite rolls the transaction back by itself, so SQLDelight's own rollback then fails with an
+     * unrelated "no transaction is active" error that hides the real cause. The first failure inside the
      * transaction is kept here to tell them apart.
+     *
+     * The announcement is made on the writer context straight after the commit. A collector that falls
+     * behind suspends this call, not the writer thread, so another call can commit meanwhile; commits and
+     * announcements still happen in the same order, because the writer runs one thing at a time and
+     * suspended announcers are resumed first in, first out.
      */
-    private suspend fun <T> writeInTransaction(body: () -> T): SaveResult<T> = withContext(dispatchers.writer) {
+    private suspend fun <T> write(body: () -> Written<T>): SaveResult<T> = withContext(dispatchers.writer) {
         var firstFailure: SQLException? = null
-        try {
-            val value = database.transactionWithResult {
+        val written = try {
+            database.transactionWithResult<Written<T>> {
                 try {
                     body()
                 } catch (e: SQLException) {
@@ -84,27 +183,22 @@ class CatalogDb private constructor(
                     throw e
                 }
             }
-            SaveResult.Ok(value)
         } catch (e: SQLException) {
             // The transaction has rolled back, so nothing was changed.
             val cause = firstFailure ?: e
-            if (SqliteFailures.isDiskFull(cause)) SaveResult.DiskFull else throw cause
+            if (SqliteFailures.isDiskFull(cause)) return@withContext SaveResult.DiskFull else throw cause
         }
+        written.change?.let { changeSets.emit(it) }
+        SaveResult.Ok(written.value)
     }
 
-    /** Inserts or updates one row (and its drive and folder rows) inside the caller's transaction; returns its ID. */
-    private fun upsert(location: ImageLocation, record: ImageRecord): Long {
-        queries.insertDriveIfAbsent(location.drive.value, null)
-        val driveId = queries.driveIdByIdentity(location.drive.value).executeAsOne()
-        val folderKey = pathKeys.keyOf(location.folderPath).value
-        queries.insertFolderIfAbsent(driveId, location.folderPath, folderKey, null)
-        val folderId = queries.folderIdAt(driveId, folderKey).executeAsOne()
-        val nameKey = pathKeys.keyOf(location.fileName).value
+    /** Inserts or updates one image row inside the caller's transaction; returns its ID. */
+    private fun upsert(folderId: Long, nameKey: PathKey, location: ImageLocation, record: ImageRecord): Long {
         val details = record.details
         queries.upsertImage(
             folder_id = folderId,
             name = location.fileName,
-            name_key = nameKey,
+            name_key = nameKey.value,
             size_bytes = record.fingerprint.sizeBytes,
             modified_at = record.fingerprint.modifiedAtMillis,
             format = record.format,
@@ -117,7 +211,36 @@ class CatalogDb private constructor(
             orientation = details.orientation.exifCode.toLong(),
             details_version = record.detailsVersion.toLong(),
         )
-        return queries.imageIdAt(folderId, nameKey).executeAsOne()
+        return queries.imageIdAt(folderId, nameKey.value).executeAsOne()
+    }
+
+    override suspend fun loadLibrary(): LibraryContents = withContext(dispatchers.io) {
+        LibraryContents(
+            photos = queries.libraryPhotos().executeAsList().map {
+                PhotoSummary(
+                    PhotoId(it.id), FolderId(it.folder_id), PathKey(it.name_key),
+                    it.taken_at?.let { text -> LocalDateTime.parse(text, DateTimeFormatter.ISO_LOCAL_DATE_TIME) },
+                )
+            },
+            folders = queries.libraryFolders().executeAsList().map {
+                FolderNode(FolderId(it.id), DriveIdentity(it.drive_identity), it.path, PathKey(it.path_key), it.parent_id?.let { id -> FolderId(id) })
+            },
+            trackedFolders = readTrackedFolders(),
+        )
+    }
+
+    override suspend fun trackedFolders(): List<TrackedFolder> = withContext(dispatchers.io) { readTrackedFolders() }
+
+    private fun readTrackedFolders(): List<TrackedFolder> = queries.allTrackedFolders().executeAsList().map {
+        TrackedFolder(
+            TrackedFolderId(it.id), DriveIdentity(it.drive_identity), it.path, PathKey(it.path_key),
+            it.name.orEmpty(), it.reached_by_outer == 1L,
+        )
+    }
+
+    override suspend fun appState(): AppState = withContext(dispatchers.io) {
+        queries.appState().executeAsOneOrNull()?.let { AppState(it.welcome_completed == 1L, it.started_again == 1L) }
+            ?: AppState(welcomeCompleted = false, startedAgain = false)
     }
 
     override suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile> =
@@ -190,8 +313,10 @@ class CatalogDb private constructor(
     override fun close() = driver.close()
 
     companion object {
+        private const val CHANGE_BUFFER = 64
+
         /** The development generation of `catalog.db`: raise it whenever the schema changes before the first release. */
-        const val GENERATION: Long = 1
+        const val GENERATION: Long = 2
 
         /** Blocking. A new or replaced file gets a new random identity. */
         fun open(

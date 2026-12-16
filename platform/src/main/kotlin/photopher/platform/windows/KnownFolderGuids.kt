@@ -1,6 +1,6 @@
 package photopher.platform.windows
 
-/** The Windows known-folder IDs F02 asks for, as numeric fields. */
+/** The Windows known-folder IDs the first-run screen asks for, as numeric fields. */
 internal object KnownFolderGuids {
     private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
 

@@ -15,32 +15,38 @@ import photopher.app.RootParts
 import photopher.app.RootPartsResult
 import photopher.app.ScanAssembly
 import photopher.app.ScanWiring
-import photopher.core.files.EntryKind
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.ImageFormat
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
 import photopher.core.place.ImageLocation
 import photopher.core.place.PathKeyPolicy
+import photopher.core.place.PlaceList
 import photopher.core.place.UnchangedPathKeys
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AnalyzerReadiness
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.ports.DecodeResult
 import photopher.core.files.FileResult
+import photopher.core.ports.DriveDetails
+import photopher.core.ports.DriveInfo
+import photopher.core.ports.LockProgress
 import photopher.core.ports.MetadataResult
+import photopher.core.ports.SaveResult
+import photopher.core.scan.ScanResult
+import photopher.core.tracking.NameRules
+import photopher.core.tracking.NewTrackedFolder
 import photopher.core.ports.RenderResult
 import photopher.core.ports.TargetSize
 import photopher.data.AppDirs
 import photopher.media.decode.PictureDecoder
 import photopher.media.thumb.PreviewSpec
 import photopher.platform.OsFamily
+import photopher.platform.PlatformPorts
 import photopher.platform.files.PlatformFiles
 import photopher.platform.files.RawAttributeReader
 import photopher.services.scan.PendingFile
 import photopher.services.scan.PendingReason
-import photopher.services.scan.PipelineResult
-import photopher.services.scan.PipelineSummary
 import photopher.services.scan.ScanRoot
 import photopher.services.scan.ScanScope
 import photopher.tools.perfdata.ExistingResult
@@ -60,6 +66,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.name
 
 /** Why a run stopped before the end; the report still holds what was measured so far. */
@@ -78,7 +85,8 @@ internal class PerfRun(
 ) {
     private val measurements = Measurements()
     private val meter = ProcessMeter()
-    private val drive = DriveIdentity("generated-library")
+    // Set from the real drive before any step runs; a value class cannot be lateinit.
+    private var drive = DriveIdentity("not read yet")
     private val os = OsFamily.of(System.getProperty("os.name"))
     private val pathKeys: PathKeyPolicy = if (os == OsFamily.WINDOWS) UpperCaseUtf16PathKeys else UnchangedPathKeys
     private val attributes: RawAttributeReader = PlatformFiles.rawAttributeReader(os)
@@ -120,9 +128,18 @@ internal class PerfRun(
             val readiness = analyzer.prepare()
             if (readiness is AnalyzerReadiness.Unavailable) { out("The AI model could not be prepared: ${readiness.reason}"); firstParts.close(); return 3 }
         }
-        val files = PlatformFiles.forOs(os, dispatchers.io)
-        var open = OpenStores(firstParts, ScanWiring.build(firstParts, files, features, pathKeys, dispatchers, workers))
-        val scope = ScanScope(listOf(ScanRoot(library.libraryDir, drive)))
+        // The library is tracked as a folder, with its real drive, so the scan runs as the app runs it.
+        val drives = PlatformPorts.drives(os, dispatchers.io)
+        val driveDetails = drives.driveAt(library.libraryDir)
+        if (driveDetails == null) { out("The drive of the generated library could not be read"); firstParts.close(); return 3 }
+        drive = driveDetails.identity
+        val trackedId = when (val added = firstParts.catalog.addTrackedFolders(listOf(trackedLibrary(driveDetails, library)), completingWelcome = false)) {
+            is SaveResult.Ok -> added.value.single()
+            SaveResult.DiskFull -> { out("The disk is full: the library could not be recorded"); firstParts.close(); return 3 }
+        }
+        val files = CountingFiles(PlatformFiles.forOs(os, dispatchers.io, PlaceList(listOf(library.libraryDir), pathKeys)))
+        var open = OpenStores(firstParts, ScanWiring.build(firstParts, files, drives, features, pathKeys, dispatchers, workers))
+        val scope = ScanScope(listOf(ScanRoot(library.libraryDir, drive, trackedId)))
 
         val conditions = conditions(library, workers.cpu, workers.io)
         header = RunConditionsText.lines(conditions)
@@ -135,11 +152,11 @@ internal class PerfRun(
             if (args.preChecks) {
                 firstScanMsPerFile = null
             } else {
-                firstScanMsPerFile = firstScanSteps(library, open, scope, photos)
+                firstScanMsPerFile = firstScanSteps(library, open, scope, photos, files)
                 // The stores are closed and opened again, so what follows starts cold; the new ones replace the old.
                 open.parts.close()
-                open = reopen(dirs, openers, open.assembly.files, features, dispatchers)
-                laterSteps(library, open, scope, dispatchers, photos, parallelism, runFolder)
+                open = reopen(dirs, openers, files, drives, features, dispatchers)
+                laterSteps(library, open, scope, dispatchers, photos, parallelism, runFolder, files)
             }
             val times = scaledDecodingTimes(open.parts)
             val averages = qualitySweep(library, open.assembly)
@@ -165,10 +182,19 @@ internal class PerfRun(
     /** The open stores and the scan wired over them. */
     private class OpenStores(val parts: RootParts, val assembly: ScanAssembly)
 
-    private fun reopen(dirs: AppDirs, openers: ProductionOpeners, files: photopher.core.ports.FileSystemPort, features: EditionFeatures, dispatchers: AppDispatchers): OpenStores {
+    private fun reopen(
+        dirs: AppDirs, openers: ProductionOpeners, files: photopher.core.ports.FileSystemPort, drives: DriveInfo,
+        features: EditionFeatures, dispatchers: AppDispatchers,
+    ): OpenStores {
         val opened = (RootParts.open(dirs, openers) as? RootPartsResult.Opened)?.parts ?: throw IllegalStateException("The stores could not be opened again")
-        return OpenStores(opened, ScanWiring.build(opened, files, features, pathKeys, dispatchers, ProductionDispatchers.workerCounts()))
+        return OpenStores(opened, ScanWiring.build(opened, files, drives, features, pathKeys, dispatchers, ProductionDispatchers.workerCounts()))
     }
+
+    /** The generated library as the one tracked folder the harness scans. */
+    private fun trackedLibrary(driveDetails: DriveDetails, library: GeneratedLibrary) = NewTrackedFolder(
+        drive = driveDetails, path = library.libraryDir.toString(), name = LIBRARY_NAME, nameKey = NameRules.nameKey(LIBRARY_NAME),
+        reachedByOuter = false, addedAtMillis = System.currentTimeMillis(),
+    )
 
     private fun wallTarget() = if (edition == Edition.STANDARD) 144.0 else 288.0
 
@@ -201,13 +227,24 @@ internal class PerfRun(
         return PendingFile(path, ImageLocation(drive, path.parent.toString(), path.name), Fingerprint(entry.sizeBytes, entry.modifiedAtMillis), PendingReason.NEW)
     }
 
-    private fun requireFinished(result: PipelineResult, step: String): PipelineSummary = when (result) {
-        is PipelineResult.Finished -> result.summary
-        is PipelineResult.StoppedDiskFull -> throw Stopped(step)
+    /** One scan through the scanner, as the app runs it: how it ended, what it cost, the files it found and the files it read. */
+    private class ScanRun(val finished: ScanResult.Finished, val metered: Metered, val found: Int, val read: Int)
+
+    private suspend fun scan(assembly: ScanAssembly, scope: ScanScope, files: CountingFiles, step: String): ScanRun {
+        val readsBefore = files.reads
+        val found = AtomicInteger()
+        // The progress total is every file the walk found, changed or not.
+        val progress = LockProgress { _, total -> found.set(total) }
+        val (result, metered) = meter.measure { assembly.scanner.reconcile(scope, progress) }
+        val finished = when (result) {
+            is ScanResult.Finished -> result
+            ScanResult.StoppedDiskFull -> throw Stopped(step)
+        }
+        return ScanRun(finished, metered, found.get(), files.reads - readsBefore)
     }
 
     /** Steps 6 to 9, on the first stores. Returns the first scan's wall time per file. */
-    private suspend fun firstScanSteps(library: GeneratedLibrary, open: OpenStores, scope: ScanScope, photos: List<ManifestEntry>): Double {
+    private suspend fun firstScanSteps(library: GeneratedLibrary, open: OpenStores, scope: ScanScope, photos: List<ManifestEntry>, files: CountingFiles): Double {
         val assembly = open.assembly
         val parts = open.parts
         val count = library.count
@@ -220,11 +257,11 @@ internal class PerfRun(
         measurements.plain("Walk alone, total scaled to 50,000", Scaling.toFiftyThousand(walkMeter.wallMs, count) / 1000, "s", 1)
 
         // 7. First scan.
-        val (firstResult, first) = meter.measure { assembly.pipeline.run(scope) }
-        val firstSummary = requireFinished(firstResult, "the first scan")
-        val processed = maxOf(1, firstSummary.process.processed + firstSummary.process.damaged)
+        val firstScan = scan(assembly, scope, files, "the first scan")
+        val first = firstScan.metered
+        val processed = maxOf(1, firstScan.read)
         val wallPerFile = first.wallMs / processed
-        measurements.text("First scan: ${firstSummary.walk.found} files found, ${firstSummary.process.processed} processed, ${firstSummary.process.damaged} damaged, ${firstSummary.rowsWritten} rows and ${firstSummary.previewsWritten} previews written")
+        measurements.text("First scan: ${firstScan.found} files found, ${firstScan.read} read, ${firstScan.finished.newPhotos} new photos, ${firstScan.finished.skippedItems} skipped")
         measurements.againstBoth("First scan, wall time per file", wallPerFile, "ms", wallTarget(), if (standard) Estimate.about(80.0) else Estimate.range(115.0, 135.0), 1)
         measurements.againstEstimate("First scan, process CPU per file", first.cpuMs / processed, "ms", if (standard) Estimate.about(185.0) else Estimate.range(265.0, 310.0), 1)
         measurements.againstTarget(
@@ -257,7 +294,7 @@ internal class PerfRun(
     /** Steps 10 to 15, on stores opened again. */
     private suspend fun laterSteps(
         library: GeneratedLibrary, open: OpenStores, scope: ScanScope, dispatchers: AppDispatchers,
-        photos: List<ManifestEntry>, parallelism: Int, runFolder: Path,
+        photos: List<ManifestEntry>, parallelism: Int, runFolder: Path, files: CountingFiles,
     ) {
         val newParts = open.parts
         val count = library.count
@@ -278,27 +315,25 @@ internal class PerfRun(
         measurements.plain("Compact copy size", (if (Files.exists(compactFile)) Files.size(compactFile) else 0L) / MB, "MB", 1)
 
         // 12. Rescan with no changes.
-        val (rescanResult, rescan) = meter.measure { open.assembly.pipeline.run(scope) }
-        val rescanSummary = requireFinished(rescanResult, "the rescan with no changes")
+        val rescan = scan(open.assembly, scope, files, "the rescan with no changes")
         measurements.againstBoth(
-            "Rescan with no changes, total scaled to 50,000", Scaling.toFiftyThousand(rescan.wallMs, count) / 1000, "s", 300.0, Estimate.range(15.0, 45.0), 1, note,
+            "Rescan with no changes, total scaled to 50,000", Scaling.toFiftyThousand(rescan.metered.wallMs, count) / 1000, "s", 300.0, Estimate.range(15.0, 45.0), 1, note,
         )
-        measurements.text("Rescan with no changes: ${rescanSummary.walk.unchanged} unchanged, ${rescanSummary.process.processed + rescanSummary.process.damaged} read again")
+        measurements.text("Rescan with no changes: ${rescan.found} files found, ${rescan.read} read again")
 
         // 13. Change 1% of the files.
         val summary = LibraryMutator(parallelism, out).mutate(library, 1.0)
         measurements.text("Changed for the next rescan: ${summary.changed} changed, ${summary.replaced} replaced, ${summary.deleted} deleted, ${summary.restored} put back")
 
         // 14. Rescan after the changes.
-        val (changedResult, changed) = meter.measure { open.assembly.pipeline.run(scope) }
-        val changedSummary = requireFinished(changedResult, "the rescan after changes")
-        val read = changedSummary.process.processed + changedSummary.process.damaged
+        val changed = scan(open.assembly, scope, files, "the rescan after changes")
+        val read = changed.read
         val extra = 0.1 * read * (50_000.0 / count)
         measurements.againstBoth(
-            "Rescan after changes, total scaled to 50,000", Scaling.toFiftyThousand(changed.wallMs, count) / 1000, "s", 300.0,
+            "Rescan after changes, total scaled to 50,000", Scaling.toFiftyThousand(changed.metered.wallMs, count) / 1000, "s", 300.0,
             Estimate.range(15.0 + extra, 45.0 + extra), 1, note,
         )
-        measurements.text("Rescan after changes: $read files read again, ${changedSummary.walk.unchanged} unchanged")
+        measurements.text("Rescan after changes: ${changed.found} files found, $read read again")
 
         // 15. Photo open.
         for ((format, label, estimate) in listOf(
@@ -389,5 +424,6 @@ internal class PerfRun(
     private companion object {
         val RUN_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
         const val MB = 1024.0 * 1024.0
+        const val LIBRARY_NAME = "Generated library"
     }
 }

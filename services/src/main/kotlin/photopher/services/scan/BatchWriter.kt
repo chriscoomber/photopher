@@ -20,6 +20,9 @@ import kotlin.time.Duration
  * Collects processed files into batches and writes each batch: the catalog rows in one transaction, then
  * the previews in another, under the IDs those rows got. Does all the counting of outcomes.
  *
+ * Each batch's rows are written with the root they were found under as the start of their folder chain
+ * (one catalog transaction per root). Nothing is counted or written for a root that went away part-way.
+ *
  * A batch is written when it is full, when [partBatchAfter] has passed since its first file arrived
  * (measured with coroutine time, so tests use virtual time), or when the input closes.
  */
@@ -30,6 +33,7 @@ internal class BatchWriter(
     private val batchSize: Int,
     private val partBatchAfter: Duration,
     private val counter: SummaryCounter,
+    private val gone: GoneRoots,
 ) {
     /** Writes until [input] closes. Returns true when a write found the disk full (and nothing more was written). */
     suspend fun run(input: ReceiveChannel<FileOutcome>): Boolean = coroutineScope {
@@ -57,6 +61,7 @@ internal class BatchWriter(
                 is Next.TimeUp -> if (!flush()) return@coroutineScope true
                 is Next.Item -> {
                     val outcome = next.outcome ?: return@coroutineScope !flush()
+                    if (gone.has(outcome.file.root)) continue
                     counter.outcome(outcome)
                     if (outcome is FileOutcome.Processed) {
                         if (batch.isEmpty()) timer = launch { delay(partBatchAfter); timeUp.send(Unit) }
@@ -77,16 +82,25 @@ internal class BatchWriter(
 
     /** One batch: catalog, then previews. False when either found the disk full. */
     private suspend fun write(batch: List<FileOutcome.Processed>): Boolean {
-        val ids = when (val saved = catalogWriter.putImagesAt(batch.map { ImageAtLocation(it.file.location, it.record) })) {
-            is SaveResult.Ok -> saved.value
-            SaveResult.DiskFull -> return false
+        // A root that went away since the file was processed gets nothing written.
+        val live = batch.filterNot { gone.has(it.file.root) }
+        if (live.isEmpty()) return true
+        val ids = ArrayList<photopher.core.photo.PhotoId>(live.size)
+        // One transaction per root, in the order the roots first appear.
+        for ((root, items) in live.groupBy { checkNotNull(it.file.root) { "the walker sets the root of every file it sends" } }) {
+            val saved = catalogWriter.putImagesAt(root.path.toString(), items.map { ImageAtLocation(it.file.location, it.record) })
+            when (saved) {
+                is SaveResult.Ok -> ids += saved.value
+                SaveResult.DiskFull -> return false
+            }
+            counter.batchWritten(rows = items.size, previews = 0, complete = false, newRows = items.count { it.file.reason == PendingReason.NEW })
         }
-        counter.batchWritten(rows = batch.size, previews = 0, complete = false)
-        val stored = batch.mapIndexed { index, item ->
+        val grouped = live.groupBy { it.file.root }.values.flatten()
+        val stored = grouped.mapIndexed { index, item ->
             StoredPreview(ids[index], pathKeys.locationKeyOf(item.file.location), item.file.fingerprint, item.jpeg)
         }
         return when (previews.putAll(stored)) {
-            is SaveResult.Ok -> true.also { counter.batchWritten(rows = 0, previews = batch.size, complete = true) }
+            is SaveResult.Ok -> true.also { counter.batchWritten(rows = 0, previews = stored.size, complete = true) }
             SaveResult.DiskFull -> false
         }
     }

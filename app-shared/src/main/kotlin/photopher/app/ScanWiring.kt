@@ -2,18 +2,24 @@ package photopher.app
 
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.place.PathKeyPolicy
+import photopher.core.ports.Clock
+import photopher.core.ports.DriveInfo
 import photopher.core.ports.FileSystemPort
 import photopher.core.ports.MetadataReader
+import photopher.core.ports.SystemClock
 import photopher.media.decode.PictureDecoder
 import photopher.media.metadata.ExifMetadataReader
 import photopher.media.thumb.PreviewMaker
 import photopher.media.thumb.PreviewSpec
 import photopher.services.scan.PipelineSettings
+import photopher.services.scan.Reachability
 import photopher.services.scan.ScanPipeline
+import photopher.services.scan.Scanner
 
 /** The parts the scan wiring built (the timing harness uses each one). */
 data class ScanAssembly(
     val pipeline: ScanPipeline,
+    val scanner: Scanner,
     val files: FileSystemPort,
     val metadata: MetadataReader,
     val decoder: PictureDecoder,
@@ -26,15 +32,19 @@ object ScanWiring {
      * Builds the pipeline over [parts]. The number of processors is the app's CPU worker count, so the
      * scan uses the same cores the decoders' context allows.
      *
+     * [files] is the guarded port; [drives] tells the scanner whether a tracked folder is still on its drive.
+     *
      * @param scaledJpeg whether JPEGs are decoded at a reduced size (see [PictureDecoder])
      */
     fun build(
         parts: RootParts,
         files: FileSystemPort,
+        drives: DriveInfo,
         features: EditionFeatures,
         pathKeys: PathKeyPolicy,
         dispatchers: AppDispatchers,
         workers: WorkerCounts,
+        clock: Clock = SystemClock,
         scaledJpeg: Boolean = PictureDecoder.SCALED_JPEG_IN_USE,
     ): ScanAssembly {
         val metadata = ExifMetadataReader(dispatchers.cpu)
@@ -53,6 +63,7 @@ object ScanWiring {
             dispatchers = dispatchers,
             settings = PipelineSettings(processors = workers.cpu, previewEdgePx = PreviewSpec.EDGE_PX),
         )
-        return ScanAssembly(pipeline, files, metadata, decoder, previewMaker)
+        val scanner = Scanner(pipeline, Reachability(files, drives), parts.catalog, parts.catalog, clock)
+        return ScanAssembly(pipeline, scanner, files, metadata, decoder, previewMaker)
     }
 }
