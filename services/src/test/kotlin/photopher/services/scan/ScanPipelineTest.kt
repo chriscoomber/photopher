@@ -195,6 +195,90 @@ class ScanPipelineTest {
     }
 
     @Test
+    fun `a root that is gone counts as not listed even when the root check finds it reachable`() = runTest {
+        val rig = rig()
+        val summary = finished(rig.pipeline.run(ScanScope(listOf(ScanRoot(root.resolve("gone"), drive, TrackedFolderId(1)))), rootCheck = { true }))
+        assertEquals(1, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `a root that is gone counts as not listed when the root check finds it unreachable`() = runTest {
+        val rig = rig()
+        val summary = finished(rig.pipeline.run(ScanScope(listOf(ScanRoot(root.resolve("gone"), drive, TrackedFolderId(1)))), rootCheck = { false }))
+        assertEquals(1, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `a root stored only online counts as not listed`() = runTest {
+        val rig = rig()
+        rig.tree.onlineOnly(root)
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(1, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `every folder that is not listed is counted whatever the reason`() = runTest {
+        val rig = rig()
+        rig.photos("a.jpg")
+        val denied = rig.tree.dir(root.resolve("denied"))
+        val broken = rig.tree.dir(root.resolve("broken"))
+        val refused = rig.tree.dir(root.resolve("refused"))
+        rig.tree.cannotList(denied); rig.tree.failList(broken); rig.tree.refuseList(refused)
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(3, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `hidden, system and online only folders below the root are not counted as not listed`() = runTest {
+        val rig = rig()
+        rig.photos("a.jpg")
+        rig.tree.hidden(rig.tree.dir(root.resolve("hidden")))
+        rig.tree.system(rig.tree.dir(root.resolve("system")))
+        rig.tree.onlineOnly(rig.tree.dir(root.resolve("cloud")))
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(0, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `a file found damaged is dropped and still decided`() = runTest {
+        val rig = rig()
+        rig.photos("a.jpg")
+        rig.tree.file(root.resolve("bad.jpg"), Content.DAMAGED)
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(1, summary.dropped)
+        assertEquals(1, summary.rowsWritten)
+        assertEquals(2, summary.decided)
+        assertEquals(summary.walk.found, summary.decided)
+    }
+
+    @Test
+    fun `unchanged files, written rows and dropped files add up to the files decided`() = runTest {
+        val rig = rig()
+        rig.photos("a.jpg", "b.jpg")
+        finished(rig.pipeline.run(scope))
+        rig.photos("c.jpg")
+        rig.tree.file(root.resolve("bad.jpg"), Content.DAMAGED)
+        val seen = mutableListOf<PipelineProgress>()
+        val summary = finished(rig.pipeline.run(scope, progress = { synchronized(seen) { seen += it } }))
+        assertEquals(2, summary.walk.unchanged)
+        assertEquals(1, summary.rowsWritten)
+        assertEquals(1, summary.dropped)
+        assertEquals(4, summary.decided)
+        assertEquals(summary.decided, seen.last().decided)
+    }
+
+    @Test
+    fun `a file that went before it was read is dropped and still decided`() = runTest {
+        val rig = rig()
+        val vanishing = rig.tree.file(root.resolve("vanishing.jpg"))
+        rig.photos("a.jpg")
+        rig.tree.onRead = { if (it == vanishing) rig.tree.remove(vanishing) }
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(1, summary.dropped)
+        assertEquals(summary.walk.found, summary.decided)
+    }
+
+    @Test
     fun `the walker asks the catalog and the preview store once per folder`() = runTest {
         val rig = rig()
         rig.photos("a.jpg", "b.jpg")

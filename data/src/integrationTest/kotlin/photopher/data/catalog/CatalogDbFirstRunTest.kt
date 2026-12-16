@@ -222,6 +222,21 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
+    fun `writing no images writes nothing and emits nothing`() = runBlocking {
+        val catalog = open()
+        val sets = collecting(catalog)
+
+        assertEquals(emptyList(), photoIds(catalog.putImagesAt(fotos, emptyList())))
+        delay(300)
+
+        assertEquals(listOf("0"), select("SELECT COUNT(*) FROM folder"))
+        assertEquals(listOf("0"), select("SELECT COUNT(*) FROM image_file"))
+        assertEquals(emptyList(), sets.sets.toList())
+        sets.job.cancel()
+        catalog.close()
+    }
+
+    @Test
     fun `writing images in a folder outside the start of the chain is refused as a programming error`() = runBlocking {
         val catalog = open()
         assertFailsWith<IllegalArgumentException> { catalog.putImagesAt(fotos, at("C:\\Other", "a.jpg")) }
@@ -479,6 +494,46 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
+    fun `a change set lists new folders top down in the order the images first reach them`() = runBlocking {
+        val catalog = open()
+        val sets = collecting(catalog)
+
+        // The first image is deep in B, then one is in A, then one in B itself (B is already there by then).
+        val items = at("$fotos\\B\\Deep", "first.jpg") + at("$fotos\\A", "second.jpg") + at("$fotos\\B", "third.jpg")
+        photoIds(catalog.putImagesAt(fotos, items))
+        sets.awaitCount(1)
+
+        val change = sets.sets.single()
+        assertEquals(
+            listOf(fotos, "$fotos\\B", "$fotos\\B\\Deep", "$fotos\\A"),
+            change.foldersPut.map { it.path },
+        )
+        assertEquals(
+            listOf(PathKey("FIRST.JPG"), PathKey("SECOND.JPG"), PathKey("THIRD.JPG")),
+            change.photosAdded.map { it.nameKey },
+        )
+        sets.job.cancel()
+        catalog.close()
+    }
+
+    @Test
+    fun `a change set lists changed photos in the order of the items`() = runBlocking {
+        val catalog = open()
+        photoIds(catalog.putImagesAt(fotos, at(fotos, "a.jpg", "b.jpg", "c.jpg")))
+        val sets = collecting(catalog)
+
+        photoIds(catalog.putImagesAt(fotos, at(fotos, "c.jpg", "a.jpg", "b.jpg", size = 2)))
+        sets.awaitCount(1)
+
+        assertEquals(
+            listOf(PathKey("C.JPG"), PathKey("A.JPG"), PathKey("B.JPG")),
+            sets.sets.single().photosChanged.map { it.nameKey },
+        )
+        sets.job.cancel()
+        catalog.close()
+    }
+
+    @Test
     fun `a change set carries added tracked folders with their names`() = runBlocking {
         val catalog = open()
         val sets = collecting(catalog)
@@ -538,6 +593,38 @@ class CatalogDbFirstRunTest {
     @Test
     fun `change sets arrive in commit order`() = runBlocking {
         val catalog = open()
+        val gate = CompletableDeferred<Unit>()
+        val received = CopyOnWriteArrayList<ChangeSet>()
+        val subscribed = CompletableDeferred<Unit>()
+        val collector = launch(Dispatchers.Default) {
+            catalog.changes.onSubscription { subscribed.complete(Unit) }.collect {
+                gate.await()
+                received += it
+            }
+        }
+        subscribed.await()
+        // Two writers at once, more writes than the buffer holds, so calls are suspended while they wait to emit.
+        val writers = listOf("a", "b").map { prefix ->
+            launch(Dispatchers.Default) {
+                repeat(40) { photoIds(catalog.putImagesAt(fotos, at(fotos, "$prefix$it.jpg"))) }
+            }
+        }
+        delay(500)
+        gate.complete(Unit)
+        withTimeout(20_000) { writers.forEach { it.join() } }
+        withTimeout(20_000) { while (received.size < 80) delay(10) }
+
+        // Photo IDs are given out as the transactions commit, so rising IDs mean change sets in commit order.
+        val ids = received.map { it.photosAdded.single().id.value }
+        assertEquals(ids.sorted(), ids)
+        assertEquals(80, ids.toSet().size)
+        collector.cancel()
+        catalog.close()
+    }
+
+    @Test
+    fun `change sets of writes one after another arrive in the order they were written`() = runBlocking {
+        val catalog = open()
         val sets = collecting(catalog)
 
         repeat(20) { photoIds(catalog.putImagesAt(fotos, at(fotos, "p$it.jpg"))) }
@@ -549,7 +636,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a slow collector makes the writer wait and loses nothing`() = runBlocking {
+    fun `a slow collector makes the writing call wait and loses nothing`() = runBlocking {
         val catalog = open()
         val gate = CompletableDeferred<Unit>()
         val received = CopyOnWriteArrayList<ChangeSet>()
@@ -570,12 +657,42 @@ class CatalogDbFirstRunTest {
         }
 
         delay(500)
-        assertTrue(written.get() < 100, "the writer should be held up by the full buffer, but wrote ${written.get()}")
+        assertTrue(written.get() < 100, "the writing call should be held up by the full buffer, but wrote ${written.get()}")
         gate.complete(Unit)
         withTimeout(20_000) { writer.join() }
         withTimeout(20_000) { while (received.size < 100) delay(10) }
 
         assertEquals((0 until 100).map { PathKey("P$it.JPG") }, received.map { it.photosAdded.single().nameKey })
+        collector.cancel()
+        catalog.close()
+    }
+
+    @Test
+    fun `a write can commit while another write waits for a slow collector`() = runBlocking {
+        val catalog = open()
+        val gate = CompletableDeferred<Unit>()
+        val subscribed = CompletableDeferred<Unit>()
+        val collector = launch(Dispatchers.Default) {
+            catalog.changes.onSubscription { subscribed.complete(Unit) }.collect { gate.await() }
+        }
+        subscribed.await()
+        val finished = AtomicInteger()
+        val writers = listOf("a", "b").map { prefix ->
+            launch(Dispatchers.Default) {
+                repeat(100) {
+                    photoIds(catalog.putImagesAt(fotos, at(fotos, "$prefix$it.jpg")))
+                    finished.incrementAndGet()
+                }
+            }
+        }
+
+        delay(1_000)
+        // Both writers are now stuck waiting to emit. Each has committed the write it is stuck on, so two
+        // rows are in the catalog beyond the calls that have returned.
+        val committed = select("SELECT COUNT(*) FROM image_file").single()!!.toInt()
+        assertTrue(committed >= finished.get() + 2, "committed $committed rows, but only ${finished.get()} calls returned")
+        gate.complete(Unit)
+        withTimeout(30_000) { writers.forEach { it.join() } }
         collector.cancel()
         catalog.close()
     }

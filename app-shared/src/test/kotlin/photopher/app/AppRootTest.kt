@@ -47,7 +47,11 @@ import kotlin.test.assertSame
 class AppRootTest {
     private val dirs = AppDirs(Paths.get("data"), Paths.get("resources"))
     private val dispatchers = AppDispatchers(
-        Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined,
+        io = Dispatchers.Unconfined,
+        cpu = Dispatchers.Unconfined,
+        writer = Dispatchers.Unconfined,
+        library = Dispatchers.Unconfined,
+        ai = Dispatchers.Unconfined,
     )
     private val identity = CatalogIdentity("the-catalog")
     private val catalog = mockk<CatalogDb>(relaxed = true) {

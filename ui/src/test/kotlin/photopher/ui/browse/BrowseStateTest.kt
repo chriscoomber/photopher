@@ -82,6 +82,53 @@ class BrowseStateTest {
     }
 
     @Test
+    fun `shows loading until the first snapshot is worked out`() = runTest {
+        val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
+        val state = BrowseState(
+            MutableStateFlow(withPhotos(1, count = 2)), MutableStateFlow(LockState.Idle),
+            Grouping(Grouping.nameOrderFor(Locale.ROOT)), cpu, backgroundScope,
+        )
+        assertEquals(BrowseView.Loading, state.view.value, "before the computation has run")
+        runCurrent()
+        assertTrue(state.view.value is BrowseView.Tiles, "after it")
+    }
+
+    @Test
+    fun `shows loading while the snapshot is still version zero`() = runTest {
+        val r = rig(withPhotos(0, count = 2))
+        assertEquals(BrowseView.Loading, r.state.view.value)
+    }
+
+    @Test
+    fun `shows loading for version zero even during a lock`() = runTest {
+        val r = rig(snapshotOf(0), lockState = locked)
+        assertEquals(BrowseView.Loading, r.state.view.value)
+    }
+
+    @Test
+    fun `leaves loading when the first real snapshot arrives`() = runTest {
+        val r = rig(snapshotOf(0))
+        r.snapshot.value = withPhotos(1, count = 1)
+        runCurrent()
+        assertEquals(1, (r.state.view.value as BrowseView.Tiles).tiles.single().photoCount)
+    }
+
+    @Test
+    fun `shows nothing yet during a lock even before the tracked folders arrive`() = runTest {
+        val r = rig(snapshotOf(1), lockState = locked)
+        assertEquals(BrowseView.StillLooking, r.state.view.value)
+        r.lock.value = LockState.Idle
+        runCurrent()
+        assertEquals(BrowseView.NoFolders, r.state.view.value, "once the lock ends with still no tracked folders")
+    }
+
+    @Test
+    fun `shows tiles during a lock before anything else`() = runTest {
+        val r = rig(withPhotos(1, count = 1), lockState = locked)
+        assertTrue(r.state.view.value is BrowseView.Tiles)
+    }
+
+    @Test
     fun `shows nothing yet while a lock is on and no tile exists`() = runTest {
         val r = rig(snapshotOf(1, tracked = listOf(pictures), folders = listOf(picturesNode)), lockState = locked)
         assertEquals(BrowseView.StillLooking, r.state.view.value)

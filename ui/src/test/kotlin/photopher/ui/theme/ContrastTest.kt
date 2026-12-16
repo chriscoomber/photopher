@@ -5,17 +5,20 @@ import photopher.core.appearance.Appearance
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
- * Checks the colour pairs for readable contrast, recomputing the WCAG ratio from the tokens.
+ * Recomputes the WCAG contrast ratio of each colour pair from the theme's tokens and checks it against the
+ * ratio the design states for that pair. A pair is written foreground first, then background.
  *
- * The thresholds are the WCAG minimums (4.5 for words, 3 for edges and icons). The design's own stated
- * ratio of each pair is not in the low-level design, so these tests cannot check the exact figures.
+ * If a ratio is missed, the token or the stated figure is wrong. The figures here are not to be changed to
+ * fit the tokens.
  */
 class ContrastTest {
     private val normal = Appearance(highContrast = false, largerText = false, fewerAnimations = false)
     private val contrast = normal.copy(highContrast = true)
+
+    /** How far a recomputed ratio may be from the stated one (the design states two decimals). */
+    private val tolerance = 0.01
 
     private fun linear(channel: Float): Double =
         if (channel <= 0.03928f) channel / 12.92 else ((channel + 0.055) / 1.055).pow(2.4)
@@ -27,38 +30,100 @@ class ContrastTest {
         return (hi + 0.05) / (lo + 0.05)
     }
 
-    private class PairCheck(val name: String, val first: (PhotopherColors) -> Color, val second: (PhotopherColors) -> Color)
-
-    private val textPairs = listOf(
-        PairCheck("text on background", { it.text }, { it.background }),
-        PairCheck("text on surface", { it.text }, { it.surface }),
-        PairCheck("muted text on background", { it.mutedText }, { it.background }),
-        PairCheck("muted text on surface", { it.mutedText }, { it.surface }),
-        PairCheck("primary words on primary fill", { it.primaryText }, { it.primaryFill }),
-        PairCheck("primary words on primary hover fill", { it.primaryHoverText }, { it.primaryHoverFill }),
-        PairCheck("primary words on primary pressed fill", { it.primaryPressedText }, { it.primaryPressedFill }),
-        PairCheck("words on a chosen row", { it.onChosen }, { it.chosen }),
-        PairCheck("words on a hovered item", { it.hoverText }, { it.hover }),
-        PairCheck("words on a pressed item", { it.pressedText }, { it.pressed }),
-        PairCheck("greyed-out words on the greyed-out fill", { it.disabledText }, { it.disabledFill }),
-        PairCheck("tick on the ticked fill", { it.tickMark }, { it.tickedFill }),
+    private class ColourPair(
+        val name: String,
+        val foreground: (PhotopherColors) -> Color,
+        val background: (PhotopherColors) -> Color,
+        val stated: Double,
     )
 
-    private val edgePairs = listOf(
-        PairCheck("control edge on background", { it.border }, { it.background }),
-        PairCheck("control edge on surface", { it.border }, { it.surface }),
-        PairCheck("tick box edge on its fill", { it.tickBoxEdge }, { it.tickBoxFill }),
-        PairCheck("focus ring on background", { it.focusRing }, { it.background }),
-        PairCheck("accent on background", { it.accent }, { it.background }),
+    private fun p(name: String, foreground: (PhotopherColors) -> Color, background: (PhotopherColors) -> Color, stated: Double) =
+        ColourPair(name, foreground, background, stated)
+
+    private val normalTextPairs = listOf(
+        p("text / surface", { it.text }, { it.surface }, 16.91),
+        p("text / background", { it.text }, { it.background }, 15.50),
+        p("text / chosen", { it.text }, { it.chosen }, 13.67),
+        p("text / hover", { it.text }, { it.hover }, 14.50),
+        p("text / pressed", { it.text }, { it.pressed }, 12.57),
+        p("text / warningFill", { it.text }, { it.warningFill }, 15.19),
+        p("text / errorFill", { it.text }, { it.errorFill }, 14.78),
+        p("mutedText / surface", { it.mutedText }, { it.surface }, 7.41),
+        p("mutedText / background", { it.mutedText }, { it.background }, 6.79),
+        p("mutedText / warningFill", { it.mutedText }, { it.warningFill }, 6.65),
+        p("primaryText / primaryFill", { it.primaryText }, { it.primaryFill }, 6.84),
+        p("primaryHoverText / primaryHoverFill", { it.primaryHoverText }, { it.primaryHoverFill }, 8.37),
+        p("primaryPressedText / primaryPressedFill", { it.primaryPressedText }, { it.primaryPressedFill }, 10.41),
+        p("accent / surface", { it.accent }, { it.surface }, 6.84),
+        p("error / surface", { it.error }, { it.surface }, 6.57),
+        p("error / errorFill", { it.error }, { it.errorFill }, 5.74),
+        p("error / errorPressed", { it.error }, { it.errorPressed }, 4.77),
+        p("disabledText / disabledFill", { it.disabledText }, { it.disabledFill }, 4.64),
+        p("disabledText / surface", { it.disabledText }, { it.surface }, 5.39),
+        p("onInk / ink", { it.onInk }, { it.ink }, 15.04),
+        p("onInkMainText / onInkMainFill", { it.onInkMainText }, { it.onInkMainFill }, 15.04),
+        p("inkMuted / ink", { it.inkMuted }, { it.ink }, 9.75),
+        p("onInkMainHoverText / onInkMainHoverFill", { it.onInkMainHoverText }, { it.onInkMainHoverFill }, 10.51),
+        p("text / aside", { it.text }, { it.aside }, 13.76),
+        p("mutedText / aside", { it.mutedText }, { it.aside }, 6.03),
+        p("inkDisabledText / ink", { it.inkDisabledText }, { it.ink }, 7.01),
     )
 
-    private fun check(appearance: Appearance, pairs: List<PairCheck>, minimum: Double) {
+    private val normalEdgePairs = listOf(
+        p("border / surface", { it.border }, { it.surface }, 3.88),
+        p("border / background", { it.border }, { it.background }, 3.56),
+        p("chosenEdge / chosen", { it.chosenEdge }, { it.chosen }, 5.53),
+        p("selection / background", { it.selection }, { it.background }, 6.27),
+        p("selection / surface", { it.selection }, { it.surface }, 6.84),
+        p("warningEdge / warningFill", { it.warningEdge }, { it.warningFill }, 4.97),
+        p("warningEdge / surface", { it.warningEdge }, { it.surface }, 5.54),
+        p("error / background", { it.error }, { it.background }, 6.02),
+        p("focusRing / surface", { it.focusRing }, { it.surface }, 16.91),
+        p("focusRing / background", { it.focusRing }, { it.background }, 15.50),
+        p("focusRingOnInk / ink", { it.focusRingOnInk }, { it.ink }, 15.04),
+        p("inkLine / ink", { it.inkLine }, { it.ink }, 3.64),
+        p("border / aside", { it.border }, { it.aside }, 3.16),
+        p("warningEdge / background", { it.warningEdge }, { it.background }, 5.07),
+        p("warningEdge / chosen", { it.warningEdge }, { it.chosen }, 4.47),
+        p("warningEdge / hover", { it.warningEdge }, { it.hover }, 4.74),
+        p("warningEdge / pressed", { it.warningEdge }, { it.pressed }, 4.12),
+    )
+
+    private class TintRow(val name: String, val foreground: (PhotopherColors) -> Color, val sideBar: Double, val glow: Double)
+
+    private val tintRows = listOf(
+        TintRow("text", { it.text }, 12.87, 12.13),
+        TintRow("mutedText", { it.mutedText }, 5.64, 5.31),
+        TintRow("borderOnTint", { it.borderOnTint }, 3.57, 3.36),
+        TintRow("accent", { it.accent }, 5.21, 4.91),
+        TintRow("focusRing", { it.focusRing }, 12.87, 12.13),
+    )
+
+    private val highContrastPairs = listOf(
+        p("text / background", { it.text }, { it.background }, 21.00),
+        p("primaryText / primaryFill", { it.primaryText }, { it.primaryFill }, 21.00),
+        p("mutedText / background", { it.mutedText }, { it.background }, 14.87),
+        p("onChosen / chosen", { it.onChosen }, { it.chosen }, 15.11),
+        p("accent / background", { it.accent }, { it.background }, 15.11),
+        p("onWarning / warningFill", { it.onWarning }, { it.warningFill }, 16.57),
+        p("error / background", { it.error }, { it.background }, 8.37),
+        p("cautionPressedText / cautionPressedFill", { it.cautionPressedText }, { it.cautionPressedFill }, 8.37),
+        p("disabledText / disabledFill", { it.disabledText }, { it.disabledFill }, 8.62),
+        p("inkDisabledText / ink", { it.inkDisabledText }, { it.ink }, 7.00),
+        p("focusRing / background", { it.focusRing }, { it.background }, 9.52),
+    )
+
+    private fun check(appearance: Appearance, pairs: List<ColourPair>) {
         val colors = Theme.of(appearance).colors
         for (pair in pairs) {
-            val r = ratio(pair.first(colors), pair.second(colors))
-            assertTrue(r >= minimum, "${pair.name} has a contrast of $r, below $minimum")
+            val actual = ratio(pair.foreground(colors), pair.background(colors))
+            assertEquals(pair.stated, actual, tolerance, "${pair.name}: recomputed $actual")
         }
     }
+
+    /** The lower of the ratios against the two ends of [tint]: the worse end of the blend. */
+    private fun worseEnd(foreground: Color, tint: TintGradient): Double =
+        minOf(ratio(foreground, tint.start), ratio(foreground, tint.end))
 
     @Test
     fun `the ratio of black on white is twenty one`() {
@@ -66,42 +131,21 @@ class ContrastTest {
     }
 
     @Test
-    fun `normal text pairs are readable`() = check(normal, textPairs, 4.5)
+    fun `normal text pairs meet their stated ratios`() = check(normal, normalTextPairs)
 
     @Test
-    fun `normal edge pairs are visible`() = check(normal, edgePairs, 3.0)
+    fun `normal edge pairs meet their stated ratios`() = check(normal, normalEdgePairs)
 
     @Test
-    fun `high contrast text pairs are readable`() = check(contrast, textPairs, 4.5)
-
-    @Test
-    fun `high contrast edge pairs are visible`() = check(contrast, edgePairs, 3.0)
-
-    @Test
-    fun `tint pairs are readable at both ends of each blend`() {
+    fun `tint pairs meet their stated ratios at the worse end of each blend`() {
         val colors = Theme.of(normal).colors
-        for (tint in listOf(colors.sideBarTint, colors.glow)) {
-            for (end in listOf(tint.start, tint.end)) {
-                assertTrue(ratio(colors.text, end) >= 4.5, "text on tint end $end")
-                assertTrue(ratio(colors.mutedText, end) >= 4.5, "muted text on tint end $end")
-                assertTrue(ratio(colors.borderOnTint, end) >= 3.0, "edge on tint end $end")
-                assertTrue(ratio(colors.accent, end) >= 3.0, "accent on tint end $end")
-                assertTrue(ratio(colors.focusRing, end) >= 3.0, "focus ring on tint end $end")
-            }
+        for (row in tintRows) {
+            val foreground = row.foreground(colors)
+            assertEquals(row.sideBar, worseEnd(foreground, colors.sideBarTint), tolerance, "${row.name} on the side bar tint")
+            assertEquals(row.glow, worseEnd(foreground, colors.glow), tolerance, "${row.name} on the glow")
         }
     }
 
     @Test
-    fun `high contrast tints are plain black and everything on them is readable`() {
-        val colors = Theme.of(contrast).colors
-        for (tint in listOf(colors.sideBarTint, colors.glow)) {
-            for (end in listOf(tint.start, tint.end)) {
-                assertTrue(ratio(colors.text, end) >= 4.5, "text on tint end $end")
-                assertTrue(ratio(colors.mutedText, end) >= 4.5, "muted text on tint end $end")
-                assertTrue(ratio(colors.borderOnTint, end) >= 3.0, "edge on tint end $end")
-                assertTrue(ratio(colors.accent, end) >= 3.0, "accent on tint end $end")
-                assertTrue(ratio(colors.focusRing, end) >= 3.0, "focus ring on tint end $end")
-            }
-        }
-    }
+    fun `high contrast pairs meet their stated ratios`() = check(contrast, highContrastPairs)
 }

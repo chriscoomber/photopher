@@ -1,9 +1,11 @@
 package photopher.services.tracking
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import photopher.core.library.TrackedFolder
 import photopher.core.place.DriveIdentity
 import photopher.core.place.TrackedFolderId
@@ -13,6 +15,7 @@ import photopher.core.ports.KnownFolderKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class TrackingSuggestionsTest {
     private fun TestScope.rig() = TrackingRig(this)
@@ -216,5 +219,28 @@ class TrackingSuggestionsTest {
         rig.known.onSuggested = { awaitCancellation() }
         assertEquals(emptyList(), rig.tracking.suggestions())
         assertEquals(2_000, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `a check that ignores cancellation still lets the list come back after two seconds`() = runTest {
+        val rig = rig()
+        rig.threeKnownFolders()
+        val stubborn = rig.base.resolve("Desktop")
+        rig.tree.onAttributes = { if (it == stubborn) withContext(NonCancellable) { delay(10.seconds) } }
+        val suggestions = rig.tracking.suggestions()
+        assertEquals(listOf(KnownFolderKind.PICTURES, KnownFolderKind.DOWNLOADS), suggestions.map { it.kind })
+        assertEquals(2_000, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `finding the known folders and checking them each get their own two seconds`() = runTest {
+        val rig = rig()
+        rig.threeKnownFolders()
+        val slow = rig.base.resolve("Desktop")
+        rig.known.onSuggested = { delay(1_900) }
+        rig.tree.onAttributes = { if (it == slow) awaitCancellation() }
+        val suggestions = rig.tracking.suggestions()
+        assertEquals(listOf(KnownFolderKind.PICTURES, KnownFolderKind.DOWNLOADS), suggestions.map { it.kind })
+        assertEquals(3_900, testScheduler.currentTime)
     }
 }

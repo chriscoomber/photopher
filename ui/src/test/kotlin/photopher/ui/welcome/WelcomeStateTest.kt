@@ -172,6 +172,30 @@ class WelcomeStateTest {
     }
 
     @Test
+    fun `looking for photos with nothing ticked does nothing`() = runTest {
+        val r = loaded()
+        val before = r.state.view.value
+        r.state.lookForPhotos()
+        runCurrent()
+        assertTrue(r.actions.completeCalls.isEmpty(), "no call to save")
+        assertEquals(0, r.finished)
+        assertTrue(r.problems.isEmpty())
+        assertEquals(before, r.state.view.value)
+    }
+
+    @Test
+    fun `looking for photos after everything is unticked again does nothing`() = runTest {
+        val r = loaded()
+        r.state.toggle(pictures.path)
+        r.state.toggle(pictures.path)
+        runCurrent()
+        r.state.lookForPhotos()
+        runCurrent()
+        assertTrue(r.actions.completeCalls.isEmpty())
+        assertEquals(0, r.finished)
+    }
+
+    @Test
     fun `with no suggestions there are no rows`() = runTest {
         val r = loaded(emptyList())
         assertEquals(emptyList(), r.ready().rows)

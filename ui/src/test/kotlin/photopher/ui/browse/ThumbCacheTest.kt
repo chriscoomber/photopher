@@ -147,11 +147,41 @@ class ThumbCacheTest {
     }
 
     @Test
-    fun `a preview that can't be decoded gives nothing and is not remembered`() = runTest {
+    fun `a preview that can't be decoded gives nothing and is read again next time`() = runTest {
         val r = rig()
         r.store.add(one)
         r.decoder.answer = { null }
         assertNull(r.cache.preview(one))
         assertNull(r.cache.cached(one))
+        assertEquals(1, r.store.getCalls)
+        assertEquals(1, r.decoder.decodeCalls)
+
+        assertNull(r.cache.preview(one))
+        assertEquals(2, r.store.getCalls, "the second request reads the store again")
+        assertEquals(2, r.decoder.decodeCalls, "and decodes again")
+    }
+
+    @Test
+    fun `a preview that failed to decode comes back once its bytes decode`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        r.decoder.answer = { null }
+        assertNull(r.cache.preview(one))
+
+        r.decoder.answer = { androidx.compose.ui.graphics.ImageBitmap(FakePreviewDecoder.PREVIEW_EDGE, FakePreviewDecoder.PREVIEW_EDGE) }
+        assertNotNull(r.cache.preview(one))
+        assertNotNull(r.cache.cached(one))
+    }
+
+    @Test
+    fun `one request does not wait for the store to announce a preview that failed to decode`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        r.decoder.answer = { null }
+        val pending = async { r.cache.preview(one) }
+        runCurrent()
+        assertTrue(pending.isCompleted)
+        assertNull(pending.await())
+        assertEquals(0, r.store.storedSubscribers)
     }
 }

@@ -110,6 +110,31 @@ class ThemeRulesTest {
     }
 
     @Test
+    @DisplayName("matches a pattern written in a comment, as it does on any other line")
+    void matchesAPatternWrittenInACommentAsItDoesOnAnyOtherLine() throws IOException {
+        assertFalse(matchesIn(SCREEN, "// the tile is 16.dp wide\n").isEmpty());
+        assertFalse(matchesIn(SCREEN, "/** Draws Color(0xFF1A56B8) behind it. */\n").isEmpty());
+        assertFalse(matchesIn(SCREEN, " * A TextStyle( goes here\n").isEmpty());
+    }
+
+    @Test
+    @DisplayName("takes prose sizes without the code form")
+    void takesProseSizesWithoutTheCodeForm() throws IOException {
+        assertEquals(List.of(), matchesIn(SCREEN, "// the tile is 16 dp wide\n"));
+    }
+
+    @Test
+    @DisplayName("is in scope for a shipped module's main Kotlin and Java source only")
+    void isInScopeForAShippedModulesMainKotlinAndJavaSourceOnly() {
+        assertTrue(ThemeRule.inScope(Path.of(SCREEN)));
+        assertTrue(ThemeRule.inScope(Path.of("app-shared/src/main/kotlin/photopher/app/Example.kt")));
+        assertTrue(ThemeRule.inScope(Path.of("platform/src/main/java/photopher/platform/Example.java")));
+        assertFalse(ThemeRule.inScope(Path.of("ui/src/test/kotlin/photopher/ui/welcome/Example.kt")));
+        assertFalse(ThemeRule.inScope(Path.of("ui/src/main/composeResources/values/strings.xml")));
+        assertFalse(ThemeRule.inScope(Path.of("tools/perf-report/src/main/kotlin/photopher/tools/Example.kt")));
+    }
+
+    @Test
     @DisplayName("reports each match with its file and line")
     void reportsEachMatchWithItsFileAndLine() throws IOException {
         List<String> found = matchesIn(SCREEN, "val ok = 1\nModifier.padding(16.dp)\n");

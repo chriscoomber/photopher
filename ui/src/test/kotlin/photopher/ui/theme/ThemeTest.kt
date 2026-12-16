@@ -1,9 +1,11 @@
 package photopher.ui.theme
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import photopher.core.appearance.Appearance
 import kotlin.test.Test
@@ -21,18 +23,14 @@ class ThemeTest {
 
     private fun rgb(value: Long) = Color(0xFF000000L or value)
 
-    /** A number token of any kind (Dp, a plain number or a flag) as a double, so the test does not depend on the exact type. */
-    private fun number(token: Any?): Double = when (token) {
-        is Dp -> token.value.toDouble()
-        is Number -> token.toDouble()
-        is Boolean -> if (token) 1.0 else 0.0
-        else -> error("Not a number token: $token")
-    }
-
     private class ColourToken(val name: String, val of: (PhotopherColors) -> Color, val normal: Color?, val high: Color?)
 
     private fun c(name: String, of: (PhotopherColors) -> Color, normal: Long?, high: Long?) =
         ColourToken(name, of, normal?.let { rgb(it) }, high?.let { rgb(it) })
+
+    /** A colour the design gives as "none" in its normal column: it is transparent, and the kit draws nothing for it. */
+    private fun noneNormal(name: String, of: (PhotopherColors) -> Color, high: Long) =
+        ColourToken(name, of, Color.Transparent, rgb(high))
 
     // The palette of the design, both columns. Tokens that the design defines as another token
     // are written out in their final value.
@@ -120,6 +118,11 @@ class ThemeTest {
         c("hoverTextText", { it.hoverTextText }, 0xFFFFFF, 0x000000),
         c("aside", { it.aside }, 0xE5E8ED, 0x000000),
         c("stage", { it.stage }, 0x16191D, 0x000000),
+        noneNormal("previewNotReadyEdge", { it.previewNotReadyEdge }, 0xA6A6A6),
+        noneNormal("hoverTextOutline", { it.hoverTextOutline }, 0x000000),
+        noneNormal("messageBarEdge", { it.messageBarEdge }, 0xFFFFFF),
+        noneNormal("messageBarOutline", { it.messageBarOutline }, 0x000000),
+        c("messageBoxEdge", { it.messageBoxEdge }, 0x7A828C, 0xFFFFFF),
     )
 
     private fun colourOf(appearance: Appearance, token: ColourToken) = token.of(Theme.of(appearance).colors)
@@ -148,7 +151,22 @@ class ThemeTest {
                 assertTrue(style.fontWeight != null, "font weight for $appearance")
             }
             for (size in sizeTokens) {
-                assertFalse(number(size.of(values.sizes)).isNaN(), "size ${size.name} for $appearance")
+                assertTrue(size.of(values.sizes) != Dp.Unspecified, "size ${size.name} for $appearance")
+            }
+            for (token in spacingTokens) {
+                assertTrue(token(values.spacing) != Dp.Unspecified, "spacing for $appearance")
+            }
+            for (shape in shapeTokens) {
+                assertTrue(shape.of(values.shapes) != Dp.Unspecified, "shape ${shape.name} for $appearance")
+            }
+            for (level in listOf(values.elevation.level1, values.elevation.level2, values.elevation.level3)) {
+                when (level) {
+                    ShadowSpec.None -> Unit
+                    is ShadowSpec.Drop -> {
+                        assertTrue(level.offsetY != Dp.Unspecified && level.blur != Dp.Unspecified, "shadow size for $appearance")
+                        assertNotEquals(Color.Unspecified, level.color, "shadow colour for $appearance")
+                    }
+                }
             }
         }
     }
@@ -250,10 +268,10 @@ class ThemeTest {
         assertEquals("tnum", style.fontFeatureSettings)
     }
 
-    private class SizeToken(val name: String, val of: (PhotopherSizes) -> Any, val normal: Double, val larger: Double)
+    private class SizeToken(val name: String, val of: (PhotopherSizes) -> Dp, val normal: Dp, val larger: Dp)
 
-    private fun s(name: String, of: (PhotopherSizes) -> Any, normal: Int, larger: Int = normal) =
-        SizeToken(name, of, normal.toDouble(), larger.toDouble())
+    private fun s(name: String, of: (PhotopherSizes) -> Dp, normal: Int, larger: Int = normal) =
+        SizeToken(name, of, normal.dp, larger.dp)
 
     private val sizeTokens = listOf(
         s("minTarget", { it.minTarget }, 44, 52),
@@ -301,36 +319,37 @@ class ThemeTest {
         s("progressPanelMaxWidthFullWindow", { it.progressPanelMaxWidthFullWindow }, 720),
     )
 
+    private val spacingTokens = listOf<(PhotopherSpacing) -> Dp>(
+        { it.s1 }, { it.s2 }, { it.s3 }, { it.s4 }, { it.s5 }, { it.s6 }, { it.s7 },
+    )
+
     @Test
     fun `normal sizes are the design's normal column`() {
         val sizes = Theme.of(normal).sizes
-        for (t in sizeTokens) assertEquals(t.normal, number(t.of(sizes)), "size ${t.name}")
+        for (t in sizeTokens) assertEquals(t.normal, t.of(sizes), "size ${t.name}")
     }
 
     @Test
     fun `larger text changes sizes and leaves spacing alone`() {
         val big = Theme.of(larger)
-        for (t in sizeTokens) assertEquals(t.larger, number(t.of(big.sizes)), "larger size ${t.name}")
-        val spacing = listOf<(PhotopherSpacing) -> Any>(
-            { it.s1 }, { it.s2 }, { it.s3 }, { it.s4 }, { it.s5 }, { it.s6 }, { it.s7 },
-        )
-        val expected = listOf(4.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0)
-        for ((i, token) in spacing.withIndex()) {
-            assertEquals(expected[i], number(token(big.spacing)), "spacing step ${i + 1} with larger text")
-            assertEquals(expected[i], number(token(Theme.of(normal).spacing)), "spacing step ${i + 1}")
+        for (t in sizeTokens) assertEquals(t.larger, t.of(big.sizes), "larger size ${t.name}")
+        val expected = listOf(4.dp, 8.dp, 12.dp, 16.dp, 24.dp, 32.dp, 48.dp)
+        for ((i, token) in spacingTokens.withIndex()) {
+            assertEquals(expected[i], token(big.spacing), "spacing step ${i + 1} with larger text")
+            assertEquals(expected[i], token(Theme.of(normal).spacing), "spacing step ${i + 1}")
         }
     }
 
     @Test
     fun `high contrast alone leaves the sizes at normal`() {
         val sizes = Theme.of(contrast).sizes
-        for (t in sizeTokens) assertEquals(t.normal, number(t.of(sizes)), "size ${t.name}")
+        for (t in sizeTokens) assertEquals(t.normal, t.of(sizes), "size ${t.name}")
     }
 
-    private class ShapeToken(val name: String, val of: (PhotopherShapes) -> Any, val normal: Double, val high: Double)
+    private class ShapeToken(val name: String, val of: (PhotopherShapes) -> Dp, val normal: Dp, val high: Dp)
 
-    private fun shape(name: String, of: (PhotopherShapes) -> Any, normal: Int, high: Int = normal) =
-        ShapeToken(name, of, normal.toDouble(), high.toDouble())
+    private fun shape(name: String, of: (PhotopherShapes) -> Dp, normal: Int, high: Int = normal) =
+        ShapeToken(name, of, normal.dp, high.dp)
 
     private val shapeTokens = listOf(
         shape("dialog", { it.dialog }, 12),
@@ -344,21 +363,52 @@ class ThemeTest {
         shape("focusGap", { it.focusGap }, 2),
         shape("cautionActiveEdge", { it.cautionActiveEdge }, 3),
         shape("emptyStateEdge", { it.emptyStateEdge }, 0, 2),
-        shape("disabledEdgeDashed", { it.disabledEdgeDashed }, 0, 1),
     )
 
     @Test
     fun `high contrast changes edges and dashing, and nothing else in the shapes`() {
         for (t in shapeTokens) {
-            assertEquals(t.normal, number(t.of(Theme.of(normal).shapes)), "normal shape ${t.name}")
-            assertEquals(t.high, number(t.of(Theme.of(contrast).shapes)), "high contrast shape ${t.name}")
-            assertEquals(t.normal, number(t.of(Theme.of(larger).shapes)), "larger-text shape ${t.name}")
-            assertEquals(t.high, number(t.of(Theme.of(both).shapes)), "both shape ${t.name}")
+            assertEquals(t.normal, t.of(Theme.of(normal).shapes), "normal shape ${t.name}")
+            assertEquals(t.high, t.of(Theme.of(contrast).shapes), "high contrast shape ${t.name}")
+            assertEquals(t.normal, t.of(Theme.of(larger).shapes), "larger-text shape ${t.name}")
+            assertEquals(t.high, t.of(Theme.of(both).shapes), "both shape ${t.name}")
         }
+        assertFalse(Theme.of(normal).shapes.disabledEdgeDashed)
+        assertTrue(Theme.of(contrast).shapes.disabledEdgeDashed)
+        assertFalse(Theme.of(larger).shapes.disabledEdgeDashed)
+        assertTrue(Theme.of(both).shapes.disabledEdgeDashed)
     }
 
-    private class MotionToken(val name: String, val of: (PhotopherMotion) -> Any, val full: Long)
+    private fun shadow(offsetY: Int, blur: Int, alpha: Float, colors: PhotopherColors) =
+        ShadowSpec.Drop(offsetY.dp, blur.dp, colors.text.copy(alpha = alpha))
 
+    @Test
+    fun `normal shadows are the design's three levels in the text colour`() {
+        val theme = Theme.of(normal)
+        assertEquals(shadow(1, 2, 0.12f, theme.colors), theme.elevation.level1)
+        assertEquals(shadow(2, 6, 0.16f, theme.colors), theme.elevation.level2)
+        assertEquals(shadow(8, 24, 0.24f, theme.colors), theme.elevation.level3)
+    }
+
+    @Test
+    fun `high contrast changes colours and removes shadows`() {
+        for (appearance in listOf(contrast, both)) {
+            val elevation = Theme.of(appearance).elevation
+            assertEquals(ShadowSpec.None, elevation.level1, "level 1 for $appearance")
+            assertEquals(ShadowSpec.None, elevation.level2, "level 2 for $appearance")
+            assertEquals(ShadowSpec.None, elevation.level3, "level 3 for $appearance")
+        }
+        assertNotEquals(Theme.of(normal).colors.text, Theme.of(contrast).colors.text)
+    }
+
+    @Test
+    fun `larger text leaves the shadows alone`() {
+        assertEquals(Theme.of(normal).elevation, Theme.of(larger).elevation)
+    }
+
+    private class MotionToken(val name: String, val of: (PhotopherMotion) -> Int, val full: Int)
+
+    /** The durations that are motion, and so go to zero with fewer animations. */
     private val motionTokens = listOf(
         MotionToken("progressBarMillis", { it.progressBarMillis }, 200),
         MotionToken("dialogMillis", { it.dialogMillis }, 120),
@@ -366,21 +416,35 @@ class ThemeTest {
         MotionToken("hoverMillis", { it.hoverMillis }, 80),
         MotionToken("slideInMillis", { it.slideInMillis }, 200),
         MotionToken("slideOutMillis", { it.slideOutMillis }, 150),
-        MotionToken("slideOutDelayMillis", { it.slideOutDelayMillis }, 300),
     )
 
     @Test
     fun `animations have the design's durations by default`() {
         val motion = Theme.of(normal).motion
-        assertEquals(1000.0, number(motion.spinnerTurnMillis))
-        for (t in motionTokens) assertEquals(t.full.toDouble(), number(t.of(motion)), t.name)
+        assertEquals(1000, motion.spinnerTurnMillis)
+        for (t in motionTokens) assertEquals(t.full, t.of(motion), t.name)
+        assertEquals(300, motion.slideOutDelayMillis)
+    }
+
+    @Test
+    fun `the slide easings are the design's curves`() {
+        val motion = Theme.of(normal).motion
+        assertEquals(CubicBezierEasing(0f, 0f, 0.2f, 1f), motion.slideInEasing)
+        assertEquals(CubicBezierEasing(0.4f, 0f, 1f, 1f), motion.slideOutEasing)
     }
 
     @Test
     fun `fewer animations makes every duration zero except the spinner's`() {
         val motion = Theme.of(normal.copy(fewerAnimations = true)).motion
-        assertEquals(1000.0, number(motion.spinnerTurnMillis))
-        for (t in motionTokens) assertEquals(0.0, number(t.of(motion)), t.name)
+        assertEquals(1000, motion.spinnerTurnMillis)
+        for (t in motionTokens) assertEquals(0, t.of(motion), t.name)
+    }
+
+    @Test
+    fun `fewer animations keeps the wait before the slide at three hundred milliseconds`() {
+        for (appearance in listOf(normal.copy(fewerAnimations = true), both.copy(fewerAnimations = true))) {
+            assertEquals(300, Theme.of(appearance).motion.slideOutDelayMillis, "for $appearance")
+        }
     }
 
     @Test

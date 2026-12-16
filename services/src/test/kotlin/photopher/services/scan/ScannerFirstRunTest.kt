@@ -477,7 +477,7 @@ class ScannerFirstRunTest {
         val rig = rig()
         val pipeline = mockk<ScanPipeline>()
         coEvery { pipeline.run(any(), any(), any()) } coAnswers {
-            val sink = secondArg<ProgressSink>()
+            val sink = thirdArg<ProgressSink>()
             // Two snapshots that reach the sink the wrong way round: "5 of 10" and then "3 of 8".
             sink.update(PipelineProgress(found = 10, unchanged = 5, processed = 0, written = 0))
             sink.update(PipelineProgress(found = 8, unchanged = 3, processed = 0, written = 0))

@@ -230,6 +230,17 @@ class LocalFilesGuardTest {
     }
 
     @Test
+    fun `a listing of a path that is a file gives absent and lists nothing`() = runBlocking {
+        val lister = CountingLister(
+            listing = RawListResult.Listed(listOf(ListedEntry(fileEntry, bits))),
+            entry = FileResult.Ok(ListedEntry(fileEntry.copy(name = "photos"), bits)),
+        )
+
+        assertEquals(ListResult.Absent, files(lister).list(dir))
+        assertEquals(0, lister.listCalls.get())
+    }
+
+    @Test
     fun `a folder with no entry of its own gives absent when listed`() = runBlocking {
         val lister = CountingLister(listing = RawListResult.Listed(listOf(ListedEntry(fileEntry, bits))), entry = FileResult.Absent)
 

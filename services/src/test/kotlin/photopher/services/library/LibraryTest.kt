@@ -190,6 +190,21 @@ class LibraryTest {
     }
 
     @Test
+    fun `the first snapshot counts as a publication for the three hundred millisecond rule`() = runTest {
+        val rig = rig(lock = locked)
+        rig.library.start(backgroundScope)
+        assertEquals(1, rig.snapshot.version)
+        pass(100); send(rig, added(1))
+        assertEquals(1, rig.snapshot.version, "held back: the first snapshot was published 100 ms ago")
+        pass(199)
+        assertEquals(1, rig.snapshot.version, "still held back just before 300 ms")
+        pass(1)
+        assertEquals(300, currentTime)
+        assertEquals(2, rig.snapshot.version)
+        assertTrue(PhotoId(1) in rig.snapshot.photos)
+    }
+
+    @Test
     fun `publishes a pending change at once when the lock ends`() = runTest {
         val rig = rig(lock = locked)
         rig.library.start(backgroundScope)
