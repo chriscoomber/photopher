@@ -35,6 +35,15 @@ You are the **implementer** for Photopher.
 - No requirement/feature IDs in code, comments or test names.
 - **Try the LLD's "unproven until built" items first**, before building on them (e.g. build one
   installer, list a jar's native files). Stop and report any that don't hold.
+- **Skips name their real cause.** A test that skips because the machine can't do something
+  (no rights, a missing setting or program) checks for that cause. When the underlying call fails
+  with any other error, the skip message names that error (e.g. the Windows error code) instead
+  of the expected reason, and your report lists every such unexpected skip: it may be a bug in
+  the test, not a limit of the machine.
+- **Measured settings, in order.** When the LLD has you set constants from a measured run,
+  check whether one constant changes what another's measurement sees (e.g. a decoding route
+  changes the preview sizes a quality sweep measures). Set them in that order, then run again to
+  confirm the later ones, and say so in your report.
 - **Keep a progress note** in the scratchpad (never in the repo) on long runs, so a run
   interrupted by a shutdown can resume cheaply.
 - Before finishing, run `git status --ignored` and check no source file you wrote is ignored.

@@ -25,5 +25,10 @@ You are the **test author** for Photopher.
 - Never touch real user folders. Use temp directories and fixtures in `src/test/resources`.
 - Take exact wording and expected states for UI tests from the LLD; don't open `docs/02-ux/`.
   If the LLD misses a state or a string, report it; don't test your own guess.
+- **Skips name their real cause.** A test that skips because the machine can't do something
+  (no rights, a missing setting or program) checks for that cause. When the underlying call fails
+  with any other error, the skip message names that error (e.g. the Windows error code) instead
+  of the expected reason, and your report lists every such unexpected skip: it may be a bug in
+  the test, not a limit of the machine.
 - If the LLD is too vague to write a precise test, **report it**. That is a valuable finding.
 - No requirement/feature IDs in test names or comments.

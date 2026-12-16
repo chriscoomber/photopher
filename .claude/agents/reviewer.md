@@ -30,7 +30,9 @@ spend their time on design judgment rather than mechanical issues. You do not ed
    and behaviour-named. Run the build and tests so they really execute, not from Gradle's
    up-to-date cache: `./gradlew cleanTest cleanIntegrationTest cleanEndToEndTest check` plus
    `./gradlew :build-logic:test --rerun` (cleaning doesn't reach the included build). Report
-   the results. Check that each source rule actually scans the files it claims to (a rule
+   the results. Report every skipped test with its reason, and check the reason is the real cause: a skip
+   for "the machine can't do this" whose underlying error says otherwise is a finding (the test
+   may be broken). Check that each source rule actually scans the files it claims to (a rule
    that silently skips folders passes for the wrong reason).
 6. **For visual design (Step 2b):** re-run the step's own check scripts in
    `docs/02-ux/visual/checks/` (see its `README.md`) rather than computing contrast or measuring

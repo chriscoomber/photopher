@@ -55,6 +55,8 @@ Write a code block only for a public signature at a boundary.
 - Name an exact third-party detail (a vcpkg feature, a file shipped in a jar, a tool option)
   only after checking it in the pinned version; otherwise describe what it must do and mark it
   **unproven until built** (list these in §17 so the implementer tries them first).
+- When the feature generates files or runs on a large set of data, state how much disk space it
+  needs (an estimate with its basis), and how the tool checks free space before it starts.
 - For test modules that can't use backtick names (e.g. Java), say how the names are carried
   (`@DisplayName`).
 - A revision that only renames values the upstream change already pinpoints may be a short
