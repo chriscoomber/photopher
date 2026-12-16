@@ -57,6 +57,8 @@ Write a code block only for a public signature at a boundary.
   **unproven until built** (list these in §17 so the implementer tries them first).
 - When the feature generates files or runs on a large set of data, state how much disk space it
   needs (an estimate with its basis), and how the tool checks free space before it starts.
+- Number the LLD's own items in words: "decision 5", "question 2", "trade-off 1" (not `D5`,
+  `Q1`, `LLD-T1`), so they can't be mistaken for IDs in the `CLAUDE.md` register.
 - For test modules that can't use backtick names (e.g. Java), say how the names are carried
   (`@DisplayName`).
 - A revision that only renames values the upstream change already pinpoints may be a short

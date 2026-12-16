@@ -82,6 +82,9 @@ of truth for what exists. Upstream *documents* outside an agent's "Reads" column
 > **Honest caveat:** the clean room is enforced by the agents' instructions, not by tooling.
 > An agent with a `Read` tool *could* open any file. The `reviewer` flags invented scope
 > (anything with no upstream ID behind it); it doesn't audit where knowledge came from.
+> To keep out-of-bounds files (decision logs, other steps' documents) out of search results,
+> agents limit any search over `docs/` to the files their step may read (an include list or
+> glob).
 
 ---
 
@@ -115,6 +118,9 @@ delegates steps, relays questions and keeps the process moving, and it has two s
    moved away from what the HLD says. The architect may touch or add components beyond the
    feature's "Components touched" list when needed, and lists each addition with its reason at
    the top of its report.
+   **Quote, don't just cite.** When the HLD (step 4a) or a feature section (step 4) leaves a
+   choice to the LLD by citing a requirement, it quotes the rule itself with its ID, because the
+   LLD writer can't read the requirements.
 4. **Questions go back to the owner.** Agents can't talk to the owner directly. If an input is
    insufficient, the agent stops and returns its **open questions**, and the main session asks
    the owner. Agents never invent answers.
@@ -143,7 +149,8 @@ delegates steps, relays questions and keeps the process moving, and it has two s
    those places rather than a full pass.
    **Unproven until built.** An HLD or LLD decision that rests on a build tool's or
    third-party package's detailed behaviour is marked so, and the implementer tries it first
-   in step 4c, before code is built on it.6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
+   in step 4c, before code is built on it.
+6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
    diff. The owner comments in chat, the agent addresses the comments, and the cycle repeats
    until the owner approves.
    - **One round per gate.** The main session gathers all feedback for a round (the owner's
