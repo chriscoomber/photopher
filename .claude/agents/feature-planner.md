@@ -36,7 +36,9 @@ For each detailed feature:
   (`S-…`), dialog (`D-…`) and message (`M-…`) the feature builds, all or in part (say which
   part). Later steps look these up in `docs/02-ux/`, so the list must be complete.
 - **Components touched** (`C-…` from the HLD).
-- **Acceptance criteria**: observable and testable.
+- **Acceptance criteria**: observable and testable. An owner check must be possible to run
+  with what this feature and the features before it build (e.g. no check that needs a folder
+  picker before the feature that adds it); if it isn't, say how it is run instead.
 - **Depends on**: earlier features.
 - **Priority**: Must / Should / Stretch.
 - **Deferred questions**: open questions to settle during this feature's LLD (see

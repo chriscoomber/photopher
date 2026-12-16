@@ -110,8 +110,11 @@ delegates steps, relays questions and keeps the process moving, and it has two s
    without a shell can't diff the files themselves. Where a brief conflicts with an earlier
    owner instruction, the brief says which one wins.
    A **step 4a brief** also lists the sound deviations from their LLDs recorded in the merge
-   commits of the features merged since the last step 4a, each with its LLD section, so the
-   architect can see where the code moved away from what the HLD says.
+   commits of the features merged since the last step 4a, each with its LLD section and its
+   one-line what-and-why as the implementer wrote it, so the architect can see where the code
+   moved away from what the HLD says. The architect may touch or add components beyond the
+   feature's "Components touched" list when needed, and lists each addition with its reason at
+   the top of its report.
 4. **Questions go back to the owner.** Agents can't talk to the owner directly. If an input is
    insufficient, the agent stops and returns its **open questions**, and the main session asks
    the owner. Agents never invent answers.
