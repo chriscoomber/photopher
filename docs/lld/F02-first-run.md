@@ -15,6 +15,10 @@ first. If two photos have exactly the same date and time, they are ordered by fu
 Z. Photos with no date taken are treated as the oldest, so they come after all the dated photos.
 Photos with no date taken are ordered among themselves by full file path, A to Z."
 
+**Step 4c revision.** Answers the gaps the test authors returned and records what the implementer
+found when trying section 17. No scope was added. The changed places are: D20, D27, D34, D35; 3.2
+to 3.7; 4.1, 4.3, 4.7 to 4.10; 5.2 to 5.5; 7.1, 7.2; 8.2; 10; 11; 12.1 to 12.6; 13.3; 14; 17.
+
 Requirement, UX and component IDs appear in this document only. None of them may appear in code,
 KDoc or test names.
 
@@ -129,22 +133,22 @@ Reasons:
 | D17 | `list(dir)` reads the directory's own entry first (one attribute call). A missing entry gives `Absent`. A `Link` gives `Absent`. A directory stored only online gives `OnlineOnlyFolder`. | The guard's checks for `list` match those for `read`, and a tracked folder that is a junction is never listed through. **Cost:** one extra `GetFileAttributesExW` call per listed folder. A 10,000-photo library has a few hundred folders, so it adds well under a second to the first scan, which the owner's timing check (criterion 12) includes. |
 | D18 | C-Root creates one `AllowedPlaceSet`, which implements `AllowedPlaces`. It injects the set into C-Files as the read-only `AllowedPlaces` port, and into C-Tracking as the class with `replaceAll` and `add`. C-Tracking is then the only code with the writable type. | It breaks the construction cycle (C-Files needs the places, and C-Tracking needs C-Files' `attributes`). "Only C-Tracking writes" is enforced by type: everything else sees only `AllowedPlaces`. C-Root holds the writable type only to construct it. |
 | D19 | Windows system-library lookups for drives and known folders live in one new file, `platform/src/main/kotlin/photopher/platform/windows/SystemLibraries.kt`, which becomes a named owner in the file-opening rule. | Neither call opens a user file, but the rule matches `SymbolLookup.libraryLookup`. One named owner keeps the exception visible (HLD 7.2). |
-| D20 | Pseudo-language: first try a strings folder generated into the **`uiTest`** resources. If Compose resources don't pick it up, generate into the **main** resources under the language tag `en-XA` (folder `values-en-rXA`). | HLD 6.9 leaves this choice to the LLD once tried. |
+| D20 | Pseudo-language: generated into the **main** resources under the language tag `en-XA` (folder `values-en-rXA`), through `compose.resources { customDirectory("main", …) }` pointing at a generated copy of `composeResources` plus `values-en-rXA`. The pseudo strings ship. | HLD 6.9 leaves this choice to the LLD once tried. Tried (4c): a `uiTest`-only folder can't work, because the resource accessors are generated at build time from the main folders. `rXA` is accepted, and `Locale.setDefault(en-XA)` selects it. |
 | D21 | Volume identity text: the volume serial as 8 upper-case hex digits (`"%08X"` of the unsigned 32-bit value). Portable stub: `"root:" + path.root`. | A stable, readable key. The stub is never used on Windows. |
 | D22 | The theme source rules allow `0.dp`. | Zero is "no size", not a design value. |
 | D23 | `appScope` uses `SupervisorJob() + Dispatchers.IO`, not the limited IO view. | Long-lived coordination (work queue, library collectors) must never queue behind file reads, and must never use `Default` (HLD 4.16). |
 | D24 | The change-set and `stored` flows have a buffer of **64** emissions each, with `onBufferOverflow = SUSPEND`. | Bounded, never dropped (HLD 5). 64 batch-sized change sets is far more than a collector falls behind in practice. |
 | D25 | C-ThumbCache holds at most **64 MB** of decoded previews. A 240 × 240 RGBA preview is 230,400 bytes, so about 290 previews. | About three screens of 1024 × 640 collages and photo tiles, with room to scroll back. |
 | D26 | The top level lays tiles out with a non-lazy wrapping layout (the kit's `TileFlow`) in a vertical scroll, not a lazy grid. | At most one tile per tracked folder (tens). Each row must take its tallest tile's height (style guide 4.2), which a lazy grid row can't give its items. Cells off screen stay loaded, which at this size costs little. |
-| D27 | During a lock the scroll wheel is consumed too. | HLD: every pointer event is consumed at the root in the initial pass. This keeps "nothing responds" simple and certain. Owner (step 4b gate): the aim is only that the user can't act on the app during a lock; if letting the wheel through turns out simpler to build, that is acceptable too. |
+| D27 | During a lock the scroll wheel is consumed too. | HLD: every pointer event is consumed at the root in the initial pass. This keeps "nothing responds" simple and certain. Owner (step 4b gate): the aim is only that the user can't act on the app during a lock; if letting the wheel through turns out simpler to build, that is acceptable too. **Consumption stops only handlers that skip consumed changes** (`pointerInput` with the usual consumed checks, every Foundation clickable). `Modifier.onPointerEvent(PointerEventType.Press)` still fires under the gate, so the later back-button feature must use a handler that respects consumption, or read `LocalInputLocked`. |
 | D28 | A Welcome press is ignored while its save is running, with no visual change. A save takes milliseconds. | Prevents a double write, without a greyed-out flash. |
 | D29 | Welcome spacing, which the style guide leaves open:<br>- title → lead 8;<br>- lead and reassurance as two lines with no gap;<br>- → heading 24;<br>- heading → instruction 8;<br>- → first row 16;<br>- rows 8 apart (7.12);<br>- last row → buttons 24;<br>- buttons 12 apart, wrapping. | Uses the spacing scale (5.1): S2 within a group, S5 between groups, S3 between buttons. |
 | D30 | Start problems are **reworded now** in ux.md section 7's plain words (8.1), and marked **interim until F23**. They move to `photopher.app.start`, with string keys `start_*`. The technical detail (path, exception) goes to stderr only, never on screen. | They must still show (C-Root), and C-Skeleton is removed. The old texts used "catalog" and "HEIC decoder", against the wording guide. The owner sees the new texts at the gate. |
 | D31 | **The lock is on as soon as a job is accepted.** `WorkQueue` implements `LockJobs`. `send(job)` sets `lockState` to `Locked(job.kind, 0, 0, clock.now())` synchronously when it is `Idle`, before it returns. A separate `LockJobChannel` is no longer used. | `Welcome.complete` returns only after `send`, so when Welcome switches to My photos the lock is already visible. "We didn't find any photos…" can't flash in between. Waiting in the UI for a non-Idle state instead could miss a lock that has already ended. |
 | D32 | **Progress is merged atomically and monotonically** by `MonotonicProgress`. Under one lock it computes:<br>- `total' = max(total, incoming.total)`;<br>- `done' = min(max(done, incoming.done), total')`;<br>and forwards `(done', total')` inside the same lock, only when it changed. | `SummaryCounter.change` builds its snapshot inside its lock but reports outside it, so two snapshots can arrive swapped. The merge makes order irrelevant. Forwarding inside the lock keeps the lock state in order too (it is a non-blocking `StateFlow` write). |
 | D33 | **Hand pointer** over every enabled clickable kit control: buttons, Welcome rows and side bar place items, including the current one. No hand when greyed out or locked. No hand over tiles in F02 (they can't be clicked). | Style guide 7.1. |
-| D34 | **Time limit on suggestion checks.** `suggested()`, and each known folder's `attributes` plus `driveAt`, run in their own `async` on IO and are awaited with `withTimeoutOrNull(2 s)`. The folders are checked in parallel. A check that times out drops that folder (or all of them, for `suggested()`). The blocked call finishes on its IO thread in the background, and its result is ignored. | A folder redirected to a network share that can't be reached can block those calls for tens of seconds. Blocking calls can't be cancelled, only stopped being waited for. With the checks in parallel, the worst wait is about 2 s. |
-| D35 | **`GetVolumePathNameW` buffer:** 32,768 UTF-16 units (the longest Windows path), and the path is passed as given. Its KDoc states the limit: a path longer than 260 characters works only where Windows' long-path setting is on; otherwise the call fails and `driveAt` returns null. The folder is then not suggested, or probes unreachable. | Known folders are short in practice. Prefixing with `\\?\` changes what the call returns (unproven), so it is not used. |
+| D34 | **Time limit on suggestion checks.** The checks run in a scope **detached from the caller** and owned by `Tracking`: `CoroutineScope(SupervisorJob() + io)`, made once in its constructor. First `suggested()` is started there and given 2 s. Then each known folder's check (`attributes` plus `driveAt`) is started there as its own `async`, all in parallel, against **one shared deadline** of 2 s from when the folder checks start. At the deadline, a check whose `isCompleted` is true is kept. A check that is not complete drops that folder, and if `suggested()` is not complete, nothing is suggested. A check is never awaited past the deadline. So a blocked folder check costs about 2 s. The worst case, just under 4 s, needs `suggested()` to finish just inside its own 2 s and then a folder check to block. The blocked call finishes on its IO thread in the background, and its result is ignored. | A folder redirected to a network share that can't be reached can block those calls for tens of seconds. Blocking calls can't be cancelled, only stopped being waited for. Tried (4c): `async` children of the caller's scope make `withTimeoutOrNull` wait for the blocked call (8 s measured), so the checks must not be the caller's children. With the detached scope and the shared deadline, the measured wait was 2,017 ms, and the fast results were kept. |
+| D35 | **`GetVolumePathNameW` buffer:** 32,768 UTF-16 units (the longest Windows path), and the path is passed as given. Its KDoc states the risk: for a path longer than 260 characters while Windows' long-path setting is off, the call may fail, and then `driveAt` returns null. The folder is then not suggested, or probes unreachable. | Known folders are short in practice. Prefixing with `\\?\` changes what the call returns (unproven), so it is not used. Tried (4c): with the setting off, a 491-character plain path still gave the right root (`C:\`, one volume). The null case is kept as the worst case. |
 
 ### 2.4 Open questions
 
@@ -435,7 +439,7 @@ data class Appearance(val highContrast: Boolean, val largerText: Boolean, val fe
 ```kotlin
 interface CatalogWriter {
     /** Every committed transaction's change set, emitted on the writer context after the commit, in
-     *  order; buffer 64, suspends the writer when full; never dropped while collected. */
+     *  commit order; buffer 64, suspends the writing call when full; never dropped while collected. */
     val changes: SharedFlow<ChangeSet>
 
     /** One transaction: for each item, its folder chain from [chainFrom] (the tracked folder's path, same
@@ -481,7 +485,7 @@ interface ThumbnailStore {
 
 It gains `val library: CoroutineDispatcher`:
 - the snapshot's one mutator context, `Dispatchers.IO.limitedParallelism(1)`;
-- placed after `writer` in the constructor.
+- placed after `writer` in the constructor, so the order is `AppDispatchers(io, cpu, writer, library, ai)`.
 
 ### 3.3 services
 
@@ -513,6 +517,9 @@ class Tracking(
     suspend fun loadAllowedPlaces()
 }
 ```
+
+`Tracking` owns the detached check scope of D34 (`CoroutineScope(SupervisorJob() + io)`). It lives as
+long as the app and is never cancelled: a blocked check left in it ends when its system call returns.
 
 Internal pieces of Tracking:
 - `SuggestionRule`: pure; known folders and sync roots in, kept folders out (sync-root drop,
@@ -576,8 +583,13 @@ class Scanner(
 ```
 
 Pipeline changes (same classes and stages):
-- `ScanPipeline.run(scope, progress = ProgressSink.NONE, rootCheck: RootCheck = RootCheck.ALWAYS_REACHABLE)`.
+- `ScanPipeline.run(scope: ScanScope, rootCheck: RootCheck = RootCheck.ALWAYS_REACHABLE, progress: ProgressSink = ProgressSink.NONE)`.
+  `progress` is last, so a trailing lambda is the progress sink. Callers that pass both name both.
 - `fun interface RootCheck { suspend fun stillReachable(root: ScanRoot): Boolean }`.
+- `PipelineSummary` gains `dropped: Int = 0` (the final value of the progress count below) and a
+  computed `val decided: Int get() = walk.unchanged + rowsWritten + dropped`. This is the final
+  `decided` the Scanner adds up (4.7 item 4). It equals the last `PipelineProgress.decided`, but it
+  is read under the counter's lock, so it never depends on the order snapshots arrive in.
 - `PipelineResult.Finished` gains `skipped: List<SkippedItem> = emptyList()`,
   `goneRoots: Set<TrackedFolderId> = emptySet()` and `refused: Int = 0`.
 - `PipelineProgress` gains `dropped: Int = 0`: files found and then decided without a row (damaged,
@@ -585,8 +597,9 @@ Pipeline changes (same classes and stages):
 - `PipelineResult.Finished` also gains `inserted: Int = 0`: rows actually inserted by committed
   batches. A NEW file that is later found damaged is not counted.
 - `walkOnly` and `processOnly` keep their signatures.
-- Internal to `Scanner`: `MonotonicProgress(target: LockProgress)`, the atomic monotonic merge of D32
-  (`update(done, aboutTotal)` under one lock, forwarding only when the merged value changed).
+- `internal class MonotonicProgress(target: LockProgress) : LockProgress` in `photopher.services.scan`,
+  used by `Scanner`: the atomic monotonic merge of D32 (`update(done, aboutTotal)` under one lock,
+  forwarding to `target` only when the merged value changed). Tested on its own (12.2).
 
 ```kotlin
 package photopher.services.library
@@ -603,10 +616,30 @@ class Library(
 
 Internal:
 - `WorkingModel` (mutable maps).
-- `PublicationThrottle(intervalMillis = 300)`, a small class tested on its own. It answers
-  "publish now, schedule at T, or nothing" from the last publication time, the current time, whether
-  a lock is on, and whether a publication is scheduled. The caller supplies the times
-  (`testScheduler.currentTime` in tests).
+- `PublicationThrottle`, a pure class tested on its own (12.2), internal to `photopher.services.library`.
+  The caller supplies the times (coroutine time; `testScheduler.currentTime` in tests). It holds no
+  state: `Library` keeps the last publication time, whether a publication is scheduled, and whether
+  anything changed since the last publication.
+
+```kotlin
+internal sealed interface PublishDecision {
+    data object PublishNow : PublishDecision            // a scheduled publication, if any, is cancelled
+    data class ScheduleAt(val atMillis: Long) : PublishDecision
+    data object NoAction : PublishDecision
+}
+
+internal class PublicationThrottle(private val intervalMillis: Long = 300) {
+    /** After a change set changed the model. */
+    fun onChange(nowMillis: Long, lastPublishedAtMillis: Long, locked: Boolean, scheduled: Boolean): PublishDecision
+    /** When the lock goes from Locked to Idle. */
+    fun onLockEnded(changedSincePublication: Boolean): PublishDecision
+}
+```
+
+  - `onChange`: not locked → `PublishNow`; locked and `now - last >= interval` → `PublishNow`;
+    locked, sooner, and `scheduled` → `NoAction` (the change joins it); otherwise
+    `ScheduleAt(last + interval)`.
+  - `onLockEnded`: `changedSincePublication` → `PublishNow`; otherwise `NoAction`.
 
 ### 3.4 data
 
@@ -640,7 +673,7 @@ Internal pieces:
 
 | Piece | Package | Role |
 |---|---|---|
-| `LocalFiles` | `files` | Gains `allowed` and `probe` constructor parameters and does the guard (4.3). |
+| `LocalFiles` | `files` | `internal class LocalFiles(lister: Lister, io: CoroutineDispatcher, allowed: AllowedPlaces, probe: OnlineOnlyProbe, maxReadBytes: Long = Int.MAX_VALUE - 8L)`. `allowed` and `probe` have **no defaults**: a default that let everything through would switch the guard off silently. Existing callers pass them (14). Does the guard (4.3). |
 | `PlaceGuard` | `files` | Guard steps 1 and 2. |
 | `WindowsOnlineOnlyProbe` | `files` | The bit rule. |
 | `PortableOnlineOnlyProbe` | `files` | Always false. |
@@ -704,7 +737,7 @@ class WelcomeState(tracking: FolderTracking, actions: WelcomeActions, onFinished
     val view: StateFlow<WelcomeView>
     fun load()                      // idempotent
     fun toggle(path: Path)
-    fun lookForPhotos()
+    fun lookForPhotos()             // does nothing while no row is ticked (no call, view unchanged)
     fun notNow()
 }
 ```
@@ -722,6 +755,25 @@ class BrowseState(snapshot: StateFlow<LibrarySnapshot>, lockState: StateFlow<Loc
                   cpu: CoroutineDispatcher, scope: CoroutineScope) {
     val view: StateFlow<BrowseView>
 }
+```
+
+How `view` is chosen. `level` is the grouping result of the latest snapshot whose computation has
+finished; it is recomputed only when the snapshot's version changes, while a lock change only
+re-picks the view from the stored `level`.
+
+| Condition (first match wins) | `view` |
+|---|---|
+| snapshot version 0, or no computation finished yet | `Loading` (the initial value) |
+| `level.tiles` not empty | `Tiles(tiles, soFar = lock is Locked)` |
+| lock is `Locked` | `StillLooking`, **whether or not tracked folders exist yet** |
+| no tracked folders | `NoFolders` |
+| otherwise | `NothingFound` |
+
+The third row covers the moment after Welcome: the lock is on (D31) before the library has published
+the new tracked folders, and "No photos yet." must not flash then. In production version 0 is never
+seen, because `Library.start` publishes version 1 before the UI exists.
+
+```kotlin
 
 fun interface PreviewDecoder { suspend fun decode(jpeg: ByteArray): ImageBitmap? }
 /** Decodes on [cpu] with Image.makeFromEncoded(...).toComposeImageBitmap(); bytes Skia can't decode
@@ -737,8 +789,10 @@ class ThumbCache(store: ThumbnailStore, decoder: PreviewDecoder, io: CoroutineDi
 }
 ```
 
-`preview` returns null only when the decoder can't decode the stored bytes. That case is not
-retried, and the cell keeps the not-ready fill.
+`preview` returns null only when the decoder can't decode the stored bytes. The failure is **not
+remembered**: nothing goes into memory, and a later `preview(id)` call reads the store and decodes
+again (null again unless the stored bytes changed). One call does not retry or wait on `stored` after
+a failed decode. The cell keeps the not-ready fill.
 
 Strings: `photopher.ui.strings.Res` (generated) and `object Formats { fun count(value: Int, locale: Locale = Locale.getDefault()): String }`,
 which formats integers with the locale's grouping separators.
@@ -748,10 +802,35 @@ The theme and kit packages are in section 7.
 ### 3.7 app-shared
 
 - **`AppRoot`** becomes the full composition root (4.10).
-  - Its `open(appScope)` returns `RootOpenResult.Opened(parts: UiParts)` or
-    `RootOpenResult.Failed(problem: StartProblem)`.
-  - It takes a `PlatformParts(files factory, drives, knownFolders)` so tests can pass a fake
-    `KnownFolders`.
+
+```kotlin
+package photopher.app
+
+/** The platform pieces the root wires; tests pass fakes. [files] builds the guarded port for the given places. */
+data class PlatformParts(
+    val files: (AllowedPlaces) -> FileSystemPort,
+    val drives: DriveInfo,
+    val knownFolders: KnownFolders,
+)
+
+class AppRoot(
+    dirs: AppDirs, dispatchers: AppDispatchers, pathKeys: PathKeyPolicy, openers: RootOpeners, platform: PlatformParts,
+) : AutoCloseable {
+    /** Opens the stores, wires everything and starts the library and the work queue in [appScope] (4.10). */
+    suspend fun open(appScope: CoroutineScope): RootOpenResult
+    override fun close()
+}
+
+sealed interface RootOpenResult {
+    data class Opened(val parts: UiParts) : RootOpenResult
+    data class Failed(val problem: StartProblem) : RootOpenResult
+}
+```
+
+  - The launcher builds the production `PlatformParts` from
+    `{ allowed -> PlatformFiles.forOs(os, io, allowed) }`, `PlatformPorts.drives(os, io)` and
+    `PlatformPorts.knownFolders(os, io, System::getenv, userHome)`, and calls `open` inside
+    `runBlocking`.
 - **`StartProblem`** moves to `photopher.app.start`, unchanged.
 - **`StartProblemScreen`** (a thin composable from kit text) shows it.
 - **`ScanWiring.build`** gains `drives: DriveInfo`. `ScanAssembly` gains `scanner: Scanner`.
@@ -765,13 +844,14 @@ The theme and kit packages are in section 7.
 On IO:
 1. `known = knownFolders.suggested()` and
    `syncKeys = syncRoots().map { pathKeys.keyOf(it.toString()) }`. Path keys throughout are
-   `pathKeys.keyOf(path.toString())`. The `suggested()` call is under the 2 s limit of D34: on
-   timeout, return no suggestions.
+   `pathKeys.keyOf(path.toString())`. The `suggested()` call is started in Tracking's detached scope
+   and given 2 s (D34): if it has not completed by then, return no suggestions.
 2. Drop a known folder whose path key **equals** a sync-root key. Only equality counts: a folder
    inside a sync root is kept.
 3. Drop a known folder whose path key equals an earlier kept one (D12).
-4. For each remaining folder (checked in parallel, each in its own `async` on IO, awaited with
-   `withTimeoutOrNull(2 s)` per D34; results are kept in Pictures, Desktop, Downloads order):
+4. For each remaining folder (checked in parallel, each in its own `async` in Tracking's detached
+   scope, all against one shared 2 s deadline per D34; at the deadline only checks whose
+   `isCompleted` is true are read; results are kept in Pictures, Desktop, Downloads order):
    - keep it only if `files.attributes(path)` is `Ok` with `kind == DIRECTORY` (not `LINK`, not
      `FILE`), and `drives.driveAt(path)` is not null (D11);
    - a check that times out drops the folder;
@@ -825,6 +905,8 @@ Precondition: the names are unique by key among the chosen and the tracked folde
 3. `lister.entry(dir)`:
    - `Absent`, `NotAllowed` and `Failed` map across;
    - `LINK` → `Absent`;
+   - `FILE` → `Absent`, and nothing is listed: the folder is no longer there as a folder. For a
+     root, the walker's `rootCheck` then finds it unreachable, as `Reachability` treats a file;
    - `kind == DIRECTORY` and online-only → `OnlineOnlyFolder`, and the folder is not listed (D17);
    - a drive top keeps the existing special case (`attributes` reports it as a directory).
 4. List it. Every entry gets `onlineOnly = probe.isOnlineOnly(dir.resolve(name), kind, raw bits)`.
@@ -954,8 +1036,8 @@ The work queue owns an unlimited `Channel<LockJob>` and a count of accepted jobs
        `except` = the paths of tracked folders on the same drive, strictly inside this root, with
        `reachedByOuter == false`;
      - `DiskFull` → return `StoppedDiskFull`.
-4. **Totals.** Add `found` to `totalBefore` and `decided` to `doneBefore`, from the pipeline's
-   final summary. For a root that went away mid-scan, `decided < found`, and that gap stays: from
+4. **Totals.** Add `summary.walk.found` to `totalBefore` and `summary.decided` (3.3) to
+   `doneBefore`, from the pipeline's final summary. For a root that went away mid-scan, `decided < found`, and that gap stays: from
    then on `done` stays behind `aboutTotal` by that root's undecided files until the lock ends.
    This is accepted. The panel then ends short of full, and the lock still ends.
 5. **Refusals.** If the pipeline's `refused > 0`, call `reportProblem` once per root, naming the
@@ -1005,7 +1087,10 @@ The root itself is always listed, whatever its hidden or system flags.
 
 **Processors.** `Damaged` from details, decode or render → skipped `FILE` `DAMAGED`, no row.
 
-**Counts.** Every dropped or skipped file adds 1 to `dropped`.
+**Counts.** Every dropped or skipped file adds 1 to `dropped`. `walk.foldersNotListed` counts every
+`list` call, root or below, whose result is not `Listed`, whatever happens next (so an `Absent` root
+that `rootCheck` finds reachable still counts 1). Folders never asked to list (hidden, system or
+online-only entries) are not counted.
 
 **Batch writer.** It calls `putImagesAt(chainFrom = root.path.toString(), items)`, then
 `previews.putAll`, as now.
@@ -1019,7 +1104,8 @@ The root itself is always listed, whatever its hidden or system flags.
 
 **`start(scope)`:**
 1. `contents = catalogReader.loadLibrary()`.
-2. Build the working model and publish version 1.
+2. Build the working model and publish version 1. This **is** a publication: its time is the
+   first "last publication time" for the 300 ms rule.
 3. Launch on `dispatcher` a collector of `changes` that is **subscribed before `start` returns**
    (use `onSubscription` to complete a signal that `start` awaits).
 4. Launch a collector of `lockState`.
@@ -1049,7 +1135,8 @@ virtual time.
 **Inputs:** `snapshot`. Comparisons use path keys and drive identity.
 
 1. **Top-level tracked folders:** `t` is top level if `!t.reachedByOuter`, or if no other tracked
-   folder on the same drive covers `t.pathKey` (with `covers`, not equal).
+   folder on the same drive covers `t.pathKey` (with `covers`, not equal). Every `covers` call here
+   uses its default separator, `File.separatorChar`: the catalog's paths come from this computer.
 2. **The covering tile of each folder node `f`:**
    - start with the innermost tracked folder `t` on `f.drive` that covers `f.pathKey`. If there is
      none, `f` belongs to no tile;
@@ -1101,7 +1188,13 @@ The work is proportional to folders × tracked folders plus photos; it is called
 7. `application { Window(...) }`:
    - opening size and minimum per 2.1;
    - title `app_name`;
-   - `onPreviewKeyEvent = { lockState.value is Locked }`;
+   - `onPreviewKeyEvent` blocks (returns true) when
+     `lockState.value is Locked && !(event.isAltPressed && event.key == Key.F4)`. Alt+F4 must be let
+     through by name: tried (4c), returning true **does** stop Alt+F4. Closing always works during a
+     lock (owner); what was committed stays;
+   - inside `PhotopherApp`, the root's `Modifier.onPreviewKeyEvent` passes key-down events to
+     `FocusVisibility.onKeyDown` and returns false, and its pointer handler (initial pass) calls
+     `FocusVisibility.onPointerPress()` on every press before the input gate consumes it (7.2);
    - content `PhotopherTheme(Appearance.DEFAULT) { PhotopherApp(parts, Appearance.DEFAULT) }`, or
      the start-problem screen.
 8. **After the window closes:** cancel `appScope` and wait up to 5 s, close the analyzers, then the
@@ -1150,6 +1243,9 @@ No migration (before the first release, HLD 3.6).
 Constraint: `UNIQUE (drive_id, path_key)`. The replace deletes the whole region first, so the
 constraint holds.
 
+F02 has no port read for skipped items (F18 adds it). The data integration tests read the
+`skipped_item` table directly, by the column names above.
+
 The existing tables keep their columns. `tracked_folder.kind` is always `USER` in F02.
 
 ### 5.3 What each new write must do
@@ -1166,6 +1262,14 @@ is `chainFrom`, then each folder below it, down to `F`. For each folder `C` in t
 Then upsert the images as now. An inserted image goes into `photosAdded` and an updated one into
 `photosChanged`. Each `PhotoSummary` holds the row's folder ID, `name_key` and `taken_at`. Emit one change set
 after commit.
+
+Order in the change set:
+- `foldersPut`: each folder once, in the order first written: chains are walked in the items'
+  order, each chain top down;
+- `photosAdded` and `photosChanged`: in the items' order.
+
+`items` empty: returns `Ok(emptyList())`, runs no transaction, writes nothing (not even the
+`chainFrom` row) and emits no change set.
 
 **`addTrackedFolders(folders, completingWelcome)`.** One transaction:
 - each drive is inserted if absent, or its label is updated;
@@ -1199,7 +1303,14 @@ The change set has `skippedItemsReplaced = true`.
 
 - Emitted inside the writer context, after the transaction commits and before the write call
   returns, with `changes.emit(...)`.
-- A slow collector makes the writer wait.
+- A slow collector makes the **writing call** wait, not the writer thread (tried, 4c): while one
+  call is suspended in `emit`, another call's transaction can run and commit on the writer.
+- **Order still matches commit order, with no mutex.** Commits happen one at a time on the
+  single-thread writer, each followed at once by its `emit` call on that thread, and suspended
+  emitters are resumed first in, first out. So change sets reach collectors in commit order, which is
+  all `Library` needs. Transactions never overlap, since the writer has one thread. The
+  `CatalogDbFirstRunTest` case "change sets arrive in commit order" checks this with a slow collector
+  and two concurrent writes.
 - Nothing is emitted for a transaction that rolled back.
 
 ---
@@ -1468,7 +1579,32 @@ object Theme {
     val colors: PhotopherColors @Composable get()            // and type, sizes, spacing, shapes, elevation, motion
 }
 @Composable fun PhotopherTheme(appearance: Appearance, content: @Composable () -> Unit)
+
+/** [style] with equal-width digits. Top level in this package. */
+fun tabular(style: TextStyle): TextStyle
+
+data class TintGradient(val start: Color, val end: Color, val direction: TintDirection)
+enum class TintDirection { TOP_TO_BOTTOM, TOP_LEFT_TO_BOTTOM_RIGHT }
+
+/** One shadow level. High contrast uses [None]. */
+sealed interface ShadowSpec {
+    data object None : ShadowSpec
+    data class Drop(val offsetY: Dp, val blur: Dp, val color: Color) : ShadowSpec
+}
 ```
+
+**Token types** (every group is a `data class` of `val`s named exactly as the tables below, in
+camelCase; a table cell "`a` / `b`" is two properties `a` and `b`):
+
+| Group | Property types |
+|---|---|
+| `PhotopherColors` | `Color`, except `sideBarTint` and `glow` (`TintGradient`; flat = both ends the same, direction `TOP_TO_BOTTOM`) and `fadedPhotoStrength` (`Float`). A colour the table gives as "none" is `Color.Transparent`; the kit draws no edge or outline for a transparent colour. Widths and dashes written in a colour cell ("3 px", "dashed") are not part of the colour: they come from `PhotopherShapes`, or from the feature that first draws that token. |
+| `PhotopherType` | `TextStyle` |
+| `PhotopherSizes` | `Dp` |
+| `PhotopherSpacing` | `Dp`: `s1` … `s7` |
+| `PhotopherShapes` | `Dp` for the radii and widths; `disabledEdgeDashed: Boolean`. The kit builds `RoundedCornerShape` from the radii. |
+| `PhotopherElevation` | `level1`, `level2`, `level3: ShadowSpec`. **High contrast: every level is `ShadowSpec.None`.** |
+| `PhotopherMotion` | `Int` milliseconds: `spinnerTurnMillis`, `progressBarMillis`, `dialogMillis`, `messageMillis`, `hoverMillis`, `slideInMillis`, `slideOutMillis`, `slideOutDelayMillis`; plus `slideInEasing` and `slideOutEasing: Easing` (`CubicBezierEasing`). The progress bar is always `LinearEasing`. |
 
 - `PhotopherTheme` provides each group through a `staticCompositionLocalOf`.
 - It also provides `LocalDensity` with the incoming density and **`fontScale = 1f`**: larger text
@@ -1547,7 +1683,10 @@ Every other colour role of style guide 2.1 and 3 is in the table above. The cont
 (12.5) use only tokens in this table.
 
 **`PhotopherType`.** Font family: Segoe UI Variable Text, then Segoe UI, with weights 400 and 600
-only (V-D15). Unproven, see 17.
+only (V-D15). Compose's `FontFamily(name)` has no fallback, so the family is picked once, when the
+type group is built: "Segoe UI Variable Text" when
+`FontMgr.default.matchFamilyStyle("Segoe UI Variable Text", FontStyle.NORMAL) != null`, else
+"Segoe UI" (tried, 4c).
 
 Each step is a `TextStyle` with `fontSize`, fixed `lineHeight` (both in `sp`), `fontWeight`, and
 `lineHeightStyle` trimming none:
@@ -1565,7 +1704,7 @@ Each step is a `TextStyle` with `fontSize`, fixed `lineHeight` (both in `sp`), `
 | `small` | 14 / 20 / 400 | 18 / 26 / 400 |
 | `smallSemibold` | 14 / 20 / 600 | 18 / 26 / 600 |
 
-`fun tabular(style: TextStyle): TextStyle` adds `fontFeatureSettings = "tnum"`.
+`tabular(style)` adds `fontFeatureSettings = "tnum"`.
 
 **`PhotopherSizes`** (dp; style guide 5.2):
 
@@ -1627,9 +1766,13 @@ every combination.
 
 | Level | Normal | High contrast |
 |---|---|---|
-| `level1` | y 1, blur 2, `text` at 12% | none |
-| `level2` | y 2, blur 6, 16% | none |
-| `level3` | y 8, blur 24, 24% | none |
+| `level1` | y 1, blur 2, `text` at 12% | `ShadowSpec.None` |
+| `level2` | y 2, blur 6, 16% | `ShadowSpec.None` |
+| `level3` | y 8, blur 24, 24% | `ShadowSpec.None` |
+
+The kit draws a `Drop` with `Modifier.dropShadow(shape, Shadow(radius = blur, color, offset = (0, offsetY)))`,
+which needs a file-level `@OptIn(ExperimentalComposeUiApi::class)` (tried, 4c: it draws all three
+levels).
 
 **`PhotopherMotion`:**
 - `spinnerTurnMillis` 1000;
@@ -1639,7 +1782,9 @@ every combination.
 - `hoverMillis` 80;
 - `slideInMillis` 200 with easing (0, 0, 0.2, 1);
 - `slideOutMillis` 150 with easing (0.4, 0, 1, 1) and `slideOutDelayMillis` 300;
-- `reduced`: when `appearance.fewerAnimations`, every duration except the spinner's is 0.
+- `reduced`: when `appearance.fewerAnimations`, every animation duration except `spinnerTurnMillis`
+  is 0. **`slideOutDelayMillis` stays 300**: it is a wait before the slide, not motion, and style
+  guide 9 makes only the fades, the bar's glide and the slide itself instant.
 
 **Four combinations.** `Theme.of` picks the palette from `highContrast`, the type and sizes from
 `largerText`, and motion from `fewerAnimations`. Shapes and elevation follow `highContrast`.
@@ -1662,7 +1807,23 @@ Controls take a kind and a state, never a colour or size:
 | `TileFlow(tiles: List<T>, tile: @Composable (T) -> Unit)` | The non-lazy wrapping tile layout of D26: rows of `sizes.groupTileWidth` items, 16 apart, each row as tall as its tallest tile. |
 | Hand pointer | Every enabled clickable kit control sets the hand pointer (`PointerIcon.Hand`). Greyed-out or locked controls set the default pointer (D33). |
 | `LocalInputLocked: ProvidableCompositionLocal<Boolean>` | |
-| `LocalFocusVisible` and `FocusVisibility` | Focus rings show only after keyboard input: `true` after a Tab, arrow, Space or Enter key event, `false` after any pointer press. Set at the window root. |
+| `LocalFocusVisible: ProvidableCompositionLocal<Boolean>` and `FocusVisibility` | Focus rings show only after keyboard input. `FocusVisibility` (below) is a plain state holder, made at the window root and fed by the key and pointer handlers of 4.10 step 7; the root provides `LocalFocusVisible` from its `visible` flow. Kit controls draw the focus ring only when focused **and** `LocalFocusVisible.current` is true. |
+
+```kotlin
+package photopher.ui.kit
+
+/** Whether focus rings show. Starts false. Main thread only; no Compose needed to use or test it. */
+class FocusVisibility {
+    val visible: StateFlow<Boolean>
+    /** A key went down. Key.Tab, Key.DirectionUp/Down/Left/Right, Key.Spacebar, Key.Enter and
+     *  Key.NumPadEnter set visible to true; any other key leaves it as it was. */
+    fun onKeyDown(key: Key)
+    /** Any pointer button went down: visible becomes false. */
+    fun onPointerPress()
+}
+```
+
+The caller passes only key-down events (`KeyEventType.KeyDown`); key-up events are not passed.
 
 Icons (style guide 8) are drawn with `Canvas` paths:
 - the tick, 2.5 px stroke, round ends, on a 24 grid, at `sizes.icon`;
@@ -1713,8 +1874,10 @@ Icons (style guide 8) are drawn with `Canvas` paths:
 
 ### 8.2 Pseudo-language
 
-**Generation.** A Gradle task `generatePseudoStrings` in `ui` reads `values/strings.xml` and writes
-`values-en-rXA/strings.xml` (D20). Each value, including each plural item:
+**Generation.** A Gradle task `generatePseudoStrings` in `ui` writes a generated copy of
+`src/main/composeResources` with `values-en-rXA/strings.xml` added, made from `values/strings.xml`.
+`compose.resources { customDirectory("main", …) }` points at that copy, so the pseudo strings are
+in the main resources and ship (D20). Each value, including each plural item:
 - letters are swapped for accented forms (a→á, e→é, i→í, o→ó, u→ú, c→ç, n→ñ, and capitals the same
   way);
 - placeholders (`%1$s`, `%2$s`, `%d`) and XML entities are left unchanged;
@@ -1770,10 +1933,10 @@ are bracketed like any other text.
 | `WorkQueue` loop | `appScope` (IO) | One coroutine. The runner switches context itself. |
 | `WorkQueue.send` | the caller's context (Main from `WelcomeState` via `Welcome.complete`) | Sets the lock under a short lock and `trySend`s; never blocks or waits for the loop. |
 | `MonotonicProgress.update` | any thread (pipeline stages report from IO and CPU workers) | Merges and forwards under one lock; the forward is a `StateFlow` value set, so it never suspends. |
-| Known-folder and drive checks in `suggestions` | one `async` per folder on `io`, each under a 2 s `withTimeoutOrNull` | A timed-out call's thread keeps running until the system call returns; its result is ignored (D34). |
+| Known-folder and drive checks in `suggestions` | Tracking's own detached scope, `CoroutineScope(SupervisorJob() + io)`: `suggested()` with its own 2 s, then one `async` per folder against one shared 2 s deadline; only completed checks are read | Not children of the caller, so the caller never waits for a blocked call. A timed-out call's thread keeps running until the system call returns; its result is ignored (D34). Cancelling the caller does not cancel the checks. |
 | Scanner and pipeline | as F01: walker and readers on `io`, processors on `cpu`, analyzers on `ai`, batch writes on `writer` | The probe runs on the caller's context. `Reachability` calls `attributes` (IO) and `driveAt` (IO). |
 | `Tracking.suggestions` and `addSuggested` | switch to `io` for the port calls | The writer calls run on `writer` inside `CatalogDb`. |
-| `CatalogDb` writes and the `changes` emit | `writer` | The emit suspends the writer when the buffer is full. |
+| `CatalogDb` writes and the `changes` emit | `writer` | When the buffer is full the emit suspends the writing call, not the writer thread; emits stay in commit order (5.5). |
 | `ThumbStore` writes and the `stored` emit | `writer` | |
 | `Library` apply and publish | `library` (`IO.limitedParallelism(1)`) | The only mutator. Throttle delays run there too. |
 | `BrowseState` grouping | `cpu`, from a `mapLatest` on snapshot versions | A newer snapshot cancels an older computation. |
@@ -1808,9 +1971,9 @@ are bracketed like any other text.
 | Tracked-folder name or location clash | `CatalogDb.addTrackedFolders` | An exception, which is a programming error: `suggestions()` prevents it. |
 | A known folder the system can't give, or whose drive can't be read | `KnownFolders`, `Tracking` | The row is not suggested. |
 | A known folder whose check takes over 2 s (for example on a network share that has gone) | `Tracking.suggestions` (D34) | That folder is not suggested; the others are. Welcome shows its title and lead meanwhile. If finding the known folders itself takes over 2 s, Welcome shows no suggestions (only **Not now**). No message: the user can add folders later (F06). |
-| A path over 260 characters without Windows' long-path setting | `WindowsDrives.driveAt` → null (D35) | The folder is treated as having no readable drive: not suggested, or unreachable for a probe. |
+| A path over 260 characters without Windows' long-path setting, if the call fails (one machine measured it working) | `WindowsDrives.driveAt` → null (D35) | The folder is treated as having no readable drive: not suggested, or unreachable for a probe. |
 | A start problem's technical detail | `StartProblemScreen` | Printed on stderr only; the window shows the plain reason (6.6). |
-| A preview that can't be decoded | `ThumbCache` → null | The cell keeps the not-ready fill. Not retried. |
+| A preview that can't be decoded | `ThumbCache` → null | The cell keeps the not-ready fill. Not remembered: a later request reads and decodes again (3.6). |
 | A start problem (stores, libheif, app data) | `AppRoot.open` → `Failed` | The start-problem window (6.6). |
 
 ---
@@ -1867,7 +2030,7 @@ Kotlin tests use backtick names. Fakes live in each module's `src/test`. The exi
 - `undated photos are ordered among themselves by full path from A to Z`
 - `full paths compare ignoring capitals`
 - `the path order compares letters plainly without language rules`
-- `photos with the same date and path on two drives keep a fixed order`
+- `photos with the same date and path keep a fixed order by photo ID`
 - `a tile with fewer than four photos has a shorter collage`
 - `a tile carries its folder's name and place`
 
@@ -1890,9 +2053,13 @@ Kotlin tests use backtick names. Fakes live in each module's `src/test`. The exi
 - `names a folder with no last part after its path`
 - `checks existence with attributes only and lists or reads nothing`
 - `drops a known folder whose check takes longer than two seconds and keeps the others` (virtual
-  time; the fake `attributes` for one folder suspends forever)
+  time; the fake `attributes` for one folder suspends forever; `Tracking`'s `io` is the test
+  dispatcher, so its detached scope runs in virtual time)
 - `checks the known folders at the same time, so one slow folder delays the list by at most two seconds`
 - `gives no suggestions when finding the known folders takes longer than two seconds`
+- `a check that ignores cancellation still lets the list come back after two seconds` (the fake
+  `attributes` for one folder runs `withContext(NonCancellable) { delay(10.seconds) }`; the call
+  returns at virtual time 2 s with the other folders)
 
 **`TrackingAddTest`**
 - `writes every chosen folder in one call with its drive, label, name and name key`
@@ -2022,14 +2189,16 @@ The existing `ScanPipelineTest` tests must still pass, updated only for the chan
 - `each publication raises the version by one`
 - `applies and publishes on the library dispatcher`
 - `loaded and added photos carry their file name key`
+- `the first snapshot counts as a publication for the three hundred millisecond rule` (lock on,
+  a change 100 ms after `start`: published at 300 ms, not at once)
 
-**`PublicationThrottleTest`** (pure, times passed in)
-- `publishes now when no lock is on`
-- `publishes now during a lock when three hundred milliseconds have passed`
+**`PublicationThrottleTest`** (pure, times passed in; the signature is in 3.3)
+- `publishes now when no lock is on` (`onChange` → `PublishNow`)
+- `publishes now during a lock when three hundred milliseconds have passed` (also at exactly 300)
 - `schedules one publication at the last publication plus three hundred milliseconds otherwise`
-- `does not schedule a second publication while one is waiting`
-- `publishes now when the lock ends with a change pending`
-- `does nothing when the lock ends with nothing pending`
+- `does not schedule a second publication while one is waiting` (`NoAction`)
+- `publishes now when the lock ends with a change pending` (`onLockEnded(true)`)
+- `does nothing when the lock ends with nothing pending` (`onLockEnded(false)` → `NoAction`)
 
 ### 12.3 platform
 
@@ -2048,6 +2217,7 @@ apart)
 - `lists entries with the probe's online-only flag`
 - `a folder the probe marks as online only is reported as such and not listed`
 - `a folder that is a link is not listed`
+- `a listing of a path that is a file gives absent and lists nothing`
 - `attributes answer outside the allowed places`
 - `attributes carry the online-only flag`
 - `a file larger than the limit is not read`
@@ -2090,6 +2260,8 @@ because they are the contracts' tests.
 - `adding a folder on a known drive refreshes its label`
 - `a second folder with the same name key is refused`
 - `writing images creates every folder from the tracked folder down with parent links`
+- `writing no images writes nothing and emits nothing`
+- `a change set lists new folders top down in the order the images first reach them`
 - `writing images in a folder outside the start of the chain is refused as a programming error`
   (`putImagesAt` throws `IllegalArgumentException`, and nothing is written)
 - `loading the library gives each photo its file name key`
@@ -2105,8 +2277,9 @@ because they are the contracts' tests.
 - `a change set carries the summaries of added and changed photos`
 - `a change set carries new folders and changed parent links`
 - `a change set carries added tracked folders with their names`
-- `change sets arrive in commit order`
-- `a slow collector makes the writer wait and loses nothing`
+- `change sets arrive in commit order` (a slow collector and two writes started concurrently: the
+  change sets arrive in the order the transactions committed)
+- `a slow collector makes the writing call wait and loses nothing`
 - `a transaction that fails emits nothing`
 - `a catalog of the previous generation is replaced by an empty one with a new identity`
 
@@ -2142,6 +2315,7 @@ because they are the contracts' tests.
 - `a full disk keeps the screen and lets the user press again`
 - `not now skips and finishes`
 - `a second press while saving is ignored`
+- `looking for photos with nothing ticked does nothing`
 - `with no suggestions there are no rows`
 - `loading twice loads once`
 
@@ -2149,7 +2323,9 @@ because they are the contracts' tests.
 - `shows the no folders state when nothing is tracked`
 - `shows tiles from the snapshot`
 - `marks counts as so far during a lock`
+- `shows loading until the first snapshot is worked out`
 - `shows nothing yet while a lock is on and no tile exists`
+- `shows nothing yet during a lock even before the tracked folders arrive`
 - `shows the nothing found state after the lock when no tile exists`
 - `works out the level only when the snapshot's version changes`
 - `works out the level on the CPU dispatcher`
@@ -2162,7 +2338,7 @@ because they are the contracts' tests.
 - `a photo with no preview yet is not read again until stored names it`
 - `a preview stored between the read and the wait is not missed`
 - `cancelling a load cancels the read and the wait`
-- `a preview that can't be decoded gives nothing and is not remembered`
+- `a preview that can't be decoded gives nothing and is read again next time`
 
 **`SkiaPreviewDecoderTest`** (fixture JPEGs under `ui/src/test/resources`)
 - `decodes a stored preview to an image of its size`
@@ -2179,36 +2355,119 @@ because they are the contracts' tests.
 - `counts get the locale's grouping separators`
 - `small counts have no separator`
 
-**`FocusVisibilityTest`**
-- `focus shows after a key press`
+**`FocusVisibilityTest`** (plain, no composition)
+- `focus is hidden at first`
+- `focus shows after a key that moves or presses` (Tab, each arrow, Space, Enter, keypad Enter)
 - `focus hides after a pointer press`
+- `other keys leave focus as it was`
 
-**`ThemeTest`**
+**`ThemeTest`** (no reflection: kotlin-reflect is not a dependency. The test lists every token
+explicitly as a property reference with its expected values, so the list is compile-checked: a
+renamed or missing token fails to compile.)
 - `every combination is complete`: for each of the four appearances (normal, larger text, high
-  contrast, both), every token of every group (colours, type, sizes, spacing, shapes, elevation,
-  motion) has a value, read through reflection over the groups' data class properties; no colour is
-  `Color.Unspecified` and no size is `Dp.Unspecified`. The high contrast colours equal the high
-  contrast column of 7.1, and the larger-text sizes differ from normal only for the tokens 7.1
-  marks as changing.
+  contrast, both), every listed token has a value; no colour is `Color.Unspecified`, no size is
+  `Dp.Unspecified`, every type step has a size, line height and weight.
+- `the normal colours are the design's normal palette` and `the high contrast colours are the
+  design's high contrast palette` (the two columns of 7.1)
 - `larger text multiplies each type step as the style guide's table says`
-- `larger text changes sizes and leaves spacing alone`
-- `high contrast changes colours and removes shadows`
-- `fewer animations makes every duration zero except the spinner's`
-- `the font scale stays one`
+- `larger text changes sizes and leaves spacing alone` (sizes differ only where 7.1 says)
+- `high contrast changes colours and removes shadows` (every elevation level is `ShadowSpec.None`)
+- `fewer animations makes every duration zero except the spinner's` (and `slideOutDelayMillis`
+  stays 300, 7.1)
+
+"The font scale stays one" needs a composition, so it is a UI test (13.3).
 
 **`ContrastTest`**
 - `normal text pairs meet their stated ratios`
 - `normal edge pairs meet their stated ratios`
-- `tint pairs meet their stated ratios at both ends of each blend`
+- `tint pairs meet their stated ratios at the worse end of each blend`
 - `high contrast pairs meet their stated ratios`
 
-Each case recomputes the WCAG ratio from the tokens and checks it within 0.01 of the style guide's
-value:
-- 2.2: both tables, every row whose two colours are tokens;
-- 2.3: Text, Muted, Border on tint, Accent and the focus ring against each tint end;
-- 3.1: every row.
+Each case recomputes the WCAG ratio from the tokens and checks it within 0.01 of the ratio below
+(style guide 2.2, 2.3 and 3.1). Pairs are written foreground / background, as token names.
 
-Rows naming "White" use `#FFFFFF`.
+Normal text pairs:
+
+| Pair | Ratio |
+|---|---|
+| `text` / `surface` | 16.91 |
+| `text` / `background` | 15.50 |
+| `text` / `chosen` | 13.67 |
+| `text` / `hover` | 14.50 |
+| `text` / `pressed` | 12.57 |
+| `text` / `warningFill` | 15.19 |
+| `text` / `errorFill` | 14.78 |
+| `mutedText` / `surface` | 7.41 |
+| `mutedText` / `background` | 6.79 |
+| `mutedText` / `warningFill` | 6.65 |
+| `primaryText` / `primaryFill` | 6.84 |
+| `primaryHoverText` / `primaryHoverFill` | 8.37 |
+| `primaryPressedText` / `primaryPressedFill` | 10.41 |
+| `accent` / `surface` | 6.84 |
+| `error` / `surface` | 6.57 |
+| `error` / `errorFill` | 5.74 |
+| `error` / `errorPressed` | 4.77 |
+| `disabledText` / `disabledFill` | 4.64 |
+| `disabledText` / `surface` | 5.39 |
+| `onInk` / `ink` | 15.04 |
+| `onInkMainText` / `onInkMainFill` | 15.04 |
+| `inkMuted` / `ink` | 9.75 |
+| `onInkMainHoverText` / `onInkMainHoverFill` | 10.51 |
+| `text` / `aside` | 13.76 |
+| `mutedText` / `aside` | 6.03 |
+| `inkDisabledText` / `ink` | 7.01 |
+
+Normal edge pairs:
+
+| Pair | Ratio |
+|---|---|
+| `border` / `surface` | 3.88 |
+| `border` / `background` | 3.56 |
+| `chosenEdge` / `chosen` | 5.53 |
+| `selection` / `background` | 6.27 |
+| `selection` / `surface` | 6.84 |
+| `warningEdge` / `warningFill` | 4.97 |
+| `warningEdge` / `surface` | 5.54 |
+| `error` / `background` | 6.02 |
+| `focusRing` / `surface` | 16.91 |
+| `focusRing` / `background` | 15.50 |
+| `focusRingOnInk` / `ink` | 15.04 |
+| `inkLine` / `ink` | 3.64 |
+| `border` / `aside` | 3.16 |
+| `warningEdge` / `background` | 5.07 |
+| `warningEdge` / `chosen` | 4.47 |
+| `warningEdge` / `hover` | 4.74 |
+| `warningEdge` / `pressed` | 4.12 |
+
+Tint pairs (normal). The ratio is computed against both ends of the tint; the **lower** of the two
+must be within 0.01 of the figure:
+
+| Foreground | `sideBarTint` | `glow` |
+|---|---|---|
+| `text` | 12.87 | 12.13 |
+| `mutedText` | 5.64 | 5.31 |
+| `borderOnTint` | 3.57 | 3.36 |
+| `accent` | 5.21 | 4.91 |
+| `focusRing` | 12.87 | 12.13 |
+
+High contrast pairs:
+
+| Pair | Ratio |
+|---|---|
+| `text` / `background` | 21.00 |
+| `primaryText` / `primaryFill` | 21.00 |
+| `mutedText` / `background` | 14.87 |
+| `onChosen` / `chosen` | 15.11 |
+| `accent` / `background` | 15.11 |
+| `onWarning` / `warningFill` | 16.57 |
+| `error` / `background` | 8.37 |
+| `cautionPressedText` / `cautionPressedFill` | 8.37 |
+| `disabledText` / `disabledFill` | 8.62 |
+| `inkDisabledText` / `ink` | 7.00 |
+| `focusRing` / `background` | 9.52 |
+
+If a recomputed ratio misses its figure, report it: the token or the style guide is wrong, and the
+figure is not changed to fit.
 
 ### 12.6 tools:source-rules (Java; names in `@DisplayName`)
 
@@ -2230,7 +2489,17 @@ Rows naming "White" use `#FFFFFF`.
 **`FileOpeningRuleTest`:**
 - `@DisplayName("allows system library lookups in the Windows system libraries file")`
 
-Theme rule patterns (text match, comments stripped as the other rules do):
+**The rule's shape** (package-private, mirroring `FileOpeningRule`):
+- `final class ThemeRule` with `static boolean inScope(Path relative)` (a shipped module's main
+  Kotlin or Java source, as `FileOpeningRule.inScope`) and
+  `static List<String> findMatches(Path root, Path file)` returning `path:line: text`, with the
+  path relative to `root` and its exemptions applied by that relative path;
+- the patterns live in `Rules` beside the others;
+- `SourceSetCoverage.Rule` gains `THEME`, which covers every shipped `main` set.
+
+Theme rule patterns. A text match on raw lines, like every other rule: **no rule strips comments**
+(`Rules.findMatches` scans each line as written). So comments and KDoc outside the theme package
+must not contain the patterns either; write "16 dp" in prose, not the code form. The patterns:
 - colours: `Color(0x`, `Color(red`, `Color.(Red|Blue|Black|White|Gray|…)` and `Color(` followed
   by a number;
 - font sizes: a number followed by `.sp`;
@@ -2312,6 +2581,11 @@ recording decorators over the reader and the work queue's runner list):
 - `tiles appear and their collages fill in as the snapshot changes`
 - `tile counts read so far during a lock`
 - `the nothing found state shows after a lock with no photos`
+- `the font scale stays one` (inside `PhotopherTheme`, `LocalDensity.current.fontScale` is 1 even
+  when the incoming density's font scale is not)
+
+Entry point (tried, 4c): `androidx.compose.ui.test.v2.runDesktopComposeUiTest(width = 1024, height = 640)`,
+which gives density 1 and font scale 1 and needs no JUnit rule.
 
 **Layout fit:** at a content size of 1024 × 640, density 1, in each of the four appearances (one
 parameterised test per screen state):
@@ -2373,14 +2647,16 @@ lock to end (`lockState` back to `Idle` after `Locked`, at most 60 s). No window
 | `data/.../db/Catalog.sq` | `app_state` (with its row), `skipped_item`, and the new queries (5.3, 5.4). |
 | `data/.../catalog/CatalogDb.kt` | The new members, `changes`, the folder-chain write, `GENERATION = 2`. |
 | `data/.../previews/ThumbStore.kt` | `stored`. |
-| `platform/.../files/LocalFiles.kt` | The guard and the online-only flag (4.3). `PlatformFiles.forOs` takes `allowed` and `probe`. |
+| `platform/.../files/LocalFiles.kt` | The guard and the online-only flag (4.3). New required constructor parameters `allowed` and `probe` (3.5). `PlatformFiles.forOs` takes `allowed` and `probe`. |
+| `platform/src/integrationTest/.../LocalFilesReadTest.kt`, `WindowsListerTest.kt` | Pass `allowed` (a place list holding the test's temp folder) and `probe` (`PlatformFiles.onlineOnlyProbe(os)`) to `LocalFiles`. |
+| `services/.../scan/ScanPipeline.kt`, `ScanTypes.kt` | `run(scope, rootCheck, progress)` (3.3). `PipelineSummary.dropped` and `decided`. |
 | `platform` | `windows/SystemLibraries.kt`, `WindowsDrives`, `WindowsKnownFolders`, the probes, the portable stubs, `PlatformPorts`. |
-| `ui/build.gradle.kts` | A `uiTest` JVM test suite: dependencies `org.jetbrains.compose.ui:ui-test` (ADR 0018), JUnit, coroutines-test; resources include the pseudo strings (D20). The `generatePseudoStrings` task. |
+| `ui/build.gradle.kts` | A `uiTest` JVM test suite: dependencies `org.jetbrains.compose.ui:ui-test` (ADR 0018), JUnit, coroutines-test, and Skia's Windows runtime (`libs.skiko.awt.runtime.windows.x64`). The **`test`** source set also gets that Skia runtime as a test dependency: `SkiaPreviewDecoderTest` calls `Image.makeFromEncoded` and builds `ImageBitmap`s, which load Skia's native library. The `generatePseudoStrings` task, and `compose.resources { customDirectory("main", …) }` pointing at its output (D20, 8.2). |
 | `gradle/libs.versions.toml` | A `compose-ui-test` library entry, version from the Compose plugin. |
 | `ui/src/main/composeResources/values/strings.xml` | Keys per 8.1. `skeleton_*` removed. `skeleton_start_*` renamed to `start_*`. |
 | `ui/src/main/kotlin` | `theme`, `kit`, `strings` (`Formats`), `shell`, `welcome`, `browse`, `app`. |
-| `app-shared/.../Launcher.kt` | `appScope` on IO (D23). Window size and minimum (2.1). `onPreviewKeyEvent` gate. `PhotopherTheme` + `PhotopherApp`, or `StartProblemScreen`. |
-| `app-shared/.../AppRoot.kt` | Full wiring and startup order (4.10). `PlatformParts` injection. `RootOpenResult.Opened(UiParts)`. |
+| `app-shared/.../Launcher.kt` | `appScope` on IO (D23). Window size and minimum (2.1). `onPreviewKeyEvent` gate that lets Alt+F4 through (4.10). Builds `PlatformParts`; calls `AppRoot.open` in `runBlocking`. `PhotopherTheme` + `PhotopherApp`, or `StartProblemScreen`. |
+| `app-shared/.../AppRoot.kt` | Full wiring and startup order (4.10). `PlatformParts` injection; `open` becomes `suspend` and takes `appScope` (3.7). `RootOpenResult.Opened(UiParts)`. |
 | `app-shared/.../ScanWiring.kt` | Builds `Reachability` and `Scanner`. Takes `drives`. `ScanAssembly.scanner`. |
 | `app-shared/.../ProductionDispatchers.kt` | Creates `library = Dispatchers.IO.limitedParallelism(1)`. |
 | `app-shared/src/test/kotlin/photopher/app/AppRootTest.kt` | Updated: `open` returns `RootOpenResult.Opened(UiParts)`; its existing cases check the stores through `UiParts` and pass a fake `KnownFolders` through `PlatformParts`. Startup order cases are in `AppRootStartupOrderTest` (13.2). |
@@ -2390,7 +2666,7 @@ lock to end (`lockState` back to `Idle` after `Locked`, at most 60 s). No window
 | `app-standard/src/endToEndTest/.../SkeletonEndToEndTest.kt` | Replaced by the first-run end-to-end tests (13.4). |
 | `app-shared/src/integrationTest/.../ScanWiringTest.kt`, `ScanWiringTreeCasesTest.kt` | Pass allowed places and drives. Updated for `chainFrom` and `ScanRoot`. New cases per 13.2. |
 | `tools/perf-report/.../PerfRun.kt` | **First scan and rescans:** record the library as a tracked folder with `catalogWriter.addTrackedFolders` (name "Generated library", the real `DriveDetails` from `PlatformPorts.drives(os, io).driveAt(library)`, `completingWelcome = false`). Build files with `PlatformFiles.forOs(os, io, PlaceList(listOf(library), pathKeys))`. Run `assembly.scanner.reconcile(ScanScope(listOf(ScanRoot(library, drive.identity, id))), progress)`. **Unchanged:** `walkOnly` and `processOnly` keep the stages; their roots use the same `ScanRoot`. |
-| `tools/source-rules` | `Rules.java`: theme patterns. `SourceSetCoverage`: `uiTest` in `SET_NAMES`, `Rule.THEME` applied to shipped `main` sets. `FileOpeningRule.ALLOWED_OWNERS`: add `platform/src/main/kotlin/photopher/platform/windows/SystemLibraries.kt`, reason "loads Windows system libraries for drive details and known folders; neither call opens a user file". Matcher tests per 12.6. |
+| `tools/source-rules` | `Rules.java`: theme patterns. New `ThemeRule` (12.6). `SourceSetCoverage`: `uiTest` in `SET_NAMES`, `Rule.THEME` applied to shipped `main` sets. `FileOpeningRule.ALLOWED_OWNERS`: add `platform/src/main/kotlin/photopher/platform/windows/SystemLibraries.kt`, reason "loads Windows system libraries for drive details and known folders; neither call opens a user file". Matcher tests per 12.6. |
 | Test fakes (`PipelineFakes.kt`, data and app-shared fakes) | Implement the new port members. `FakeTree` gains hidden, system, online-only, failed-read and optional-guard support. |
 
 **The owner's check for criterion 12 (CHG-02).** The task is the existing one, unchanged in its
@@ -2480,46 +2756,44 @@ The implementer tries these first, in this order. If one fails, report it before
    16-byte GUID struct, flags `KF_FLAG_DONT_VERIFY` and a null token, returns the redirected place
    without COM initialisation and without touching the folder. The string is freed with
    `CoTaskMemFree` from `ole32`. The GUID values in 4.4 are correct.
+**Status after the implementer's trials (4c):** every item below held, with the corrections now
+written into the sections named. Items 9 and 10 are still checks to keep: 9 is the owner's, and 10
+is a test case.
+
 2. **Drive calls.** `GetVolumePathNameW` (buffer 32,768) and `GetVolumeInformationW` through FFM
-   give the volume root, the serial and the label. A path over 260 characters works only with
-   Windows' long-path setting on (D35); confirm a plain-form long path gives 0 (so null) rather
-   than a wrong root when the setting is off.
+   give the volume root, the serial and the label. **Held.** With the long-path setting off, a
+   491-character plain path still gave the right root on the one volume measured (D35).
 3. **Root input consumption.** Consuming every pointer event in the initial pass at the window root
-   stops all Foundation controls' clicks, long-clicks and the mouse back button, including inside
-   lazy grids. `Window(onPreviewKeyEvent)` returning true stops every key.
-   - **Alt+F4 is meant to still close the window.** Closing must always work, during a lock too
-     (the close is the same as the close button: the scan stops, committed work stays). Confirm that
-     Windows handles Alt+F4 as the system close (`WM_SYSCOMMAND SC_CLOSE`) before AWT key dispatch,
-     so `onPreviewKeyEvent` returning true does not stop it. If it does stop it, the key gate must
-     let Alt+F4 through explicitly.
-11. **Timed-out native calls.** A blocked `GetFileAttributesExW` or `GetVolumeInformationW` on an
-    unreachable share cannot be cancelled. D34 leaves it running on an IO thread and ignores its
-    result. Confirm with a fake that suspends forever that `withTimeoutOrNull` returns after 2 s and
-    the Welcome list shows; the blocked IO thread is a leak of one thread until the call returns,
-    which is accepted.
-4. **Font.** Skia's font manager finds "Segoe UI Variable Text" by family name and gives its
-   Semibold (600) weight. Otherwise the static "Segoe UI" faces are used. `fontFeatureSettings = "tnum"`
-   gives equal-width digits. The first `KitText` proves both.
-5. **Pseudo-language folder.** Compose resources pick up a generated `values-en-rXA` folder
-   (region qualifier form) and select it with `Locale.setDefault`:
-   - first from a `uiTest`-only directory;
-   - otherwise from the main resources through the resources plugin's custom-directory setting
-     (D20);
-   - if the `rXA` qualifier is not accepted, report it: the tag must then change.
-6. **UI-test size and density.** Which `ui-test` entry point fixes the content size at
-   1024 × 640 with density 1 while staying JUnit-independent (for example
-   `runDesktopComposeUiTest(width, height)` with a density provided in content).
+   stops all Foundation controls' clicks and long-clicks, including inside lazy grids.
+   `Window(onPreviewKeyEvent)` returning true stops every key. **Held, with two corrections:**
+   - returning true **does** stop Alt+F4, so the key gate lets Alt+F4 through by name (4.10 step 7).
+     Closing with that gate was confirmed;
+   - consumption stops only handlers that skip consumed changes. `Modifier.onPointerEvent(Press)`
+     still fires, so the mouse back button is stopped only if its later handler respects
+     consumption (D27).
+11. **Timed-out native calls.** A blocked call on an unreachable share cannot be cancelled. **Held,
+    with a correction:** `async` children of the caller's scope made `withTimeoutOrNull` wait for the
+    blocked call (8 s measured). The detached scope and shared deadline of D34 returned in 2,017 ms
+    with the fast results kept. The blocked IO thread is a leak of one thread until the call
+    returns, which is accepted.
+4. **Font.** **Held.** `FontFamily(name)` has no fallback, so the family is picked with
+   `FontMgr.default.matchFamilyStyle` (7.1). `fontFeatureSettings = "tnum"` gives equal-width digits.
+5. **Pseudo-language folder.** **Held through the fallback.** A `uiTest`-only folder can't work
+   (accessors are generated at build time); the main resources' custom directory works, `rXA` is
+   accepted, and `Locale.setDefault(en-XA)` selects it (D20, 8.2).
+6. **UI-test size and density.** **Held:** `androidx.compose.ui.test.v2.runDesktopComposeUiTest(width = 1024, height = 640)`
+   gives density 1 and font scale 1, with no JUnit rule (13.3).
 7. **Window minimum.** Setting `window.minimumSize` (AWT, logical pixels) to 1024 × 640 plus the
    frame insets, once the Compose window is showing, keeps the content area at 1024 × 640 or more
    at every display scale. The opening size from `rememberWindowState(size = …)` is the outer
    window size.
-8. **Shadows.** A Foundation-level shadow with a y offset, blur and colour (for example
-   `Modifier.dropShadow` in Compose Multiplatform 1.13) draws the style guide's three levels.
-   Otherwise the kit draws them with Skia's drop-shadow image filter in `drawBehind`.
+8. **Shadows.** **Held:** `Modifier.dropShadow(shape, Shadow(radius, color, offset))`, with a
+   file-level `ExperimentalComposeUiApi` opt-in, draws the three levels. No Skia fallback is needed
+   (7.1).
 9. **Cloud files kept locally** (from the HLD). An ordinary NIO read of a cloud file kept on the
    computer reads it normally. This is the owner's check with a real OneDrive folder (HLD 7.5,
    check 4). Automated tests can't make one.
 10. **Change-set back-pressure.** `MutableSharedFlow.emit` with `extraBufferCapacity = 64` and
-    `SUSPEND` makes the writer wait for a slow subscriber and drops nothing. This is the documented
-    behaviour, but the `CatalogDbFirstRunTest` case must show it with the writer's single-thread
-    context.
+    `SUSPEND` makes the writing call wait for a slow subscriber and drops nothing. Tried (4c): it
+    suspends the emitting coroutine, not the writer thread, and order stays first in, first out
+    (5.5). The `CatalogDbFirstRunTest` cases still show it, order included.
