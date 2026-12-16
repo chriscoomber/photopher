@@ -66,4 +66,16 @@ seconds of coming into view (REQ-NFR-PERF-02). Left-out images never get preview
   machine (amended 2026-12-15, HLD 6.6 and 7.5). Generated pictures may compress differently from
   real photos; the owner accepts this.
 - At 50,000 photos `previews.db` is expected to be 0.6 to 0.9 GB, under the 1 GB the budget allows.
+  (Superseded by the amendment below: the measured size is above this range, and whether it is
+  within the budget depends on HLD open question HQ-11.)
 - Losing `previews.db` only costs time.
+
+## Amended (2026-12-16, measured in the performance baseline)
+- **The quality is 89.** It is the highest quality whose average stays at or under 19 KB on the
+  generated library, measured with scaled JPEG decoding in use (scaled decoding gives slightly
+  smaller previews, so the decoding route is settled before the quality; HLD 6.6). The average
+  stored preview is 18.4 KB.
+- **Size at 50,000 photos.** The previews' own bytes come to about 0.92 GB, above the 0.6 to
+  0.9 GB expected in the Consequences. With SQLite's page slack the file is worked out at roughly
+  1.0 GB (about 20.4 KB a photo), not measured. The previews' bytes are within the 21 KB a photo
+  the budget allows; whether the file's size is too is HLD open question HQ-11.
