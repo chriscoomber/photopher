@@ -51,4 +51,6 @@ requirement with no feature.
 - `F00` is the walking skeleton described in `docs/process.md`.
 - Keep slices small enough to review in one sitting.
 - RAW support, video support and country grouping are separate, low-priority features.
-- Write each feature so the LLD writer needs only that section plus the HLD.
+- Write each feature so the LLD writer needs only that section plus the HLD. Where a section
+  leaves a choice to the LLD by citing a requirement, quote the rule itself (its words, with its
+  ID): the LLD writer can't read the requirements.

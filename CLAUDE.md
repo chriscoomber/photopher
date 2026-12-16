@@ -25,6 +25,8 @@ what, and the clean-room rule about which documents you may read.
 ## Process rules
 
 - Respect the clean room: read only the inputs your step lists in `docs/process.md`.
+- Limit any search over `docs/` to the files your step may read (an include list or glob), so
+  decision logs and other out-of-bounds files never show up in results.
 - Never invent an answer to a gap in your inputs. Return it as an open question, marked
   **blocking** or **deferred** (`docs/process.md` §2, step 4).
 - If something about the process itself got in your way, add a **Process suggestions** section
