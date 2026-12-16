@@ -29,6 +29,10 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import org.jetbrains.skia.EncodedImageFormat
+import photopher.core.ports.DecodeRoute
+import photopher.media.TestPictures
 
 class DecodingFixturesTest {
     private val decoder = PictureDecoder(RealHeif.decoder, cpu)
@@ -102,6 +106,8 @@ class DecodingFixturesTest {
             return SaveResult.Ok(Unit)
         }
         override suspend fun get(id: PhotoId): StoredPreview? = last
+        override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = SaveResult.Ok(Unit)
+        override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> = emptyMap()
     }
 
     @Test
@@ -149,5 +155,78 @@ class DecodingFixturesTest {
     @Test
     fun `gives Damaged for a broken HEIC without throwing`() {
         assertEquals(DecodeResult.Damaged, decode("problems/broken.heic"))
+    }
+
+    private val scalingDecoder = PictureDecoder(RealHeif.decoder, cpu, scaledJpeg = true)
+
+    private fun routeOf(decoder: PictureDecoder, bytes: ByteArray, orientation: Orientation, target: TargetSize): DecodeRoute =
+        assertIs<DecodeResult.Decoded>(runBlocking { decoder.decode(bytes, orientation, target) }).route
+
+    @ParameterizedTest
+    @ValueSource(ints = [1, 2, 3, 4, 5, 6, 7, 8])
+    fun `with scaled decoding every orientation fixture comes out upright with a short side of at least the target`(code: Int) {
+        val orientation = Orientation.fromExifCode(code)
+        val picture = assertIs<DecodeResult.Decoded>(
+            runBlocking { scalingDecoder.decode(Fixtures.bytes("orientation/orientation-$code.jpg"), orientation, TargetSize.Cover(240)) },
+        ).picture
+        assertTrue(minOf(picture.width, picture.height) >= 240)
+        assertQuadrants(picture, "scaled orientation $code")
+    }
+
+    @Test
+    fun `with scaled decoding a preview-sized JPEG decode says it was scaled`() {
+        val big = TestPictures.encoded(4000, 3000, TestPictures.rgb(10, 120, 200), EncodedImageFormat.JPEG)
+        val expected = if (PictureDecoder.SCALED_JPEG_OFFERED) DecodeRoute.JPEG_SCALED else DecodeRoute.JPEG_FULL
+        assertEquals(expected, routeOf(scalingDecoder, big, Orientation.NORMAL, TargetSize.Cover(240)))
+    }
+
+    @Test
+    fun `a scaled decode gives exactly the size a full decode gives`() {
+        for ((w, h) in listOf(4001 to 3001, 1999 to 1501, 3001 to 4001)) {
+            val bytes = TestPictures.encoded(w, h, TestPictures.rgb(10, 120, 200), EncodedImageFormat.JPEG)
+            val full = assertIs<DecodeResult.Decoded>(runBlocking { decoder.decode(bytes, Orientation.ROTATE_90_CW, TargetSize.Cover(240)) }).picture
+            val scaled = assertIs<DecodeResult.Decoded>(runBlocking { scalingDecoder.decode(bytes, Orientation.ROTATE_90_CW, TargetSize.Cover(240)) }).picture
+            assertEquals(full.width to full.height, scaled.width to scaled.height, "${w}x$h")
+        }
+    }
+
+    @Test
+    fun `without scaled decoding a JPEG decode says it was full`() {
+        val big = TestPictures.encoded(4000, 3000, TestPictures.rgb(10, 120, 200), EncodedImageFormat.JPEG)
+        assertEquals(DecodeRoute.JPEG_FULL, routeOf(PictureDecoder(RealHeif.decoder, cpu, scaledJpeg = false), big, Orientation.NORMAL, TargetSize.Cover(240)))
+    }
+
+    @Test
+    fun `a HEIC with a large enough thumbnail is decoded from the thumbnail`() {
+        assertEquals(DecodeRoute.HEIC_THUMBNAIL, routeOf(decoder, Fixtures.bytes("heic/with-thumbnail.heic"), Orientation.NORMAL, TargetSize.Cover(240)))
+    }
+
+    @Test
+    fun `a HEIC without a thumbnail is decoded from the primary image`() {
+        // The pattern fixture has no thumbnail.
+        assertEquals(DecodeRoute.HEIC_PRIMARY, routeOf(decoder, Fixtures.bytes("formats/pattern-lower.heic"), Orientation.NORMAL, TargetSize.Cover(240)))
+    }
+
+    @Test
+    fun `PNG and WebP say they were decoded in full by Skia`() {
+        listOf("formats/pattern-lower.png", "formats/pattern-lower.webp").forEach {
+            assertEquals(DecodeRoute.SKIA_FULL, routeOf(decoder, Fixtures.bytes(it), Orientation.NORMAL, TargetSize.Cover(240)))
+        }
+    }
+
+    @Test
+    fun `fit-within decodes a JPEG and a HEIC upright inside the box`() {
+        val box = TargetSize.FitWithin(300, 300)
+        val jpeg = assertIs<DecodeResult.Decoded>(
+            runBlocking { decoder.decode(Fixtures.bytes("orientation/orientation-6.jpg"), Orientation.ROTATE_90_CW, box) },
+        ).picture
+        assertTrue(jpeg.width <= 300 && jpeg.height <= 300)
+        assertPixelNear(jpeg, jpeg.width / 4, jpeg.height / 4, 255, 0, 0, "jpeg top-left")
+        val heic = assertIs<DecodeResult.Decoded>(
+            runBlocking { decoder.decode(Fixtures.bytes("formats/pattern-lower.heic"), Orientation.NORMAL, box) },
+        )
+        assertEquals(DecodeRoute.HEIC_PRIMARY, heic.route)
+        assertTrue(heic.picture.width <= 300 && heic.picture.height <= 300)
+        assertPixelNear(heic.picture, heic.picture.width / 4, heic.picture.height / 4, 255, 0, 0, "heic top-left")
     }
 }

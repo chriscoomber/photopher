@@ -11,6 +11,8 @@ import photopher.media.TestPictures
 import photopher.media.TestPictures.assertPixelNear
 import photopher.media.heif.HeicDecodeResult
 import photopher.media.heif.HeicDecoder
+import photopher.media.heif.HeicSource
+import photopher.core.ports.DecodeRoute
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -49,7 +51,7 @@ class PictureDecoderTest {
     @Test
     fun `ignores the recorded orientation for a HEIC`() {
         val landscape = TestPictures.twoColours(600, 300, red, blue)
-        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(landscape))
+        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(landscape, HeicSource.PRIMARY))
         val result = picture(decode(decoder(heic), heicBytes, Orientation.ROTATE_90_CW))
         assertEquals(480, result.width)
         assertEquals(240, result.height)
@@ -68,7 +70,7 @@ class PictureDecoderTest {
 
     @Test
     fun `asks the HEIC decoder for thumbnails that cover the target edge`() {
-        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(TestPictures.twoColours(320, 240, red, blue)))
+        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(TestPictures.twoColours(320, 240, red, blue), HeicSource.THUMBNAIL))
         decode(decoder(heic), heicBytes)
         assertEquals(1, heic.calls)
         assertEquals(240, heic.lastMinShortSide)
@@ -87,7 +89,7 @@ class PictureDecoderTest {
 
     @Test
     fun `gives Damaged for bytes of no known format without calling any decoder`() {
-        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(TestPictures.twoColours(10, 10, red, blue)))
+        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(TestPictures.twoColours(10, 10, red, blue), HeicSource.PRIMARY))
         assertEquals(DecodeResult.Damaged, decode(decoder(heic), ByteArray(100) { 7 }))
         assertEquals(0, heic.calls)
     }
@@ -101,5 +103,27 @@ class PictureDecoderTest {
     fun `gives Damaged for a cut-off JPEG`() {
         val jpeg = TestPictures.redBlueEncoded(100, 50, EncodedImageFormat.JPEG)
         assertTrue(decode(decoder(), jpeg.copyOf(jpeg.size / 2)) is DecodeResult.Damaged)
+    }
+
+    @Test
+    fun `a HEIC decoded from its thumbnail says so`() {
+        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(TestPictures.twoColours(320, 240, red, blue), HeicSource.THUMBNAIL))
+        assertEquals(DecodeRoute.HEIC_THUMBNAIL, assertIs<DecodeResult.Decoded>(decode(decoder(heic), heicBytes)).route)
+    }
+
+    @Test
+    fun `a HEIC decoded from its primary image says so`() {
+        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(TestPictures.twoColours(640, 480, red, blue), HeicSource.PRIMARY))
+        assertEquals(DecodeRoute.HEIC_PRIMARY, assertIs<DecodeResult.Decoded>(decode(decoder(heic), heicBytes)).route)
+    }
+
+    @Test
+    fun `a fit-within target never scales a small picture up`() {
+        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(TestPictures.twoColours(320, 240, red, blue), HeicSource.PRIMARY))
+        val result = runBlocking { decoder(heic).decode(heicBytes, Orientation.NORMAL, TargetSize.FitWithin(1920, 1080)) }
+        val decoded = picture(result)
+        assertEquals(320, decoded.width)
+        assertEquals(240, decoded.height)
+        assertEquals(null, heic.lastMinShortSide)
     }
 }

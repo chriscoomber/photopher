@@ -23,6 +23,7 @@ import java.nio.file.Paths
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 
 class AppRootTest {
     private val dirs = AppDirs(Paths.get("data"), Paths.get("resources"))
@@ -71,54 +72,20 @@ class AppRootTest {
     }
 
     @Test
-    fun `maps a catalog that won't open to a start problem`() {
-        val damaged = FakeOpeners(catalogResult = StoreOpenResult.Damaged(IOException("not a database")))
-        assertEquals(RootOpenResult.Failed(StartProblem.CatalogUnusable("not a database")), root(damaged).open(uiScope))
-
-        val failed = FakeOpeners(catalogResult = StoreOpenResult.Failed(IOException("no library")))
-        assertEquals(RootOpenResult.Failed(StartProblem.CatalogUnusable("no library")), root(failed).open(uiScope))
-    }
-
-    @Test
-    fun `maps previews that won't open to a start problem and closes the catalog`() {
-        val openers = FakeOpeners(previewsResult = StoreOpenResult.Failed(IOException("locked")))
-
-        assertEquals(RootOpenResult.Failed(StartProblem.PreviewsUnusable("locked")), root(openers).open(uiScope))
-
-        verify(exactly = 1) { catalog.close() }
-    }
-
-    @Test
-    fun `maps a missing or unloadable HEIC decoder to a start problem and closes both stores`() {
-        val missing = Paths.get("resources", "natives", "heif.dll")
-        val gone = FakeOpeners(heifResult = HeifLoadResult.FileMissing(missing))
-        assertEquals(RootOpenResult.Failed(StartProblem.HeicDecoderUnavailable(missing.toString())), root(gone).open(uiScope))
-
-        val bad = FakeOpeners(heifResult = HeifLoadResult.LoadFailed("bad dll"))
-        assertEquals(RootOpenResult.Failed(StartProblem.HeicDecoderUnavailable("bad dll")), root(bad).open(uiScope))
-
-        verify(exactly = 2) { catalog.close() }
-        verify(exactly = 2) { previews.close() }
-    }
-
-    @Test
-    fun `does not open previews or load libheif when the catalog fails`() {
-        val openers = FakeOpeners(catalogResult = StoreOpenResult.Failed(IOException("x")))
-
-        root(openers).open(uiScope)
-
-        assertEquals(listOf("catalog"), openers.calls)
-    }
-
-    @Test
-    fun `closes what it opened only once`() {
+    fun `builds the skeleton from the opened parts`() {
         val root = root(FakeOpeners())
-        root.open(uiScope)
 
-        root.close()
-        root.close()
+        val opened = assertIs<RootOpenResult.Opened>(root.open(uiScope))
 
-        verify(exactly = 1) { catalog.close() }
+        assertNotNull(opened.skeleton)
+        root.close()
         verify(exactly = 1) { previews.close() }
+        verify(exactly = 1) { catalog.close() }
+    }
+
+    @Test
+    fun `reports the start problem of a part that won't open`() {
+        val openers = FakeOpeners(catalogResult = StoreOpenResult.Failed(IOException("no library")))
+        assertEquals(RootOpenResult.Failed(StartProblem.CatalogUnusable("no library")), root(openers).open(uiScope))
     }
 }

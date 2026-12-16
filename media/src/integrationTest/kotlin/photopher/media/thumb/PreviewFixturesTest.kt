@@ -32,6 +32,8 @@ class PreviewFixturesTest {
             return SaveResult.Ok(Unit)
         }
         override suspend fun get(id: PhotoId): StoredPreview? = last
+        override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = SaveResult.Ok(Unit)
+        override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> = emptyMap()
     }
 
     @ParameterizedTest

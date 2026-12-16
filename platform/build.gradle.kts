@@ -1,5 +1,6 @@
 plugins { id("photopher.kotlin-jvm") }
 
 dependencies {
-    implementation(project(":core"))
+    api(project(":core"))
+    implementation(libs.coroutines.core)
 }

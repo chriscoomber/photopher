@@ -20,5 +20,5 @@ rootProject.name = "photopher"
 include(
     ":core", ":services", ":data", ":media", ":platform", ":ui", ":ai",
     ":app-shared", ":app-standard", ":app-ai",
-    ":tools:perf-dataset", ":tools:source-rules",
+    ":tools:perf-dataset", ":tools:source-rules", ":tools:photo-texture", ":tools:two-cores", ":tools:perf-report",
 )

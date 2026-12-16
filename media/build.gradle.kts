@@ -79,6 +79,10 @@ dependencies {
     "fixtureMakerImplementation"(libs.skiko.awt)
     "fixtureMakerRuntimeOnly"(libs.skiko.awt.runtime.windows.x64)
     "fixtureMakerImplementation"(libs.coroutines.core)
+    // The HEIC template is drawn with the same texture as the generated photos, and checked with the generator's own patcher.
+    "fixtureMakerImplementation"(project(":tools:photo-texture"))
+    "fixtureMakerImplementation"(project(":tools:perf-dataset"))
+    "fixtureMakerImplementation"(libs.metadata.extractor)
 }
 
 val generateHeicMakerBindings = tasks.register<JextractTask>("generateHeicMakerBindings") {
@@ -93,6 +97,7 @@ val generateHeicMakerBindings = tasks.register<JextractTask>("generateHeicMakerB
             "heif_image_create", "heif_image_add_plane", "heif_image_get_plane2",
             "heif_encoding_options_alloc", "heif_encoding_options_free", "heif_context_encode_image",
             "heif_context_encode_thumbnail", "heif_context_add_exif_metadata", "heif_context_write_to_file",
+            "heif_context_add_grid_image", "heif_context_add_image_tile",
         ),
     )
     structs.set(
@@ -130,4 +135,15 @@ tasks.register<JavaExec>("makeFixtures") {
         layout.projectDirectory.dir("src/test/resources/fixtures").asFile.absolutePath,
         rootProject.layout.projectDirectory.dir("app-shared/src/main/resources/photopher/app/skeleton/samples").asFile.absolutePath,
     )
+}
+
+tasks.register<JavaExec>("makeHeicTemplate") {
+    description = "Development only, run by hand: makes the HEIC template the performance library copies, and checks it."
+    group = "fixtures"
+    classpath = fixtureMaker.runtimeClasspath
+    mainClass.set("photopher.media.fixtures.MakeHeicTemplateKt")
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    val makerBin = heicMakerInstalled.map { it.dir("bin").asFile.absolutePath }
+    jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dphotopher.heicMakerNativeDir=${makerBin.get()}") }
+    args(rootProject.layout.projectDirectory.dir("tools/perf-dataset/src/main/resources/photopher/tools/perfdata").asFile.absolutePath)
 }

@@ -9,6 +9,8 @@ import photopher.core.photo.Orientation
 import photopher.core.photo.PhotoId
 import photopher.core.place.LocationKey
 import photopher.core.ports.DecodeResult
+import photopher.core.ports.DecodeRoute
+import photopher.core.ports.RenderResult
 import photopher.core.ports.ImageDecoder
 import photopher.core.ports.PreviewSource
 import photopher.core.ports.RgbaPicture
@@ -24,7 +26,9 @@ import photopher.media.decode.SkiaPictures
 import photopher.media.heif.HeicDecodeResult
 import photopher.media.heif.HeicDecoder
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -39,6 +43,11 @@ class PreviewMakerTest {
         }
 
         override suspend fun get(id: PhotoId): StoredPreview? = stored.lastOrNull { it.photoId == id }
+
+        override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = SaveResult.Ok(Unit).also { stored += previews }
+
+        override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
+            stored.filter { it.photoId in ids }.associate { it.photoId to it.fingerprint }
     }
 
     private class FixedDecoder(private val result: DecodeResult) : ImageDecoder {
@@ -58,7 +67,7 @@ class PreviewMakerTest {
     fun `stores a 240 by 240 JPEG under the photo's id, location key and fingerprint`() {
         val store = FakeStore()
         val picture = TestPictures.twoColours(480, 240, TestPictures.rgb(255, 0, 0), TestPictures.rgb(255, 0, 0))
-        val result = runBlocking { maker(FixedDecoder(DecodeResult.Decoded(picture)), store).make(source()) }
+        val result = runBlocking { maker(FixedDecoder(DecodeResult.Decoded(picture, DecodeRoute.JPEG_FULL)), store).make(source()) }
 
         assertEquals(ThumbResult.Made, result)
         val preview = store.stored.single()
@@ -81,7 +90,7 @@ class PreviewMakerTest {
             rgba[at] = value.toByte(); rgba[at + 1] = value.toByte(); rgba[at + 2] = value.toByte(); rgba[at + 3] = 0xFF.toByte()
         }
         val store = FakeStore()
-        runBlocking { maker(FixedDecoder(DecodeResult.Decoded(RgbaPicture(360, 240, rgba))), store).make(source()) }
+        runBlocking { maker(FixedDecoder(DecodeResult.Decoded(RgbaPicture(360, 240, rgba), DecodeRoute.JPEG_FULL)), store).make(source()) }
 
         val decoded = decodedJpeg(store.stored.single())
         for ((x, y) in listOf(2 to 2, 237 to 2, 2 to 237, 237 to 237)) assertPixelNear(decoded, x, y, 255, 255, 255, "corner")
@@ -98,7 +107,7 @@ class PreviewMakerTest {
     @Test
     fun `reports DiskFull when the store is full`() {
         val picture = TestPictures.twoColours(240, 240, TestPictures.rgb(0, 255, 0), TestPictures.rgb(0, 255, 0))
-        val result = runBlocking { maker(FixedDecoder(DecodeResult.Decoded(picture)), FakeStore(full = true)).make(source()) }
+        val result = runBlocking { maker(FixedDecoder(DecodeResult.Decoded(picture, DecodeRoute.JPEG_FULL)), FakeStore(full = true)).make(source()) }
         assertEquals(ThumbResult.DiskFull, result)
     }
 
@@ -122,4 +131,61 @@ class PreviewMakerTest {
         assertPixelNear(decoded, 120, 120, 255, 255, 255, "centre")
         assertPixelNear(decoded, 5, 5, 255, 255, 255, "corner")
     }
+
+    /** A picture with fine noise, so JPEG quality changes its size. */
+    private fun noisy(): RgbaPicture {
+        val random = java.util.Random(5)
+        val rgba = ByteArray(300 * 300 * 4)
+        for (i in 0 until 300 * 300) {
+            rgba[i * 4] = random.nextInt(256).toByte(); rgba[i * 4 + 1] = random.nextInt(256).toByte()
+            rgba[i * 4 + 2] = random.nextInt(256).toByte(); rgba[i * 4 + 3] = 0xFF.toByte()
+        }
+        return RgbaPicture(300, 300, rgba)
+    }
+
+    private fun jpegOf(result: RenderResult): ByteArray = assertIs<RenderResult.Rendered>(result).jpeg
+
+    @Test
+    fun `render gives a 240 pixel square JPEG from a decoded picture`() {
+        val picture = TestPictures.twoColours(480, 240, red, blue)
+        val jpeg = jpegOf(runBlocking { maker(FixedDecoder(DecodeResult.Damaged), FakeStore()).render(picture) })
+        val decoded = Image.makeFromEncoded(jpeg).use { SkiaPictures.toRgba(it) }
+        assertEquals(240, decoded.width)
+        assertEquals(240, decoded.height)
+    }
+
+    @Test
+    fun `render stores nothing`() {
+        val store = FakeStore()
+        runBlocking { maker(FixedDecoder(DecodeResult.Damaged), store).render(TestPictures.twoColours(240, 240, red, blue)) }
+        assertTrue(store.stored.isEmpty())
+    }
+
+    @Test
+    fun `a lower quality gives a smaller preview of a textured picture`() {
+        val maker = maker(FixedDecoder(DecodeResult.Damaged), FakeStore())
+        val high = jpegOf(runBlocking { maker.renderAtQuality(noisy(), 95) })
+        val low = jpegOf(runBlocking { maker.renderAtQuality(noisy(), 70) })
+        assertTrue(low.size < high.size, "70 gave ${low.size} bytes, 95 gave ${high.size}")
+    }
+
+    @Test
+    fun `make stores exactly what render gives for the same decoded picture`() {
+        val picture = noisy()
+        val store = FakeStore()
+        val maker = maker(FixedDecoder(DecodeResult.Decoded(picture, DecodeRoute.JPEG_FULL)), store)
+        runBlocking { maker.make(source()) }
+        assertContentEquals(jpegOf(runBlocking { maker.render(picture) }), store.stored.single().jpeg)
+    }
+
+    @Test
+    fun `a quality outside 1 to 100 is refused`() {
+        val maker = maker(FixedDecoder(DecodeResult.Damaged), FakeStore())
+        val picture = TestPictures.twoColours(240, 240, red, blue)
+        assertFailsWith<IllegalArgumentException> { runBlocking { maker.renderAtQuality(picture, 0) } }
+        assertFailsWith<IllegalArgumentException> { runBlocking { maker.renderAtQuality(picture, 101) } }
+    }
+
+    private val red = TestPictures.rgb(255, 0, 0)
+    private val blue = TestPictures.rgb(0, 0, 255)
 }

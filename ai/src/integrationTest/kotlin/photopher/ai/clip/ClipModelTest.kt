@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 import photopher.core.ports.AnalyzerReadiness
+import photopher.core.ports.RgbaPicture
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -42,5 +43,30 @@ class ClipModelTest {
         ClipImageEmbedder(ClipModel(modelFile), Dispatchers.Default).use { embedder ->
             assertEquals(AnalyzerReadiness.Ready, runBlocking { embedder.prepare() })
         }
+    }
+
+    private val picture = RgbaPicture(300, 240, ByteArray(300 * 240 * 4) { (it * 13).toByte() })
+
+    @Test
+    fun `the image encoder gives 512 numbers for a picture`() {
+        ClipModel(modelFile).use { model ->
+            model.open()
+            val result = assertIs<ClipRunResult.Embedded>(model.imageEmbedding(ClipPreprocessing.toInput(picture)))
+            assertEquals(512, result.vector.size)
+        }
+    }
+
+    @Test
+    fun `the same picture gives the same numbers`() {
+        ClipModel(modelFile).use { model ->
+            model.open()
+            val input = ClipPreprocessing.toInput(picture)
+            assertEquals(model.imageEmbedding(input), model.imageEmbedding(input))
+        }
+    }
+
+    @Test
+    fun `running before opening fails without throwing`() {
+        ClipModel(modelFile).use { assertEquals(ClipRunResult.Failed("not open"), it.imageEmbedding(FloatArray(3 * 224 * 224))) }
     }
 }

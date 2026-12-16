@@ -25,7 +25,7 @@ import java.sql.SQLException
  */
 class ThumbStore private constructor(
     private val driver: SqlDriver,
-    database: PreviewDatabase,
+    private val database: PreviewDatabase,
     private val dispatchers: AppDispatchers,
 ) : ThumbnailStore, AutoCloseable {
 
@@ -46,6 +46,40 @@ class ThumbStore private constructor(
         }
     }
 
+    override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = withContext(dispatchers.writer) {
+        // When the disk is full SQLite rolls the transaction back by itself, so SQLDelight's own rollback
+        // then fails with an unrelated "no transaction is active" error. Keep the first failure to tell them apart.
+        var firstFailure: SQLException? = null
+        try {
+            database.transaction {
+                try {
+                    previews.forEach {
+                        queries.upsertPreview(it.photoId.value, it.locationKey.value, it.fingerprint.sizeBytes, it.fingerprint.modifiedAtMillis, it.jpeg)
+                    }
+                } catch (e: SQLException) {
+                    firstFailure = e
+                    throw e
+                }
+            }
+            SaveResult.Ok(Unit)
+        } catch (e: SQLException) {
+            val cause = firstFailure ?: e
+            if (SqliteFailures.isDiskFull(cause)) SaveResult.DiskFull else throw cause
+        }
+    }
+
+    override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
+        withContext(dispatchers.io) {
+            val found = HashMap<PhotoId, Fingerprint>()
+            // Chunks keep each query under SQLite's limit on the number of variables.
+            ids.chunked(FINGERPRINT_CHUNK).forEach { chunk ->
+                queries.fingerprintsOf(chunk.map { it.value }).executeAsList().forEach {
+                    found[PhotoId(it.photo_id)] = Fingerprint(it.size_bytes, it.modified_at)
+                }
+            }
+            found
+        }
+
     override suspend fun get(id: PhotoId): StoredPreview? = withContext(dispatchers.io) {
         queries.previewById(id.value).executeAsOneOrNull()?.let {
             StoredPreview(PhotoId(it.photo_id), LocationKey(it.location_key), Fingerprint(it.size_bytes, it.modified_at), it.jpeg)
@@ -56,6 +90,8 @@ class ThumbStore private constructor(
     override fun close() = driver.close()
 
     companion object {
+        private const val FINGERPRINT_CHUNK = 500
+
         /** The development generation of `previews.db`. */
         const val GENERATION: Long = 1
 

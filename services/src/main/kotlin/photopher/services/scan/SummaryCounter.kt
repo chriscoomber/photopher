@@ -1,0 +1,73 @@
+package photopher.services.scan
+
+import photopher.core.photo.ImageFormat
+import photopher.core.ports.DecodeRoute
+
+/** Thread-safe counts behind the summaries and the progress. Every change reports progress. */
+internal class SummaryCounter(private val progress: ProgressSink) {
+    private val lock = Any()
+    private var foldersListed = 0
+    private var foldersNotListed = 0
+    private var linksPassed = 0
+    private var otherFilesPassed = 0
+    private var found = 0
+    private var unchanged = 0
+    private val pending = HashMap<PendingReason, Int>()
+    private var processed = 0
+    private val byFormat = HashMap<ImageFormat, Int>()
+    private val routes = HashMap<DecodeRoute, Int>()
+    private var damaged = 0
+    private var readProblems = 0
+    private var analyzerFailures = 0
+    private var rowsWritten = 0
+    private var previewsWritten = 0
+    private var batches = 0
+
+    private inline fun change(block: () -> Unit) {
+        val snapshot = synchronized(lock) {
+            block()
+            PipelineProgress(found, unchanged, processed, rowsWritten)
+        }
+        progress.update(snapshot)
+    }
+
+    fun folderListed() = change { foldersListed++ }
+    fun folderNotListed() = change { foldersNotListed++ }
+    fun linkPassed() = change { linksPassed++ }
+    fun otherFilePassed() = change { otherFilesPassed++ }
+    fun fileFound() = change { found++ }
+    fun fileUnchanged() = change { unchanged++ }
+    fun fileSentOn(reason: PendingReason) = change { pending.merge(reason, 1, Int::plus) }
+
+    /** Counts one outcome as the final stage receives it. */
+    fun outcome(outcome: FileOutcome) = change {
+        when (outcome) {
+            is FileOutcome.Processed -> {
+                processed++
+                byFormat.merge(outcome.format, 1, Int::plus)
+                routes.merge(outcome.route, 1, Int::plus)
+                analyzerFailures += outcome.analyzerFailures
+            }
+            is FileOutcome.ReadProblem -> readProblems++
+            is FileOutcome.Damaged -> damaged++
+        }
+    }
+
+    fun batchWritten(rows: Int, previews: Int, complete: Boolean) = change {
+        rowsWritten += rows
+        previewsWritten += previews
+        if (complete) batches++
+    }
+
+    fun walkSummary(): WalkSummary = synchronized(lock) {
+        WalkSummary(foldersListed, foldersNotListed, linksPassed, otherFilesPassed, found, unchanged, pending.toMap())
+    }
+
+    fun processSummary(): ProcessSummary = synchronized(lock) {
+        ProcessSummary(processed, byFormat.toMap(), routes.toMap(), damaged, readProblems, analyzerFailures)
+    }
+
+    fun pipelineSummary(): PipelineSummary = synchronized(lock) {
+        PipelineSummary(walkSummary(), processSummary(), rowsWritten, previewsWritten, batches)
+    }
+}

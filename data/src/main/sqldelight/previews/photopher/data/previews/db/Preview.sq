@@ -19,3 +19,6 @@ ON CONFLICT(photo_id) DO UPDATE SET location_key = excluded.location_key,
 
 previewById:
 SELECT * FROM preview WHERE photo_id = ?;
+
+fingerprintsOf:
+SELECT photo_id, size_bytes, modified_at FROM preview WHERE photo_id IN ?;

@@ -3,10 +3,13 @@ package photopher.media.heif
 import photopher.core.photo.PixelSize
 import photopher.core.ports.RgbaPicture
 
+/** Which image of a HEIC file a decode used. */
+enum class HeicSource { THUMBNAIL, PRIMARY }
+
 /** The result of decoding a HEIC file. */
 sealed interface HeicDecodeResult {
-    /** [pixels] are upright: the container's rotation and mirroring are already applied. */
-    data class Decoded(val pixels: RgbaPicture) : HeicDecodeResult
+    /** [pixels] are upright: the container's rotation and mirroring are already applied. [source] says which image was decoded. */
+    data class Decoded(val pixels: RgbaPicture, val source: HeicSource) : HeicDecodeResult
 
     /** The file is cut off, unreadable, or has no decodable picture. */
     data object Damaged : HeicDecodeResult

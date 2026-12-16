@@ -7,10 +7,11 @@ plugins {
 dependencies {
     // Part of the public surface: editions build EditionFeatures and read EditionContext.
     api(project(":core"))
-    implementation(project(":services"))
+    // The scan wiring's public types come from these.
+    api(project(":services"))
     api(project(":data"))
-    implementation(project(":media"))
-    implementation(project(":platform"))
+    api(project(":media"))
+    api(project(":platform"))
     implementation(project(":ui"))
     implementation(libs.compose.desktop)
     implementation(libs.compose.components.resources)

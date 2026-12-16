@@ -23,3 +23,7 @@ Thumbs.db
 
 # Python environment made by the clip-export README
 .venv-clip/
+
+# The generated performance library's marker and manifest: a second guard behind the generator's refusal of targets inside the repository.
+photopher-perf-library.properties
+photopher-perf-manifest.tsv

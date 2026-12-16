@@ -10,11 +10,7 @@ import photopher.app.skeleton.StartProblem
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.place.PathKeyPolicy
 import photopher.data.AppDirs
-import photopher.data.StoreOpenResult
-import photopher.data.catalog.CatalogDb
-import photopher.data.previews.ThumbStore
 import photopher.media.decode.PictureDecoder
-import photopher.media.heif.HeifLoadResult
 import photopher.media.metadata.ExifMetadataReader
 import photopher.media.thumb.PreviewMaker
 
@@ -38,51 +34,28 @@ class AppRoot(
     private val pathKeys: PathKeyPolicy,
     private val openers: RootOpeners,
 ) : AutoCloseable {
-    private var catalog: CatalogDb? = null
-    private var previews: ThumbStore? = null
+    private var parts: RootParts? = null
 
     /**
-     * Opens `catalog.db`, then `previews.db` with the catalog's identity (so the catalog always
-     * goes first), then loads libheif, then builds the skeleton. Blocking. A failure closes
-     * whatever was already opened and returns the problem.
+     * Opens the stores and libheif (see [RootParts.open]), then builds the skeleton. Blocking. A failure
+     * closes whatever was already opened and returns the problem.
      */
     fun open(uiScope: CoroutineScope): RootOpenResult {
-        val catalogDb = when (val result = openers.openCatalog(dirs.catalogFile)) {
-            is StoreOpenResult.Opened -> result.store
-            is StoreOpenResult.Damaged -> return failed(StartProblem.CatalogUnusable(describe(result.cause)))
-            is StoreOpenResult.Failed -> return failed(StartProblem.CatalogUnusable(describe(result.cause)))
+        val opened = when (val result = RootParts.open(dirs, openers)) {
+            is RootPartsResult.Opened -> result.parts
+            is RootPartsResult.Failed -> return RootOpenResult.Failed(result.problem)
         }
-        catalog = catalogDb
-        val thumbStore = when (val result = openers.openPreviews(dirs.previewFile, catalogDb.identity)) {
-            is StoreOpenResult.Opened -> result.store
-            is StoreOpenResult.Damaged -> return failed(StartProblem.PreviewsUnusable(describe(result.cause)))
-            is StoreOpenResult.Failed -> return failed(StartProblem.PreviewsUnusable(describe(result.cause)))
-        }
-        previews = thumbStore
-        val heic = when (val result = openers.loadHeif(dirs.nativeDir)) {
-            is HeifLoadResult.Loaded -> result.decoder
-            is HeifLoadResult.FileMissing -> return failed(StartProblem.HeicDecoderUnavailable(result.file.toString()))
-            is HeifLoadResult.LoadFailed -> return failed(StartProblem.HeicDecoderUnavailable(result.reason))
-        }
+        parts = opened
         val cpu = dispatchers.cpu
-        val previewMaker = PreviewMaker(PictureDecoder(heic, cpu), thumbStore, cpu)
-        val intake = SampleIntake(ClasspathResources(dispatchers.io)::read, ExifMetadataReader(cpu), catalogDb, previewMaker, pathKeys)
-        val readBack = SampleReadBack(catalogDb, thumbStore, SkiaPreviewBitmaps(cpu))
+        val previewMaker = PreviewMaker(PictureDecoder(opened.heic, cpu), opened.previews, cpu)
+        val intake = SampleIntake(ClasspathResources(dispatchers.io)::read, ExifMetadataReader(cpu), opened.catalog, previewMaker, pathKeys)
+        val readBack = SampleReadBack(opened.catalog, opened.previews, SkiaPreviewBitmaps(cpu))
         return RootOpenResult.Opened(SkeletonStateHolder(intake, readBack, uiScope))
     }
 
     /** Closes whatever is open, once; a second call does nothing. */
     override fun close() {
-        previews?.close()
-        previews = null
-        catalog?.close()
-        catalog = null
+        parts?.close()
+        parts = null
     }
-
-    private fun failed(problem: StartProblem): RootOpenResult.Failed {
-        close()
-        return RootOpenResult.Failed(problem)
-    }
-
-    private fun describe(cause: Exception) = cause.message ?: cause::class.java.simpleName
 }

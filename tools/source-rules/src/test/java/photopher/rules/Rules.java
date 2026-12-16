@@ -37,6 +37,37 @@ final class Rules {
             Pattern.compile("(?<![\\w.#])F\\d{2,}\\b"),
             Pattern.compile("\\bADR[ -]?\\d{4}\\b"));
 
+    /**
+     * Calls that open, read, write or list a file or folder. Shipped main code may use them only inside the
+     * file gateway and the owners named in {@code FileOpeningRule}. Existence checks and folder creation open nothing.
+     */
+    static final List<Pattern> FILE_OPENING = List.of(
+            Pattern.compile("\\bFiles\\s*\\.\\s*(newInputStream|newOutputStream|newByteChannel|newBufferedReader|newBufferedWriter"
+                    + "|readAllBytes|readAllLines|readString|lines|write|writeString|list|walk|walkFileTree|find"
+                    + "|newDirectoryStream|copy)\\b"),
+            Pattern.compile("\\b(FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)\\b"),
+            Pattern.compile("\\b(FileChannel|AsynchronousFileChannel)\\s*\\.\\s*open\\b"),
+            Pattern.compile("\\.listFiles\\s*\\("),
+            Pattern.compile("\\bData\\s*\\.\\s*makeFromFileName\\b"),
+            Pattern.compile("\\bImageIO\\s*\\.\\s*(read|createImageInputStream)\\b"),
+            Pattern.compile("\\bImageMetadataReader\\s*\\.\\s*readMetadata\\s*\\((?!\\s*ByteArrayInputStream)"),
+            Pattern.compile("\\.createSession\\s*\\("),
+            Pattern.compile("\\bSystem\\s*(\\.|::)\\s*load(Library)?\\b"),
+            Pattern.compile("\\bSymbolLookup\\s*\\.\\s*libraryLookup\\b"),
+            Pattern.compile("\\bJdbcSqliteDriver\\s*\\("),
+            Pattern.compile("jdbc:sqlite:"),
+            Pattern.compile("\\b(CreateFile[AW]?|FindFirstFile(Ex)?[AW]?|FindNextFile[AW]?|ReadFile(Ex)?)\\b"));
+
+    /**
+     * Kotlin's own file extension calls. They share names with stream and collection calls, so they are
+     * applied only to a file that imports {@code java.io.File} or anything from {@code kotlin.io.path},
+     * or that contains the text {@code java.io.File}.
+     */
+    static final List<Pattern> KOTLIN_IO_ON_FILES = List.of(
+            Pattern.compile("\\.(readBytes|readText|readLines|forEachLine|useLines|reader|bufferedReader|inputStream|outputStream"
+                    + "|writeBytes|writeText|appendText|appendBytes|bufferedWriter|printWriter|walk|walkTopDown|walkBottomUp"
+                    + "|list|listDirectoryEntries|useDirectoryEntries|forEachDirectoryEntry)\\s*\\("));
+
     private Rules() {}
 
     /** True when any of [patterns] matches somewhere in [line]. */
