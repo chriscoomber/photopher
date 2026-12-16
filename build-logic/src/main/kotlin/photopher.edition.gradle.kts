@@ -4,9 +4,12 @@ import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import photopher.build.EditionChecksExtension
+import photopher.build.EditionJvmArgs
 import photopher.build.InstallFolderName
+import photopher.build.PerfRunLock
 import photopher.build.PhotopherEditionExtension
 import photopher.build.SkikoRequest
+import photopher.build.TwoCoreRunTask
 
 /*
  * One edition of the app: the Compose desktop application and its Windows installer, the files
@@ -122,7 +125,7 @@ compose.desktop {
             mainClass = edition.mainClass.get()
             javaHome = the<JavaToolchainService>()
                 .launcherFor(the<JavaPluginExtension>().toolchain).get().metadata.installationPath.asFile.absolutePath
-            jvmArgs += listOf("-Xmx${edition.maxHeap.get()}", "--enable-native-access=ALL-UNNAMED", "-XX:-UsePerfData")
+            jvmArgs += EditionJvmArgs.of(edition.maxHeap.get())
             nativeDistributions {
                 packageName = edition.packageName.get()
                 packageVersion = "0.1.0"
@@ -212,3 +215,93 @@ dependencies { "implementation"(libs.findLibrary("compose-runtime").get()) }
 // The checks read the prepared bundled files.
 tasks.matching { it.name in setOf("checkBundledParts", "checkNativeFileSet", "checkEditionContents") }
     .configureEach { dependsOn(prepareBundledFiles) }
+
+// ---- Timing harness: the `perfReport` source set, kept apart from the shipped app ----
+
+// Its own source set, so the harness, the generator and the HEIC template never reach `runtimeClasspath`, which
+// the licence report, the edition contents check and the bundled-parts check read.
+val perfReportSources = sourceSets.create("perfReport")
+configurations.named("perfReportImplementation") { extendsFrom(configurations.getByName("implementation")) }
+configurations.named("perfReportRuntimeOnly") { extendsFrom(configurations.getByName("runtimeOnly")) }
+dependencies {
+    "perfReportImplementation"(sourceSets.main.map { it.output })
+    "perfReportImplementation"(project(":tools:perf-report"))
+}
+
+val twoCoresLauncher = configurations.create("twoCoresLauncher") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+dependencies { twoCoresLauncher(project(":tools:two-cores")) }
+
+// Two timing runs never overlap, even with --parallel.
+val perfRunLock = gradle.sharedServices.registerIfAbsent("perfRunLock", PerfRunLock::class) { maxParallelUsages.set(1) }
+
+afterEvaluate {
+    val editionName = edition.edition.get()
+    val heapArgs = EditionJvmArgs.of(edition.maxHeap.get())
+    val toolchain = the<JavaToolchainService>().launcherFor(the<JavaPluginExtension>().toolchain)
+    val repoRoot = rootProject.layout.projectDirectory.asFile.absolutePath
+    val target = providers.gradleProperty("perfTarget")
+    val count = providers.gradleProperty("perfCount").orElse("10000")
+    val seed = providers.gradleProperty("perfSeed").orElse("1")
+    val libraryTask = ":tools:perf-dataset:generatePerfLibrary"
+    val resourceTasks = listOf(prepareEndToEndResources, prepareEndToEndSkiko)
+
+    // The folders and properties the shipped app is run with: the prepared resources and Skiko's DLL folder.
+    val runProperties = providers.provider {
+        mapOf(
+            "compose.application.resources.dir" to e2eResources.get().asFile.absolutePath,
+            "skiko.library.path" to e2eSkiko.get().asFile.absolutePath,
+            "photopher.repoRoot" to repoRoot,
+        )
+    }
+    val reportArgs = providers.provider {
+        listOf("--target", target.get(), "--count", count.get(), "--seed", seed.get())
+    }
+
+    tasks.register<TwoCoreRunTask>("perfReport") {
+        description = "Runs the timing report for this edition, limited to two cores. -PperfTarget=<folder> is required."
+        group = "performance"
+        dependsOn(libraryTask, resourceTasks)
+        usesService(perfRunLock)
+        launcherClasspath.from(twoCoresLauncher)
+        programClasspath.from(perfReportSources.runtimeClasspath)
+        mainClass.set("photopher.app.$editionName.perf.PerfReportMainKt")
+        jvmArgs.set(heapArgs)
+        systemProperties.set(runProperties)
+        programArgs.set(reportArgs)
+        javaLauncher.set(toolchain)
+        argFileDir.set(layout.buildDirectory.dir("two-cores"))
+    }
+
+    tasks.register<TwoCoreRunTask>("runTwoCores") {
+        description = "Runs this edition's app limited to two cores, from outside it."
+        group = "performance"
+        dependsOn(prepareBundledFiles, resourceTasks)
+        usesService(perfRunLock)
+        launcherClasspath.from(twoCoresLauncher)
+        programClasspath.from(sourceSets.main.map { it.runtimeClasspath })
+        mainClass.set(edition.mainClass)
+        jvmArgs.set(heapArgs)
+        systemProperties.set(runProperties)
+        javaLauncher.set(toolchain)
+        argFileDir.set(layout.buildDirectory.dir("two-cores"))
+    }
+
+    // The decoder and preview maker are the same in both editions, so the pre-checks run in the standard one only.
+    if (editionName == "standard") {
+        tasks.register<JavaExec>("perfPreChecks") {
+            description = "For the implementer: not limited. Measures the preview quality and the JPEG decoding route only."
+            group = "performance"
+            dependsOn(libraryTask, resourceTasks)
+            usesService(perfRunLock)
+            classpath = perfReportSources.runtimeClasspath
+            mainClass.set("photopher.app.$editionName.perf.PerfReportMainKt")
+            javaLauncher.set(toolchain)
+            jvmArgs(heapArgs)
+            doFirst { runProperties.get().forEach { (key, value) -> systemProperty(key, value) } }
+            argumentProviders += CommandLineArgumentProvider { reportArgs.get() + "--pre-checks" }
+        }
+    }
+}

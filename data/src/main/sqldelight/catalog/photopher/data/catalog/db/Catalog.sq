@@ -94,3 +94,10 @@ FROM image_file
 JOIN folder ON folder.id = image_file.folder_id
 JOIN drive ON drive.id = folder.drive_id
 WHERE image_file.id = ?;
+
+storedFilesIn:
+SELECT image_file.id, image_file.name_key, image_file.size_bytes, image_file.modified_at
+FROM image_file
+JOIN folder ON folder.id = image_file.folder_id
+JOIN drive ON drive.id = folder.drive_id
+WHERE drive.identity = ? AND folder.path_key = ?;

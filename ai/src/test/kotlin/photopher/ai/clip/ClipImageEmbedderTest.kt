@@ -3,7 +3,10 @@ package photopher.ai.clip
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
+import kotlinx.coroutines.asCoroutineDispatcher
+import photopher.core.ports.AnalysisResult
 import photopher.core.ports.AnalyzerReadiness
+import photopher.core.ports.RgbaPicture
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,5 +39,52 @@ class ClipImageEmbedderTest {
         val model = ClipModel(folder.resolve("none.onnx"))
         model.close()
         model.close()
+    }
+
+    /** A fake encoder: remembers its input and answers as told. */
+    private class FakeEncoder(var answer: ClipRunResult = ClipRunResult.Embedded(FloatArray(512))) : ClipImageEncoder {
+        var input: FloatArray? = null
+        var thread: String? = null
+        override fun open(): ClipOpenResult = ClipOpenResult.Opened
+        override fun imageEmbedding(input: FloatArray): ClipRunResult {
+            this.input = input
+            thread = Thread.currentThread().name
+            return answer
+        }
+        override fun close() {}
+    }
+
+    private val picture = RgbaPicture(2, 2, ByteArray(16) { 100 })
+
+    @Test
+    fun `analysing passes the preprocessed picture to the encoder and reports done`() = runTest {
+        val encoder = FakeEncoder()
+        val result = ClipImageEmbedder(encoder, StandardTestDispatcher(testScheduler)).analyze(picture)
+        assertEquals(AnalysisResult.Done, result)
+        assertTrue(ClipPreprocessing.toInput(picture).contentEquals(encoder.input))
+    }
+
+    @Test
+    fun `analysing before the model is open fails without throwing`() = runTest {
+        val embedder = ClipImageEmbedder(ClipModel(folder.resolve("none.onnx")), StandardTestDispatcher(testScheduler))
+        assertEquals(AnalysisResult.Failed("not open"), embedder.analyze(picture))
+    }
+
+    @Test
+    fun `an encoder failure becomes a failed analysis`() = runTest {
+        val encoder = FakeEncoder(ClipRunResult.Failed("session broke"))
+        assertEquals(AnalysisResult.Failed("session broke"), ClipImageEmbedder(encoder, StandardTestDispatcher(testScheduler)).analyze(picture))
+    }
+
+    @Test
+    fun `analysis runs on the AI context`() {
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "ai-thread") }
+        try {
+            val encoder = FakeEncoder()
+            kotlinx.coroutines.runBlocking { ClipImageEmbedder(encoder, executor.asCoroutineDispatcher()).analyze(picture) }
+            assertTrue(encoder.thread!!.startsWith("ai-thread"))
+        } finally {
+            executor.shutdown()
+        }
     }
 }

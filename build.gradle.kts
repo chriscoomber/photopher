@@ -23,3 +23,10 @@ tasks.register("packageInstallers") {
     description = "Builds the Windows installer of each edition."
     dependsOn(":app-standard:packageMsi", ":app-ai:packageMsi")
 }
+
+// Both editions' timing reports, standard first. Each needs -PperfTarget=<folder>.
+tasks.register("perfReport") {
+    group = "performance"
+    description = "Runs the timing report of both editions, limited to two cores."
+    dependsOn(":app-standard:perfReport", ":app-ai:perfReport")
+}

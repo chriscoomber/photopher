@@ -23,6 +23,8 @@ class HeicWriter private constructor() {
         /** Bounding box of an embedded thumbnail, or null for none. */
         val thumbnailBox: Int?,
         val quality: Int = 85,
+        /** Store the picture as a grid of 512 x 512 tiles, as phones write large photos, instead of one coded image. */
+        val grid: Boolean = false,
     )
 
     /** Encodes [pixels] (stored pixels, alpha ignored) and writes the file at [target]. */
@@ -41,7 +43,8 @@ class HeicWriter private constructor() {
                 heif_encoding_options.image_orientation(encodingOptions, options.containerOrientation)
 
                 val handleSlot = arena.allocate(ValueLayout.ADDRESS)
-                ok(Libheif.heif_context_encode_image(arena, context, image, encoder, encodingOptions, handleSlot), "encode the picture")
+                if (options.grid) encodeGrid(arena, context, encoder, encodingOptions, pixels, handleSlot)
+                else ok(Libheif.heif_context_encode_image(arena, context, image, encoder, encodingOptions, handleSlot), "encode the picture")
                 val handle = handleSlot.get(ValueLayout.ADDRESS, 0)
 
                 options.thumbnailBox?.let { box ->
@@ -61,6 +64,30 @@ class HeicWriter private constructor() {
                 Libheif.heif_encoding_options_free(encodingOptions)
                 if (encoder != MemorySegment.NULL) Libheif.heif_encoder_release(encoder)
                 Libheif.heif_context_free(context)
+                Libheif.heif_image_release(image)
+            }
+        }
+    }
+
+    /**
+     * The picture as a grid of [TILE] x [TILE] tiles with the picture's own size: the grid is made first, then
+     * each tile is encoded into it. Tiles past the right and bottom edges repeat the edge pixels.
+     */
+    private fun encodeGrid(arena: Arena, context: MemorySegment, encoder: MemorySegment, encodingOptions: MemorySegment, pixels: Pixels, handleSlot: MemorySegment) {
+        val columns = (pixels.width + TILE - 1) / TILE
+        val rows = (pixels.height + TILE - 1) / TILE
+        ok(Libheif.heif_context_add_grid_image(arena, context, pixels.width, pixels.height, columns, rows, encodingOptions, handleSlot), "start the grid")
+        val handle = handleSlot.get(ValueLayout.ADDRESS, 0)
+        for (row in 0 until rows) for (column in 0 until columns) {
+            val tile = ByteArray(TILE * TILE * 4)
+            for (y in 0 until TILE) for (x in 0 until TILE) {
+                val from = (minOf(row * TILE + y, pixels.height - 1) * pixels.width + minOf(column * TILE + x, pixels.width - 1)) * 4
+                pixels.rgba.copyInto(tile, (y * TILE + x) * 4, from, from + 4)
+            }
+            val image = createImage(arena, Pixels(TILE, TILE, tile))
+            try {
+                ok(Libheif.heif_context_add_image_tile(arena, context, handle, column, row, image, encoder), "encode tile $column,$row")
+            } finally {
                 Libheif.heif_image_release(image)
             }
         }
@@ -93,6 +120,8 @@ class HeicWriter private constructor() {
     }
 
     companion object {
+        private const val TILE = 512
+
         /** Loads libde265, kvazaar, then libheif from the maker's own folder and starts libheif. */
         fun load(): HeicWriter {
             val dir = Path.of(requireNotNull(System.getProperty("photopher.heicMakerNativeDir")) { "photopher.heicMakerNativeDir is not set" })

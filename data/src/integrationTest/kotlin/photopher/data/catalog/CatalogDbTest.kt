@@ -3,6 +3,11 @@ package photopher.data.catalog
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 import photopher.core.photo.Camera
+import photopher.core.photo.Fingerprint
+import photopher.core.place.DriveIdentity
+import photopher.core.place.PathKey
+import photopher.core.ports.ImageAtLocation
+import photopher.core.ports.StoredFile
 import photopher.core.photo.PhotoId
 import photopher.core.place.UnchangedPathKeys
 import photopher.core.place.UpperCaseUtf16PathKeys
@@ -15,6 +20,7 @@ import java.nio.file.Path
 import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -111,6 +117,132 @@ class CatalogDbTest {
     fun `returns nothing for an unknown id`() = runBlocking {
         val catalog = open()
         assertNull(catalog.image(PhotoId(404)))
+        catalog.close()
+    }
+
+    private fun items(count: Int, folder: String = "C:\\Fotos", size: Long = 1) =
+        (1..count).map { ImageAtLocation(location("p$it.jpg", folder), record(size = size)) }
+
+    private fun idsOf(result: SaveResult<List<PhotoId>>) = assertIs<SaveResult.Ok<List<PhotoId>>>(result).value
+
+    @Test
+    fun `a batch write gives each row's photo ID in order`() = runBlocking {
+        val catalog = open()
+        val ids = idsOf(catalog.putImagesAt(items(5)))
+        assertEquals(5, ids.toSet().size)
+        ids.forEachIndexed { index, id -> assertEquals("p${index + 1}.jpg", catalog.image(id)?.location?.fileName) }
+        catalog.close()
+    }
+
+    @Test
+    fun `a batch write updates an existing row in place and keeps its ID`() = runBlocking {
+        val catalog = open()
+        val first = idsOf(catalog.putImagesAt(items(3, size = 1)))
+        val second = idsOf(catalog.putImagesAt(items(3, size = 2)))
+        assertEquals(first, second)
+        assertEquals(2L, catalog.image(first[0])?.record?.fingerprint?.sizeBytes)
+        assertEquals(listOf("3"), sql("SELECT COUNT(*) FROM image_file"))
+        catalog.close()
+    }
+
+    @Test
+    fun `a batch write on a full disk changes nothing`() = runBlocking {
+        val catalog = open(mapOf("max_page_count" to "12"))
+        val bigBatch = (1..200).map { ImageAtLocation(location("x".repeat(2000) + it + ".jpg"), record()) }
+        assertEquals(SaveResult.DiskFull, catalog.putImagesAt(bigBatch))
+        assertEquals(listOf("0"), sql("SELECT COUNT(*) FROM image_file"))
+        catalog.close()
+    }
+
+    @Test
+    fun `the stored files of a folder give each row's ID, name key and fingerprint`() = runBlocking {
+        val catalog = open()
+        val ids = idsOf(catalog.putImagesAt(items(2, size = 77)))
+        val stored = catalog.storedFilesIn(DriveIdentity("drive-1"), "C:\\Fotos")
+        assertEquals(
+            setOf(
+                StoredFile(ids[0], PathKey("P1.JPG"), Fingerprint(77, 99)),
+                StoredFile(ids[1], PathKey("P2.JPG"), Fingerprint(77, 99)),
+            ),
+            stored.toSet(),
+        )
+        catalog.close()
+    }
+
+    @Test
+    fun `the stored files of a folder are found whatever the case of the folder path given`() = runBlocking {
+        val catalog = open()
+        catalog.putImagesAt(items(2))
+        assertEquals(2, catalog.storedFilesIn(DriveIdentity("drive-1"), "c:\\FOTOS").size)
+        catalog.close()
+    }
+
+    @Test
+    fun `the stored files of an unknown folder are none`() = runBlocking {
+        val catalog = open()
+        catalog.putImagesAt(items(2))
+        assertEquals(emptyList(), catalog.storedFilesIn(DriveIdentity("drive-1"), "C:\\Elsewhere"))
+        catalog.close()
+    }
+
+    @Test
+    fun `the stored files of a folder on another drive are not included`() = runBlocking {
+        val catalog = open()
+        catalog.putImagesAt(items(2))
+        assertEquals(emptyList(), catalog.storedFilesIn(DriveIdentity("drive-2"), "C:\\Fotos"))
+        catalog.close()
+    }
+
+    @Test
+    fun `quick check of a healthy catalog is ok`() = runBlocking {
+        val catalog = open()
+        catalog.putImagesAt(items(20))
+        assertEquals(QuickCheckResult.Ok, catalog.quickCheck())
+        catalog.close()
+    }
+
+    @Test
+    fun `quick check of a catalog with overwritten pages reports problems`() = runBlocking {
+        val catalog = open()
+        catalog.putImagesAt((1..400).map { ImageAtLocation(location("p$it.jpg", "C:\\Fotos$it"), record()) })
+        catalog.close()
+        // Closing the last connection folds the write-ahead log into the file; overwrite pages after the first.
+        java.io.RandomAccessFile(file.toFile(), "rw").use { raw ->
+            val pageSize = 4096L
+            val pages = raw.length() / pageSize
+            val noise = ByteArray(pageSize.toInt()) { (it * 31 + 7).toByte() }
+            for (page in 2 until pages) {
+                raw.seek(page * pageSize)
+                raw.write(noise)
+            }
+        }
+        val reopened = CatalogDb.open(file, UpperCaseUtf16PathKeys, realDispatchers).let {
+            (it as? photopher.data.StoreOpenResult.Opened)?.store
+        }
+        // The first page (header and store_meta) is intact, so it opens; the check then finds the damage.
+        val result = assertNotNull(reopened).quickCheck()
+        assertIs<QuickCheckResult.Problems>(result)
+        reopened.close()
+    }
+
+    @Test
+    fun `a compact copy opens with the same rows`() = runBlocking {
+        val catalog = open()
+        catalog.putImagesAt(items(10))
+        val copy = dir.resolve("copy.db")
+        assertEquals(SaveResult.Ok(Unit), catalog.compactCopy(copy))
+        catalog.close()
+        val copied = CatalogDb.open(copy, UpperCaseUtf16PathKeys, realDispatchers).opened()
+        assertEquals(10, copied.storedFilesIn(DriveIdentity("drive-1"), "C:\\Fotos").size)
+        copied.close()
+    }
+
+    @Test
+    fun `a compact copy refuses a target that exists`() = runBlocking {
+        val catalog = open()
+        val existing = dir.resolve("copy.db")
+        java.nio.file.Files.writeString(existing, "x")
+        assertFailsWith<IllegalArgumentException> { catalog.compactCopy(existing) }
         catalog.close()
     }
 }

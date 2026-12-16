@@ -17,6 +17,12 @@ class ProductionDispatchersTest {
     }
 
     @Test
+    fun `worker counts give 8 readers and one CPU worker fewer than hardware threads`() {
+        assertEquals(WorkerCounts(io = 8, cpu = 3), ProductionDispatchers.workerCounts(hardwareThreads = 4))
+        assertEquals(WorkerCounts(io = 8, cpu = 1), ProductionDispatchers.workerCounts(hardwareThreads = 1))
+    }
+
+    @Test
     fun `creates IO, CPU, writer and AI contexts with the documented limits`() {
         val dispatchers = ProductionDispatchers.create(hardwareThreads = 4)
 

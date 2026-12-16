@@ -11,7 +11,12 @@ import photopher.core.photo.PhotoId
 import photopher.core.photo.PixelSize
 import photopher.core.photo.Presence
 import photopher.core.photo.Verdict
+import photopher.core.place.DriveIdentity
 import photopher.core.place.ImageLocation
+import photopher.core.ports.ImageAtLocation
+import photopher.core.ports.RenderResult
+import photopher.core.ports.RgbaPicture
+import photopher.core.ports.StoredFile
 import photopher.core.ports.CatalogImage
 import photopher.core.ports.CatalogReader
 import photopher.core.ports.CatalogWriter
@@ -48,6 +53,8 @@ class FakeWriter(var result: SaveResult<PhotoId> = SaveResult.Ok(PhotoId(42))) :
         written += location to record
         return result
     }
+
+    override suspend fun putImagesAt(items: List<ImageAtLocation>): SaveResult<List<PhotoId>> = error("not used by the skeleton")
 }
 
 class FakeThumbs(var result: ThumbResult = ThumbResult.Made) : ThumbnailMaker {
@@ -56,15 +63,20 @@ class FakeThumbs(var result: ThumbResult = ThumbResult.Made) : ThumbnailMaker {
         sources += source
         return result
     }
+
+    override suspend fun render(picture: RgbaPicture): RenderResult = error("not used by the skeleton")
 }
 
 class FakeReader(var image: CatalogImage? = null) : CatalogReader {
     override suspend fun image(id: PhotoId) = image
+    override suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile> = emptyList()
 }
 
 class FakeStore(var preview: StoredPreview? = null) : ThumbnailStore {
     override suspend fun put(preview: StoredPreview): SaveResult<Unit> = SaveResult.Ok(Unit)
     override suspend fun get(id: PhotoId) = preview
+    override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = SaveResult.Ok(Unit)
+    override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> = emptyMap()
 }
 
 fun catalogImage(id: PhotoId, details: PhotoDetails) = CatalogImage(

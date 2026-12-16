@@ -8,6 +8,7 @@ sqldelight = "2.4.1"
 sqliteJdbc = "3.55.0.0"
 metadataExtractor = "2.22.0"
 onnxruntime = "1.32.0"
+commonsImaging = "1.0.0-alpha6"
 junit = "6.1.3"
 mockk = "1.14.13"
 licenseReport = "3.1.6"
@@ -26,6 +27,7 @@ sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", versi
 sqldelight-sqlite338-dialect = { module = "app.cash.sqldelight:sqlite-3-38-dialect", version.ref = "sqldelight" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
 metadata-extractor = { module = "com.drewnoakes:metadata-extractor", version.ref = "metadataExtractor" }
+commons-imaging = { module = "org.apache.commons:commons-imaging", version.ref = "commonsImaging" }
 onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 skiko-awt = { module = "org.jetbrains.skiko:skiko-awt", version.ref = "skiko" }
 skiko-awt-runtime-windows-x64 = { module = "org.jetbrains.skiko:skiko-awt-runtime-windows-x64", version.ref = "skiko" }

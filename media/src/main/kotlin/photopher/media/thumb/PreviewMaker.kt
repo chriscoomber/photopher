@@ -11,6 +11,8 @@ import org.jetbrains.skia.Surface
 import photopher.core.ports.DecodeResult
 import photopher.core.ports.ImageDecoder
 import photopher.core.ports.PreviewSource
+import photopher.core.ports.RenderResult
+import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
 import photopher.core.ports.StoredPreview
 import photopher.core.ports.TargetSize
@@ -24,7 +26,7 @@ import photopher.media.decode.SkiaPictures
  * Makes a preview. Decodes through the [ImageDecoder] port, crops the centre square, encodes a JPEG of
  * exactly [PreviewSpec.EDGE_PX] square and stores it in the [ThumbnailStore].
  *
- * Runs on [cpu]; the store switches to its own writer context. Never throws for bad input.
+ * Runs on [cpu] (decoding switches to its own context); the store switches to its own writer context. Never throws for bad input.
  */
 class PreviewMaker(
     private val decoder: ImageDecoder,
@@ -32,17 +34,26 @@ class PreviewMaker(
     private val cpu: CoroutineDispatcher,
 ) : ThumbnailMaker {
     override suspend fun make(source: PreviewSource): ThumbResult {
-        val jpeg = withContext(cpu) { makeJpeg(source) } ?: return ThumbResult.Damaged
+        val decoded = decoder.decode(source.bytes, source.orientation, TargetSize.Cover(PreviewSpec.EDGE_PX))
+        val picture = (decoded as? DecodeResult.Decoded)?.picture ?: return ThumbResult.Damaged
+        val jpeg = (render(picture) as? RenderResult.Rendered)?.jpeg ?: return ThumbResult.Damaged
         return when (store.put(StoredPreview(source.id, source.locationKey, source.fingerprint, jpeg))) {
             is SaveResult.Ok -> ThumbResult.Made
             is SaveResult.DiskFull -> ThumbResult.DiskFull
         }
     }
 
-    /** The preview's JPEG bytes, or null when the picture could not be decoded or encoded. */
-    private suspend fun makeJpeg(source: PreviewSource): ByteArray? {
-        val decoded = decoder.decode(source.bytes, source.orientation, TargetSize.Cover(PreviewSpec.EDGE_PX))
-        val picture = (decoded as? DecodeResult.Decoded)?.picture ?: return null
+    override suspend fun render(picture: RgbaPicture): RenderResult = renderAtQuality(picture, PreviewSpec.JPEG_QUALITY)
+
+    /** For the timing harness's quality sweep only: [render] at [quality] (1 to 100) instead of the fixed one. */
+    suspend fun renderAtQuality(picture: RgbaPicture, quality: Int): RenderResult {
+        require(quality in 1..100) { "The JPEG quality must be 1 to 100, not $quality" }
+        val jpeg = withContext(cpu) { encode(picture, quality) } ?: return RenderResult.Damaged
+        return RenderResult.Rendered(jpeg)
+    }
+
+    /** The centre square of [picture] as a JPEG of [quality], or null when it could not be encoded. */
+    private fun encode(picture: RgbaPicture, quality: Int): ByteArray? {
         val square = CoverScaling.centreSquare(picture.width, picture.height)
         val edge = PreviewSpec.EDGE_PX
         SkiaPictures.toImage(picture).use { image ->
@@ -56,7 +67,7 @@ class PreviewMaker(
                     true,
                 )
                 return surface.makeImageSnapshot().use { snapshot ->
-                    snapshot.encodeToData(EncodedImageFormat.JPEG, PreviewSpec.JPEG_QUALITY)?.use { it.bytes }
+                    snapshot.encodeToData(EncodedImageFormat.JPEG, quality)?.use { it.bytes }
                 }
             }
         }

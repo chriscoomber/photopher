@@ -7,8 +7,10 @@ import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
 import photopher.core.photo.Presence
 import photopher.core.photo.Verdict
+import photopher.core.place.DriveIdentity
 import photopher.core.place.ImageLocation
 import photopher.core.place.LocationKey
+import photopher.core.place.PathKey
 import java.nio.file.Path
 
 /** The result of a write that can fail only for lack of disk space (anything else is an exception). */
@@ -54,6 +56,12 @@ data class ImageRecord(
 /** One image file as the catalog holds it. */
 data class CatalogImage(val id: PhotoId, val location: ImageLocation, val presence: Presence, val record: ImageRecord)
 
+/** A record to write at a location (one item of a batch write). */
+data class ImageAtLocation(val location: ImageLocation, val record: ImageRecord)
+
+/** What the catalog holds for one file of a folder, for the walker's comparison. */
+data class StoredFile(val id: PhotoId, val nameKey: PathKey, val fingerprint: Fingerprint)
+
 /** The catalog's write side. The single writer: every call runs on the writer context. */
 interface CatalogWriter {
     /**
@@ -63,12 +71,24 @@ interface CatalogWriter {
      * operation, added with the scanner.
      */
     suspend fun putImageAt(location: ImageLocation, record: ImageRecord): SaveResult<PhotoId>
+
+    /**
+     * Writes every item in one transaction (insert, or update in place keeping ID and choice, as
+     * [putImageAt] does) and returns the photo IDs in the items' order. DiskFull changes nothing.
+     */
+    suspend fun putImagesAt(items: List<ImageAtLocation>): SaveResult<List<PhotoId>>
 }
 
 /** The catalog's read side. Reads run on the IO context, on their own connections. */
 interface CatalogReader {
     /** The stored image with [id], or null when there is none. */
     suspend fun image(id: PhotoId): CatalogImage?
+
+    /**
+     * Every row of the folder at [folderPath] on [drive], whatever its presence; empty when the folder
+     * is unknown. [folderPath] is the raw path; the catalog derives its path key with its own policy.
+     */
+    suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile>
 }
 
 /** One stored preview. equals/hashCode compare [jpeg] by content. */
@@ -93,6 +113,12 @@ interface ThumbnailStore {
 
     /** The stored preview of photo [id], or null when there is none. */
     suspend fun get(id: PhotoId): StoredPreview?
+
+    /** Inserts or replaces every preview in one transaction. DiskFull writes none. */
+    suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit>
+
+    /** The fingerprint each stored preview of [ids] was made for; IDs with no preview are absent. */
+    suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint>
 }
 
 /** The bytes of one file, already read by the caller, and what the preview is stored under. equals by content. */
@@ -124,10 +150,29 @@ sealed interface ThumbResult {
     data object DiskFull : ThumbResult
 }
 
+/** A rendered preview, or damage. [Rendered] compares the JPEG by content. */
+sealed interface RenderResult {
+    /** The preview's JPEG bytes. */
+    data class Rendered(val jpeg: ByteArray) : RenderResult {
+        override fun equals(other: Any?): Boolean = other is Rendered && jpeg.contentEquals(other.jpeg)
+
+        override fun hashCode(): Int = jpeg.contentHashCode()
+    }
+
+    /** The picture could not be turned into a preview. */
+    data object Damaged : RenderResult
+}
+
 /** Port for making a preview from a photo. */
 interface ThumbnailMaker {
     /** Makes the preview of [source] and stores it; never throws for bad input. */
     suspend fun make(source: PreviewSource): ThumbResult
+
+    /**
+     * Crops [picture] to the centre square and encodes the 240 px preview JPEG at the one fixed
+     * quality. Stores nothing; switches to its own context.
+     */
+    suspend fun render(picture: RgbaPicture): RenderResult
 }
 
 /** Upright pixels: 8-bit RGBA, unpremultiplied, rows packed (4 x width bytes). equals/hashCode by content. Library-free. */
@@ -140,14 +185,20 @@ data class RgbaPicture(val width: Int, val height: Int, val rgba: ByteArray) {
 
 /** How big a decoded picture should be. */
 sealed interface TargetSize {
-    /** Scaled so the short side is exactly [edge] (up or down), aspect kept; for previews. A fit-within size is added with the photo view. */
+    /** Scaled so the short side is exactly [edge] (up or down), aspect kept; for previews. */
     data class Cover(val edge: Int) : TargetSize
+
+    /** Scaled down so both sides fit, aspect kept; never scaled up. For views. */
+    data class FitWithin(val maxWidth: Int, val maxHeight: Int) : TargetSize
 }
+
+/** Which decoding path made a picture (for the timing report and the tests). */
+enum class DecodeRoute { JPEG_SCALED, JPEG_FULL, SKIA_FULL, HEIC_THUMBNAIL, HEIC_PRIMARY }
 
 /** What decoding a photo's bytes gave. */
 sealed interface DecodeResult {
-    /** The decoded, upright, scaled [picture]. */
-    data class Decoded(val picture: RgbaPicture) : DecodeResult
+    /** The decoded, upright, scaled [picture], and the [route] that made it. */
+    data class Decoded(val picture: RgbaPicture, val route: DecodeRoute) : DecodeResult
 
     /** The bytes are damaged, cut off or not a supported picture. */
     data object Damaged : DecodeResult
@@ -163,10 +214,25 @@ interface ImageDecoder {
 @JvmInline
 value class CatalogIdentity(val value: String)
 
-/** An edition's scan stage. Only the preparation step exists so far; the analysis call is added with the first analyzer run. */
+/** The outcome of one analysis. Nothing is kept until a store for it exists. */
+sealed interface AnalysisResult {
+    /** The analysis ran. */
+    data object Done : AnalysisResult
+
+    /** The analysis could not run; [reason] is for a developer. */
+    data class Failed(val reason: String) : AnalysisResult
+}
+
+/** An edition's scan stage: prepared once, then run on each decoded picture. */
 interface PhotoAnalyzer : AutoCloseable {
     /** Loads what the analyzer needs (for CLIP: the model). Switches to its own context. */
     suspend fun prepare(): AnalyzerReadiness
+
+    /**
+     * Analyses the processors' decoded [picture]. Switches to its own context. Never throws for bad input.
+     * No photo ID is passed: analyzers run before the catalog writer gives IDs.
+     */
+    suspend fun analyze(picture: RgbaPicture): AnalysisResult
 }
 
 /** Whether an analyzer is ready to work. */

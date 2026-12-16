@@ -23,7 +23,7 @@ internal class LibheifDecoder internal constructor() : HeicDecoder {
     override fun decode(bytes: ByteArray, minShortSide: Int?): HeicDecodeResult =
         Arena.ofConfined().use { arena ->
             try {
-                decodeIn(arena, bytes, minShortSide)?.let { HeicDecodeResult.Decoded(it) } ?: HeicDecodeResult.Damaged
+                decodeIn(arena, bytes, minShortSide) ?: HeicDecodeResult.Damaged
             } catch (_: LibheifFailure) {
                 HeicDecodeResult.Damaged
             }
@@ -45,7 +45,7 @@ internal class LibheifDecoder internal constructor() : HeicDecoder {
         return pointer
     }
 
-    private fun decodeIn(arena: Arena, bytes: ByteArray, minShortSide: Int?): RgbaPicture? {
+    private fun decodeIn(arena: Arena, bytes: ByteArray, minShortSide: Int?): HeicDecodeResult.Decoded? {
         // libheif reads this memory without copying it, so it must outlive the context: it lives as long as the arena.
         val data = arena.allocate(maxOf(bytes.size, 1).toLong())
         MemorySegment.copy(bytes, 0, data, ValueLayout.JAVA_BYTE, 0, bytes.size)
@@ -64,8 +64,12 @@ internal class LibheifDecoder internal constructor() : HeicDecoder {
             handles += primary
 
             var toDecode = primary
+            var source = HeicSource.PRIMARY
             if (minShortSide != null) {
-                thumbnailCovering(arena, primary, minShortSide, handles)?.let { toDecode = it }
+                thumbnailCovering(arena, primary, minShortSide, handles)?.let {
+                    toDecode = it
+                    source = HeicSource.THUMBNAIL
+                }
             }
 
             val imageSlot = arena.pointerSlot()
@@ -77,7 +81,7 @@ internal class LibheifDecoder internal constructor() : HeicDecoder {
                 ),
             )
             image = imageSlot.pointer()
-            return copyPixels(arena, image)
+            return HeicDecodeResult.Decoded(copyPixels(arena, image), source)
         } finally {
             if (image != MemorySegment.NULL) Libheif.heif_image_release(image)
             handles.asReversed().forEach { Libheif.heif_image_handle_release(it) }

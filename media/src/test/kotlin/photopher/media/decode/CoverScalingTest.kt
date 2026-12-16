@@ -29,4 +29,19 @@ class CoverScalingTest {
     fun `rounds an odd margin down`() {
         assertEquals(IntSquare(left = 30, top = 0, side = 240), CoverScaling.centreSquare(301, 240))
     }
+
+    @Test
+    fun `fit-within scales a wide picture down to the width`() {
+        assertEquals(PixelSize(1920, 1080), CoverScaling.fitWithin(4000, 2250, 1920, 1200))
+    }
+
+    @Test
+    fun `fit-within scales a tall picture down to the height`() {
+        assertEquals(PixelSize(810, 1080), CoverScaling.fitWithin(3000, 4000, 1920, 1080))
+    }
+
+    @Test
+    fun `fit-within never scales up`() {
+        assertEquals(PixelSize(320, 240), CoverScaling.fitWithin(320, 240, 1920, 1080))
+    }
 }
