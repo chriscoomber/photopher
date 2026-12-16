@@ -42,6 +42,9 @@ layout, file-watching approach, HEIC decoding, …).
 - Stay high level. Class-level detail belongs in LLDs.
 - In 4a, **add to** the HLD. If a feature forces a change to an existing decision, call it out
   explicitly for the owner.
+- In 4a you may touch components beyond the feature's "Components touched" list, or add new
+  ones, when the feature's scope or the existing code needs them. List every such addition, with
+  its reason, at the top of your report so the owner sees the scope change as one list.
 - When a decision depends on how a build tool or third-party package behaves in detail (an
   installer option, the exact files inside a library's jar, a package manager's feature name),
   mark it **unproven until built**. The implementer tries it first in step 4c.
