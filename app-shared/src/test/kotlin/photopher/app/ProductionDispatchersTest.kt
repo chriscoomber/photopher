@@ -23,13 +23,19 @@ class ProductionDispatchersTest {
     }
 
     @Test
-    fun `creates IO, CPU, writer and AI contexts with the documented limits`() {
+    fun `creates IO, CPU, writer, library and AI contexts with the documented limits`() {
         val dispatchers = ProductionDispatchers.create(hardwareThreads = 4)
 
         assertEquals(8, peakRunningAtOnce(dispatchers.io))
         assertEquals(3, peakRunningAtOnce(dispatchers.cpu))
         assertEquals(1, peakRunningAtOnce(dispatchers.writer))
+        assertEquals(1, peakRunningAtOnce(dispatchers.library))
         assertEquals(1, peakRunningAtOnce(dispatchers.ai))
+    }
+
+    @Test
+    fun `the library context runs one task at a time`() {
+        assertEquals(1, peakRunningAtOnce(ProductionDispatchers.create(hardwareThreads = 4).library))
     }
 
     /**

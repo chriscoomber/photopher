@@ -47,7 +47,7 @@ class ThumbStoreTest {
 
     @Test
     fun `returns DiskFull when the preview store is full`() = runBlocking {
-        val store = open(mapOf("max_page_count" to "12"))
+        val store = open(mapOf("max_page_count" to "40"))
         var full = false
         var id = 0L
         while (!full && id < 1000) full = store.put(preview(ByteArray(20_000), ++id)) is SaveResult.DiskFull
@@ -66,7 +66,7 @@ class ThumbStoreTest {
 
     @Test
     fun `put all on a full disk writes none`() = runBlocking {
-        val store = open(mapOf("max_page_count" to "12"))
+        val store = open(mapOf("max_page_count" to "40"))
         val previews = (1L..100L).map { preview(ByteArray(20_000), it) }
         assertEquals(SaveResult.DiskFull, store.putAll(previews))
         assertEquals(emptyMap(), store.previewFingerprints(previews.map { it.photoId }))

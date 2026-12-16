@@ -1,15 +1,34 @@
 package photopher.app
 
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import photopher.app.skeleton.StartProblem
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
+import photopher.app.start.StartProblem
 import photopher.core.concurrency.AppDispatchers
+import photopher.core.files.DirEntry
+import photopher.core.files.EntryKind
+import photopher.core.files.FileResult
+import photopher.core.files.ListResult
+import photopher.core.library.AppState
+import photopher.core.library.ChangeSet
+import photopher.core.library.LibraryContents
+import photopher.core.place.DriveIdentity
 import photopher.core.place.UnchangedPathKeys
+import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.CatalogIdentity
+import photopher.core.ports.DriveDetails
+import photopher.core.ports.DriveInfo
+import photopher.core.ports.FileSystemPort
+import photopher.core.ports.KnownFolder
+import photopher.core.ports.KnownFolderKind
+import photopher.core.ports.KnownFolders
 import photopher.data.AppDirs
 import photopher.data.Replacement
 import photopher.data.StoreOpenResult
@@ -23,16 +42,26 @@ import java.nio.file.Paths
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 
 class AppRootTest {
     private val dirs = AppDirs(Paths.get("data"), Paths.get("resources"))
-    private val dispatchers = AppDispatchers(Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined)
+    private val dispatchers = AppDispatchers(
+        Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined,
+    )
     private val identity = CatalogIdentity("the-catalog")
-    private val catalog = mockk<CatalogDb>(relaxed = true) { every { this@mockk.identity } returns this@AppRootTest.identity }
-    private val previews = mockk<ThumbStore>(relaxed = true)
+    private val catalog = mockk<CatalogDb>(relaxed = true) {
+        every { this@mockk.identity } returns this@AppRootTest.identity
+        every { changes } returns MutableSharedFlow<ChangeSet>()
+        coEvery { loadLibrary() } returns LibraryContents(emptyList(), emptyList(), emptyList())
+        coEvery { trackedFolders() } returns emptyList()
+        coEvery { appState() } returns AppState(welcomeCompleted = false, startedAgain = false)
+    }
+    private val previews = mockk<ThumbStore>(relaxed = true) {
+        every { stored } returns MutableSharedFlow()
+    }
     private val heic = mockk<HeicDecoder>(relaxed = true)
-    private val uiScope = CoroutineScope(Job())
+    private val appScope = CoroutineScope(Job())
 
     /** Openers that record what they were asked and return the configured results. */
     private inner class FakeOpeners(
@@ -59,33 +88,75 @@ class AppRootTest {
         }
     }
 
-    private fun root(openers: RootOpeners) = AppRoot(dirs, dispatchers, UnchangedPathKeys, openers)
+    /** A file port that says every path is a folder, and lists nothing. Nothing real is touched. */
+    private class EveryPathIsAFolder : FileSystemPort {
+        override suspend fun list(dir: Path): ListResult = ListResult.Listed(emptyList())
+        override suspend fun attributes(path: Path): FileResult<DirEntry> =
+            FileResult.Ok(DirEntry(path.fileName?.toString() ?: "", EntryKind.DIRECTORY, 0, 0, hidden = false, system = false))
+        override suspend fun read(path: Path): FileResult<ByteArray> = FileResult.Absent
+    }
+
+    private class OneDrive : DriveInfo {
+        override suspend fun driveAt(path: Path): DriveDetails = DriveDetails(DriveIdentity("fake-drive"), "Fake")
+    }
+
+    private class FixedKnownFolders(private val folders: List<KnownFolder>) : KnownFolders {
+        override suspend fun suggested(): List<KnownFolder> = folders
+        override suspend fun syncRoots(): List<Path> = emptyList()
+        override suspend fun pictures(): Path? = folders.firstOrNull { it.kind == KnownFolderKind.PICTURES }?.path
+    }
+
+    private val somewhere: Path = Paths.get("").toAbsolutePath().resolve("fake-known-pictures")
+
+    private fun platform(known: List<KnownFolder> = emptyList()) = PlatformParts(
+        files = { _: AllowedPlaces -> EveryPathIsAFolder() },
+        drives = OneDrive(),
+        knownFolders = FixedKnownFolders(known),
+    )
+
+    private fun root(openers: RootOpeners, known: List<KnownFolder> = emptyList()) =
+        AppRoot(dirs, dispatchers, UnchangedPathKeys, openers, platform(known))
 
     @Test
-    fun `opens previews with the catalog's identity`() {
+    fun `opens previews with the catalog's identity`() = runBlocking {
         val openers = FakeOpeners()
 
-        assertIs<RootOpenResult.Opened>(root(openers).open(uiScope))
+        assertIs<RootOpenResult.Opened>(root(openers).open(appScope))
 
         assertEquals(identity, openers.previewsOpenedFor)
         assertEquals(listOf("catalog", "previews", "heif"), openers.calls)
+        appScope.cancel()
     }
 
     @Test
-    fun `builds the skeleton from the opened parts`() {
+    fun `hands the opened stores to the window through its parts`() = runBlocking {
         val root = root(FakeOpeners())
 
-        val opened = assertIs<RootOpenResult.Opened>(root.open(uiScope))
+        val opened = assertIs<RootOpenResult.Opened>(root.open(appScope))
 
-        assertNotNull(opened.skeleton)
+        assertSame(previews, opened.parts.previews)
+        assertSame(dispatchers, opened.parts.dispatchers)
+        appScope.cancel()
         root.close()
         verify(exactly = 1) { previews.close() }
         verify(exactly = 1) { catalog.close() }
     }
 
     @Test
-    fun `reports the start problem of a part that won't open`() {
+    fun `suggests the known folders the platform parts report`() = runBlocking {
+        val known = listOf(KnownFolder(KnownFolderKind.PICTURES, somewhere))
+        val root = root(FakeOpeners(), known)
+
+        val opened = assertIs<RootOpenResult.Opened>(root.open(appScope))
+
+        assertEquals(listOf(somewhere), opened.parts.tracking.suggestions().map { it.path })
+        appScope.cancel()
+        root.close()
+    }
+
+    @Test
+    fun `reports the start problem of a part that won't open`() = runBlocking {
         val openers = FakeOpeners(catalogResult = StoreOpenResult.Failed(IOException("no library")))
-        assertEquals(RootOpenResult.Failed(StartProblem.CatalogUnusable("no library")), root(openers).open(uiScope))
+        assertEquals(RootOpenResult.Failed(StartProblem.CatalogUnusable("no library")), root(openers).open(appScope))
     }
 }

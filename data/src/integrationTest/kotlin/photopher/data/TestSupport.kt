@@ -16,7 +16,13 @@ import java.time.LocalDateTime
 import kotlin.test.assertIs
 
 /** Real threads, as in production but without the limits. */
-val realDispatchers = AppDispatchers(Dispatchers.IO, Dispatchers.Default, Dispatchers.IO.limitedParallelism(1), Dispatchers.Default)
+val realDispatchers = AppDispatchers(
+    io = Dispatchers.IO,
+    cpu = Dispatchers.Default,
+    writer = Dispatchers.IO.limitedParallelism(1),
+    library = Dispatchers.IO.limitedParallelism(1),
+    ai = Dispatchers.Default,
+)
 
 fun location(name: String = "a.jpg", folder: String = "C:\\Fotos") = ImageLocation(DriveIdentity("drive-1"), folder, name)
 
