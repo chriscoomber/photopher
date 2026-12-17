@@ -59,8 +59,8 @@ started cold, re-read the same large documents, and passed work on through a lon
 - **"Left to the LLD."** Where the HLD, a feature section or an ADR leaves a choice to the LLD,
   the builder now makes it and lists it as an assumption.
 - **Tests first, in the same agent.** For each class with logic, the builder writes its unit
-  tests before its code and sees them fail. This keeps the habit of TDD; what is lost is an
-  independent test author who never sees the code.
+  tests before its code and sees them fail (for a new class, failing to compile counts). This
+  keeps the habit of TDD; what is lost is an independent test author who never sees the code.
 - **Assumptions are written down.** The builder's report lists every decision a reader of the
   HLD and the feature section couldn't predict, one line each. The main session copies the list
   into the merge commit. Assumptions that later features depend on also go into the HLD.
