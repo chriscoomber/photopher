@@ -1,10 +1,15 @@
 package photopher.data.previews
 
 import app.cash.sqldelight.db.SqlDriver
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
 import photopher.core.concurrency.AppDispatchers
+import photopher.core.library.ChangeSet
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.PhotoId
 import photopher.core.place.LocationKey
@@ -23,7 +28,8 @@ import java.sql.SQLException
 
 /**
  * Owns `previews.db`. Writes run on the writer context, reads on the IO
- * context, as in the catalog.
+ * context, as in the catalog. Once [followCatalog] has started it, the previews of photos that leave the
+ * library (made missing, replaced or removed) are deleted as the catalog announces them.
  */
 class ThumbStore private constructor(
     private val driver: SqlDriver,
@@ -73,6 +79,53 @@ class ThumbStore private constructor(
             return@withContext if (SqliteFailures.isDiskFull(cause)) SaveResult.DiskFull else throw cause
         }
         storedFlow.emit(previews.mapTo(HashSet()) { it.photoId })
+        SaveResult.Ok(Unit)
+    }
+
+    /**
+     * Subscribes to the catalog's [changes] and returns once subscribed, so a change set announced after this
+     * returns is never missed; collecting goes on in [scope] until it is cancelled. For each change set naming
+     * photos that leave the library, their previews are deleted in one transaction of this store's own, on the
+     * writer context, after the change set was received (the catalog's writer is never held up by it). A deletion
+     * that finds the disk full, or fails, is reported on [reportProblem] and the following goes on: a preview left
+     * behind is only an unused row, and the next check's comparison never trusts a preview of a missing row.
+     */
+    suspend fun followCatalog(
+        changes: SharedFlow<ChangeSet>,
+        scope: CoroutineScope,
+        reportProblem: (String) -> Unit = { System.err.println(it) },
+    ) {
+        val subscribed = CompletableDeferred<Unit>()
+        scope.launch {
+            changes.onSubscription { subscribed.complete(Unit) }.collect { change ->
+                val gone = change.photosGone
+                if (gone.isEmpty()) return@collect
+                try {
+                    if (delete(gone) == SaveResult.DiskFull) reportProblem("previews of ${gone.size} photos not deleted: the disk is full")
+                } catch (e: SQLException) {
+                    reportProblem("previews of ${gone.size} photos not deleted: ${e.message}")
+                }
+            }
+        }
+        subscribed.await()
+    }
+
+    /** Deletes the previews of [ids] in one transaction on the writer context. Announces nothing. */
+    private suspend fun delete(ids: List<PhotoId>): SaveResult<Unit> = withContext(dispatchers.writer) {
+        var firstFailure: SQLException? = null
+        try {
+            database.transaction {
+                try {
+                    ids.forEach { queries.deletePreview(it.value) }
+                } catch (e: SQLException) {
+                    firstFailure = e
+                    throw e
+                }
+            }
+        } catch (e: SQLException) {
+            val cause = firstFailure ?: e
+            return@withContext if (SqliteFailures.isDiskFull(cause)) SaveResult.DiskFull else throw cause
+        }
         SaveResult.Ok(Unit)
     }
 

@@ -23,8 +23,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The scanner's walk-and-process part: walker, readers, processors, analyzers and batch writer, joined by
  * bounded channels so a slow stage makes the ones before it wait. Stateless between calls; one call at a
- * time. Every row is written as a photo and nothing is marked missing. The walker leaves out hidden and
- * system folders and anything stored only online; what could not be read is returned as skipped items.
+ * time. Every row is written as a photo. The walker leaves out hidden and system folders and anything stored
+ * only online; what could not be read is returned as skipped items. Nothing is marked missing here: the run
+ * returns each root's findings, and the scanner marks missing once it has probed the root again.
  *
  * Contexts: walker, readers and the writer's coordinator run on the IO context, processors on the CPU
  * context, the analyzer stage on the AI context. Cancelling the caller cancels every stage; a native
@@ -55,15 +56,16 @@ class ScanPipeline(
     ): PipelineResult {
         val counter = SummaryCounter(progress)
         val gone = GoneRoots()
+        val findings = PresenceFindings()
         val diskFull = AtomicBoolean(false)
         try {
             coroutineScope {
                 val found = Channel<PendingFile>(settings.walkQueue)
                 launch(dispatchers.io) {
-                    walker(counter, rootCheck, gone).walk(scope) { found.send(it) }
+                    walker(counter, rootCheck, gone, findings).walk(scope) { found.send(it) }
                     found.close()
                 }
-                val outcomes = startProcessing(found, rootCheck, gone)
+                val outcomes = startProcessing(found, rootCheck, gone, findings)
                 val writer = BatchWriter(catalogWriter, previews, pathKeys, settings.batchSize, settings.partBatchAfter, counter, gone)
                 val whole = this
                 launch(dispatchers.io) {
@@ -81,14 +83,18 @@ class ScanPipeline(
         return if (diskFull.get()) {
             PipelineResult.StoppedDiskFull(summary)
         } else {
-            PipelineResult.Finished(summary, counter.skippedItems(), gone.all(), counter.refusedCount(), counter.insertedCount())
+            val goneRoots = gone.all()
+            PipelineResult.Finished(
+                summary, counter.skippedItems(), goneRoots, counter.refusedCount(), counter.insertedCount(), counter.replacedCount(),
+                findings.all().filterKeys { it !in goneRoots },
+            )
         }
     }
 
     /** The walker alone, with its comparison; reads and writes nothing else. */
     suspend fun walkOnly(scope: ScanScope): WalkSummary {
         val counter = SummaryCounter(ProgressSink.NONE)
-        walker(counter, RootCheck.ALWAYS_REACHABLE, GoneRoots()).walk(scope) { }
+        walker(counter, RootCheck.ALWAYS_REACHABLE, GoneRoots(), PresenceFindings()).walk(scope) { }
         return counter.walkSummary()
     }
 
@@ -101,14 +107,14 @@ class ScanPipeline(
                 files.forEach { pending.send(it) }
                 pending.close()
             }
-            val outcomes = startProcessing(pending, RootCheck.ALWAYS_REACHABLE, GoneRoots())
+            val outcomes = startProcessing(pending, RootCheck.ALWAYS_REACHABLE, GoneRoots(), PresenceFindings())
             launch(dispatchers.io) { for (outcome in outcomes) counter.outcome(outcome) }
         }
         return counter.processSummary()
     }
 
-    private fun walker(counter: SummaryCounter, rootCheck: RootCheck, gone: GoneRoots) =
-        Walker(files, catalogReader, previews, pathKeys, counter, rootCheck, gone)
+    private fun walker(counter: SummaryCounter, rootCheck: RootCheck, gone: GoneRoots, findings: PresenceFindings) =
+        Walker(files, catalogReader, previews, pathKeys, counter, rootCheck, gone, findings)
 
     /**
      * Starts the readers, processors and (when there are analyzers) the analyzer stage in the caller's
@@ -118,13 +124,14 @@ class ScanPipeline(
         found: ReceiveChannel<PendingFile>,
         rootCheck: RootCheck,
         gone: GoneRoots,
+        findings: PresenceFindings,
     ): ReceiveChannel<FileOutcome> {
         val hasAnalyzers = analyzers.isNotEmpty()
         val read = Channel<FileBytes>(settings.processors * settings.bytesQueuedPerProcessor)
         val processed = Channel<FileOutcome>(if (hasAnalyzers) settings.processors else settings.batchSize)
         val finished = if (hasAnalyzers) Channel<FileOutcome>(settings.batchSize) else processed
 
-        val readers = FileReaders(files, rootCheck, gone)
+        val readers = FileReaders(files, rootCheck, gone, findings)
         // A read problem goes straight to the next stage as a per-file result, like a processed file.
         val readerJobs = List(settings.readers) { launch(dispatchers.io) { readers.run(found, read, processed) } }
         launch { readerJobs.joinAll(); read.close() }

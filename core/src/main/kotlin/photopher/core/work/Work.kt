@@ -5,7 +5,13 @@ import photopher.core.scan.ScanResult
 import java.time.Instant
 
 /** The kinds of work that lock the app while they run. */
-enum class LockKind { FIRST_SCAN }
+enum class LockKind {
+    /** The first look in the folders chosen on Welcome. */
+    FIRST_SCAN,
+
+    /** The check of every tracked folder each time the app starts. */
+    STARTUP_CHECK,
+}
 
 /** A piece of work that locks the app. */
 sealed interface LockJob {
@@ -15,6 +21,14 @@ sealed interface LockJob {
     /** The first look for photos in the [folders] the user just chose. */
     data class FirstScan(val folders: List<TrackedFolderId>) : LockJob {
         override val kind: LockKind get() = LockKind.FIRST_SCAN
+    }
+
+    /**
+     * The check made each time the app starts: every tracked folder, read from the catalog when the job
+     * runs, so it takes in what was added, changed or deleted while the app was closed.
+     */
+    data object StartupCheck : LockJob {
+        override val kind: LockKind get() = LockKind.STARTUP_CHECK
     }
 }
 

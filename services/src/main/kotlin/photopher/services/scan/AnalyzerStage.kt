@@ -30,6 +30,8 @@ internal class AnalyzerStage(private val analyzers: List<PhotoAnalyzer>) {
             if (result is AnalysisResult.Failed) failures++
         }
         // The picture is released here: the copy sent on carries none.
-        return FileOutcome.Processed(outcome.file, outcome.record, outcome.jpeg, outcome.route, picture = null, analyzerFailures = failures)
+        return FileOutcome.Processed(
+            outcome.file, outcome.record, outcome.jpeg, outcome.route, picture = null, analyzerFailures = failures, replacing = outcome.replacing,
+        )
     }
 }

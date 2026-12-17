@@ -4,6 +4,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
+import photopher.core.photo.IdentityDetails
+import photopher.core.photo.Presence
 import photopher.core.place.DriveIdentity
 import photopher.core.place.PathKey
 import photopher.core.ports.ImageAtLocation
@@ -17,6 +19,7 @@ import photopher.data.opened
 import photopher.data.realDispatchers
 import photopher.data.record
 import java.nio.file.Path
+import java.time.LocalDateTime
 import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -162,14 +165,15 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `the stored files of a folder give each row's ID, name key and fingerprint`() = runBlocking<Unit> {
+    fun `the stored files of a folder give each row's ID, name key, fingerprint, presence and identity`() = runBlocking<Unit> {
         val catalog = open()
         val ids = idsOf(catalog.putImagesAt("C:\\Fotos", items(2, size = 77)))
         val stored = catalog.storedFilesIn(DriveIdentity("drive-1"), "C:\\Fotos")
+        val identity = IdentityDetails(LocalDateTime.of(2021, 6, 15, 14, 30, 0), "Photopher", "Fixture One")
         assertEquals(
             setOf(
-                StoredFile(ids[0], PathKey("P1.JPG"), Fingerprint(77, 99)),
-                StoredFile(ids[1], PathKey("P2.JPG"), Fingerprint(77, 99)),
+                StoredFile(ids[0], PathKey("P1.JPG"), Fingerprint(77, 99), Presence.PRESENT, identity),
+                StoredFile(ids[1], PathKey("P2.JPG"), Fingerprint(77, 99), Presence.PRESENT, identity),
             ),
             stored.toSet(),
         )

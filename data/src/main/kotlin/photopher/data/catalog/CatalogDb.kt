@@ -15,6 +15,8 @@ import photopher.core.library.PhotoSummary
 import photopher.core.library.TrackedFolder
 import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
+import photopher.core.photo.IdentityDetails
+import photopher.core.photo.Presence
 import photopher.core.photo.Orientation
 import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
@@ -24,6 +26,7 @@ import photopher.core.place.FolderId
 import photopher.core.place.TrackedFolderId
 import photopher.core.place.covers
 import photopher.core.scan.SkippedItem
+import photopher.core.scan.WalkFindings
 import photopher.core.tracking.NewTrackedFolder
 import photopher.core.place.ImageLocation
 import photopher.core.place.PathKey
@@ -95,19 +98,61 @@ class CatalogDb private constructor(
             val chains = FolderChains(queries, pathKeys)
             val added = mutableListOf<PhotoSummary>()
             val changed = mutableListOf<PhotoSummary>()
+            val returned = mutableListOf<PhotoSummary>()
+            val replaced = mutableListOf<PhotoId>()
             val ids = items.map { item ->
                 queries.insertDriveIfAbsent(item.location.drive.value, null)
                 val driveId = queries.driveIdByIdentity(item.location.drive.value).executeAsOne()
                 val folderId = chains.ensure(item.location.drive, driveId, chainFrom, item.location.folderPath)
                 val nameKey = pathKeys.keyOf(item.location.fileName)
-                val existed = queries.imageIdAt(folderId, nameKey.value).executeAsOneOrNull() != null
+                // A different file at a known place: the old row goes first, so the new one is a fresh insert.
+                item.replacing?.let {
+                    queries.deleteImage(it.value)
+                    replaced += it
+                }
+                val before = queries.imagePresenceAt(folderId, nameKey.value).executeAsOneOrNull()
                 val id = upsert(folderId, nameKey, item.location, item.record)
                 val summary = PhotoSummary(PhotoId(id), FolderId(folderId), nameKey, item.record.details.takenAt?.truncatedTo(ChronoUnit.SECONDS))
-                if (existed) changed += summary else added += summary
+                when {
+                    before == null -> added += summary
+                    before.presence == Presence.MISSING -> returned += summary
+                    else -> changed += summary
+                }
                 PhotoId(id)
             }
-            Written(ids, ChangeSet(photosAdded = added, photosChanged = changed, foldersPut = chains.foldersPut()))
+            Written(
+                ids,
+                ChangeSet(
+                    photosAdded = added, photosChanged = changed, photosReturned = returned, photosReplaced = replaced,
+                    foldersPut = chains.foldersPut(),
+                ),
+            )
         }
+    }
+
+    override suspend fun markMissing(drive: DriveIdentity, findings: WalkFindings): SaveResult<List<PhotoId>> = write {
+        val driveId = queries.driveIdByIdentity(drive.value).executeAsOneOrNull() ?: return@write Written(emptyList(), null)
+        val separator = PathText.separatorOf(findings.root)
+        val rootKey = pathKeys.keyOf(findings.root)
+        val keep = findings.keep.map { pathKeys.keyOf(it) }
+        val listed = findings.listedFolders.mapTo(HashSet()) { pathKeys.keyOf(it) }
+        // The folders whose rows this walk answers for: under the root, and under no place it was told to keep.
+        val answerable = queries.foldersOnDrive(driveId).executeAsList()
+            .filter { folder ->
+                val key = PathKey(folder.path_key)
+                rootKey.covers(key, separator) && keep.none { it.covers(key, separator) }
+            }
+            .associate { it.id to PathKey(it.path_key) }
+        val made = LinkedHashSet<PhotoId>()
+        answerable.filterValues { it !in listed }.keys.forEach { folderId ->
+            queries.presentImagesIn(folderId).executeAsList().forEach { made += PhotoId(it) }
+        }
+        findings.notFound.forEach { id ->
+            val folderId = queries.presentImageFolder(id.value).executeAsOneOrNull()
+            if (folderId != null && folderId in answerable) made += id
+        }
+        made.forEach { queries.markImageMissing(it.value) }
+        Written(made.toList(), if (made.isEmpty()) null else ChangeSet(photosMadeMissing = made.toList()))
     }
 
     override suspend fun addTrackedFolders(
@@ -219,7 +264,7 @@ class CatalogDb private constructor(
             photos = queries.libraryPhotos().executeAsList().map {
                 PhotoSummary(
                     PhotoId(it.id), FolderId(it.folder_id), PathKey(it.name_key),
-                    it.taken_at?.let { text -> LocalDateTime.parse(text, DateTimeFormatter.ISO_LOCAL_DATE_TIME) },
+                    it.taken_at?.let(::parseTakenAt),
                 )
             },
             folders = queries.libraryFolders().executeAsList().map {
@@ -246,7 +291,10 @@ class CatalogDb private constructor(
     override suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile> =
         withContext(dispatchers.io) {
             queries.storedFilesIn(drive.value, pathKeys.keyOf(folderPath).value).executeAsList().map {
-                StoredFile(PhotoId(it.id), PathKey(it.name_key), Fingerprint(it.size_bytes, it.modified_at))
+                StoredFile(
+                    PhotoId(it.id), PathKey(it.name_key), Fingerprint(it.size_bytes, it.modified_at), it.presence,
+                    IdentityDetails(it.taken_at?.let(::parseTakenAt), it.camera_make, it.camera_model),
+                )
             }
         }
 
@@ -297,7 +345,7 @@ class CatalogDb private constructor(
                     format = row.format,
                     fingerprint = Fingerprint(row.size_bytes, row.modified_at),
                     details = PhotoDetails(
-                        takenAt = row.taken_at?.let { LocalDateTime.parse(it, DateTimeFormatter.ISO_LOCAL_DATE_TIME) },
+                        takenAt = row.taken_at?.let(::parseTakenAt),
                         camera = Camera(row.camera_make, row.camera_model),
                         orientation = Orientation.fromExifCode(row.orientation.toInt()),
                         pixelSize = if (row.width != null && row.height != null) PixelSize(row.width.toInt(), row.height.toInt()) else null,
@@ -311,6 +359,9 @@ class CatalogDb private constructor(
 
     /** Closes the database's connections. */
     override fun close() = driver.close()
+
+    /** A stored date taken, written as an ISO local date-time. */
+    private fun parseTakenAt(text: String): LocalDateTime = LocalDateTime.parse(text, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     companion object {
         private const val CHANGE_BUFFER = 64

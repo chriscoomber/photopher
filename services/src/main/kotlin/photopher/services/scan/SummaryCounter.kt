@@ -28,6 +28,7 @@ internal class SummaryCounter(private val progress: ProgressSink) {
     private var dropped = 0
     private var inserted = 0
     private var refused = 0
+    private var replaced = 0
     private val skipped = ArrayList<SkippedItem>()
 
     private inline fun change(block: () -> Unit) {
@@ -78,8 +79,9 @@ internal class SummaryCounter(private val progress: ProgressSink) {
         if (wasRefused) refused++
     }
 
-    fun batchWritten(rows: Int, previews: Int, complete: Boolean, newRows: Int = 0) = change {
+    fun batchWritten(rows: Int, previews: Int, complete: Boolean, newRows: Int = 0, replacedRows: Int = 0) = change {
         inserted += newRows
+        replaced += replacedRows
         rowsWritten += rows
         previewsWritten += previews
         if (complete) batches++
@@ -103,4 +105,6 @@ internal class SummaryCounter(private val progress: ProgressSink) {
     fun refusedCount(): Int = synchronized(lock) { refused }
 
     fun insertedCount(): Int = synchronized(lock) { inserted }
+
+    fun replacedCount(): Int = synchronized(lock) { replaced }
 }

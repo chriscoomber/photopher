@@ -34,6 +34,10 @@ import photopher.platform.PortableAppDataLocation
 import photopher.platform.WindowsAppDataLocation
 import photopher.platform.clipboard.AwtClipboard
 import photopher.platform.files.PlatformFiles
+import photopher.platform.instance.InstanceStart
+import photopher.platform.instance.RunningInstance
+import photopher.platform.instance.SingleInstance
+import photopher.platform.instance.WindowRestore
 import photopher.ui.app.PhotopherApp
 import photopher.ui.app.UiParts
 import photopher.ui.shell.InputGate
@@ -53,10 +57,12 @@ private sealed interface Started {
 /**
  * The entry both editions' `main` call. Blocks until the window closes.
  *
- * Start-up runs on the calling thread, never the UI thread: locate the folders, point the native
- * libraries at the app's own copies (before anything loads one), open and wire everything (see [AppRoot]),
- * start each analyzer's preparation, show the window. Afterwards it waits up to five seconds for running work,
- * closes the analyzers, then the stores.
+ * Start-up runs on the calling thread, never the UI thread: locate the folders, take the single-instance lock
+ * (when another Photopher holds it, ask that one to come to the front and return at once, having opened nothing),
+ * point the native libraries at the app's own copies (before anything loads one), open and wire everything (see
+ * [AppRoot]), start each analyzer's preparation, show the window. While the window is open, each later launch
+ * brings it to the front. Afterwards it waits up to five seconds for running work, closes the analyzers, then the
+ * stores.
  *
  * @param buildFeatures builds the edition's parts; it runs after the library paths are set, so it
  *   may construct classes that load native code later
@@ -68,6 +74,16 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     else PortableAppDataLocation(os, System::getenv, userHome)
 
     val located = AppBootstrap.locate(location, System::getProperty)
+    val running: RunningInstance? = if (located is BootstrapResult.Located) {
+        when (val start = SingleInstance(PlatformPorts.foregroundHandover(os)).acquireOrSignal(located.dirs.appData)) {
+            is InstanceStart.First -> start.instance
+            InstanceStart.AlreadyRunning -> return
+            // Better a second Photopher than none at all for a problem she can't fix.
+            is InstanceStart.Unavailable -> null.also { System.err.println("Photopher starts without the one-at-a-time guard: ${start.reason}") }
+        }
+    } else {
+        null
+    }
     if (located is BootstrapResult.Located) NativeLibraryPaths.configure(located.dirs.nativeDir)
 
     val dispatchers = ProductionDispatchers.create()
@@ -126,6 +142,17 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
                 InputGate.blocksKey(lock, event.isAltPressed, event.key)
             },
         ) {
+            // Each later launch asks this window forward: shown again if minimised (still maximised if it was),
+            // then to the front and focused. Nothing else changes, so a lock, a photo or a dialog stay as they were.
+            if (running != null) {
+                LaunchedEffect(window) {
+                    running.activationRequests(dispatchers.io).collect {
+                        window.extendedState = WindowRestore.shownAgain(window.extendedState)
+                        window.toFront()
+                        window.requestFocus()
+                    }
+                }
+            }
             // The frame's size is known only once the window is showing, so the minimum is set then.
             LaunchedEffect(window) {
                 while (!window.isShowing) delay(WINDOW_SHOWING_POLL_MILLIS)
@@ -145,6 +172,7 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     runBlocking { withTimeoutOrNull(5.seconds) { appScope.coroutineContext.job.cancelAndJoin() } }
     features.analyzers.forEach { it.close() }
     root?.close()
+    running?.close()
 }
 
 private const val WINDOW_SHOWING_POLL_MILLIS = 20L

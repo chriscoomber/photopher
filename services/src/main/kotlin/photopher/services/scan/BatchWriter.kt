@@ -88,12 +88,17 @@ internal class BatchWriter(
         val ids = ArrayList<photopher.core.photo.PhotoId>(live.size)
         // One transaction per root, in the order the roots first appear.
         for ((root, items) in live.groupBy { checkNotNull(it.file.root) { "the walker sets the root of every file it sends" } }) {
-            val saved = catalogWriter.putImagesAt(root.path.toString(), items.map { ImageAtLocation(it.file.location, it.record) })
+            val saved = catalogWriter.putImagesAt(root.path.toString(), items.map { ImageAtLocation(it.file.location, it.record, it.replacing) })
             when (saved) {
                 is SaveResult.Ok -> ids += saved.value
                 SaveResult.DiskFull -> return false
             }
-            counter.batchWritten(rows = items.size, previews = 0, complete = false, newRows = items.count { it.file.reason == PendingReason.NEW })
+            // A different file at a known place is a new photo as well (the old one is replaced).
+            counter.batchWritten(
+                rows = items.size, previews = 0, complete = false,
+                newRows = items.count { it.file.reason == PendingReason.NEW || it.replacing != null },
+                replacedRows = items.count { it.replacing != null },
+            )
         }
         val grouped = live.groupBy { it.file.root }.values.flatten()
         val stored = grouped.mapIndexed { index, item ->

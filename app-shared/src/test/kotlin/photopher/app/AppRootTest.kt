@@ -1,12 +1,14 @@
 package photopher.app
 
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
@@ -19,6 +21,11 @@ import photopher.core.files.ListResult
 import photopher.core.library.AppState
 import photopher.core.library.ChangeSet
 import photopher.core.library.LibraryContents
+import photopher.core.library.TrackedFolder
+import photopher.core.place.PathKey
+import photopher.core.place.TrackedFolderId
+import photopher.core.work.LockKind
+import photopher.core.work.LockState
 import photopher.core.place.DriveIdentity
 import photopher.core.place.UnchangedPathKeys
 import photopher.core.ports.AllowedPlaces
@@ -116,16 +123,62 @@ class AppRootTest {
 
     private val somewhere: Path = Paths.get("").toAbsolutePath().resolve("fake-known-pictures")
 
-    private fun platform(known: List<KnownFolder> = emptyList()) = PlatformParts(
-        files = { _: AllowedPlaces -> EveryPathIsAFolder() },
+    /** A file port whose every call waits until cancelled, so a scan started on it stays under way. */
+    private class NeverAnswers : FileSystemPort {
+        override suspend fun list(dir: Path): ListResult = awaitCancellation()
+        override suspend fun attributes(path: Path): FileResult<DirEntry> = awaitCancellation()
+        override suspend fun read(path: Path): FileResult<ByteArray> = awaitCancellation()
+    }
+
+    private fun platform(known: List<KnownFolder> = emptyList(), files: FileSystemPort = EveryPathIsAFolder()) = PlatformParts(
+        files = { _: AllowedPlaces -> files },
         drives = OneDrive(),
         knownFolders = FixedKnownFolders(known),
         clipboard = TakingClipboard,
         viewTarget = TargetSize.FitWithin(1920, 1080),
     )
 
-    private fun root(openers: RootOpeners, known: List<KnownFolder> = emptyList()) =
-        AppRoot(dirs, dispatchers, UnchangedPathKeys, openers, platform(known))
+    private fun root(openers: RootOpeners, known: List<KnownFolder> = emptyList(), files: FileSystemPort = EveryPathIsAFolder()) =
+        AppRoot(dirs, dispatchers, UnchangedPathKeys, openers, platform(known, files))
+
+    private fun trackedPictures() = TrackedFolder(
+        TrackedFolderId(1), DriveIdentity("fake-drive"), somewhere.toString(), PathKey(somewhere.toString()), "Pictures", false,
+    )
+
+    @Test
+    fun `with a folder tracked the startup check's lock is already on when open returns`() = runBlocking<Unit> {
+        coEvery { catalog.trackedFolders() } returns listOf(trackedPictures())
+        coEvery { catalog.appState() } returns AppState(welcomeCompleted = true, startedAgain = false)
+        val opened = assertIs<RootOpenResult.Opened>(root(FakeOpeners(), files = NeverAnswers()).open(appScope))
+        val lock = assertIs<LockState.Locked>(opened.parts.lockState.value)
+        assertEquals(LockKind.STARTUP_CHECK, lock.kind)
+        appScope.cancel()
+    }
+
+    @Test
+    fun `with no folder tracked there is no lock when open returns`() = runBlocking<Unit> {
+        val opened = assertIs<RootOpenResult.Opened>(root(FakeOpeners(), files = NeverAnswers()).open(appScope))
+        assertEquals(LockState.Idle, opened.parts.lockState.value)
+        appScope.cancel()
+    }
+
+    @Test
+    fun `the preview store follows the catalog's change sets from start-up`() = runBlocking<Unit> {
+        assertIs<RootOpenResult.Opened>(root(FakeOpeners()).open(appScope))
+        val changes = catalog.changes
+        coVerify(exactly = 1) { previews.followCatalog(changes, appScope, any()) }
+        appScope.cancel()
+    }
+
+    @Test
+    fun `a catalog read that fails while reading the tracked folders starts no check`() = runBlocking<Unit> {
+        coEvery { catalog.trackedFolders() } returns listOf(trackedPictures()) andThenThrows IOException("tracked folders unreadable")
+        coEvery { catalog.appState() } returns AppState(welcomeCompleted = true, startedAgain = false)
+        assertCatalogStartProblem(root(FakeOpeners(), files = NeverAnswers()).open(appScope))
+        val running = appScope.coroutineContext[Job]!!.children.filter { it.isActive }.toList()
+        assertEquals(emptyList(), running, "work is still running in the app scope")
+        appScope.cancel()
+    }
 
     @Test
     fun `opens previews with the catalog's identity`() = runBlocking<Unit> {

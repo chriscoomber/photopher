@@ -50,10 +50,12 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import photopher.core.appearance.Appearance
 import photopher.core.ports.KnownFolderKind
+import photopher.core.work.LockKind
 import photopher.core.work.LockState
 import photopher.ui.kit.ButtonKind
 import photopher.ui.kit.KitButton
 import photopher.ui.kit.LocalInputLocked
+import photopher.ui.kit.PROGRESS_PANEL_TAG
 import photopher.ui.shell.inputGate
 import photopher.ui.theme.PhotopherTheme
 import java.util.Locale
@@ -134,6 +136,36 @@ class LockUiTest {
         val info = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
             .fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(0f, info.current)
+    }
+
+    @Test
+    fun `the startup check's panel shows its own heading and second line and the count alone`() = runDesktopComposeUiTest(1024, 640) {
+        mainClock.autoAdvance = false
+        val rig = lockedRig().also { it.clock = virtualClock() }
+        showApp(rig, startOnWelcome = false)
+        rig.lock.value = lockedAt(-5_000, done = 3214, total = 8000, kind = LockKind.STARTUP_CHECK)
+        awaitUntil("the panel") { shows("Please wait: Photopher is checking your folders for changes.") }
+
+        onNodeWithText("You can look around once this is finished.").assertExists()
+        onNodeWithText("3,214 of about 8,000").assertExists()
+        assertEquals(false, shows("Finding photos", substring = true))
+    }
+
+    @Test
+    fun `before anything is checked the startup check's panel shows no count and keeps its height`() = runDesktopComposeUiTest(1024, 640) {
+        mainClock.autoAdvance = false
+        val rig = lockedRig().also { it.clock = virtualClock() }
+        showApp(rig, startOnWelcome = false)
+        rig.lock.value = lockedAt(-5_000, kind = LockKind.STARTUP_CHECK)
+        awaitUntil("the panel") { shows("Please wait: Photopher is checking your folders for changes.") }
+        val panel = onNodeWithTag(PROGRESS_PANEL_TAG)
+        val before = panel.fetchSemanticsNode().boundsInRoot.height
+        assertEquals(false, shows("of about", substring = true))
+        assertEquals(1, onAllNodesWithText("You can look around once this is finished.").fetchSemanticsNodes().size)
+
+        rig.lock.value = lockedAt(-5_000, done = 10, total = 100, kind = LockKind.STARTUP_CHECK)
+        awaitUntil("the count") { shows("10 of about 100") }
+        assertEquals(before, panel.fetchSemanticsNode().boundsInRoot.height, "the panel grew when the count appeared")
     }
 
     @Test

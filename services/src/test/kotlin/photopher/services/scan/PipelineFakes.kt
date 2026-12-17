@@ -19,6 +19,12 @@ import photopher.core.photo.ImageFormat
 import photopher.core.photo.Orientation
 import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
+import photopher.core.photo.IdentityDetails
+import photopher.core.photo.Presence
+import photopher.core.library.PhotoSummary
+import photopher.core.place.FolderId
+import photopher.core.place.covers
+import photopher.core.scan.WalkFindings
 import photopher.core.place.DriveIdentity
 import photopher.core.place.PathKey
 import photopher.core.place.PathKeyPolicy
@@ -62,11 +68,20 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.Collections
 
-/** Content markers the fake readers and decoder react to. */
+/**
+ * Content markers the fake readers and decoder react to. A file's identity details can be set in its content
+ * with `date=<ISO local date-time>`, `make=<text>` and `model=<text>` parts separated by ';', or [UNDATED] for no
+ * date; anything not set is 2020-01-01T00:00, "M" and "N".
+ */
 object Content {
     const val DAMAGED = "DAMAGED"
     const val UNDECODABLE = "UNDECODABLE"
     const val HEIC = "HEIC"
+    const val UNDATED = "UNDATED"
+
+    /** Content whose recorded details are [date] (null: none), [make] and [model], made distinct by [tag]. */
+    fun withDetails(tag: String, date: String? = "2020-01-01T00:00", make: String = "M", model: String = "N"): String =
+        "$tag;" + (if (date == null) UNDATED else "date=$date") + ";make=$make;model=$model"
 }
 
 /**
@@ -177,7 +192,10 @@ class FakeMetadata : MetadataReader {
         val content = text(bytes)
         if (content.startsWith(Content.DAMAGED)) return MetadataResult.Damaged
         val format = if (content.startsWith(Content.HEIC)) ImageFormat.HEIC else ImageFormat.JPEG
-        return MetadataResult.Read(format, PhotoDetails(LocalDateTime.of(2020, 1, 1, 0, 0), Camera("M", "N"), Orientation.NORMAL, null))
+        val parts = content.split(';').associate { part -> part.substringBefore('=') to part.substringAfter('=', "") }
+        val date = if (Content.UNDATED in parts) null else parts["date"]?.let(LocalDateTime::parse) ?: LocalDateTime.of(2020, 1, 1, 0, 0)
+        val camera = Camera(parts["make"] ?: "M", parts["model"] ?: "N")
+        return MetadataResult.Read(format, PhotoDetails(date, camera, Orientation.NORMAL, null))
     }
 }
 
@@ -228,7 +246,9 @@ class FakeAnalyzer(private val outcome: () -> AnalysisResult = { AnalysisResult.
 
 /** The catalog's rows in memory. Hooks let tests cancel or fill the disk at exact moments. */
 class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) : CatalogReader, CatalogWriter {
-    class Row(val id: PhotoId, var record: ImageRecord, val folder: String, val name: String)
+    class Row(val id: PhotoId, var record: ImageRecord, val folder: String, val name: String) {
+        var presence: Presence = Presence.PRESENT
+    }
 
     /** One call of replaceSkippedItems. */
     data class SkippedWrite(
@@ -248,6 +268,11 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
     val queriedFolders: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val skippedWrites: MutableList<SkippedWrite> = Collections.synchronizedList(mutableListOf())
     val trackedWrites: MutableList<TrackedWrite> = Collections.synchronizedList(mutableListOf())
+    /** The findings of each markMissing call, in order. */
+    val missingWrites: MutableList<WalkFindings> = Collections.synchronizedList(mutableListOf())
+    /** What each committed write changed, as the real catalog would announce it. */
+    val changeSets: MutableList<ChangeSet> = Collections.synchronizedList(mutableListOf())
+    var diskFullOnMissing = false
     var welcomeCompletions = 0
     var loadLibraryCalls = 0
     var trackedFoldersCalls = 0
@@ -270,6 +295,7 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
     override val changes: MutableSharedFlow<ChangeSet> = MutableSharedFlow(extraBufferCapacity = 64)
 
     fun allRows(): List<Row> = rows.values.toList()
+    fun rowById(id: PhotoId): Row? = rows.values.firstOrNull { it.id == id }
     fun rowOf(folder: String, name: String): Row? = rows[pathKeys.keyOf(folder).value to pathKeys.keyOf(name).value]
 
     /** Puts tracked folders in the catalog as if they had been added earlier. */
@@ -286,16 +312,27 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         if (diskFull) return SaveResult.DiskFull
         batches.add(items)
         chains.add(chainFrom)
+        val added = mutableListOf<PhotoId>()
+        val changed = mutableListOf<PhotoId>()
+        val returned = mutableListOf<PhotoId>()
+        val replaced = mutableListOf<PhotoId>()
         val ids = items.map { item ->
             val key = pathKeys.keyOf(item.location.folderPath).value to pathKeys.keyOf(item.location.fileName).value
+            item.replacing?.let { old -> rows.entries.removeIf { it.value.id == old }; replaced += old }
             val existing = rows[key]
             if (existing != null) {
                 existing.record = item.record
+                if (existing.presence == Presence.MISSING) returned += existing.id else changed += existing.id
+                existing.presence = Presence.PRESENT
                 existing.id
             } else {
-                PhotoId(nextId++).also { rows[key] = Row(it, item.record, item.location.folderPath, item.location.fileName) }
+                PhotoId(nextId++).also { rows[key] = Row(it, item.record, item.location.folderPath, item.location.fileName); added += it }
             }
         }
+        changeSets += ChangeSet(
+            photosAdded = added.map { summaryOf(it) }, photosChanged = changed.map { summaryOf(it) },
+            photosReturned = returned.map { summaryOf(it) }, photosReplaced = replaced,
+        )
         afterCommit(number)
         return SaveResult.Ok(ids)
     }
@@ -331,12 +368,36 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         return SaveResult.Ok(Unit)
     }
 
+    private fun summaryOf(id: PhotoId): PhotoSummary {
+        val row = checkNotNull(rowById(id))
+        return PhotoSummary(id, FolderId(0), pathKeys.keyOf(row.name), row.record.details.takenAt)
+    }
+
+    override suspend fun markMissing(drive: DriveIdentity, findings: WalkFindings): SaveResult<List<PhotoId>> {
+        yield()
+        if (diskFullOnMissing) return SaveResult.DiskFull
+        missingWrites.add(findings)
+        val rootKey = pathKeys.keyOf(findings.root)
+        val listed = findings.listedFolders.map { pathKeys.keyOf(it) }.toSet()
+        val keep = findings.keep.map { pathKeys.keyOf(it) }
+        val made = rows.values.filter { row ->
+            val folderKey = pathKeys.keyOf(row.folder)
+            row.presence == Presence.PRESENT && rootKey.covers(folderKey) && keep.none { it.covers(folderKey) } &&
+                (folderKey !in listed || row.id in findings.notFound)
+        }
+        made.forEach { it.presence = Presence.MISSING }
+        if (made.isNotEmpty()) changeSets += ChangeSet(photosMadeMissing = made.map { it.id })
+        return SaveResult.Ok(made.map { it.id })
+    }
+
     override suspend fun image(id: PhotoId): CatalogImage? = null
 
     override suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile> {
         queriedFolders.add(folderPath)
         val folderKey = pathKeys.keyOf(folderPath).value
-        return rows.filterKeys { it.first == folderKey }.values.map { StoredFile(it.id, PathKey(pathKeys.keyOf(it.name).value), it.record.fingerprint) }
+        return rows.filterKeys { it.first == folderKey }.values.map {
+            StoredFile(it.id, PathKey(pathKeys.keyOf(it.name).value), it.record.fingerprint, it.presence, IdentityDetails.of(it.record.details))
+        }
     }
 
     override suspend fun loadLibrary(): LibraryContents {

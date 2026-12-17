@@ -6,6 +6,8 @@ import photopher.core.place.DriveIdentity
 import photopher.core.place.ImageLocation
 import photopher.core.place.TrackedFolderId
 import photopher.core.ports.DecodeRoute
+import photopher.core.ports.StoredFile
+import photopher.core.scan.WalkFindings
 import photopher.core.scan.SkippedItem
 import java.nio.file.Path
 import kotlin.time.Duration
@@ -55,11 +57,27 @@ data class PipelineSettings(
 }
 
 /** Why the walker sent a file on. */
-enum class PendingReason { NEW, CHANGED, NO_PREVIEW, STALE_PREVIEW }
+enum class PendingReason {
+    /** No row at its place. */
+    NEW,
+
+    /** Its fingerprint differs from its row's: read, and judged by the identity rule. */
+    CHANGED,
+
+    /** Its row is present with the same fingerprint, but it has no preview. */
+    NO_PREVIEW,
+
+    /** Its row is present with the same fingerprint, but its preview was made for another one. */
+    STALE_PREVIEW,
+
+    /** Its row is missing and the file is back with the same fingerprint: the same photo, its preview remade. */
+    RETURNED,
+}
 
 /**
  * A file the walker sends on (also the input of `processOnly`). [root] is the root it was found under;
  * the walker always sets it, only callers of `processOnly` (which writes nothing) may leave it out.
+ * [stored] is the catalog's row at its place, when there is one.
  */
 data class PendingFile(
     val path: Path,
@@ -67,6 +85,7 @@ data class PendingFile(
     val fingerprint: Fingerprint,
     val reason: PendingReason,
     val root: ScanRoot? = null,
+    val stored: StoredFile? = null,
 )
 
 /**
@@ -139,7 +158,11 @@ sealed interface PipelineResult {
      * @property skipped the items that could not be read, as the OS gave their paths
      * @property goneRoots the roots that became unreachable part-way and were stopped
      * @property refused reads or listings the guard refused (a bug if not zero)
-     * @property inserted rows actually inserted by committed batches (a NEW file later found damaged is not counted)
+     * @property inserted rows actually inserted by committed batches, a different file at a known place included
+     *   (a NEW file later found damaged is not counted)
+     * @property replaced rows deleted because a different file took their place
+     * @property findings what each root's walk found, for missing marking (keyed by tracked folder; a root that
+     *   went part-way has none)
      */
     data class Finished(
         val summary: PipelineSummary,
@@ -147,6 +170,8 @@ sealed interface PipelineResult {
         val goneRoots: Set<TrackedFolderId> = emptySet(),
         val refused: Int = 0,
         val inserted: Int = 0,
+        val replaced: Int = 0,
+        val findings: Map<TrackedFolderId, WalkFindings> = emptyMap(),
     ) : PipelineResult
 
     /** A catalog or preview write found the disk full; what was committed before stays. */

@@ -1,6 +1,7 @@
 package photopher.services.scan
 
 import photopher.core.photo.ImageFormat
+import photopher.core.photo.PhotoId
 import photopher.core.ports.DecodeRoute
 import photopher.core.ports.ImageRecord
 import photopher.core.ports.RgbaPicture
@@ -24,7 +25,10 @@ internal class FileBytes(val file: PendingFile, val bytes: ByteArray)
 internal sealed interface FileOutcome {
     val file: PendingFile
 
-    /** Row and preview are ready. [picture] is kept only until the analyzers have seen it. */
+    /**
+     * Row and preview are ready. [picture] is kept only until the analyzers have seen it. [replacing] is the row a
+     * different file is taking the place of.
+     */
     class Processed(
         override val file: PendingFile,
         val record: ImageRecord,
@@ -32,6 +36,7 @@ internal sealed interface FileOutcome {
         val route: DecodeRoute,
         val picture: RgbaPicture?,
         val analyzerFailures: Int = 0,
+        val replacing: PhotoId? = null,
     ) : FileOutcome {
         val format: ImageFormat get() = record.format
     }

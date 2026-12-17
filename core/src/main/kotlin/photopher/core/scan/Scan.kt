@@ -1,5 +1,6 @@
 package photopher.core.scan
 
+import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
 import photopher.core.place.TrackedFolderId
 
@@ -15,6 +16,24 @@ enum class SkipReason { DAMAGED, NOT_ALLOWED }
 /** Something a scan could not read. [path] is the full path as the OS gave it. */
 data class SkippedItem(val drive: DriveIdentity, val path: String, val kind: SkippedKind, val reason: SkipReason)
 
+/**
+ * What one tracked folder's walk found, for marking missing the rows it did not find. Paths are as the OS gave
+ * them; the catalog keys them with its own policy.
+ *
+ * @property root the tracked folder walked
+ * @property listedFolders every folder the walk listed
+ * @property notFound present rows of listed folders whose file the walk did not find (gone, stored only online,
+ *   or absent when read)
+ * @property keep places whose rows stay as they are: folders the walk could not list, and tracked folders inside
+ *   the root that its walk does not reach
+ */
+data class WalkFindings(
+    val root: String,
+    val listedFolders: Set<String>,
+    val notFound: Set<PhotoId>,
+    val keep: List<String>,
+)
+
 /** How a scan ended. */
 sealed interface ScanResult {
     /** The scan ran to its end. */
@@ -23,8 +42,13 @@ sealed interface ScanResult {
         val unreachable: List<TrackedFolderId>,
         /** Became unreachable part-way: stopped. */
         val goneDuringScan: List<TrackedFolderId>,
+        /** New rows, a different file at a known place included. */
         val newPhotos: Int,
         val skippedItems: Int,
+        /** Present rows marked missing. */
+        val madeMissing: Int = 0,
+        /** Rows deleted because a different file took their place. */
+        val replaced: Int = 0,
     ) : ScanResult
 
     /** The scan stopped because there was no room to write. */

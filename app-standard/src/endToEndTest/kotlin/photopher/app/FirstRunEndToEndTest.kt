@@ -65,9 +65,6 @@ class FirstRunEndToEndTest {
     private val desktop get() = known.resolve("Desktop")
     private val downloads get() = known.resolve("Downloads")
 
-    private fun fixture(name: String): ByteArray =
-        checkNotNull(FirstRunEndToEndTest::class.java.getResourceAsStream("/fixtures/$name")) { "fixture $name is missing" }.use { it.readAllBytes() }
-
     private fun put(folder: Path, fixtureName: String, asName: String = fixtureName.substringAfterLast('/')) {
         Files.createDirectories(folder)
         Files.write(folder.resolve(asName), fixture(fixtureName))
@@ -97,76 +94,17 @@ class FirstRunEndToEndTest {
 
     private val clipboard = RecordingClipboard()
 
-    /** A file port that records every call that reaches it, in front of the real guarded one. */
-    private class Recording(private val inner: FileSystemPort) : FileSystemPort {
-        val listed = ConcurrentLinkedQueue<Path>()
-        val read = ConcurrentLinkedQueue<Path>()
-        val attributesAsked = ConcurrentLinkedQueue<Path>()
-        override suspend fun list(dir: Path): ListResult = inner.list(dir).also { listed.add(dir) }
-        override suspend fun read(path: Path): FileResult<ByteArray> = inner.read(path).also { read.add(path) }
-        override suspend fun attributes(path: Path): FileResult<DirEntry> = inner.attributes(path).also { attributesAsked.add(path) }
-    }
-
-    private class FixedKnownFolders(private val folders: List<KnownFolder>) : KnownFolders {
-        override suspend fun suggested(): List<KnownFolder> = folders
-        override suspend fun syncRoots(): List<Path> = emptyList()
-        override suspend fun pictures(): Path? = folders.firstOrNull()?.path
-    }
-
     /** One start of the app, like one run: opened by the root and closed when [body] ends, as closing the window does. */
-    private fun <T> start(body: (Started) -> T): T {
-        // The launcher's bootstrap makes the app-data folder before the root opens the stores.
-        Files.createDirectories(appData)
-        val dirs = assertNotNull(AppDirs.of(appData, System::getProperty), "the shipped resources folder is not set")
-        NativeLibraryPaths.configure(dirs.nativeDir)
-        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        lateinit var recording: Recording
-        val platform = PlatformParts(
-            files = { allowed: AllowedPlaces -> Recording(PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io, allowed)).also { recording = it } },
-            drives = PlatformPorts.drives(OsFamily.WINDOWS, dispatchers.io),
-            knownFolders = FixedKnownFolders(
-                listOf(
-                    KnownFolder(KnownFolderKind.PICTURES, pictures),
-                    KnownFolder(KnownFolderKind.DESKTOP, desktop),
-                    KnownFolder(KnownFolderKind.DOWNLOADS, downloads),
-                ),
-            ),
-            clipboard = clipboard,
-            viewTarget = TargetSize.FitWithin(1920, 1080),
-        )
-        val root = AppRoot(dirs, dispatchers, UpperCaseUtf16PathKeys, ProductionOpeners(UpperCaseUtf16PathKeys, dispatchers), platform)
-        try {
-            val result = runBlocking { root.open(appScope) }
-            val opened = assertIs<RootOpenResult.Opened>(result, "the app did not open: $result")
-            return body(Started(opened.parts, recording, dirs))
-        } finally {
-            appScope.cancel()
-            root.close()
-        }
-    }
-
-    private class Started(val parts: UiParts, val files: Recording, val dirs: AppDirs) {
-        /** Completes Welcome with every suggestion and waits for the first scan to end. */
-        fun completeWelcome() = runBlocking {
-            val suggestions = parts.tracking.suggestions()
-            assertIs<SaveResult.Ok<Unit>>(parts.welcome.complete(suggestions))
-            awaitScanEnd()
-        }
-
-        /** The lock is on before the call that sent the job returns, so Idle means the scan is over. */
-        fun awaitScanEnd() = runBlocking {
-            withTimeout(60.seconds) { parts.lockState.first { it is LockState.Idle } }
-            // The library publishes its last change a moment after the lock ends; wait for it to settle.
-            delay(600)
-        }
-
-        private val grouping = Grouping(NameOrder.forLocale(Locale.US))
-
-        fun tiles(): List<GroupTile> = grouping.topLevel(parts.snapshot.value).tiles
-
-        /** The level a tile opens, from the current snapshot. */
-        fun inside(tile: GroupTile): GroupLevel = assertNotNull(grouping.level(parts.snapshot.value, tile.key), "${tile.name} opens no level")
-    }
+    private fun <T> start(body: (StartedApp) -> T): T = WiredRun(
+        appData,
+        listOf(
+            KnownFolder(KnownFolderKind.PICTURES, pictures),
+            KnownFolder(KnownFolderKind.DESKTOP, desktop),
+            KnownFolder(KnownFolderKind.DOWNLOADS, downloads),
+        ),
+        clipboard,
+        dispatchers,
+    ).start(body)
 
     /** Reads the catalog file with plain SQL, so the check does not depend on the classes under test. */
     private fun <T> sql(query: String, read: (java.sql.ResultSet) -> T): List<T> =
@@ -214,7 +152,7 @@ class FirstRunEndToEndTest {
     @Test
     fun `the folders found can be browsed into, with a folder holding only one sub-folder combined with it`() {
         makeKnownFolders()
-        val levels = { app: Started ->
+        val levels = { app: StartedApp ->
             val inPictures = app.inside(app.tiles().single { it.name == "Pictures" })
             // Pictures holds four photos and 2020, which holds nothing but trip: one tile for the two.
             assertEquals(listOf("2020 › trip"), inPictures.tiles.map { it.name })
@@ -245,8 +183,12 @@ class FirstRunEndToEndTest {
         start { app ->
             assertFalse(app.parts.startOnWelcome)
             assertEquals(firstTiles, app.tiles())
-            assertTrue(app.files.read.isEmpty(), "a restart read files by itself")
-            assertTrue(app.files.listed.isEmpty(), "a restart listed folders by itself")
+            app.awaitScanEnd()
+            assertEquals(firstTiles, app.tiles())
+            // The startup check lists the tracked folders and reads only the file it could not read before.
+            assertEquals(listOf(desktop.resolve("truncated.jpg")), app.files.read.toList(), "the startup check read unchanged files")
+            val tracked = listOf(pictures, desktop)
+            assertEquals(emptyList(), app.files.listed.filterNot { path -> tracked.any { path.startsWith(it) } })
         }
     }
 
@@ -300,7 +242,7 @@ class FirstRunEndToEndTest {
     }
 
     @Test
-    fun `a first scan, then opening and copying every photo, leaves every original unchanged and adds no file`() {
+    fun `a first scan, opening and copying every photo, then a startup check leave every original unchanged and add no file`() {
         makeKnownFolders()
         fun survey(): Map<String, List<Any>> = listOf(pictures, desktop, known.resolve("Untracked")).flatMap { folder ->
             Files.walk(folder).use { stream ->
@@ -330,6 +272,8 @@ class FirstRunEndToEndTest {
                 }
             }
         }
+        // A second start runs the startup check over the same folders.
+        start { app -> app.awaitScanEnd() }
         val after = survey()
 
         assertTrue(before.size >= 15, "the survey saw too little: ${before.keys}")

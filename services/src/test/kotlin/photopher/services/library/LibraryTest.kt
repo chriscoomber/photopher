@@ -124,6 +124,47 @@ class LibraryTest {
     }
 
     @Test
+    fun `photos made missing leave the snapshot`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1), photo(2)), emptyList(), emptyList()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(2))))
+        assertEquals(setOf(PhotoId(1)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `returned photos come back with their summaries`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosReturned = listOf(photo(5))))
+        assertEquals(setOf(PhotoId(1), PhotoId(5)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `a replaced photo leaves and the new one takes its place`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosAdded = listOf(photo(7, name = "p1.jpg")), photosReplaced = listOf(PhotoId(1))))
+        assertEquals(setOf(PhotoId(7)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `removed photos leave the snapshot`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1), photo(2)), emptyList(), emptyList()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosRemoved = listOf(PhotoId(1))))
+        assertEquals(setOf(PhotoId(2)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `a change set naming only photos the snapshot does not hold publishes nothing new`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList()))
+        rig.library.start(backgroundScope)
+        val version = rig.snapshot.version
+        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(9))))
+        assertEquals(version, rig.snapshot.version)
+    }
+
+    @Test
     fun `applies new folders and changed parent links`() = runTest {
         val rig = rig(LibraryContents(emptyList(), listOf(folder(1, "/lib/sub")), emptyList()))
         rig.library.start(backgroundScope)

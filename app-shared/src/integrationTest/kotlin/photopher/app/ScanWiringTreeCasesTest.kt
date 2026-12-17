@@ -192,7 +192,7 @@ class ScanWiringTreeCasesTest {
     }
 
     @Test
-    fun `a file replaced between two scans keeps its row and gets a preview for its new fingerprint`() {
+    fun `an undated file replaced between two scans is a new photo with a preview for its new fingerprint`() {
         val root = temp.resolve("library")
         val photo = root.resolve("a.jpg")
         writePicture(photo, 320, 240)
@@ -210,7 +210,8 @@ class ScanWiringTreeCasesTest {
             val stored = runBlocking { parts.catalog.storedFilesIn(drive, root.toString()) }
             assertEquals(2, stored.size)
             val after = stored.single { it.nameKey == before.nameKey }
-            assertEquals(before.id, after.id)
+            // With no date taken on either side the identity rule can't call them the same photo.
+            assertNotEquals(before.id, after.id)
             assertEquals(fingerprintOf(photo), after.fingerprint)
             assertEquals(after.fingerprint, assertNotNull(runBlocking { parts.previews.get(after.id) }).fingerprint)
         }

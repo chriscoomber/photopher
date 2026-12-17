@@ -4,6 +4,7 @@ import photopher.core.files.DirEntry
 import photopher.core.files.EntryKind
 import photopher.core.files.ListResult
 import photopher.core.files.SupportedFiles
+import photopher.core.photo.Presence
 import photopher.core.place.ImageLocation
 import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.CatalogReader
@@ -15,15 +16,18 @@ import photopher.core.scan.SkippedKind
 import java.nio.file.Path
 
 /**
- * Lists every folder below the roots, depth first, and sends on the image files that are new, changed or
- * lack a current preview. Reads the stored fingerprints once per folder, so memory stays flat with the
- * library's size.
+ * Lists every folder below the roots, depth first, and sends on the image files that are new, changed,
+ * back after being missing, or lack a current preview. Reads the stored rows once per folder, so memory stays
+ * flat with the library's size.
  *
  * What it leaves alone: links (never entered), hidden and system folders below a root (not entered, not
  * counted, no skipped item), and folders and files stored only online (never opened, so never downloaded).
  * The root itself is always listed, whatever its flags. A folder that cannot be listed is a skipped item and
  * the walk goes on. A root whose listing says it is gone is checked with [rootCheck]: if it is really
  * unreachable it is marked in [gone] and its walk stops.
+ *
+ * For missing marking it tells [findings] which folders it compared, which present rows of those folders have
+ * no file, and which folders it could not list (their rows are kept).
  */
 internal class Walker(
     private val files: FileSystemPort,
@@ -33,10 +37,12 @@ internal class Walker(
     private val counter: SummaryCounter,
     private val rootCheck: RootCheck,
     private val gone: GoneRoots,
+    private val findings: PresenceFindings,
 ) {
     /** Walks [scope]; each file to process goes to [send], which may suspend (back-pressure). */
     suspend fun walk(scope: ScanScope, send: suspend (PendingFile) -> Unit) {
         for (root in scope.roots) {
+            findings.started(root)
             // An explicit stack, so a deep tree can't overflow the call stack.
             val folders = ArrayDeque<Path>()
             folders.addLast(root.path)
@@ -61,8 +67,11 @@ internal class Walker(
             ListResult.OnlineOnlyFolder -> null.also { counter.folderNotListed() }
             ListResult.Absent -> null.also {
                 counter.folderNotListed()
-                // Below the root a vanished folder is just gone; a vanished root may mean a drive was pulled.
-                if (isRoot && !rootCheck.stillReachable(root)) gone.add(root)
+                // Below the root a vanished folder is just gone; a vanished root may mean a drive was pulled, and
+                // if the probe still finds it, it only flickered: nothing under it may be taken for gone.
+                if (isRoot) {
+                    if (rootCheck.stillReachable(root)) findings.keep(root, folder) else gone.add(root)
+                }
             }
             ListResult.NotAllowed, is ListResult.Failed -> null.also { skipFolder(root, folder, wasRefused = false) }
             ListResult.Refused -> null.also { skipFolder(root, folder, wasRefused = true) }
@@ -70,6 +79,8 @@ internal class Walker(
     }
 
     private fun skipFolder(root: ScanRoot, folder: Path, wasRefused: Boolean) {
+        // Its files are there but can't be seen: their rows stay as they are.
+        findings.keep(root, folder)
         counter.folderNotListed()
         counter.folderSkipped(SkippedItem(root.drive, folder.toString(), SkippedKind.FOLDER, SkipReason.NOT_ALLOWED), wasRefused)
     }
@@ -94,7 +105,13 @@ internal class Walker(
         val folderText = folder.toString()
         val stored = catalogReader.storedFilesIn(root.drive, folderText).associateBy { it.nameKey }
         val listedFingerprints = candidates.associate { pathKeys.keyOf(it.name) to it.fingerprint }
-        val idsToCheck = stored.values.filter { listedFingerprints[it.nameKey] == it.fingerprint }.map { it.id }
+        findings.listed(root, folder)
+        stored.values
+            .filter { it.presence == Presence.PRESENT && it.nameKey !in listedFingerprints }
+            .forEach { findings.notFound(root, it.id) }
+        val idsToCheck = stored.values
+            .filter { it.presence == Presence.PRESENT && listedFingerprints[it.nameKey] == it.fingerprint }
+            .map { it.id }
         val previewFingerprints = if (idsToCheck.isEmpty()) emptyMap() else previews.previewFingerprints(idsToCheck)
 
         for (entry in candidates) {
@@ -103,6 +120,8 @@ internal class Walker(
             val reason = when {
                 row == null -> PendingReason.NEW
                 row.fingerprint != fingerprint -> PendingReason.CHANGED
+                // Checked before the preview: an orphaned preview left by a stop must not make a missing row look unchanged.
+                row.presence == Presence.MISSING -> PendingReason.RETURNED
                 row.id !in previewFingerprints -> PendingReason.NO_PREVIEW
                 previewFingerprints.getValue(row.id) != fingerprint -> PendingReason.STALE_PREVIEW
                 else -> null
@@ -112,7 +131,7 @@ internal class Walker(
                 continue
             }
             counter.fileSentOn(reason)
-            send(PendingFile(folder.resolve(entry.name), ImageLocation(root.drive, folderText, entry.name), fingerprint, reason, root))
+            send(PendingFile(folder.resolve(entry.name), ImageLocation(root.drive, folderText, entry.name), fingerprint, reason, root, row))
         }
     }
 }

@@ -1,6 +1,7 @@
 package photopher.services.scan
 
 import photopher.core.place.TrackedFolderId
+import photopher.core.place.covers
 import photopher.core.ports.CatalogReader
 import photopher.core.ports.CatalogWriter
 import photopher.core.ports.Clock
@@ -15,12 +16,16 @@ import photopher.core.work.LockKind
 import java.nio.file.Path
 
 /**
- * Runs the scan lock's work: takes the roots of a first-scan job, checks each is reachable, runs the
- * pipeline over it one root at a time and writes what could not be read. Progress runs on through the
- * monotonic merge, so the lock only ever sees a total that grows and a done count that does too.
+ * Runs the scan lock's work: takes the roots of a first-scan or startup-check job, checks each is reachable,
+ * runs the pipeline over it one root at a time, then (once the root is probed again and still reachable on its
+ * own drive) marks missing the rows the walk did not find and writes what could not be read. Progress runs on
+ * through the monotonic merge, so the lock only ever sees a total that grows and a done count that does too.
  *
- * Cancellation propagates: batches already committed stay, and the skipped write of the root in progress
- * does not happen. [reportProblem] gets developer-facing lines (a guard refusal is a bug).
+ * A root that can't be reached at the start is left exactly as it is; one that goes part-way has nothing
+ * marked missing and no skipped items written. Known files that can't be read keep their rows as they are.
+ *
+ * Cancellation propagates: batches already committed stay, and the missing marking and skipped write of the root
+ * in progress do not happen. [reportProblem] gets developer-facing lines (a guard refusal is a bug).
  */
 class Scanner(
     private val pipeline: ScanPipeline,
@@ -30,16 +35,32 @@ class Scanner(
     private val clock: Clock,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
 ) : JobRunner {
-    override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN)
+    override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN, LockKind.STARTUP_CHECK)
 
     override suspend fun run(job: LockJob, progress: LockProgress): JobResult {
         val roots = when (job) {
             is LockJob.FirstScan -> rootsOf(job.folders)
+            LockJob.StartupCheck -> startupRoots()
         }
         return when (val result = reconcile(ScanScope(roots), progress)) {
             is ScanResult.Finished -> JobResult.Done(result)
             ScanResult.StoppedDiskFull -> JobResult.DiskFull
         }
+    }
+
+    /**
+     * Every tracked folder, by ID, less each one another tracked folder's walk reaches: that walk already covers
+     * its rows and skipped items, so walking it again would only read and count the same files twice.
+     */
+    private suspend fun startupRoots(): List<ScanRoot> {
+        val tracked = catalogReader.trackedFolders()
+        return tracked
+            .filterNot { inner ->
+                inner.reachedByOuter && tracked.any { outer ->
+                    outer.id != inner.id && outer.drive == inner.drive && outer.pathKey != inner.pathKey && outer.pathKey.covers(inner.pathKey)
+                }
+            }
+            .map { ScanRoot(Path.of(it.path), it.drive, it.id) }
     }
 
     /** The tracked folders named by [ids], in that order; an ID with no row is left out. */
@@ -55,6 +76,8 @@ class Scanner(
         val goneDuringScan = mutableListOf<TrackedFolderId>()
         var newPhotos = 0
         var skippedItems = 0
+        var madeMissing = 0
+        var replaced = 0
         var doneBefore = 0
         var totalBefore = 0
 
@@ -72,6 +95,7 @@ class Scanner(
             doneBefore += finished.summary.decided
             totalBefore += finished.summary.walk.found
             newPhotos += finished.inserted
+            replaced += finished.replaced
             if (finished.refused > 0) {
                 reportProblem("a scan met ${finished.refused} refused reads under ${root.path}; this is a bug")
             }
@@ -84,13 +108,21 @@ class Scanner(
                 goneDuringScan += root.trackedFolder
                 continue
             }
+            val unreached = exceptionsFor(root)
+            val walked = finished.findings[root.trackedFolder]
+            if (walked != null) {
+                when (val marked = catalogWriter.markMissing(root.drive, walked.copy(keep = walked.keep + unreached))) {
+                    is SaveResult.Ok -> madeMissing += marked.value.size
+                    SaveResult.DiskFull -> return ScanResult.StoppedDiskFull
+                }
+            }
             val saved = catalogWriter.replaceSkippedItems(
-                root.drive, root.path.toString(), exceptionsFor(root), finished.skipped, clock.now().toEpochMilli(),
+                root.drive, root.path.toString(), unreached, finished.skipped, clock.now().toEpochMilli(),
             )
             if (saved == SaveResult.DiskFull) return ScanResult.StoppedDiskFull
             skippedItems += finished.skipped.size
         }
-        return ScanResult.Finished(unreachable, goneDuringScan, newPhotos, skippedItems)
+        return ScanResult.Finished(unreachable, goneDuringScan, newPhotos, skippedItems, madeMissing, replaced)
     }
 
     /**

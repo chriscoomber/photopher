@@ -2,6 +2,10 @@ package photopher.services.scan
 
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
+import photopher.core.photo.IdentityDetails
+import photopher.core.photo.IdentityRule
+import photopher.core.photo.PhotoId
+import photopher.core.photo.SameOrDifferent
 import photopher.core.photo.Verdict
 import photopher.core.ports.DecodeResult
 import photopher.core.ports.ImageDecoder
@@ -15,6 +19,9 @@ import photopher.core.ports.ThumbnailMaker
 /**
  * Reads a file's details, decodes it once at the preview's size and renders the preview. Damage at any
  * step is a result, never an exception. Applies no rules about what a photo is: every file is a photo.
+ *
+ * A changed file at a known place is judged by the identity rule as soon as its details are read: a different
+ * photo comes out naming the row it replaces.
  */
 internal class Processors(
     private val metadata: MetadataReader,
@@ -36,6 +43,14 @@ internal class Processors(
         // The bytes are not used again: nothing below keeps a reference to them.
         val jpeg = (thumbnails.render(decoded.picture) as? RenderResult.Rendered)?.jpeg ?: return FileOutcome.Damaged(file)
         val record = ImageRecord(details.format, file.fingerprint, details.details, metadata.detailsVersion, Verdict.PHOTO)
-        return FileOutcome.Processed(file, record, jpeg, decoded.route, if (keepPicture) decoded.picture else null)
+        return FileOutcome.Processed(file, record, jpeg, decoded.route, if (keepPicture) decoded.picture else null, replacing = replacedBy(file, details))
+    }
+
+    /** The row a changed file replaces, or null when it is the same photo (or nothing was there before). */
+    private fun replacedBy(file: PendingFile, now: MetadataResult.Read): PhotoId? {
+        val row = file.stored ?: return null
+        if (file.reason != PendingReason.CHANGED) return null
+        val verdict = IdentityRule.judge(row.identity, IdentityDetails.of(now.details))
+        return if (verdict == SameOrDifferent.DIFFERENT) row.id else null
     }
 }

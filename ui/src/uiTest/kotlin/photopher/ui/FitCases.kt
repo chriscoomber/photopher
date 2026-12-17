@@ -167,6 +167,28 @@ val fitCases: List<FitCase> = listOf(
             it.lock.value = lockedAt(-5_000, done = 1250, total = 8000)
         }
     },
+    FitCase(
+        "the startup check's panel over tiles showing 3,214 of about 8,000", false,
+        uiTexts = listOf("Please wait: Photopher is checking your folders for changes.", "You can look around once this is finished.", "3,214 of about 8,000"),
+        userTexts = emptyList(), clickables = 4,
+    ) {
+        mainClock.autoAdvance = false
+        Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
+            it.clock = virtualClock()
+            it.lock.value = lockedAt(-5_000, done = 3214, total = 8000, kind = photopher.core.work.LockKind.STARTUP_CHECK)
+        }
+    },
+    FitCase(
+        "the startup check's panel with no tiles before anything is checked", false,
+        uiTexts = listOf("Please wait: Photopher is checking your folders for changes.", "You can look around once this is finished."),
+        userTexts = emptyList(), clickables = 1,
+    ) {
+        mainClock.autoAdvance = false
+        Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked = listOf(trackedFolder(1, "C:\\Photos\\none", "Empty"))))).also {
+            it.clock = virtualClock()
+            it.lock.value = lockedAt(-5_000, kind = photopher.core.work.LockKind.STARTUP_CHECK)
+        }
+    },
 )
 
 /** Clicks the tiles [FitCase.enter] names, in turn, waiting for each to show first. */

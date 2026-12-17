@@ -1,8 +1,10 @@
 package photopher.ui.browse
 
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -16,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -184,5 +187,76 @@ class ThumbCacheTest {
         assertTrue(pending.isCompleted)
         assertNull(pending.await())
         assertEquals(0, r.store.storedSubscribers)
+    }
+    // ---- previews that are remade ----
+
+    /** Collects [id]'s previews into a list until the test ends. */
+    private fun TestScope.collecting(r: Rig, id: PhotoId): MutableList<ImageBitmap?> {
+        val seen = mutableListOf<ImageBitmap?>()
+        backgroundScope.launch { r.cache.previews(id).collect { seen += it } }
+        runCurrent()
+        return seen
+    }
+
+    @Test
+    fun `previews gives the current preview, then the remade one each time stored names the photo again`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        val seen = collecting(r, one)
+        assertEquals(1, seen.size)
+        r.store.emitStored(setOf(one))
+        runCurrent()
+        assertEquals(2, seen.size)
+        assertNotSame(seen[0], seen[1])
+        assertSame(seen[1], r.cache.cached(one), "the remade preview is the one held")
+        assertEquals(2, r.store.getCalls)
+    }
+
+    @Test
+    fun `previews of a photo with no preview yet gives it once it is stored`() = runTest {
+        val r = rig()
+        val seen = collecting(r, one)
+        assertEquals(0, seen.size)
+        r.store.add(one)
+        r.store.emitStored(setOf(one))
+        runCurrent()
+        assertEquals(1, seen.size)
+        assertNotNull(seen[0])
+    }
+
+    @Test
+    fun `previews reads nothing again when stored names only other photos`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        val seen = collecting(r, one)
+        r.store.emitStored(setOf(two, three))
+        runCurrent()
+        assertEquals(1, seen.size)
+        assertEquals(1, r.store.getCalls)
+    }
+
+    @Test
+    fun `previews starts from memory when the preview is held`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        val held = assertNotNull(r.cache.preview(one))
+        val seen = collecting(r, one)
+        assertSame(held, seen.single())
+        assertEquals(1, r.store.getCalls)
+    }
+
+    @Test
+    fun `forgetting remade previews drops a held preview when stored names it again`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        r.store.add(two)
+        r.cache.preview(one)
+        r.cache.preview(two)
+        backgroundScope.launch { r.cache.forgetRemade() }
+        runCurrent()
+        r.store.emitStored(setOf(one))
+        runCurrent()
+        assertNull(r.cache.cached(one))
+        assertNotNull(r.cache.cached(two))
     }
 }

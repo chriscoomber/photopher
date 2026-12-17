@@ -108,6 +108,24 @@ ON CONFLICT(folder_id, name_key) DO UPDATE SET
 imageIdAt:
 SELECT id FROM image_file WHERE folder_id = ? AND name_key = ?;
 
+imagePresenceAt:
+SELECT id, presence FROM image_file WHERE folder_id = ? AND name_key = ?;
+
+deleteImage:
+DELETE FROM image_file WHERE id = ?;
+
+foldersOnDrive:
+SELECT id, path_key FROM folder WHERE drive_id = ?;
+
+presentImagesIn:
+SELECT id FROM image_file WHERE folder_id = ? AND presence = 'PRESENT';
+
+presentImageFolder:
+SELECT folder_id FROM image_file WHERE id = ? AND presence = 'PRESENT';
+
+markImageMissing:
+UPDATE image_file SET presence = 'MISSING' WHERE id = ?;
+
 imageById:
 SELECT image_file.*, folder.path AS folder_path, drive.identity AS drive_identity
 FROM image_file
@@ -116,7 +134,8 @@ JOIN drive ON drive.id = folder.drive_id
 WHERE image_file.id = ?;
 
 storedFilesIn:
-SELECT image_file.id, image_file.name_key, image_file.size_bytes, image_file.modified_at
+SELECT image_file.id, image_file.name_key, image_file.size_bytes, image_file.modified_at, image_file.presence,
+  image_file.taken_at, image_file.camera_make, image_file.camera_model
 FROM image_file
 JOIN folder ON folder.id = image_file.folder_id
 JOIN drive ON drive.id = folder.drive_id
