@@ -64,6 +64,9 @@ started cold, re-read the same large documents, and passed work on through a lon
 - **Assumptions are written down.** The builder's report lists every decision a reader of the
   HLD and the feature section couldn't predict, one line each. The main session copies the list
   into the merge commit. Assumptions that later features depend on also go into the HLD.
+- **Quiet builds.** The builder and the reviewer send Gradle and test output to a log file and
+  read only the result, the errors and the failing tests, never the full log. Test counts and
+  skip reasons come from the test result files.
 - **Stop early when the design shifts.** The builder stops and reports before writing code if
   the feature forces a change to an existing HLD decision or ADR, or it has a blocking question.
   Otherwise there is one gate, at the end.
@@ -95,8 +98,11 @@ delegates steps, relays questions and keeps the process moving, and it has two s
   plainly where it disagrees or sees a simpler option, with a recommendation, before or as it
   acts. The owner still decides.
 
-1. **Fresh session.** Start each step in a new Claude Code session in this folder, so its
-   context is clean. `CLAUDE.md` loads automatically.
+1. **Fresh session.** Start each feature (and each earlier step) in a new Claude Code session
+   in this folder, so its context is clean. `CLAUDE.md` loads automatically. Every turn re-sends
+   the whole conversation, and after a break of more than an hour none of it is cached, so a
+   session that runs on across features gets dearer with every message. Fix rounds and the gate
+   for the same feature stay in its session.
 2. **Branch.** The main session creates a branch: `step-<n>-<name>` (e.g. `step-1-requirements`)
    or `feature/Fnn-<name>` for step 4a.
 3. **Delegate.** The main session hands the step to the named agent, giving it only the
