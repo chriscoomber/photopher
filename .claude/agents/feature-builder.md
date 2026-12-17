@@ -53,7 +53,10 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
 6. **Run the app on the previous feature's data, safely.** Start the app once against a **temp
    copy** of the app-data folder the previous build left (point the app-data location at the
-   copy). Never run it against the real app-data folder (e.g. `%LOCALAPPDATA%\Photopher`). You
+   copy). The app finds its data folder as `Photopher` under the `LOCALAPPDATA` environment
+   variable, so copy `%LOCALAPPDATA%\Photopher` into a scratch folder, set `LOCALAPPDATA` to that
+   folder for the run only, and start `./gradlew :app-standard:run` with a timeout.
+   Never run it against the real app-data folder (e.g. `%LOCALAPPDATA%\Photopher`). You
    can't see the window, so this checks only that the app starts and runs on the copy without
    errors; say so in your report. The owner looks at the screens at the gate.
 7. **Bring the HLD in line with the code.** If building showed the HLD was wrong or missing
