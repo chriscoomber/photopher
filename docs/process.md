@@ -10,10 +10,10 @@ Brief ──▶ Requirements ──▶ UX ──▶ Visual ──▶ HLD (+ test
                                                                           │
                               ┌───────────────────────────────────────────┘
                               ▼   (per feature)
-                         HLD additions ──▶ LLD ──▶ Code + unit tests ──▶ Other automated tests
-                                                                            │
-                                                                            ▼
-                                                              Developer docs, User docs
+                         Build the feature: HLD additions + tests + code (one agent)
+                                                    │
+                                                    ▼
+                                      Developer docs, User docs
 ```
 
 ---
@@ -32,49 +32,41 @@ The "Reads" column is the clean-room contract. An agent reads **only** those doc
 | 3a | High-level design | `architect` | `01`, `02-ux/`, `docs/adr/` | `docs/03-hld.md`, new ADRs |
 | 3b | Test strategy | `architect` | as 3a | section of `03-hld.md` |
 | 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `changes.md`, `03-hld.md`, `docs/adr/` | `docs/04-features.md` |
-| 4a | HLD additions for feature *Fnn* | `architect` | `03-hld.md`, *Fnn* in `04-features.md`, `changes.md`, `docs/adr/`, `docs/perf/`, existing code | `03-hld.md` |
-| 4b | Low-level design for *Fnn* | `lld-writer` | *Fnn* in `04-features.md`, `03-hld.md`, `docs/adr/`, `02-ux/` (see below), `changes.md`, existing code | `docs/lld/Fnn-<name>.md` |
-| 4c | Code + unit tests | `implementer` (+ `test-author`, see §4) | `docs/lld/Fnn-*.md`, the `03-hld.md` sections the LLD names, existing code | `src/…`, unit tests |
-| 4d | Other automated tests | `test-author` | `docs/lld/Fnn-*.md`, test strategy in `03-hld.md`, code | integration / UI / perf tests |
+| 4a | Build feature *Fnn*: HLD additions, code, all automated tests | `feature-builder` | *Fnn* in `04-features.md`, the `03-hld.md` sections it needs, `02-ux/` items by ID (see below), `changes.md`, `docs/adr/`, `docs/perf/`, existing code | `03-hld.md`, `src/…`, tests |
 | 5 | Developer docs | `tech-writer` | `03-hld.md`, code | `README.md`, `CONTRIBUTING.md`, `docs/dev/` |
 | 6 | User docs | `tech-writer` | `02-ux/`, `changes.md`, the running app | `docs/user/` |
-| any | Pre-review check | `reviewer` | the step's inputs + output + `CLAUDE.md` | findings (in chat) |
+| any | Pre-review check | `reviewer` | the step's inputs + output + `CLAUDE.md` (for a feature, see §2 step 5) | findings (in chat) |
 
-**Models.** Each agent's frontmatter sets its model. Judgement-heavy agents (`architect`,
-`lld-writer`, `feature-planner`, the requirements and design agents) run on Opus; agents that
-follow a detailed spec or written rules (`implementer`, `test-author`, `reviewer`,
-`tech-writer`) run on Sonnet. The main session uses `Explore` on Haiku for lookups ("list every
-place M-34 is cited") rather than reading documents itself, and may pick Opus for one hard
-feature when it delegates. At the first real feature's gate the main session reports whether the
-Sonnet agents' output needed clearly more fixes than it should; if so, the owner may move them
-back to Opus.
+**Models.** Each agent's frontmatter sets its model. The `feature-builder`, `architect`,
+`feature-planner` and the requirements and design agents run on Opus; the `reviewer` and
+`tech-writer` run on Sonnet. The main session uses `Explore` on Haiku for lookups ("list every
+place M-34 is cited") rather than reading documents itself.
 
-**The UX folder in step 4b.** Only the LLD writer reads `docs/02-ux/` (including `visual/`)
-per feature. The LLD is then the implementer's and test author's only design input, so it
-carries the UX detail they need word for word rather than as a summary:
+**How a feature is built (step 4a).** From F03 on, one `feature-builder` agent builds the whole
+feature in one session: it adds to the HLD, writes the unit tests and then the code, writes the
+other automated tests, and runs everything. This replaces the earlier split (architect for HLD
+additions, LLD writer, test author, implementer), which cost too many tokens: every agent
+started cold, re-read the same large documents, and passed work on through a long LLD.
 
-- **Look things up by ID.** Read the `UX-…`, `S-…`, `D-…`, `M-…` and `V-…` items the feature
-  cites (and what they cite), not the whole folder end to end, and apply the `CHG-…` entries
-  in `docs/changes.md` that touch them.
-- **Copy, don't summarise.** For every cited screen, dialog and message, the LLD gives every
-  state and variation, the **exact strings**, and the **style-guide token names** that apply,
-  each with its UX/V ID. The reviewer checks these against `docs/02-ux/` before code is written.
+- **No LLD.** The code and its KDoc are the detailed design. The LLDs in `docs/lld/` for F00–F02
+  are kept as history; no step reads them.
+- **Read by section and by ID.** The builder reads the HLD's contents and then only the sections
+  it needs, and looks up the UX items the feature cites (and what they cite) by ID, applying the
+  `CHG-…` entries that touch them. It doesn't read either end to end.
 - **Which document wins.** `docs/02-ux/` (as amended by `changes.md`) wins for wording,
-  behaviour and look; the LLD wins for code structure (classes, state holders, threading,
-  persistence). If the two conflict, the LLD writer raises it. Don't pick one.
-- **Name the HLD sections.** The LLD lists the `03-hld.md` sections the implementer needs
-  (usually conventions and the components touched); the implementer reads only those.
-- **Gaps go back to the LLD.** The implementer and test author never fill a gap from their own
-  guess or from `docs/02-ux/`: they report it, and the LLD is fixed.
-- **Contracts, not code.** The LLD gives behaviour, states, exact strings and token names,
-  public signatures at boundaries, persistence contracts, threading, error cases, decisions and
-  the test list. It leaves internal classes, SQL text and build scripts to the implementer,
-  unless one is itself a decision.
-- **Frozen at merge.** The LLD is a design record for building the feature, not a living
-  document. During the feature it changes only for real gaps, errors and decisions; the
-  implementer's sound deviations are listed (with the LLD section each touches) in the
-  implementer's report and the feature's merge commit, not folded back. After merge the code is
-  the source of truth, and no later step reads an earlier feature's LLD.
+  behaviour and look; the HLD wins for architecture; the builder decides code structure. If UX
+  and HLD conflict, the builder raises it. It doesn't pick one.
+- **"Left to the LLD."** Where the HLD, a feature section or an ADR leaves a choice to the LLD,
+  the builder now makes it and lists it as an assumption.
+- **Tests first, in the same agent.** For each class with logic, the builder writes its unit
+  tests before its code and sees them fail. This keeps the habit of TDD; what is lost is an
+  independent test author who never sees the code.
+- **Assumptions are written down.** The builder's report lists every decision a reader of the
+  HLD and the feature section couldn't predict, one line each. The main session copies the list
+  into the merge commit. Assumptions that later features depend on also go into the HLD.
+- **Stop early when the design shifts.** The builder stops and reports before writing code if
+  the feature forces a change to an existing HLD decision or ADR, or it has a blocking question.
+  Otherwise there is one gate, at the end.
 
 **Existing code is always readable** by downstream agents. Once written, the code is the source
 of truth for what exists. Upstream *documents* outside an agent's "Reads" column are off limits.
@@ -106,21 +98,18 @@ delegates steps, relays questions and keeps the process moving, and it has two s
 1. **Fresh session.** Start each step in a new Claude Code session in this folder, so its
    context is clean. `CLAUDE.md` loads automatically.
 2. **Branch.** The main session creates a branch: `step-<n>-<name>` (e.g. `step-1-requirements`)
-   or `feature/Fnn-<name>` for steps 4a–4d.
+   or `feature/Fnn-<name>` for step 4a.
 3. **Delegate.** The main session hands the step to the named agent, giving it only the
    inputs listed above. Every **revision brief** includes a "what changed" list: the upstream
    IDs added, changed, withdrawn or retired since the agent's last round, because agents
    without a shell can't diff the files themselves. Where a brief conflicts with an earlier
    owner instruction, the brief says which one wins.
-   A **step 4a brief** also lists the sound deviations from their LLDs recorded in the merge
-   commits of the features merged since the last step 4a, each with its LLD section and its
-   one-line what-and-why as the implementer wrote it, so the architect can see where the code
-   moved away from what the HLD says. The architect may touch or add components beyond the
-   feature's "Components touched" list when needed, and lists each addition with its reason at
-   the top of its report.
+   A **step 4a brief** may continue the same `feature-builder` agent for fix rounds (it keeps
+   its context, so it doesn't re-read its inputs); a new agent is started only for a new
+   feature.
    **Quote, don't just cite.** When the HLD (step 4a) or a feature section (step 4) leaves a
-   choice to the LLD by citing a requirement, it quotes the rule itself with its ID, because the
-   LLD writer can't read the requirements.
+   choice to the builder by citing a requirement, it quotes the rule itself with its ID, because
+   the feature builder can't read the requirements.
 4. **Questions go back to the owner.** Agents can't talk to the owner directly. If an input is
    insufficient, the agent stops and returns its **open questions**, and the main session asks
    the owner. Agents never invent answers.
@@ -132,24 +121,25 @@ delegates steps, relays questions and keeps the process moving, and it has two s
    needs it is built, with real behaviour to look at). The main session brings only blocking
    questions to the gate. Deferred questions go into `04-features.md` under the feature where
    they matter (the feature planner places them; before Step 4 exists, the main session keeps
-   them for it) and are answered during that feature's LLD. The architect may promote a
-   deferred question to blocking at step 4a if it turns out to affect the architecture.
+   them for it) and are answered while that feature is built. The feature builder may promote a
+   deferred question to blocking if it turns out to affect the architecture.
    Agents may also return **process suggestions** (see §6).
    **Agents never stage or commit**; the main session commits. When agents work in parallel,
    the main session checks what is staged (`git diff --cached --stat`) before every commit, so
    each commit holds only its own changes.
 5. **Pre-review.** The `reviewer` agent checks the output against its inputs and `CLAUDE.md`.
-   The main session has the step's agent fix what it finds. For a feature, the reviewer runs on
-   the LLD (before code is written) and once on the code and tests after 4c/4d, not after each
-   of the agents' fix rounds.
+   The main session has the step's agent fix what it finds. **For a feature, the reviewer runs
+   once, on the diff** (`git diff main...HEAD`), before the first gate. It reads the diff, the
+   feature's section, the UX items the feature cites, the HLD sections the diff touches and
+   `CLAUDE.md`, not every document. It doesn't run again after fix rounds.
    **Small changes skip the agent and the reviewer.** A wording fix, a single value or a
    cross-reference that doesn't change behaviour is made by the main session directly; the
    owner sees it in the gate diff. When an upstream change only renames values whose places
    the upstream agent has already listed, the downstream revision may be a short patch of just
    those places rather than a full pass.
-   **Unproven until built.** An HLD or LLD decision that rests on a build tool's or
-   third-party package's detailed behaviour is marked so, and the implementer tries it first
-   in step 4c, before code is built on it.
+   **Unproven until built.** A design decision that rests on a build tool's or third-party
+   package's detailed behaviour is marked so, and the feature builder tries it first, before
+   code is built on it.
 6. **Review gate (owner).** The main session stops and asks the owner to review the branch's
    diff. The owner comments in chat, the agent addresses the comments, and the cycle repeats
    until the owner approves.
@@ -158,7 +148,9 @@ delegates steps, relays questions and keeps the process moving, and it has two s
      message, not piece by piece. Where the reviewer has findings that need an owner decision,
      the main session asks the owner first and sends both together.
    - **Light checks between rounds.** The `reviewer` does one full pre-review before the
-     first gate, and one more just before the owner's final approval. On the rounds in
+     first gate. For document steps it does one more just before the owner's final approval;
+     for a feature it doesn't (the main session checks the fixes and that the build and tests
+     are green). On the rounds in
      between, the main session checks only that the agent applied the round's feedback and
      that the document's IDs are unique and its cross-references resolve. The reviewer stays
      a separate agent so that its check is independent of the main session, which has seen
@@ -178,7 +170,7 @@ delegates steps, relays questions and keeps the process moving, and it has two s
   step that invents a new kind of ID adds its prefix there.
 - **Code and tests never mention these IDs.** Code describes behaviour, not where the
   behaviour came from.
-- **Write for a competent reader.** LLDs assume the developer already knows Kotlin, Gradle,
+- **Write for a competent reader.** Documents assume the developer already knows Kotlin, Gradle,
   Compose and the chosen libraries. Explanations for the owner happen in conversation, not in
   the docs.
 - **Specs say what is true now; history goes in a decision log.** Each source-of-truth
@@ -211,17 +203,11 @@ delegates steps, relays questions and keeps the process moving, and it has two s
 
 ---
 
-## 4. Trial: test author before implementer
+## 4. Tests first
 
-For the **first real feature** (after the walking skeleton), step 4c is split:
-
-1. `test-author` writes the unit tests from the LLD alone (they will fail to compile or fail).
-2. `implementer` writes code to make them pass, from the LLD and the tests.
-3. When tests and code disagree, the LLD is usually ambiguous. Fix the LLD first, then the
-   test or code.
-
-Expected cost: roughly 1.3–1.5× the tokens and time of a single implementer. After the
-feature, the owner decides whether to keep this for later features.
+The F02 trial split step 4c between a test author and an implementer. From F03 on, the feature
+builder writes each class's unit tests before its code, in the same session (§1, "How a feature
+is built").
 
 ---
 

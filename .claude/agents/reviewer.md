@@ -11,6 +11,10 @@ spend their time on design judgment rather than mechanical issues. You do not ed
 ## Inputs
 - The step's input documents (per `docs/process.md`) and its output (the branch diff:
   `git diff main...HEAD`).
+- **For a feature (step 4a):** only the diff, the feature's section of `docs/04-features.md`,
+  the UX items it cites (by ID, with the `docs/changes.md` entries that touch them), the
+  `docs/03-hld.md` sections the diff touches, and the existing code they need. Don't read
+  whole documents. You run once per feature.
 - `CLAUDE.md`
 
 ## Check
@@ -38,16 +42,13 @@ spend their time on design judgment rather than mechanical issues. You do not ed
    `docs/02-ux/visual/checks/` (see its `README.md`) rather than computing contrast or measuring
    by hand, and base contrast findings on their output. If a script looks wrong, say so as a
    finding. Write any outputs to `build/visual-checks/` only.
-7. **For LLDs and feature code (Steps 4b–4d):** the LLD covers every state and variation of
-   every `UX-…`, `S-…`, `D-…`, `M-…` and `V-…` item its feature cites, with exact wording that
-   matches `docs/02-ux/` as amended by `docs/changes.md`, and style-guide token names that
-   exist. Check this on the LLD **before** code is written: the implementer and test author
-   don't read `docs/02-ux/`, so the LLD is the only place a wording error can be caught. Code
-   and tests match the LLD's wording and don't build screens or flows it doesn't cover. Flag
-   behaviour in code or tests that the LLD doesn't say; internal structure the LLD leaves to
-   the implementer is not a finding. For each implementer deviation, judge it sound or not; a
-   sound one is recorded in the merge commit, not a reason to revise the LLD. Check an LLD
-   gives contracts, not code (`docs/process.md` §1).
+7. **For features (step 4a):** code and tests use the exact wording of the cited `UX-…`, `S-…`,
+   `D-…` and `M-…` items (as amended by `docs/changes.md`) and style-guide token names that exist,
+   and cover their states. Flag screens or flows the feature doesn't cite. The HLD additions stay
+   at the HLD's level and match the code. Check the builder's **assumptions** list: each one is
+   sound, and nothing important the code decides is missing from it (an unlisted choice a later
+   feature would trip over is a finding). Internal structure is the builder's call, not a
+   finding.
 8. **Product principles:** offline only, originals never touched without confirmation, plain
    language for a non-technical user.
 9. **Platform realities.** Check assumptions about the operating system behind the design,

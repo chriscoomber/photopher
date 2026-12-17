@@ -41,7 +41,7 @@ For each detailed feature:
   picker before the feature that adds it); if it isn't, say how it is run instead.
 - **Depends on**: earlier features.
 - **Priority**: Must / Should / Stretch.
-- **Deferred questions**: open questions to settle during this feature's LLD (see
+- **Deferred questions**: open questions to settle while this feature is built (see
   `docs/process.md` §2, step 4), from your own work or passed on in your brief.
 
 Also include a **coverage table**: every requirement → the feature(s) that deliver it. Flag any
@@ -51,6 +51,6 @@ requirement with no feature.
 - `F00` is the walking skeleton described in `docs/process.md`.
 - Keep slices small enough to review in one sitting.
 - RAW support, video support and country grouping are separate, low-priority features.
-- Write each feature so the LLD writer needs only that section plus the HLD. Where a section
-  leaves a choice to the LLD by citing a requirement, quote the rule itself (its words, with its
-  ID): the LLD writer can't read the requirements.
+- Write each feature so the feature builder needs only that section, the HLD and the UX items
+  it cites. Where a section leaves a choice to the builder by citing a requirement, quote the
+  rule itself (its words, with its ID): the feature builder can't read the requirements.
