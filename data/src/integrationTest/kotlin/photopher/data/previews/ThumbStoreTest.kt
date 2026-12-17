@@ -27,7 +27,7 @@ class ThumbStoreTest {
     private fun preview(bytes: ByteArray, id: Long = 1) = StoredPreview(PhotoId(id), LocationKey("drive|folder/a"), Fingerprint(10, 20), bytes)
 
     @Test
-    fun `stores and reads back a preview`() = runBlocking {
+    fun `stores and reads back a preview`() = runBlocking<Unit> {
         val store = open()
         val original = preview(byteArrayOf(9, 8, 7))
         assertEquals(SaveResult.Ok(Unit), store.put(original))
@@ -36,7 +36,7 @@ class ThumbStoreTest {
     }
 
     @Test
-    fun `replaces a photo's preview on a second put`() = runBlocking {
+    fun `replaces a photo's preview on a second put`() = runBlocking<Unit> {
         val store = open()
         store.put(preview(byteArrayOf(1)))
         val newer = preview(byteArrayOf(2, 2))
@@ -46,7 +46,7 @@ class ThumbStoreTest {
     }
 
     @Test
-    fun `returns DiskFull when the preview store is full`() = runBlocking {
+    fun `returns DiskFull when the preview store is full`() = runBlocking<Unit> {
         val store = open(mapOf("max_page_count" to "40"))
         var full = false
         var id = 0L
@@ -56,7 +56,7 @@ class ThumbStoreTest {
     }
 
     @Test
-    fun `put all writes every preview`() = runBlocking {
+    fun `put all writes every preview`() = runBlocking<Unit> {
         val store = open()
         val previews = (1L..5L).map { preview(byteArrayOf(it.toByte()), it) }
         assertEquals(SaveResult.Ok(Unit), store.putAll(previews))
@@ -65,7 +65,7 @@ class ThumbStoreTest {
     }
 
     @Test
-    fun `put all on a full disk writes none`() = runBlocking {
+    fun `put all on a full disk writes none`() = runBlocking<Unit> {
         val store = open(mapOf("max_page_count" to "40"))
         val previews = (1L..100L).map { preview(ByteArray(20_000), it) }
         assertEquals(SaveResult.DiskFull, store.putAll(previews))
@@ -74,7 +74,7 @@ class ThumbStoreTest {
     }
 
     @Test
-    fun `preview fingerprints give the fingerprint of each stored preview and leave out the others`() = runBlocking {
+    fun `preview fingerprints give the fingerprint of each stored preview and leave out the others`() = runBlocking<Unit> {
         val store = open()
         store.put(StoredPreview(PhotoId(1), LocationKey("k"), Fingerprint(5, 6), byteArrayOf(1)))
         store.put(StoredPreview(PhotoId(3), LocationKey("k"), Fingerprint(7, 8), byteArrayOf(1)))
@@ -86,7 +86,7 @@ class ThumbStoreTest {
     }
 
     @Test
-    fun `preview fingerprints work for thousands of IDs`() = runBlocking {
+    fun `preview fingerprints work for thousands of IDs`() = runBlocking<Unit> {
         val store = open()
         store.putAll((1L..3000L).map { preview(byteArrayOf(1), it) })
         val found = store.previewFingerprints((1L..4000L).map { PhotoId(it) })

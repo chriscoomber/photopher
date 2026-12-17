@@ -17,7 +17,7 @@ class PortableStubsTest {
     private val home = Paths.get("").toAbsolutePath().resolve("fake-home").toString()
 
     @Test
-    fun `the portable known folders are under the home folder`() = runBlocking {
+    fun `the portable known folders are under the home folder`() = runBlocking<Unit> {
         val folders = PlatformPorts.knownFolders(OsFamily.LINUX, Dispatchers.IO, { null }, home)
 
         val homePath = Paths.get(home)
@@ -33,13 +33,13 @@ class PortableStubsTest {
     }
 
     @Test
-    fun `the portable known folders have no sync roots`() = runBlocking {
+    fun `the portable known folders have no sync roots`() = runBlocking<Unit> {
         val folders = PlatformPorts.knownFolders(OsFamily.MAC, Dispatchers.IO, { "/somewhere" }, home)
         assertEquals(emptyList<Path>(), folders.syncRoots())
     }
 
     @Test
-    fun `the portable drive is named by the path's root`() = runBlocking {
+    fun `the portable drive is named by the path's root`() = runBlocking<Unit> {
         val path = Paths.get("").toAbsolutePath()
 
         val drive = PlatformPorts.drives(OsFamily.LINUX, Dispatchers.IO).driveAt(path)
@@ -48,7 +48,7 @@ class PortableStubsTest {
     }
 
     @Test
-    fun `a path with no root has no drive`() = runBlocking {
+    fun `a path with no root has no drive`() = runBlocking<Unit> {
         assertNull(PlatformPorts.drives(OsFamily.LINUX, Dispatchers.IO).driveAt(Paths.get("relative", "folder")))
     }
 }

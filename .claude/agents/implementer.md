@@ -34,7 +34,13 @@ You are the **implementer** for Photopher.
 - No new libraries without an ADR.
 - No requirement/feature IDs in code, comments or test names.
 - **Try the LLD's "unproven until built" items first**, before building on them (e.g. build one
-  installer, list a jar's native files). Stop and report any that don't hold.
+  installer, list a jar's native files). Stop and report any that don't hold. Throwaway checks
+  go in a small standalone Gradle project in the scratchpad, not in the repo; keep only what
+  becomes real code.
+- **Run the app on the previous feature's data, safely.** Before finishing step 4c, start the
+  app once against a **temp copy** of the app-data folder the previous feature's build left
+  (point the app-data location at the copy). Never run it against the real app-data folder
+  (e.g. `%LOCALAPPDATA%\Photopher`): starting can replace those files.
 - **Skips name their real cause.** A test that skips because the machine can't do something
   (no rights, a missing setting or program) checks for that cause. When the underlying call fails
   with any other error, the skip message names that error (e.g. the Windows error code) instead

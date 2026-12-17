@@ -30,7 +30,8 @@ class SourceSetCoverageTest {
     void shippedMainSourcesGetEveryRuleAndOtherSourceSetsGetTheIdAndNetworkingRules() {
         Set<SourceSetCoverage.Rule> all = Set.of(
                 SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS, SourceSetCoverage.Rule.FILE_OPENING, SourceSetCoverage.Rule.THEME);
-        Set<SourceSetCoverage.Rule> others = Set.of(SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS);
+        Set<SourceSetCoverage.Rule> others = Set.of(
+                SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS, SourceSetCoverage.Rule.TEST_RETURNS);
         assertEquals(Optional.of(all), SourceSetCoverage.coverageOf(Path.of("core/src/main")));
         assertEquals(Optional.of(all), SourceSetCoverage.coverageOf(Path.of("app-ai/src/main")));
         assertEquals(Optional.of(others), SourceSetCoverage.coverageOf(Path.of("core/src/test")));
@@ -51,7 +52,8 @@ class SourceSetCoverageTest {
     @Test
     @DisplayName("covers the ui test source set")
     void coversTheUiTestSourceSet() {
-        Set<SourceSetCoverage.Rule> others = Set.of(SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS);
+        Set<SourceSetCoverage.Rule> others = Set.of(
+                SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS, SourceSetCoverage.Rule.TEST_RETURNS);
         assertEquals(Optional.of(others), SourceSetCoverage.coverageOf(Path.of("ui/src/uiTest")));
     }
 

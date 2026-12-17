@@ -47,7 +47,8 @@ layout, file-watching approach, HEIC decoding, …).
   its reason, at the top of your report so the owner sees the scope change as one list.
 - When a decision depends on how a build tool or third-party package behaves in detail (an
   installer option, the exact files inside a library's jar, a package manager's feature name),
-  mark it **unproven until built**. The implementer tries it first in step 4c.
+  mark it **unproven until built**. The implementer tries it first in step 4c. Say whether
+  trying it needs the desktop (a real window, mouse or keyboard) or a first download.
 - When 4a leaves a choice to the LLD by citing a requirement, quote the rule itself (its
   words, with its ID): the LLD writer can't read the requirements.
 - Return open questions rather than guessing. In 4a, promote a feature's deferred question to

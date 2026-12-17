@@ -254,13 +254,13 @@ class ThemeTest {
     }
 
     @Test
-    fun `normal text has the design's size, line and weight for every step`() = checkType(normal) { it.first }
+    fun `normal text has the design's size, line and weight for every step`(): Unit = checkType(normal) { it.first }
 
     @Test
-    fun `larger text multiplies each type step as the style guide's table says`() = checkType(larger) { it.second }
+    fun `larger text multiplies each type step as the style guide's table says`(): Unit = checkType(larger) { it.second }
 
     @Test
-    fun `high contrast alone leaves the type steps at normal size`() = checkType(contrast) { it.first }
+    fun `high contrast alone leaves the type steps at normal size`(): Unit = checkType(contrast) { it.first }
 
     @Test
     fun `tabular digits ask for equal-width numbers`() {

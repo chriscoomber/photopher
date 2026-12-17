@@ -122,7 +122,7 @@ class AppRootTest {
         AppRoot(dirs, dispatchers, UnchangedPathKeys, openers, platform(known))
 
     @Test
-    fun `opens previews with the catalog's identity`() = runBlocking {
+    fun `opens previews with the catalog's identity`() = runBlocking<Unit> {
         val openers = FakeOpeners()
 
         assertIs<RootOpenResult.Opened>(root(openers).open(appScope))
@@ -133,7 +133,7 @@ class AppRootTest {
     }
 
     @Test
-    fun `hands the opened stores to the window through its parts`() = runBlocking {
+    fun `hands the opened stores to the window through its parts`() = runBlocking<Unit> {
         val root = root(FakeOpeners())
 
         val opened = assertIs<RootOpenResult.Opened>(root.open(appScope))
@@ -147,7 +147,7 @@ class AppRootTest {
     }
 
     @Test
-    fun `suggests the known folders the platform parts report`() = runBlocking {
+    fun `suggests the known folders the platform parts report`() = runBlocking<Unit> {
         val known = listOf(KnownFolder(KnownFolderKind.PICTURES, somewhere))
         val root = root(FakeOpeners(), known)
 
@@ -159,7 +159,7 @@ class AppRootTest {
     }
 
     @Test
-    fun `reports the start problem of a part that won't open`() = runBlocking {
+    fun `reports the start problem of a part that won't open`() = runBlocking<Unit> {
         val openers = FakeOpeners(catalogResult = StoreOpenResult.Failed(IOException("no library")))
         assertEquals(RootOpenResult.Failed(StartProblem.CatalogUnusable("no library")), root(openers).open(appScope))
     }

@@ -64,7 +64,7 @@ class LocalFilesTest {
     }
 
     @Test
-    fun `a file larger than the read limit fails as too large to read without being read`() = runBlocking {
+    fun `a file larger than the read limit fails as too large to read without being read`() = runBlocking<Unit> {
         // The path does not exist: had the file been read, the result would be Absent.
         val lister = FakeLister(entry = FileResult.Ok(ListedEntry(entryA.copy(sizeBytes = 11), raw)))
         val files = localFiles(lister, kotlinx.coroutines.Dispatchers.IO, maxReadBytes = 10)
@@ -72,7 +72,7 @@ class LocalFilesTest {
     }
 
     @Test
-    fun `every call runs on the IO context`() = runBlocking {
+    fun `every call runs on the IO context`() = runBlocking<Unit> {
         val executor = Executors.newSingleThreadExecutor { Thread(it, "fake-io") }
         try {
             val lister = FakeLister(entry = folderOwnEntry)

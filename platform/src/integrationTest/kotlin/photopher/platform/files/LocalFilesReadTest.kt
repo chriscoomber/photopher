@@ -28,19 +28,19 @@ class LocalFilesReadTest {
     }
 
     @Test
-    fun `reading gives the whole file's bytes`() = runBlocking {
+    fun `reading gives the whole file's bytes`() = runBlocking<Unit> {
         val bytes = ByteArray(100_000) { (it * 7).toByte() }
         val file = dir.resolve("a.bin").also { Files.write(it, bytes) }
         assertContentEquals(bytes, assertIs<FileResult.Ok<ByteArray>>(files.read(file)).value)
     }
 
     @Test
-    fun `reading a missing file is absent`() = runBlocking {
+    fun `reading a missing file is absent`() = runBlocking<Unit> {
         assertEquals(FileResult.Absent, files.read(dir.resolve("nothing.bin")))
     }
 
     @Test
-    fun `reading a file the user may not read is not allowed`() = runBlocking {
+    fun `reading a file the user may not read is not allowed`() = runBlocking<Unit> {
         val file = dir.resolve("secret.bin").also { Files.writeString(it, "x") }
         val isWindows = System.getProperty("os.name").startsWith("Windows")
         assumeTrue(isWindows, "denying a file needs the Windows permission tool")

@@ -126,14 +126,14 @@ class CatalogDbFirstRunTest {
     // ---- Welcome and tracked folders ----
 
     @Test
-    fun `a new catalog has Welcome not completed and has not started again`() = runBlocking {
+    fun `a new catalog has Welcome not completed and has not started again`() = runBlocking<Unit> {
         val catalog = open()
         assertEquals(AppState(welcomeCompleted = false, startedAgain = false), catalog.appState())
         catalog.close()
     }
 
     @Test
-    fun `completing Welcome sets it and clears started again`() = runBlocking {
+    fun `completing Welcome sets it and clears started again`() = runBlocking<Unit> {
         val catalog = open()
         update("UPDATE app_state SET started_again = 1")
         assertEquals(SaveResult.Ok(Unit), catalog.completeWelcome())
@@ -142,7 +142,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `adding tracked folders writes drives, labels, folders and the Welcome flag in one transaction`() = runBlocking {
+    fun `adding tracked folders writes drives, labels, folders and the Welcome flag in one transaction`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
         okIds(catalog.addTrackedFolders(listOf(folder("Pictures", "C:\\Pictures"), folder("Desktop", "C:\\Desktop")), completingWelcome = true))
@@ -160,7 +160,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `adding tracked folders without the Welcome flag leaves Welcome not completed`() = runBlocking {
+    fun `adding tracked folders without the Welcome flag leaves Welcome not completed`() = runBlocking<Unit> {
         val catalog = open()
         okIds(catalog.addTrackedFolders(listOf(folder("Pictures", "C:\\Pictures")), completingWelcome = false))
         assertEquals(AppState(welcomeCompleted = false, startedAgain = false), catalog.appState())
@@ -168,7 +168,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `adding tracked folders returns their IDs in order`() = runBlocking {
+    fun `adding tracked folders returns their IDs in order`() = runBlocking<Unit> {
         val catalog = open()
         val ids = okIds(catalog.addTrackedFolders(listOf(folder("Zebra", "C:\\Z"), folder("Apple", "C:\\A")), completingWelcome = false))
         assertEquals(2, ids.toSet().size)
@@ -178,7 +178,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a full disk when adding tracked folders changes nothing`() = runBlocking {
+    fun `a full disk when adding tracked folders changes nothing`() = runBlocking<Unit> {
         val catalog = reopenTight(open())
         assertEquals(SaveResult.DiskFull, catalog.addTrackedFolders(bigFolders(), completingWelcome = true))
         assertEquals(listOf("0"), select("SELECT COUNT(*) FROM tracked_folder"))
@@ -188,7 +188,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `adding a folder on a known drive refreshes its label`() = runBlocking {
+    fun `adding a folder on a known drive refreshes its label`() = runBlocking<Unit> {
         val catalog = open()
         okIds(catalog.addTrackedFolders(listOf(folder("First", "C:\\First", label = "Old name")), completingWelcome = false))
         okIds(catalog.addTrackedFolders(listOf(folder("Second", "C:\\Second", label = "New name")), completingWelcome = false))
@@ -198,7 +198,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a second folder with the same name key is refused`() = runBlocking {
+    fun `a second folder with the same name key is refused`() = runBlocking<Unit> {
         val catalog = open()
         okIds(catalog.addTrackedFolders(listOf(folder("Photos", "C:\\One")), completingWelcome = false))
         assertFails { catalog.addTrackedFolders(listOf(folder("PHOTOS", "C:\\Two")), completingWelcome = false) }
@@ -209,7 +209,7 @@ class CatalogDbFirstRunTest {
     // ---- Folder chains and photos ----
 
     @Test
-    fun `writing images creates every folder from the tracked folder down with parent links`() = runBlocking {
+    fun `writing images creates every folder from the tracked folder down with parent links`() = runBlocking<Unit> {
         val catalog = open()
         photoIds(catalog.putImagesAt(fotos, at("$fotos\\2020\\Trip", "a.jpg")))
 
@@ -222,7 +222,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `writing no images writes nothing and emits nothing`() = runBlocking {
+    fun `writing no images writes nothing and emits nothing`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -237,7 +237,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `writing images in a folder outside the start of the chain is refused as a programming error`() = runBlocking {
+    fun `writing images in a folder outside the start of the chain is refused as a programming error`() = runBlocking<Unit> {
         val catalog = open()
         assertFailsWith<IllegalArgumentException> { catalog.putImagesAt(fotos, at("C:\\Other", "a.jpg")) }
         assertEquals(listOf("0"), select("SELECT COUNT(*) FROM image_file"))
@@ -246,7 +246,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `writing images in a folder that only starts like the start of the chain is refused`() = runBlocking {
+    fun `writing images in a folder that only starts like the start of the chain is refused`() = runBlocking<Unit> {
         val catalog = open()
         assertFailsWith<IllegalArgumentException> { catalog.putImagesAt(fotos, at("${fotos}X", "a.jpg")) }
         assertEquals(listOf("0"), select("SELECT COUNT(*) FROM image_file"))
@@ -254,7 +254,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `the tracked folder's row links to its parent's row when that row exists`() = runBlocking {
+    fun `the tracked folder's row links to its parent's row when that row exists`() = runBlocking<Unit> {
         val catalog = open()
         photoIds(catalog.putImagesAt(fotos, at(fotos, "outer.jpg")))
         photoIds(catalog.putImagesAt("$fotos\\Sub", at("$fotos\\Sub", "inner.jpg")))
@@ -265,7 +265,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `an inner tracked folder's row is linked when an outer walk writes its parent`() = runBlocking {
+    fun `an inner tracked folder's row is linked when an outer walk writes its parent`() = runBlocking<Unit> {
         val catalog = open()
         photoIds(catalog.putImagesAt("$fotos\\Sub", at("$fotos\\Sub", "inner.jpg")))
         assertNull(catalog.loadLibrary().folders.single().parent)
@@ -278,7 +278,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `loading the library gives each photo its file name key`() = runBlocking {
+    fun `loading the library gives each photo its file name key`() = runBlocking<Unit> {
         val catalog = open()
         val ids = photoIds(catalog.putImagesAt(fotos, at(fotos, "p1.jpg", "Second.JPG")))
 
@@ -290,7 +290,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `loading the library gives present photos only`() = runBlocking {
+    fun `loading the library gives present photos only`() = runBlocking<Unit> {
         val catalog = open()
         val ids = photoIds(catalog.putImagesAt(fotos, at(fotos, "here.jpg", "gone.jpg")))
         update("UPDATE image_file SET presence = 'MISSING' WHERE id = ${ids[1].value}")
@@ -300,7 +300,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `loading the library leaves out images whose verdict is not photo`() = runBlocking {
+    fun `loading the library leaves out images whose verdict is not photo`() = runBlocking<Unit> {
         val catalog = open()
         val items = listOf(
             ImageAtLocation(location("photo.jpg", fotos), record()),
@@ -317,7 +317,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `loading the library gives folders with their drives and tracked folders by ID`() = runBlocking {
+    fun `loading the library gives folders with their drives and tracked folders by ID`() = runBlocking<Unit> {
         val catalog = open()
         val ids = okIds(
             catalog.addTrackedFolders(
@@ -346,7 +346,7 @@ class CatalogDbFirstRunTest {
     // ---- Skipped items ----
 
     @Test
-    fun `replacing skipped items replaces only those under the folder`() = runBlocking {
+    fun `replacing skipped items replaces only those under the folder`() = runBlocking<Unit> {
         val catalog = open()
         val old = listOf(skipped("$fotos\\old.jpg"), skipped("$fotos\\Sub\\older.jpg"), skipped("C:\\Other\\keep.jpg"))
         assertEquals(SaveResult.Ok(Unit), catalog.replaceSkippedItems(drive, fotos, emptyList(), old, 1L))
@@ -358,7 +358,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `replacing skipped items leaves a folder that only starts like the folder`() = runBlocking {
+    fun `replacing skipped items leaves a folder that only starts like the folder`() = runBlocking<Unit> {
         val catalog = open()
         catalog.replaceSkippedItems(drive, "${fotos}X", emptyList(), listOf(skipped("${fotos}X\\keep.jpg")), 1L)
 
@@ -369,7 +369,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `replacing skipped items matches the folder whatever its capitals`() = runBlocking {
+    fun `replacing skipped items matches the folder whatever its capitals`() = runBlocking<Unit> {
         val catalog = open()
         catalog.replaceSkippedItems(drive, fotos, emptyList(), listOf(skipped("$fotos\\old.jpg")), 1L)
 
@@ -380,7 +380,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `replacing skipped items keeps those under the excepted folders`() = runBlocking {
+    fun `replacing skipped items keeps those under the excepted folders`() = runBlocking<Unit> {
         val catalog = open()
         val old = listOf(skipped("$fotos\\Outer.jpg"), skipped("$fotos\\Inner\\Deep\\kept.jpg"), skipped("$fotos\\Inner\\kept2.jpg"))
         catalog.replaceSkippedItems(drive, fotos, emptyList(), old, 1L)
@@ -395,7 +395,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `replacing skipped items stores each item's kind, reason and the time it was found`() = runBlocking {
+    fun `replacing skipped items stores each item's kind, reason and the time it was found`() = runBlocking<Unit> {
         val catalog = open()
         val items = listOf(skipped("$fotos\\Locked", SkippedKind.FOLDER, SkipReason.NOT_ALLOWED), skipped("$fotos\\bad.jpg"))
 
@@ -409,7 +409,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `replacing skipped items on a drive not seen before adds the drive`() = runBlocking {
+    fun `replacing skipped items on a drive not seen before adds the drive`() = runBlocking<Unit> {
         val catalog = open()
         catalog.replaceSkippedItems(DriveIdentity("new-drive"), "E:\\", emptyList(), listOf(SkippedItem(DriveIdentity("new-drive"), "E:\\x.jpg", SkippedKind.FILE, SkipReason.DAMAGED)), 1L)
 
@@ -419,7 +419,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a full disk when replacing skipped items keeps the old ones`() = runBlocking {
+    fun `a full disk when replacing skipped items keeps the old ones`() = runBlocking<Unit> {
         val first = open()
         first.replaceSkippedItems(drive, fotos, emptyList(), listOf(skipped("$fotos\\old.jpg")), 1L)
         val catalog = reopenTight(first)
@@ -434,7 +434,7 @@ class CatalogDbFirstRunTest {
     // ---- Change sets ----
 
     @Test
-    fun `each committed transaction emits one change set after the commit`() = runBlocking {
+    fun `each committed transaction emits one change set after the commit`() = runBlocking<Unit> {
         val catalog = open()
         val rowsSeenAtEmit = CopyOnWriteArrayList<String?>()
         val sets = collecting(catalog) { rowsSeenAtEmit += select("SELECT COUNT(*) FROM image_file").single() }
@@ -452,7 +452,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a change set carries the summaries of added and changed photos`() = runBlocking {
+    fun `a change set carries the summaries of added and changed photos`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -473,7 +473,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a change set carries new folders and changed parent links`() = runBlocking {
+    fun `a change set carries new folders and changed parent links`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -494,7 +494,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a change set lists new folders top down in the order the images first reach them`() = runBlocking {
+    fun `a change set lists new folders top down in the order the images first reach them`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -517,7 +517,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a change set lists changed photos in the order of the items`() = runBlocking {
+    fun `a change set lists changed photos in the order of the items`() = runBlocking<Unit> {
         val catalog = open()
         photoIds(catalog.putImagesAt(fotos, at(fotos, "a.jpg", "b.jpg", "c.jpg")))
         val sets = collecting(catalog)
@@ -534,7 +534,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a change set carries added tracked folders with their names`() = runBlocking {
+    fun `a change set carries added tracked folders with their names`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -552,7 +552,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a change set leaves the app state out when adding folders did not change it`() = runBlocking {
+    fun `a change set leaves the app state out when adding folders did not change it`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -565,7 +565,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `completing Welcome emits a change set with the app state`() = runBlocking {
+    fun `completing Welcome emits a change set with the app state`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -578,7 +578,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `replacing skipped items emits a change set that says so`() = runBlocking {
+    fun `replacing skipped items emits a change set that says so`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -591,7 +591,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `change sets arrive in commit order`() = runBlocking {
+    fun `change sets arrive in commit order`() = runBlocking<Unit> {
         val catalog = open()
         val gate = CompletableDeferred<Unit>()
         val received = CopyOnWriteArrayList<ChangeSet>()
@@ -623,7 +623,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `change sets of writes one after another arrive in the order they were written`() = runBlocking {
+    fun `change sets of writes one after another arrive in the order they were written`() = runBlocking<Unit> {
         val catalog = open()
         val sets = collecting(catalog)
 
@@ -636,7 +636,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a slow collector makes the writing call wait and loses nothing`() = runBlocking {
+    fun `a slow collector makes the writing call wait and loses nothing`() = runBlocking<Unit> {
         val catalog = open()
         val gate = CompletableDeferred<Unit>()
         val received = CopyOnWriteArrayList<ChangeSet>()
@@ -668,7 +668,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a write can commit while another write waits for a slow collector`() = runBlocking {
+    fun `a write can commit while another write waits for a slow collector`() = runBlocking<Unit> {
         val catalog = open()
         val gate = CompletableDeferred<Unit>()
         val subscribed = CompletableDeferred<Unit>()
@@ -698,7 +698,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a transaction that fails emits nothing`() = runBlocking {
+    fun `a transaction that fails emits nothing`() = runBlocking<Unit> {
         val catalog = open()
         okIds(catalog.addTrackedFolders(listOf(folder("Photos", "C:\\One")), completingWelcome = false))
         val sets = collecting(catalog)
@@ -713,7 +713,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a transaction that runs out of space emits nothing`() = runBlocking {
+    fun `a transaction that runs out of space emits nothing`() = runBlocking<Unit> {
         val catalog = reopenTight(open())
         val sets = collecting(catalog)
 
@@ -733,7 +733,7 @@ class CatalogDbFirstRunTest {
     }
 
     @Test
-    fun `a catalog of the previous generation is replaced by an empty one with a new identity`() = runBlocking {
+    fun `a catalog of the previous generation is replaced by an empty one with a new identity`() = runBlocking<Unit> {
         val first = open()
         okIds(first.addTrackedFolders(listOf(folder("Pictures", "C:\\Pictures")), completingWelcome = true))
         val oldIdentity = first.identity

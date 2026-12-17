@@ -56,7 +56,7 @@ class ThumbStoreStoredTest {
     }
 
     @Test
-    fun `stored names exactly the photos of each committed transaction`() = runBlocking {
+    fun `stored names exactly the photos of each committed transaction`() = runBlocking<Unit> {
         val store = open()
         val collected = collecting(store)
 
@@ -71,7 +71,7 @@ class ThumbStoreStoredTest {
     }
 
     @Test
-    fun `stored is emitted after the commit`() = runBlocking {
+    fun `stored is emitted after the commit`() = runBlocking<Unit> {
         val store = open()
         val readBack = CopyOnWriteArrayList<StoredPreview?>()
         val collected = collecting(store) { ids -> readBack += store.get(ids.first()) }
@@ -86,7 +86,7 @@ class ThumbStoreStoredTest {
     }
 
     @Test
-    fun `nothing is emitted for a full disk`() = runBlocking {
+    fun `nothing is emitted for a full disk`() = runBlocking<Unit> {
         val first = open()
         first.close()
         val pages = DriverManager.getConnection("jdbc:sqlite:$file").use { connection ->

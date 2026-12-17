@@ -67,7 +67,7 @@ class StoreIdentityTest {
     }
 
     @Test
-    fun `keeps previews filled for this catalog`() = runBlocking {
+    fun `keeps previews filled for this catalog`() = runBlocking<Unit> {
         val catalog = openCatalog().opened()
         ThumbStore.open(previewFile, catalog.identity, realDispatchers).opened().apply { put(preview); close() }
         val again = ThumbStore.open(previewFile, catalog.identity, realDispatchers)
@@ -77,7 +77,7 @@ class StoreIdentityTest {
     }
 
     @Test
-    fun `empties the previews when the catalog was replaced`() = runBlocking {
+    fun `empties the previews when the catalog was replaced`() = runBlocking<Unit> {
         val catalog = openCatalog().opened()
         ThumbStore.open(previewFile, catalog.identity, realDispatchers).opened().apply { put(preview); close() }
         catalog.close()
@@ -90,7 +90,7 @@ class StoreIdentityTest {
     }
 
     @Test
-    fun `a previews generation change empties only the previews`() = runBlocking {
+    fun `a previews generation change empties only the previews`() = runBlocking<Unit> {
         val catalog = openCatalog().opened()
         catalog.putImagesAt(
             "C:\\Fotos",
