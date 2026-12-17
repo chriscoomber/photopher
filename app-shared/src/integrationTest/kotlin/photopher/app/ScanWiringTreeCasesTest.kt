@@ -146,15 +146,22 @@ class ScanWiringTreeCasesTest {
     }
 
     @Test
-    fun `hidden and system folders are scanned`() {
+    fun `hidden and system folders in a temp tree are skipped and not recorded`() {
         val root = temp.resolve("library")
         jpeg(root.resolve("a.jpg"), 320, 240)
         jpeg(root.resolve("hidden-folder").resolve("b.jpg"), 320, 240)
         jpeg(root.resolve("system-folder").resolve("c.jpg"), 320, 240)
         Files.setAttribute(root.resolve("hidden-folder"), "dos:hidden", true)
         Files.setAttribute(root.resolve("system-folder"), "dos:system", true)
-        withParts { _, assembly ->
-            assertEquals(3, scan(assembly, root).rowsWritten)
+        withParts { parts, assembly ->
+            val summary = scan(assembly, root)
+            // Only the visible photo is found; the two folders are never entered, so nothing is counted for them.
+            assertEquals(1, summary.walk.found)
+            assertEquals(1, summary.rowsWritten)
+            assertEquals(0, summary.walk.foldersNotListed)
+            val stored = runBlocking { parts.catalog.loadLibrary() }
+            assertEquals(setOf("A.JPG"), stored.photos.map { it.nameKey.value }.toSet())
+            assertEquals(emptyList(), stored.folders.map { it.path }.filter { it.contains("-folder") }, "a hidden or system folder got a row")
         }
     }
 

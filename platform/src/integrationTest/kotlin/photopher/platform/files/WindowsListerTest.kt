@@ -101,9 +101,9 @@ class WindowsListerTest {
     }
 
     @Test
-    fun `a file given as a folder is a failure`() = runBlocking {
-        val result = files.list(write("file.txt"))
-        assertIs<ListResult.Failed>(result)
+    fun `a file given as a folder lists as absent`() = runBlocking<Unit> {
+        // The guard asks for the entry first: a file is no folder, so nothing is listed and the folder counts as gone.
+        assertEquals(ListResult.Absent, files.list(write("file.txt")))
     }
 
     @Test

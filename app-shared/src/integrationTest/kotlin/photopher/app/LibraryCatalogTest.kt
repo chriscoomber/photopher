@@ -1,0 +1,105 @@
+package photopher.app
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.api.io.TempDir
+import photopher.core.library.LibrarySnapshot
+import photopher.core.work.LockKind
+import photopher.core.work.LockState
+import photopher.services.library.Library
+import java.nio.file.Path
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+/** The library snapshot kept up by the scan's change sets, against the snapshot a fresh load of the catalog gives. */
+@EnabledOnOs(OS.WINDOWS)
+class LibraryCatalogTest {
+    @TempDir
+    lateinit var temp: Path
+
+    private fun loadedFromCatalog(rig: ScanRig): LibrarySnapshot = runBlocking {
+        val contents = rig.catalog.loadLibrary()
+        LibrarySnapshot(0, contents.photos.associateBy { it.id }, contents.folders.associateBy { it.id }, contents.trackedFolders)
+    }
+
+    /** Waits until the live snapshot holds what a fresh load holds, or the time is up; then compares them. */
+    private fun assertSameAsCatalog(rig: ScanRig, live: Library) = runBlocking {
+        var expected = loadedFromCatalog(rig)
+        try {
+            withTimeout(30.seconds) {
+                while (true) {
+                    val now = live.snapshot.value
+                    expected = loadedFromCatalog(rig)
+                    if (now.photos == expected.photos && now.folders == expected.folders && now.trackedFolders == expected.trackedFolders) break
+                    delay(25)
+                }
+            }
+        } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+            // Fall through to the assertions, which say what differed.
+        }
+        val now = live.snapshot.value
+        assertEquals(expected.photos, now.photos, "photos")
+        assertEquals(expected.folders, now.folders, "folders")
+        assertEquals(expected.trackedFolders, now.trackedFolders, "tracked folders")
+    }
+
+    @Test
+    fun `a scan's change sets give the same snapshot as loading the catalog afterwards`() {
+        val library = temp.resolve("library")
+        writePicture(library.resolve("a.jpg"))
+        writePicture(library.resolve("2020").resolve("b.jpg"))
+        writePicture(library.resolve("2020").resolve("trip").resolve("c.png"), format = org.jetbrains.skia.EncodedImageFormat.PNG)
+        writePicture(library.resolve("2021").resolve("d.jpg"))
+        ScanRig(temp.resolve("appdata"), listOf(library)).use { rig ->
+            val lock = MutableStateFlow<LockState>(LockState.Idle)
+            val live = Library(rig.catalog, rig.catalog.changes, lock, rig.dispatchers.library)
+            val scope = CoroutineScope(Job())
+            try {
+                runBlocking { live.start(scope) }
+                // Everything below reaches the snapshot only through change sets: the tracked folder, the folders, the photos.
+                lock.value = LockState.Locked(LockKind.FIRST_SCAN, 0, 0, Instant.now())
+                val id = rig.track(library)
+                rig.firstScan(id)
+                lock.value = LockState.Idle
+
+                assertSameAsCatalog(rig, live)
+                assertEquals(4, live.snapshot.value.photos.size)
+                assertEquals(1, live.snapshot.value.trackedFolders.size)
+            } finally {
+                scope.cancel()
+            }
+        }
+    }
+
+    @Test
+    fun `a library started on a catalog that already holds photos starts with them`() {
+        val library = temp.resolve("library")
+        writePicture(library.resolve("a.jpg"))
+        writePicture(library.resolve("sub").resolve("b.jpg"))
+        ScanRig(temp.resolve("appdata"), listOf(library)).use { rig ->
+            rig.firstScan(rig.track(library))
+            val live = Library(rig.catalog, rig.catalog.changes, MutableStateFlow<LockState>(LockState.Idle), rig.dispatchers.library)
+            val scope = CoroutineScope(Job())
+            try {
+                runBlocking { live.start(scope) }
+                val expected = loadedFromCatalog(rig)
+                assertEquals(2, live.snapshot.value.photos.size)
+                assertEquals(expected.photos, live.snapshot.value.photos)
+                assertEquals(expected.folders, live.snapshot.value.folders)
+                assertTrue(live.snapshot.value.version >= 1)
+            } finally {
+                scope.cancel()
+            }
+        }
+    }
+}
