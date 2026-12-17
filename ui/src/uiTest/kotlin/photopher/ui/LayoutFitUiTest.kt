@@ -34,6 +34,7 @@ class LayoutFitUiTest {
         runDesktopComposeUiTest(FIT_WIDTH, FIT_HEIGHT) {
             val rig = case.build(this)
             showApp(rig, case.startOnWelcome, appearance)
+            enterLevels(case)
             awaitDrawn(case)
             assertRequiredControlsInView(case, includeUiTexts = true)
             assertNoTextClipped()

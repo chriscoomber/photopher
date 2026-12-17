@@ -34,6 +34,31 @@ internal fun TickIcon(color: Color) {
     }
 }
 
+/** The icons that sit before a button's words. */
+enum class KitIcon { CHEVRON_LEFT }
+
+/** [icon] at the icon size, in [color] (the colour of the words beside it). */
+@Composable
+internal fun KitIconView(icon: KitIcon, color: Color) {
+    when (icon) {
+        KitIcon.CHEVRON_LEFT -> ChevronLeftIcon(color)
+    }
+}
+
+/** The left chevron of Up and Back: 2.5 px strokes with round ends, drawn on a 24 grid scaled to the icon size. */
+@Composable
+private fun ChevronLeftIcon(color: Color) {
+    Canvas(Modifier.size(Theme.sizes.icon)) {
+        val unit = size.width / 24f
+        val path = Path().apply {
+            moveTo(15f * unit, 5f * unit)
+            lineTo(8f * unit, 12f * unit)
+            lineTo(15f * unit, 19f * unit)
+        }
+        drawPath(path, color, style = Stroke(2.5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
 /**
  * The busy spinner: a ring in the edge colour with a quarter-turn arc in the accent colour going round, one
  * turn per the theme's spinner time. It turns continuously, also with fewer animations: it is the one sign that

@@ -1,56 +1,26 @@
 package photopher.core.grouping
 
-import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
-import photopher.core.library.PhotoSummary
-import photopher.core.library.TrackedFolder
-import photopher.core.photo.PhotoId
-import photopher.core.place.DriveIdentity
 import photopher.core.place.FolderId
-import photopher.core.place.TrackedFolderId
-import photopher.core.place.UpperCaseUtf16PathKeys
-import java.io.File
-import java.time.LocalDateTime
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class GroupingFolderTopLevelTest {
-    private val sep = File.separator
-    private val driveA = DriveIdentity("drive-a")
-    private val driveB = DriveIdentity("drive-b")
-    private val grouping = Grouping(Grouping.nameOrderFor(Locale.ENGLISH))
+    private val driveA = testDriveA
+    private val driveB = testDriveB
+    private val grouping = Grouping(NameOrder.forLocale(Locale.ENGLISH))
 
-    /** A path under a made-up top folder, written with the platform's separator. */
-    private fun path(vararg parts: String) = sep + parts.joinToString(sep)
+    private fun path(vararg parts: String) = testPath(*parts)
 
-    /** Collects the rows of a snapshot, then builds it. */
-    private inner class Library {
-        private val photos = linkedMapOf<PhotoId, PhotoSummary>()
-        private val folders = linkedMapOf<FolderId, FolderNode>()
-        private val tracked = mutableListOf<TrackedFolder>()
+    private fun TestLibrary.top(): GroupLevel = grouping.topLevel(snapshot())
 
-        fun tracked(id: Long, path: String, name: String, drive: DriveIdentity = driveA, reachedByOuter: Boolean = false) {
-            tracked += TrackedFolder(TrackedFolderId(id), drive, path, UpperCaseUtf16PathKeys.keyOf(path), name, reachedByOuter)
-        }
-
-        fun folder(id: Long, path: String, drive: DriveIdentity = driveA) {
-            folders[FolderId(id)] = FolderNode(FolderId(id), drive, path, UpperCaseUtf16PathKeys.keyOf(path), null)
-        }
-
-        fun photo(id: Long, folder: Long, name: String, takenAt: LocalDateTime? = null) {
-            photos[PhotoId(id)] = PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(name), takenAt)
-        }
-
-        fun top(): GroupLevel = grouping.folderTopLevel(LibrarySnapshot(1, photos, folders, tracked.toList()))
-    }
-
-    private fun at(day: Int, hour: Int = 12, second: Int = 0) = LocalDateTime.of(2021, 5, day, hour, 0, second)
+    private fun at(day: Int, hour: Int = 12, second: Int = 0) = takenOn(day, hour, second)
 
     @Test
     fun `one tile per tracked folder that holds photos`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(1, path("lib", "Pictures"), "Pictures")
         lib.tracked(2, path("lib", "Desktop"), "Desktop")
         lib.folder(10, path("lib", "Pictures"))
@@ -64,7 +34,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `a tracked folder with no photos has no tile`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(1, path("lib", "Pictures"), "Pictures")
         lib.tracked(2, path("lib", "Empty"), "Empty")
         lib.folder(10, path("lib", "Pictures"))
@@ -75,7 +45,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `the count includes photos in sub-folders`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(1, path("lib", "Pictures"), "Pictures")
         lib.folder(10, path("lib", "Pictures"))
         lib.folder(11, path("lib", "Pictures", "2020"))
@@ -88,7 +58,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `a tracked folder inside another and reached by its walk has no tile of its own and its photos count in the outer tile`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(1, path("lib", "Pictures"), "Pictures")
         lib.tracked(2, path("lib", "Pictures", "Trip"), "Trip", reachedByOuter = true)
         lib.folder(10, path("lib", "Pictures"))
@@ -102,7 +72,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `a tracked folder inside a hidden folder of another is its own tile and its photos are not in the outer tile`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(1, path("lib", "Pictures"), "Pictures")
         lib.tracked(2, path("lib", "Pictures", ".secret", "Trip"), "Trip", reachedByOuter = false)
         lib.folder(10, path("lib", "Pictures"))
@@ -116,7 +86,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `a tracked folder flagged as reached but with no folder around it is a tile of its own`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(2, path("lib", "Pictures", "Trip"), "Trip", reachedByOuter = true)
         lib.folder(11, path("lib", "Pictures", "Trip"))
         lib.photo(101, 11, "b.jpg")
@@ -125,7 +95,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `the same place on two drives gives two tiles`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(1, path("lib", "Pictures"), "Pictures", driveA)
         lib.tracked(2, path("lib", "Pictures"), "Pictures backup", driveB)
         lib.folder(10, path("lib", "Pictures"), driveA)
@@ -140,7 +110,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `a folder covered by no tracked folder is ignored`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(1, path("lib", "Pictures"), "Pictures")
         lib.folder(10, path("lib", "Pictures"))
         lib.folder(11, path("lib", "Elsewhere"))
@@ -153,7 +123,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `tiles are in A to Z order of their names ignoring capitals`() {
-        val lib = Library()
+        val lib = TestLibrary()
         listOf("cherry", "Banana", "apple", "Date").forEachIndexed { index, name ->
             lib.tracked(index + 1L, path("lib", name), name)
             lib.folder(10L + index, path("lib", name))
@@ -164,7 +134,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `accented names sort next to plain ones`() {
-        val lib = Library()
+        val lib = TestLibrary()
         listOf("Zebra", "Éclair", "Apple", "Eagle").forEachIndexed { index, name ->
             lib.tracked(index + 1L, path("lib", name), name)
             lib.folder(10L + index, path("lib", name))
@@ -175,7 +145,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `equal names keep a fixed order by folder`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(7, path("lib", "x"), "Same")
         lib.tracked(3, path("lib", "y"), "same")
         lib.tracked(5, path("lib", "z"), "Same")
@@ -183,12 +153,12 @@ class GroupingFolderTopLevelTest {
             lib.folder(id, path("lib", name))
             lib.photo(100 + id, id, "a.jpg")
         }
-        // Ties go to the name key, then to the tracked folder's ID; the name key is the same here.
-        assertEquals(listOf("same", "Same", "Same"), lib.top().tiles.map { it.name })
-        assertEquals(listOf(3L, 5L, 7L), lib.top().tiles.map { it.trackedFolder.value })
+        // Ties go to the exact name (capitals first), then to the folder's full path.
+        assertEquals(listOf("Same", "Same", "same"), lib.top().tiles.map { it.name })
+        assertEquals(listOf(7L, 5L, 3L), lib.top().tiles.map { (it.key as GroupKey.Folder).folder.value })
     }
 
-    private fun libraryWithOneTile(): Library = Library().also {
+    private fun libraryWithOneTile(): TestLibrary = TestLibrary().also {
         it.tracked(1, path("lib", "T"), "T")
         it.folder(10, path("lib", "T"))
     }
@@ -282,19 +252,19 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `a tile carries its folder's name and place`() {
-        val lib = Library()
+        val lib = TestLibrary()
         lib.tracked(4, path("lib", "My Pictures"), "Family photos")
         lib.folder(10, path("lib", "My Pictures"))
         lib.photo(101, 10, "a.jpg", at(1))
         val tile = lib.top().tiles.single()
         assertEquals("Family photos", tile.name)
         assertEquals(path("lib", "My Pictures"), tile.place)
-        assertEquals(TrackedFolderId(4), tile.trackedFolder)
+        assertEquals(GroupKey.Folder(FolderId(10)), tile.key)
     }
 
     @Test
     fun `a snapshot with nothing in it gives no tiles`() {
-        val level = grouping.folderTopLevel(LibrarySnapshot.EMPTY)
+        val level = grouping.topLevel(LibrarySnapshot.EMPTY)
         assertTrue(level.tiles.isEmpty())
         assertTrue(level.photos.isEmpty())
     }

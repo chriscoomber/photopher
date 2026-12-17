@@ -14,6 +14,9 @@
     <string name="welcome_not_now">Not now</string>
 
     <string name="my_photos">My photos</string>
+    <string name="up_to">Up to %1$s</string>
+    <string name="path_separator">›</string>
+    <string name="photos_in_this_folder">Photos in this folder</string>
     <string name="empty_no_folders_heading">No photos yet.</string>
     <string name="empty_no_folders_body">Tell Photopher which folder your photos are in.</string>
     <string name="empty_nothing_found_heading">We didn&#39;t find any photos in your folders.</string>

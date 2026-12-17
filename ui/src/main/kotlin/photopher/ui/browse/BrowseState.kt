@@ -1,24 +1,13 @@
 package photopher.ui.browse
 
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.withContext
 import photopher.core.grouping.GroupLevel
-import photopher.core.grouping.GroupTile
-import photopher.core.grouping.Grouping
-import photopher.core.library.LibrarySnapshot
 import photopher.core.work.LockState
+import photopher.ui.nav.NavState
 
 /** What the content area of My photos shows. */
 sealed interface BrowseView {
@@ -34,52 +23,27 @@ sealed interface BrowseView {
     /** Folders are tracked, the lock is over and no photos were found. */
     data object NothingFound : BrowseView
 
-    /** One tile per tracked folder that holds photos; [soFar] while a lock is still filling them in. */
-    data class Tiles(val tiles: List<GroupTile>, val soFar: Boolean) : BrowseView
+    /** A level with something to show: its tiles, then its own photos. [soFar] while a lock is still filling them in. */
+    data class Level(val level: GroupLevel, val soFar: Boolean) : BrowseView
 }
 
 /**
- * Works out what My photos shows from the library snapshot and the lock. The grouping is recomputed (on [cpu])
- * only when the snapshot's version changes; a change of lock only re-picks the view from the last result.
+ * Picks what the content area of My photos shows from the level on screen ([shown], worked out by [NavState]) and
+ * the lock. Cheap: it only chooses, so it runs on the main thread in [scope].
  */
-@OptIn(ExperimentalCoroutinesApi::class)
-class BrowseState(
-    snapshot: StateFlow<LibrarySnapshot>,
-    lockState: StateFlow<LockState>,
-    grouping: Grouping,
-    cpu: CoroutineDispatcher,
-    scope: CoroutineScope,
-) {
-    /** The latest finished grouping, and whether any folder was tracked in the snapshot it came from. */
-    private data class Worked(val level: GroupLevel, val anyTracked: Boolean)
-
-    private val worked = MutableStateFlow<Worked?>(null)
-
+class BrowseState(shown: StateFlow<NavState.Shown?>, lockState: StateFlow<LockState>, scope: CoroutineScope) {
     /** What to show now. */
-    val view: StateFlow<BrowseView>
+    val view: StateFlow<BrowseView> = combine(shown, lockState) { level, lock -> pick(level, lock) }
+        .stateIn(scope, SharingStarted.Eagerly, pick(shown.value, lockState.value))
 
-    init {
-        snapshot
-            // Version 0 is the empty snapshot before loading: there is nothing to work out yet.
-            .filter { it.version > 0 }
-            .distinctUntilChangedBy { it.version }
-            // A newer snapshot cancels an older computation that is still running.
-            .mapLatest { current ->
-                Worked(withContext(cpu) { grouping.folderTopLevel(current) }, current.trackedFolders.isNotEmpty())
-            }
-            .onEach { worked.value = it }
-            .launchIn(scope)
-        view = combine(worked, lockState) { result, lock -> pick(result, lock) }
-            .stateIn(scope, SharingStarted.Eagerly, BrowseView.Loading)
-    }
-
-    private fun pick(result: Worked?, lock: LockState): BrowseView = when {
-        result == null -> BrowseView.Loading
-        result.level.tiles.isNotEmpty() -> BrowseView.Tiles(result.level.tiles, soFar = lock is LockState.Locked)
+    private fun pick(shown: NavState.Shown?, lock: LockState): BrowseView = when {
+        shown == null -> BrowseView.Loading
+        shown.level.tiles.isNotEmpty() || shown.level.photos.isNotEmpty() ->
+            BrowseView.Level(shown.level, soFar = lock is LockState.Locked)
         // After Welcome the lock is on before the library has published the new tracked folders, so a lock
         // beats "no folders": "No photos yet." must not flash then.
         lock is LockState.Locked -> BrowseView.StillLooking
-        !result.anyTracked -> BrowseView.NoFolders
+        !shown.anyTracked -> BrowseView.NoFolders
         else -> BrowseView.NothingFound
     }
 }

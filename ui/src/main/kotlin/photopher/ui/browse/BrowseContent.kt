@@ -1,40 +1,52 @@
 package photopher.ui.browse
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import photopher.core.photo.PhotoId
 import photopher.ui.kit.CollageCell
 import photopher.ui.kit.EmptyStateBlock
 import photopher.ui.kit.GroupTileView
-import photopher.ui.kit.KitVerticalScroll
+import photopher.ui.kit.KitScrollingGrid
+import photopher.ui.kit.KitText
+import photopher.ui.kit.PhotoTile
+import photopher.ui.kit.TextKind
 import photopher.ui.kit.TileFlow
+import photopher.ui.nav.NavState
+import photopher.ui.nav.ScrollSpot
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
 import photopher.ui.strings.empty_no_folders_body
 import photopher.ui.strings.empty_no_folders_heading
 import photopher.ui.strings.empty_nothing_found_body
 import photopher.ui.strings.empty_nothing_found_heading
+import photopher.ui.strings.photos_in_this_folder
 import photopher.ui.strings.tile_photo_count
 import photopher.ui.strings.tile_photo_count_so_far
 import photopher.ui.theme.Theme
 
 /**
- * What the content area of My photos shows for [state]: an empty state, nothing (while the scan is still
- * looking), or one tile per folder that fills in as photos are found. Previews come from [cache].
+ * What the content area of My photos shows for [state]: an empty state, nothing (while the scan is still looking), or
+ * the level on screen: its group tiles, then "Photos in this folder" and its own photos. Tiles open their group
+ * through [nav], which also keeps each level's scroll position. Previews come from [cache].
  */
 @Composable
-fun BrowseContent(state: BrowseState, cache: ThumbCache) {
+fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache) {
     val view by state.view.collectAsState()
     when (val current = view) {
         BrowseView.Loading, BrowseView.StillLooking -> Unit
@@ -44,32 +56,67 @@ fun BrowseContent(state: BrowseState, cache: ThumbCache) {
         BrowseView.NothingFound -> EmptyStateBlock(
             stringResource(Res.string.empty_nothing_found_heading), stringResource(Res.string.empty_nothing_found_body),
         )
-        is BrowseView.Tiles -> {
-            val spacing = Theme.spacing
-            KitVerticalScroll {
-                TileFlowPage(current, cache, Modifier.fillMaxWidth().padding(start = spacing.s4, end = spacing.s4, top = spacing.s2, bottom = spacing.s4))
+        is BrowseView.Level -> LevelGrid(current, nav, cache)
+    }
+}
+
+/**
+ * One level in one lazy grid: the group tiles as a single full-width item (they wrap in rows, each row as tall as its
+ * tallest tile), then the heading, then one cell per photo. The grid is made afresh for each level, starting where
+ * [nav] says, and tells [nav] where it is scrolled to. Cells scrolled out of the grid leave composition, which
+ * cancels their preview loads.
+ */
+@Composable
+private fun LevelGrid(view: BrowseView.Level, nav: NavState, cache: ThumbCache) {
+    val level = view.level
+    val levelKey = level.key
+    val spacing = Theme.spacing
+    key(levelKey) {
+        val start = remember { nav.scrollFor(levelKey) }
+        val grid = rememberLazyGridState(start.index, start.offset)
+        LaunchedEffect(grid) {
+            snapshotFlow { ScrollSpot(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset) }
+                .collect { nav.scrolled(levelKey, it) }
+        }
+        KitScrollingGrid(
+            state = grid,
+            cellSize = Theme.sizes.photoTile,
+            gap = spacing.s2,
+            padding = PaddingValues(start = spacing.s4, end = spacing.s4, top = spacing.s2, bottom = spacing.s4),
+        ) {
+            if (level.tiles.isNotEmpty()) {
+                item(key = TILES_ITEM, span = { GridItemSpan(maxLineSpan) }) {
+                    TileFlow(level.tiles) { tile ->
+                        val count = tile.photoCount
+                        val countText = pluralStringResource(
+                            if (view.soFar) Res.plurals.tile_photo_count_so_far else Res.plurals.tile_photo_count,
+                            count, Formats.count(count),
+                        )
+                        GroupTileView(tile, countText, hoverText = tile.place, onOpen = { nav.open(tile.key) }) { id ->
+                            CollageCell(rememberPreview(id, cache))
+                        }
+                    }
+                }
             }
+            // The top level, shown by Folder, never has photos of its own; inside a group the photos get their heading.
+            if (levelKey != null && level.photos.isNotEmpty()) {
+                item(key = HEADING_ITEM, span = { GridItemSpan(maxLineSpan) }) {
+                    // The grid's gap gives the 8 below and part of the 24 above.
+                    KitText(stringResource(Res.string.photos_in_this_folder), TextKind.HEADING, modifier = Modifier.padding(top = spacing.s4))
+                }
+            }
+            items(level.photos, key = { it.value }) { id -> PhotoTile(rememberPreview(id, cache)) }
         }
     }
 }
 
+/** The preview of [id]: at once if it is in memory, else null until it has loaded. Leaving composition cancels the load. */
 @Composable
-private fun TileFlowPage(view: BrowseView.Tiles, cache: ThumbCache, modifier: Modifier) {
-    Box(modifier) {
-        TileFlow(view.tiles) { tile ->
-            val count = tile.photoCount
-            val countText = pluralStringResource(
-                if (view.soFar) Res.plurals.tile_photo_count_so_far else Res.plurals.tile_photo_count, count, Formats.count(count),
-            )
-            GroupTileView(tile, countText) { id -> PhotoCell(id, cache) }
-        }
-    }
-}
-
-/** One collage position: draws the preview of [id] once it has loaded; leaving composition cancels the load. */
-@Composable
-private fun PhotoCell(id: PhotoId, cache: ThumbCache) {
+private fun rememberPreview(id: PhotoId, cache: ThumbCache): ImageBitmap? {
     var bitmap by remember(id) { mutableStateOf(cache.cached(id)) }
     LaunchedEffect(id) { if (bitmap == null) bitmap = cache.preview(id) }
-    CollageCell(bitmap)
+    return bitmap
 }
+
+private const val TILES_ITEM = "tiles"
+private const val HEADING_ITEM = "heading"

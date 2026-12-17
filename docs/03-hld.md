@@ -319,6 +319,38 @@ sequences come with the features that show them; each is added inside C-Grouping
 the shape of its output. Which four photos make a collage follows REQ-GROUP-09's fixed ordering
 (LLD).
 
+**Browsing by folder (F03)** adds every folder level:
+- **Keys and places.** A folder level's key is `GroupKey.Folder(folderId)`, the folder it shows (for a
+  chain, its last folder). The user's place is the list of keys of the path parts after "My photos"
+  (empty at the top level). `level(snapshot, key)` gives the level, or nothing when that key is not
+  a level now (its folder is gone, holds no photos at any depth, or sits inside a chain);
+  `nearestExisting(snapshot, place)` gives the deepest key of the place that is still a level (or
+  the top level); `photoSequence(snapshot, key)` is the level's own photos in the fixed order.
+- **A level carries its path and place**: the path parts (each a name and the key it opens; a chain
+  is one part) and the folder's full place on the computer, so the path row needs no second call.
+- **The folder tree comes from the folder rows' parent links** (3.2). A top-level tracked folder's
+  tile is its own folder row and everything below it by parent links. So a tracked folder inside
+  another and reached by its walk shows under its real name inside the outer one, and one inside
+  a hidden or system folder of another is reached from its own tile only (no row exists for the
+  skipped folder).
+- **Chains**: from a folder, while it has no photos of its own and exactly one sub-folder holding
+  photos, the chain goes on into that sub-folder. The tile and the path part are named with the
+  parts joined by " › "; the first part at the top level is the friendly name, every other part
+  the real folder name. A folder strictly inside a chain is not a level.
+- **Collages**: the first four photos of the group in the fixed photo order, across its sub-folders.
+  A tile with fewer than four photos leaves the other cells as the plain tile (style guide 7.6
+  says nothing of empty cells).
+- **Cached per snapshot.** The work that grows with the library (each folder's own photos sorted,
+  counts and collages up the tree) is done once per snapshot and kept for the last snapshot; each
+  level is then read from it in time that grows only with that level's own size.
+
+**How names are put in A to Z order** (decided for F03; every later list of names uses the same
+comparator: friendly names, camera makes and models, albums). C-Grouping's `NameOrder` compares
+in the UI language's order, ignoring capitals and accents (a collator at secondary strength), and
+compares runs of digits by their value, so "Trip 2" comes before "Trip 10". Names it finds equal
+are then ordered by the exact text, and folder tiles then by the full path key and the folder
+row's ID, so the order never changes between runs.
+
 #### services
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
@@ -778,6 +810,27 @@ grids.
 - The appearance in force is the default (normal text, normal contrast), passed by C-Root, until
   C-Appearance arrives; the other three combinations exist so the layout-fit tests run in all four
   (7.3).
+
+**What browsing by folder (F03) builds of the UI.**
+- **C-Nav** (`NavState`): the place in My photos (the path keys) and each level's scroll position.
+  It works out the shown level from the snapshot and the place on the CPU context, through
+  C-Grouping, and keeps the place valid: when the snapshot changes, a place that is no longer a
+  level becomes `nearestExisting`, and a path that changed shape (a chain that split) is taken
+  from the new level. Opening a tile starts the new level at the top; Up and path parts restore
+  the remembered position of the level they go to; positions of levels below the place are
+  forgotten. Main thread only.
+- **C-BrowseUi**: `BrowseState` picks the view (empty states, still looking, or a level) from
+  C-Nav's level and the lock. The level is one lazy grid: the group tiles in one full-width item
+  (wrapping rows, so each row takes its tallest tile's height), the "Photos in this folder"
+  heading, then one item per photo, 120 square. Scroll positions are the grid's first item and
+  offset, so they survive a window resize.
+- **C-KeyRouting**: Escape and the mouse's back button mean Up in My photos, and nothing at the
+  top level or during a lock (the window's key gate already stops keys then; the routing checks
+  again so a test without the window gets the same answer).
+- **C-Kit**: the path row (**‹ Up to …**, path parts as buttons, the current part as plain text,
+  the full place in small text), group tiles that open (hover, press and focus looks, hover text
+  after about half a second, none during a lock), and photo tiles. A photo tile has no hover,
+  focus or click until opening a photo exists (F04), as group tiles had none before F03.
 
 #### ai (AI edition only)
 
@@ -1378,15 +1431,19 @@ sequenceDiagram
     participant G as C-Grouping
     participant Lib as C-Library
     UI->>Nav: open group tile (GroupKey)
-    Nav->>Nav: remember scroll position of this level
-    Nav->>G: level(snapshot, showBy, key)
-    G-->>Nav: GroupLevel, cached per snapshot version
-    Nav-->>UI: place, level, breadcrumb with combined chains as one part
-    UI->>Nav: Up, path part or Show by change
+    Nav->>Nav: keep scroll position of this level; the new one starts at the top
+    Nav->>G: level(snapshot, showBy, key), on the CPU context
+    G-->>Nav: GroupLevel with its path (a chain is one part) and place, from the per-snapshot work
+    Nav-->>UI: shown level
+    UI->>Nav: Up, path part, Escape, mouse back button, or Show by change
     Nav->>G: level(...), restore remembered scroll
     Lib-->>Nav: new snapshot, after a lock, a rename or a change with no lock
     Nav->>G: level(...) again, nearestExisting(...) if the key is gone
+    Nav->>Nav: place becomes the shown level's path
 ```
+
+The grid's cells load previews through C-ThumbCache while they are composed. A cell scrolled out
+of the lazy grid leaves composition, which cancels its load (4.5).
 
 ### 4.7 Adding and naming a folder
 
@@ -2044,7 +2101,7 @@ hardware.
 | Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo) with scaled JPEG decoding; HEIC embedded thumbnails where large enough; 3 CPU workers | **8.5 ms per photo** wall, 22.6 ms process CPU (10,000 in about 85 s; 50,000 in about 7 min, worked out). Processor stage alone: JPEG 23 ms CPU, HEIC by its thumbnail 8 ms CPU. If every photo were 48 MP: about 35 ms per photo (worked out from decode times). A HEIC decoded in full (no thumbnail large enough) costs about 300 ms; if 10% of photos took that route, about 12 ms more per photo (worked out) | **Met, about 17× margin** (about 4× if every photo were 48 MP). |
 | AI first scan: 10,000 in 48 min, 50,000 in 4 h = **288 ms per photo** | As above, plus CLIP ViT-B/32 int8 sharing the CPU | **16.5 ms per photo** wall, 52 ms process CPU (50,000 in about 14 min, worked out). Processor and analyzer stages alone: JPEG 54 ms CPU, HEIC 34 ms CPU; if every photo were 48 MP, about 67 ms per photo | **Met, about 17× margin.** |
 | Startup check, and **Look for new photos**, with few changes: under 5 min (REQ-NFR-PERF-03) | Walk plus attributes (including the online-only flag) only. Unchanged files are not opened. Changed files are opened once for the identity check | With a warm file cache: walk alone 0.5 to 0.7 s at 10,000; rescan with no changes about **3.5 to 4 s at 50,000** (worked out); each changed file read again adds about as much as a first-scan file (the 1% rescan read 83 files in about 0.4 s more). After a restart the file cache is cold, which was not measured; **15 to 45 s at 50,000** is the cold-cache bound (estimate) | **Met, large margin.** |
-| No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms** (estimate, not yet measured) | **Achievable.** |
+| No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms**. A throwaway timing during F03 (warm, one thread, not under the 2-core limit, generated folder tree) took about 15 to 20 ms for the per-snapshot work at 50,000 and 3 to 6 ms at 10,000, then well under 1 ms per level; not yet measured by `perfReport` | **Achievable.** |
 | Previews within 5 s | Pre-made, memory LRU, `previews.db` on the SSD | One screenful of 100 previews read and decoded one after another: **136 to 180 ms** across both editions and cold and warm passes; estimate **under 200 ms** per screenful. Decoding, not reading, is most of it (the warm pass, with SQLite's cache full, was no faster), so C-ThumbCache's decoded LRU is what makes returning to a screenful cheap | **Met, large margin.** |
 | Photo open within 10 s | Decode scaled to the view, neighbours prefetched | 12 MP to 1920 × 1080: JPEG about **40 to 60 ms**, HEIC (full decode) about **300 ms** | **Met, large margin.** |
 | Memory at 50,000 (REQ-NFR-PERF-04) | Snapshot 20 to 30 MB; preview LRU 128 MB; at most 3 full pictures; clipboard copy capped at 24 MP (about 100 MB while copying); AI: embeddings 100 MB plus the model, about 150 MB | During the first scan of 10,000: peak heap 371 MB standard, 343 MB AI; peak committed process memory 693 MB and 899 MB (with native memory). Heap limit 1 GB standard, 2 GB AI | **Met** for the scan; the snapshot and LRU at 50,000 are still estimates. |
@@ -2431,7 +2488,7 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | C-Classifier | Each rule, with facts tables | Expected verdicts on the fixture corpus |
 | C-IdentityRule | Same date and camera gives Same; changed date, make or model gives Different; make or model unrecorded on both sides counts as a match; no date before, now or both gives Different | — (pure) |
 | C-NameRules | End spaces dropped; empty and spaces-only; 40 characters; taken, ignoring case and end spaces; a folder's own current name is not "taken"; the copies group's name is reserved; album rules | — (pure) |
-| C-Grouping | Ordering; date, camera and country levels; loose photos; the hide rule; chain combining, including a top-level chain; friendly names at the top level and in the first breadcrumb part only; nested tracked folders under real names; **a tracked folder inside a hidden or system folder of another is its own top-level group under its friendly name**; the copies folder; **left-out images never change folder groups**; counts include unavailable photos and exclude missing ones; collages; `nearestExisting`; sequences | — (pure) |
+| C-Grouping | Ordering, including the name order (capitals, accents and digit runs by value); date, camera and country levels; loose photos; the hide rule; chain combining, including a top-level chain and a chain splitting; friendly names at the top level and in the first breadcrumb part only; nested tracked folders under real names; **a tracked folder inside a hidden or system folder of another is its own top-level group under its friendly name**; the copies folder; **left-out images never change folder groups**; counts include unavailable photos and exclude missing ones; collages; `nearestExisting`; sequences | — (pure) |
 | C-Scanner | The pipeline (list below the table); identity and missing (list below the table); other cases (list below the table) | Temp trees (list below the table); the pipeline over a temp tree of media fixtures with real stores and decoders |
 | C-Reachability | Reachable and Unreachable from a fake `DriveInfo` (folder gone, or another identity at the place); **a different drive under the same letter is unreachable and nothing on it is read**; back on its own drive sends one ReachableAgain; several at once merge; a change found by a job's probe sends nothing; polling interval in virtual time | Real temp folder deleted and recreated (stands in for unplugging); the real C-Drives reads the identity of the temp folder's drive |
 | C-GoneFile | Gone file in a reachable folder is marked missing, with no lock and no other file read; unreachable folder gives FolderUnreachable and changes nothing | With real SQLite: the photo leaves the snapshot and its preview is deleted |
@@ -2596,7 +2653,11 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   - message stacking order, including M-25 to M-29, M-31 and M-32, and holding notices back in
     full window mode (3.5);
   - Up versus Back;
-  - full window keys, strips and M-23; D-14.
+  - full window keys, strips and M-23; D-14;
+  - browsing by folder: into tiles and chains, path parts, Up, Escape and the mouse back button,
+    the scroll position kept per level, hover text, and previews filling in while a folder of
+    several thousand photos is scrolled, with the loads of cells scrolled away cancelled (a fake
+    preview store counts loads started and cancelled).
 - **Folder naming**: D-16, D-17 and D-07 with M-30's reasons; a drive with and without a label.
   Renaming updates the Folders row, the top-level tile and the breadcrumb at once.
 - **S-12**: the count in the side bar; marks and Undo on the row; "None of these are photos" per

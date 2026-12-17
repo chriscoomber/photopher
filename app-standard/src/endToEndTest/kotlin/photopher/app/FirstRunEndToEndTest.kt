@@ -12,8 +12,10 @@ import org.junit.jupiter.api.io.TempDir
 import photopher.core.files.DirEntry
 import photopher.core.files.FileResult
 import photopher.core.files.ListResult
+import photopher.core.grouping.GroupLevel
 import photopher.core.grouping.GroupTile
 import photopher.core.grouping.Grouping
+import photopher.core.grouping.NameOrder
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.FileSystemPort
@@ -139,7 +141,12 @@ class FirstRunEndToEndTest {
             delay(600)
         }
 
-        fun tiles(): List<GroupTile> = Grouping(Grouping.nameOrderFor(Locale.US)).folderTopLevel(parts.snapshot.value).tiles
+        private val grouping = Grouping(NameOrder.forLocale(Locale.US))
+
+        fun tiles(): List<GroupTile> = grouping.topLevel(parts.snapshot.value).tiles
+
+        /** The level a tile opens, from the current snapshot. */
+        fun inside(tile: GroupTile): GroupLevel = assertNotNull(grouping.level(parts.snapshot.value, tile.key), "${tile.name} opens no level")
     }
 
     /** Reads the catalog file with plain SQL, so the check does not depend on the classes under test. */
@@ -183,6 +190,28 @@ class FirstRunEndToEndTest {
         assertEquals(9, DriverManager.getConnection("jdbc:sqlite:${appData.resolve("previews.db")}").use { c ->
             c.createStatement().use { s -> s.executeQuery("SELECT COUNT(*) FROM preview").use { it.next(); it.getInt(1) } }
         })
+    }
+
+    @Test
+    fun `the folders found can be browsed into, with a folder holding only one sub-folder combined with it`() {
+        makeKnownFolders()
+        val levels = { app: Started ->
+            val inPictures = app.inside(app.tiles().single { it.name == "Pictures" })
+            // Pictures holds four photos and 2020, which holds nothing but trip: one tile for the two.
+            assertEquals(listOf("2020 › trip"), inPictures.tiles.map { it.name })
+            assertEquals(4, inPictures.photos.size)
+            assertEquals(listOf("Pictures"), inPictures.path.map { it.name })
+            val inTrip = app.inside(inPictures.tiles.single())
+            assertEquals(listOf("Pictures", "2020 › trip"), inTrip.path.map { it.name })
+            assertEquals(pictures.resolve("2020").resolve("trip").toString(), inTrip.place)
+            assertEquals(4, inTrip.photos.size)
+        }
+        start { app ->
+            app.completeWelcome()
+            levels(app)
+        }
+        // The same levels come from the catalog's folder rows after a restart.
+        start(levels)
     }
 
     @Test

@@ -1,133 +1,94 @@
 package photopher.core.grouping
 
-import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
-import photopher.core.library.PhotoSummary
-import photopher.core.library.TrackedFolder
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
-import photopher.core.place.TrackedFolderId
-import photopher.core.place.covers
-import photopher.core.tracking.NameRules
-import java.text.Collator
-import java.time.LocalDateTime
-import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 
-/** One group tile. [collage] holds 1 to 4 photo IDs in collage order. [place] is the folder's full path. */
+/** What identifies a level of My photos below the top. Later ways of showing photos add their own kinds. */
+sealed interface GroupKey {
+    /** The level showing one folder: for a combined chain, its last folder. */
+    data class Folder(val folder: FolderId) : GroupKey
+}
+
+/** One part of the "where am I" path: the words on its button and the level it goes to. A chain is one part. */
+data class PathPart(val name: String, val key: GroupKey)
+
+/**
+ * One group tile. [key] is the level the tile opens; [name] is what it is called (a chain's parts joined by
+ * " › "); [photoCount] counts every photo in the group, sub-groups included; [collage] holds 1 to 4 photo IDs in
+ * collage order; [place] is the full path on the computer of the folder it opens.
+ */
 data class GroupTile(
-    val trackedFolder: TrackedFolderId,
+    val key: GroupKey,
     val name: String,
     val photoCount: Int,
     val collage: List<PhotoId>,
     val place: String,
 )
 
-/** What one level of My photos shows. At the folder top level [photos] is empty. */
-data class GroupLevel(val tiles: List<GroupTile>, val photos: List<PhotoId>)
+/**
+ * What one level of My photos shows: its group [tiles] in A to Z order, then its own [photos] in the fixed photo
+ * order. [path] is the parts after "My photos" (empty at the top level); [place] is the full path on the computer
+ * of the level's folder (null at the top level).
+ */
+data class GroupLevel(
+    val tiles: List<GroupTile>,
+    val photos: List<PhotoId>,
+    val path: List<PathPart> = emptyList(),
+    val place: String? = null,
+) {
+    /** The level's own key: the last path part's, or null at the top level. */
+    val key: GroupKey? get() = path.lastOrNull()?.key
+}
 
 /**
- * Turns a library snapshot into what My photos shows. Pure and free of I/O; the work is
- * proportional to folders times tracked folders plus photos, so call it on the CPU context.
- * One instance per UI language, because tile names are put in that language's A to Z order.
+ * Turns a library snapshot into what each level of My photos shows, shown by Folder. Pure and free of I/O.
  *
- * @param nameOrder the order of tile names
+ * The work that grows with the library is done once per snapshot (the first call for a new snapshot object) and
+ * kept for the last snapshot only; reading one level after that costs only as much as the level itself. So call
+ * it on the CPU context. Thread-safe: concurrent calls for different snapshots each work out their own.
+ *
+ * One instance per UI language, because names are put in that language's A to Z order.
+ *
+ * @param nameOrder the order of tile names, normally a [NameOrder]
  */
 class Grouping(private val nameOrder: Comparator<String>) {
+    private val lastIndex = AtomicReference<FolderIndex?>(null)
 
-    /** The top level shown by Folder: one tile per top-level tracked folder that holds photos. */
-    fun folderTopLevel(snapshot: LibrarySnapshot): GroupLevel {
-        val tracked = snapshot.trackedFolders
-        val tileOfTracked = HashMap<TrackedFolderId, TrackedFolder>()
-        for (folder in tracked) tileOfTracked[folder.id] = outermostTile(folder, tracked)
+    /** The top level: one tile per top-level tracked folder that holds photos, a combined chain as one tile. */
+    fun topLevel(snapshot: LibrarySnapshot): GroupLevel = indexOf(snapshot).topLevel()
 
-        val tileOfFolder = HashMap<FolderId, TrackedFolder?>()
-        for (node in snapshot.folders.values) tileOfFolder[node.id] = tileFor(node, tracked, tileOfTracked)
-
-        val photosByTile = LinkedHashMap<TrackedFolderId, MutableList<OrderedPhoto>>()
-        for (photo in snapshot.photos.values) {
-            val folder = snapshot.folders[photo.folder] ?: continue
-            val tile = tileOfFolder[folder.id] ?: continue
-            photosByTile.getOrPut(tile.id) { mutableListOf() }.add(OrderedPhoto(photo, folder))
-        }
-
-        val tiles = photosByTile.map { (id, photos) ->
-            val tile = tracked.first { it.id == id }
-            GroupTile(
-                trackedFolder = id,
-                name = tile.name,
-                photoCount = photos.size,
-                collage = photos.sortedWith(PHOTO_ORDER).take(COLLAGE_SIZE).map { it.summary.id },
-                place = tile.path,
-            )
-        }
-        val tileOrder = Comparator<GroupTile> { a, b -> nameOrder.compare(a.name, b.name) }
-            .thenComparing { a, b -> NameRules.nameKey(a.name).compareTo(NameRules.nameKey(b.name)) }
-            .thenComparingLong { it.trackedFolder.value }
-        return GroupLevel(tiles.sortedWith(tileOrder), emptyList())
+    /**
+     * The level that [key] opens, or null when it is not a level in [snapshot]: its folder is gone, holds no photos
+     * at any depth, lies inside a combined chain, or is under no top-level tile.
+     */
+    fun level(snapshot: LibrarySnapshot, key: GroupKey): GroupLevel? = when (key) {
+        is GroupKey.Folder -> indexOf(snapshot).folderLevel(key.folder)
     }
 
-    /** The tracked folder whose tile shows folders covered by [folder]: itself when top level, else the outer one. */
-    private fun outermostTile(folder: TrackedFolder, tracked: List<TrackedFolder>): TrackedFolder {
-        var current = folder
-        while (!isTopLevel(current, tracked)) {
-            current = innermostCovering(current, tracked) ?: break
-        }
-        return current
+    /**
+     * The deepest key of [place] (path keys from the top down) that is still a level in [snapshot], or null when none
+     * is, which means the top level.
+     */
+    fun nearestExisting(snapshot: LibrarySnapshot, place: List<GroupKey>): GroupKey? =
+        place.asReversed().firstOrNull { level(snapshot, it) != null }
+
+    /** The level of [place]'s last key, or of its nearest existing key when that is gone; the top level for an empty place. */
+    fun levelOrNearest(snapshot: LibrarySnapshot, place: List<GroupKey>): GroupLevel {
+        for (key in place.asReversed()) level(snapshot, key)?.let { return it }
+        return topLevel(snapshot)
     }
 
-    /** A flag saying "reached by the outer walk" only counts while a tracked folder still surrounds it. */
-    private fun isTopLevel(folder: TrackedFolder, tracked: List<TrackedFolder>): Boolean =
-        !folder.reachedByOuter || innermostCovering(folder, tracked) == null
+    /**
+     * The photos a photo opened from the level of [key] steps through: the level's own photos, in the order shown,
+     * not those of its sub-groups. Empty when [key] is not a level.
+     */
+    fun photoSequence(snapshot: LibrarySnapshot, key: GroupKey): List<PhotoId> = level(snapshot, key)?.photos.orEmpty()
 
-    /** The innermost other tracked folder, on the same drive, that covers [folder]'s place (not equal to it). */
-    private fun innermostCovering(folder: TrackedFolder, tracked: List<TrackedFolder>): TrackedFolder? =
-        tracked
-            .filter { it.id != folder.id && it.drive == folder.drive && it.pathKey != folder.pathKey && it.pathKey.covers(folder.pathKey) }
-            .maxByOrNull { it.pathKey.value.length }
-
-    private fun tileFor(
-        node: FolderNode,
-        tracked: List<TrackedFolder>,
-        tileOfTracked: Map<TrackedFolderId, TrackedFolder>,
-    ): TrackedFolder? {
-        val innermost = tracked
-            .filter { it.drive == node.drive && it.pathKey.covers(node.pathKey) }
-            .maxByOrNull { it.pathKey.value.length }
-            ?: return null
-        return tileOfTracked.getValue(innermost.id)
-    }
-
-    /** A photo with its folder, with the full path key worked out once for sorting. */
-    private class OrderedPhoto(val summary: PhotoSummary, val folder: FolderNode) {
-        val fullPathKey: String =
-            folder.pathKey.value + (if ('\\' in folder.path) '\\' else '/') + summary.nameKey.value
-    }
-
-    companion object {
-        private const val COLLAGE_SIZE = 4
-
-        /**
-         * Photos are ordered by exact date taken, newest first; photos with no date come after all dated
-         * ones; ties go to the full path key A to Z (plain comparison), then drive identity, then photo ID.
-         */
-        private val PHOTO_ORDER: Comparator<OrderedPhoto> = Comparator<OrderedPhoto> { a, b ->
-            val dateA: LocalDateTime? = a.summary.takenAt
-            val dateB: LocalDateTime? = b.summary.takenAt
-            when {
-                dateA != null && dateB == null -> -1
-                dateA == null && dateB != null -> 1
-                dateA != null && dateB != null -> dateB.compareTo(dateA)
-                else -> 0
-            }
-        }
-            .thenComparing { a, b -> a.fullPathKey.compareTo(b.fullPathKey) }
-            .thenComparing { a, b -> a.folder.drive.value.compareTo(b.folder.drive.value) }
-            .thenComparingLong { it.summary.id.value }
-
-        /** Tile names in the language's A to Z order, ignoring capitals and treating accented letters as near their plain ones. */
-        fun nameOrderFor(locale: Locale): Comparator<String> {
-            val collator = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
-            return Comparator { a, b -> collator.compare(a, b) }
-        }
+    private fun indexOf(snapshot: LibrarySnapshot): FolderIndex {
+        lastIndex.get()?.let { if (it.snapshot === snapshot) return it }
+        // Snapshots are immutable, so two threads that both miss simply work out the same index.
+        return FolderIndex(snapshot, nameOrder).also { lastIndex.set(it) }
     }
 }

@@ -1,0 +1,313 @@
+package photopher.ui.nav
+
+import io.mockk.every
+import io.mockk.spyk
+import io.mockk.verify
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import photopher.core.grouping.GroupKey
+import photopher.core.grouping.Grouping
+import photopher.core.grouping.NameOrder
+import photopher.core.library.FolderNode
+import photopher.core.library.LibrarySnapshot
+import photopher.core.library.PhotoSummary
+import photopher.core.place.FolderId
+import photopher.ui.RecordingDispatcher
+import photopher.ui.folderNode
+import photopher.ui.photoSummary
+import photopher.ui.snapshotOf
+import photopher.ui.trackedFolder
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NavStateTest {
+    private fun key(folder: Long) = GroupKey.Folder(FolderId(folder))
+
+    /**
+     * Pictures (10) holds a photo and Holidays (11, a photo, with 2019 (12) holding a photo) and Scans (13, nothing
+     * of its own) › Family (14, a photo).
+     */
+    private val pictureFolders = listOf(
+        folderNode(10, "C:\\Pictures"),
+        folderNode(11, "C:\\Pictures\\Holidays", parent = 10),
+        folderNode(12, "C:\\Pictures\\Holidays\\2019", parent = 11),
+        folderNode(13, "C:\\Pictures\\Scans", parent = 10),
+        folderNode(14, "C:\\Pictures\\Scans\\Family", parent = 13),
+    )
+    private val picturePhotos = listOf(
+        photoSummary(1, 10, "a.jpg"),
+        photoSummary(2, 11, "b.jpg"),
+        photoSummary(3, 12, "c.jpg"),
+        photoSummary(4, 14, "d.jpg"),
+    )
+
+    private fun library(
+        version: Long,
+        folders: List<FolderNode> = pictureFolders,
+        photos: List<PhotoSummary> = picturePhotos,
+    ): LibrarySnapshot = snapshotOf(version, listOf(trackedFolder(1, "C:\\Pictures", "Pictures")), folders, photos)
+
+    private class Rig(
+        val snapshot: MutableStateFlow<LibrarySnapshot>,
+        val grouping: Grouping,
+        val cpu: RecordingDispatcher,
+        val nav: NavState,
+    ) {
+        val pathNames: List<String> get() = assertNotNull(nav.shown.value).level.path.map { it.name }
+    }
+
+    private fun TestScope.rig(first: LibrarySnapshot = library(1)): Rig {
+        val snapshot = MutableStateFlow(first)
+        val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
+        val grouping = spyk(Grouping(NameOrder.forLocale(Locale.ROOT)))
+        val nav = NavState(snapshot, grouping, cpu, backgroundScope)
+        runCurrent()
+        return Rig(snapshot, grouping, cpu, nav)
+    }
+
+    // ---- Where the user is ----
+
+    @Test
+    fun `shows nothing until the first real snapshot is worked out`() = runTest {
+        val r = rig(snapshotOf(0))
+        assertNull(r.nav.shown.value)
+        r.snapshot.value = library(1)
+        runCurrent()
+        assertEquals(emptyList(), r.pathNames)
+    }
+
+    @Test
+    fun `starts at the top level`() = runTest {
+        val r = rig()
+        val shown = assertNotNull(r.nav.shown.value)
+        assertEquals(listOf("Pictures"), shown.level.tiles.map { it.name })
+        assertEquals(true, shown.anyTracked)
+        assertEquals(true, r.nav.atTopLevel)
+    }
+
+    @Test
+    fun `says when no folder is tracked`() = runTest {
+        val r = rig(snapshotOf(1))
+        assertEquals(false, assertNotNull(r.nav.shown.value).anyTracked)
+    }
+
+    @Test
+    fun `opening a tile shows that level with its path`() = runTest {
+        val r = rig()
+        r.nav.open(key(10))
+        runCurrent()
+        assertEquals(listOf("Pictures"), r.pathNames)
+        assertEquals(listOf("Holidays", "Scans › Family"), r.nav.shown.value!!.level.tiles.map { it.name })
+        assertEquals(false, r.nav.atTopLevel)
+    }
+
+    @Test
+    fun `opening a chain tile goes into its last folder and the path shows the chain as one part`() = runTest {
+        val r = rig()
+        r.nav.open(key(10))
+        runCurrent()
+        r.nav.open(key(14))
+        runCurrent()
+        assertEquals(listOf("Pictures", "Scans › Family"), r.pathNames)
+    }
+
+    @Test
+    fun `up goes to the level above, and from a chain to the level above the chain`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(14)); runCurrent()
+        r.nav.up(); runCurrent()
+        assertEquals(listOf("Pictures"), r.pathNames)
+        r.nav.up(); runCurrent()
+        assertEquals(emptyList(), r.pathNames)
+    }
+
+    @Test
+    fun `up at the top level does nothing`() = runTest {
+        val r = rig()
+        r.nav.up(); runCurrent()
+        assertEquals(emptyList(), r.pathNames)
+        assertEquals(true, r.nav.atTopLevel)
+    }
+
+    @Test
+    fun `a path part goes straight to its level and no part goes to the top`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.nav.open(key(12)); runCurrent()
+        assertEquals(listOf("Pictures", "Holidays", "2019"), r.pathNames)
+        r.nav.goTo(key(10)); runCurrent()
+        assertEquals(listOf("Pictures"), r.pathNames)
+        r.nav.open(key(11)); runCurrent()
+        r.nav.goTo(null); runCurrent()
+        assertEquals(emptyList(), r.pathNames)
+    }
+
+    @Test
+    fun `a path part not on the path does nothing`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.goTo(key(12)); runCurrent()
+        assertEquals(listOf("Pictures"), r.pathNames)
+    }
+
+    // ---- Following the snapshot ----
+
+    @Test
+    fun `when the shown folder goes, the nearest existing level shows and Up goes on from there`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.nav.open(key(12)); runCurrent()
+        r.snapshot.value = library(2, pictureFolders.filter { it.id != FolderId(12) }, picturePhotos.filter { it.folder != FolderId(12) })
+        runCurrent()
+        assertEquals(listOf("Pictures", "Holidays"), r.pathNames)
+        r.nav.up(); runCurrent()
+        assertEquals(listOf("Pictures"), r.pathNames)
+    }
+
+    @Test
+    fun `when a chain splits the path takes its new shape`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(14)); runCurrent()
+        r.snapshot.value = library(2, photos = picturePhotos + photoSummary(5, 13, "scan.jpg"))
+        runCurrent()
+        assertEquals(listOf("Pictures", "Scans", "Family"), r.pathNames)
+        r.nav.up(); runCurrent()
+        assertEquals(listOf("Pictures", "Scans"), r.pathNames)
+    }
+
+    @Test
+    fun `a level that changed but still exists is shown again in its new form`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.snapshot.value = library(2, photos = picturePhotos + photoSummary(5, 10, "new.jpg"))
+        runCurrent()
+        assertEquals(2, r.nav.shown.value!!.level.photos.size)
+        assertEquals(listOf("Pictures"), r.pathNames)
+    }
+
+    @Test
+    fun `works out the level on the CPU dispatcher`() = runTest {
+        val onCpu = mutableListOf<Boolean>()
+        val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
+        val grouping = spyk(Grouping(NameOrder.forLocale(Locale.ROOT)))
+        every { grouping.levelOrNearest(any(), any()) } answers {
+            onCpu += cpu.isRunningOnIt
+            callOriginal()
+        }
+        NavState(MutableStateFlow(library(1)), grouping, cpu, backgroundScope)
+        runCurrent()
+        assertEquals(listOf(true), onCpu)
+    }
+
+    @Test
+    fun `a failure working out a level is not hidden`() = runTest {
+        val failures = mutableListOf<Throwable>()
+        val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob() + CoroutineExceptionHandler { _, e -> failures += e })
+        val grouping = spyk(Grouping(NameOrder.forLocale(Locale.ROOT)))
+        every { grouping.levelOrNearest(any(), any()) } throws IllegalStateException("broken grouping")
+        val nav = NavState(MutableStateFlow(library(1)), grouping, RecordingDispatcher(StandardTestDispatcher(testScheduler)), scope)
+        runCurrent()
+        assertEquals(listOf("broken grouping"), failures.map { it.message })
+        assertNull(nav.shown.value)
+        scope.cancel()
+    }
+
+    @Test
+    fun `works out the level again only when the snapshot's version or the place changes`() = runTest {
+        val r = rig()
+        verify(exactly = 1) { r.grouping.levelOrNearest(any(), any()) }
+        r.snapshot.value = r.snapshot.value.copy()
+        runCurrent()
+        verify(exactly = 1) { r.grouping.levelOrNearest(any(), any()) }
+        r.snapshot.value = library(2)
+        runCurrent()
+        verify(exactly = 2) { r.grouping.levelOrNearest(any(), any()) }
+        r.nav.open(key(10)); runCurrent()
+        verify(exactly = 3) { r.grouping.levelOrNearest(any(), any()) }
+    }
+
+    // ---- Scroll positions ----
+
+    @Test
+    fun `a level opened from a tile starts at the top`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        assertEquals(ScrollSpot.TOP, r.nav.scrollFor(key(10)))
+    }
+
+    @Test
+    fun `going up returns to the scroll position the level above had`() = runTest {
+        val r = rig()
+        r.nav.scrolled(null, ScrollSpot(3, 40))
+        r.nav.open(key(10)); runCurrent()
+        r.nav.scrolled(key(10), ScrollSpot(7, 12))
+        r.nav.open(key(11)); runCurrent()
+        r.nav.scrolled(key(11), ScrollSpot(2, 0))
+        r.nav.up(); runCurrent()
+        assertEquals(ScrollSpot(7, 12), r.nav.scrollFor(key(10)))
+        r.nav.up(); runCurrent()
+        assertEquals(ScrollSpot(3, 40), r.nav.scrollFor(null))
+    }
+
+    @Test
+    fun `the positions of levels below are forgotten on the way up`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.nav.scrolled(key(11), ScrollSpot(9, 9))
+        r.nav.up(); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        assertEquals(ScrollSpot.TOP, r.nav.scrollFor(key(11)))
+    }
+
+    @Test
+    fun `a path part returns to that level's position`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.scrolled(key(10), ScrollSpot(5, 1))
+        r.nav.open(key(11)); runCurrent()
+        r.nav.open(key(12)); runCurrent()
+        r.nav.goTo(key(10)); runCurrent()
+        assertEquals(ScrollSpot(5, 1), r.nav.scrollFor(key(10)))
+    }
+
+    @Test
+    fun `a position reported for a level no longer on the path is ignored`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.nav.up(); runCurrent()
+        // The grid of the level just left may report once more as it goes.
+        r.nav.scrolled(key(11), ScrollSpot(4, 4))
+        r.nav.open(key(11)); runCurrent()
+        assertEquals(ScrollSpot.TOP, r.nav.scrollFor(key(11)))
+    }
+
+    @Test
+    fun `the nearest existing level keeps its remembered position`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.nav.scrolled(key(11), ScrollSpot(6, 2))
+        r.nav.open(key(12)); runCurrent()
+        r.snapshot.value = library(2, pictureFolders.filter { it.id != FolderId(12) }, picturePhotos.filter { it.folder != FolderId(12) })
+        runCurrent()
+        assertEquals(ScrollSpot(6, 2), r.nav.scrollFor(key(11)))
+    }
+}

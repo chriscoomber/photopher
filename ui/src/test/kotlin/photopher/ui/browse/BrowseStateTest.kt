@@ -1,25 +1,20 @@
 package photopher.ui.browse
 
-import io.mockk.every
-import io.mockk.spyk
-import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import photopher.core.grouping.Grouping
-import photopher.core.library.LibrarySnapshot
+import photopher.core.grouping.GroupKey
+import photopher.core.grouping.GroupLevel
+import photopher.core.grouping.GroupTile
+import photopher.core.grouping.PathPart
+import photopher.core.photo.PhotoId
+import photopher.core.place.FolderId
 import photopher.core.work.LockKind
 import photopher.core.work.LockState
-import photopher.ui.RecordingDispatcher
-import photopher.ui.folderNode
-import photopher.ui.photoSummary
-import photopher.ui.snapshotOf
-import photopher.ui.trackedFolder
+import photopher.ui.nav.NavState
 import java.time.Instant
-import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,94 +23,70 @@ import kotlin.test.assertTrue
 class BrowseStateTest {
     private val locked = LockState.Locked(LockKind.FIRST_SCAN, 0, 0, Instant.EPOCH)
 
-    private class Rig(
-        val snapshot: MutableStateFlow<LibrarySnapshot>,
-        val lock: MutableStateFlow<LockState>,
-        val grouping: Grouping,
-        val cpu: RecordingDispatcher,
-        val state: BrowseState,
+    private val picturesTile = GroupTile(GroupKey.Folder(FolderId(10)), "Pictures", 3, listOf(PhotoId(1)), "C:\\Pictures")
+    private val topWithTile = GroupLevel(listOf(picturesTile), emptyList())
+    private val emptyTop = GroupLevel(emptyList(), emptyList())
+    private val inside = GroupLevel(
+        emptyList(), listOf(PhotoId(1)), listOf(PathPart("Pictures", GroupKey.Folder(FolderId(10)))), "C:\\Pictures",
     )
 
-    private fun TestScope.rig(first: LibrarySnapshot, lockState: LockState = LockState.Idle): Rig {
-        val snapshot = MutableStateFlow(first)
+    private class Rig(val shown: MutableStateFlow<NavState.Shown?>, val lock: MutableStateFlow<LockState>, val state: BrowseState)
+
+    private fun TestScope.rig(first: NavState.Shown?, lockState: LockState = LockState.Idle): Rig {
+        val shown = MutableStateFlow(first)
         val lock = MutableStateFlow(lockState)
-        val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
-        val grouping = spyk(Grouping(Grouping.nameOrderFor(Locale.ROOT)))
-        val state = BrowseState(snapshot, lock, grouping, cpu, backgroundScope)
+        val state = BrowseState(shown, lock, backgroundScope)
         runCurrent()
-        return Rig(snapshot, lock, grouping, cpu, state)
+        return Rig(shown, lock, state)
     }
 
-    private val pictures = trackedFolder(1, "C:\\Pictures", "Pictures")
-    private val picturesNode = folderNode(10, "C:\\Pictures")
+    @Test
+    fun `shows loading until the first level is worked out`() = runTest {
+        val r = rig(null)
+        assertEquals(BrowseView.Loading, r.state.view.value)
+        r.shown.value = NavState.Shown(topWithTile, anyTracked = true)
+        runCurrent()
+        assertTrue(r.state.view.value is BrowseView.Level)
+    }
 
-    private fun withPhotos(version: Long, count: Int) = snapshotOf(
-        version,
-        tracked = listOf(pictures),
-        folders = listOf(picturesNode),
-        photos = (1..count).map { photoSummary(it.toLong(), 10, "p$it.jpg") },
-    )
+    @Test
+    fun `shows loading before the first level even during a lock`() = runTest {
+        val r = rig(null, lockState = locked)
+        assertEquals(BrowseView.Loading, r.state.view.value)
+    }
 
     @Test
     fun `shows the no folders state when nothing is tracked`() = runTest {
-        val r = rig(snapshotOf(1))
+        val r = rig(NavState.Shown(emptyTop, anyTracked = false))
         assertEquals(BrowseView.NoFolders, r.state.view.value)
     }
 
     @Test
-    fun `shows tiles from the snapshot`() = runTest {
-        val r = rig(withPhotos(1, count = 3))
-        val view = r.state.view.value as BrowseView.Tiles
-        val tile = view.tiles.single()
-        assertEquals("Pictures", tile.name)
-        assertEquals(3, tile.photoCount)
+    fun `shows the level's tiles`() = runTest {
+        val r = rig(NavState.Shown(topWithTile, anyTracked = true))
+        val view = r.state.view.value as BrowseView.Level
+        assertEquals(listOf(picturesTile), view.level.tiles)
         assertEquals(false, view.soFar)
     }
 
     @Test
+    fun `shows a level with only photos`() = runTest {
+        val r = rig(NavState.Shown(inside, anyTracked = true))
+        assertEquals(inside, (r.state.view.value as BrowseView.Level).level)
+    }
+
+    @Test
     fun `marks counts as so far during a lock`() = runTest {
-        val r = rig(withPhotos(1, count = 2), lockState = locked)
-        assertEquals(true, (r.state.view.value as BrowseView.Tiles).soFar)
+        val r = rig(NavState.Shown(topWithTile, anyTracked = true), lockState = locked)
+        assertEquals(true, (r.state.view.value as BrowseView.Level).soFar)
         r.lock.value = LockState.Idle
         runCurrent()
-        assertEquals(false, (r.state.view.value as BrowseView.Tiles).soFar)
-    }
-
-    @Test
-    fun `shows loading until the first snapshot is worked out`() = runTest {
-        val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
-        val state = BrowseState(
-            MutableStateFlow(withPhotos(1, count = 2)), MutableStateFlow(LockState.Idle),
-            Grouping(Grouping.nameOrderFor(Locale.ROOT)), cpu, backgroundScope,
-        )
-        assertEquals(BrowseView.Loading, state.view.value, "before the computation has run")
-        runCurrent()
-        assertTrue(state.view.value is BrowseView.Tiles, "after it")
-    }
-
-    @Test
-    fun `shows loading while the snapshot is still version zero`() = runTest {
-        val r = rig(withPhotos(0, count = 2))
-        assertEquals(BrowseView.Loading, r.state.view.value)
-    }
-
-    @Test
-    fun `shows loading for version zero even during a lock`() = runTest {
-        val r = rig(snapshotOf(0), lockState = locked)
-        assertEquals(BrowseView.Loading, r.state.view.value)
-    }
-
-    @Test
-    fun `leaves loading when the first real snapshot arrives`() = runTest {
-        val r = rig(snapshotOf(0))
-        r.snapshot.value = withPhotos(1, count = 1)
-        runCurrent()
-        assertEquals(1, (r.state.view.value as BrowseView.Tiles).tiles.single().photoCount)
+        assertEquals(false, (r.state.view.value as BrowseView.Level).soFar)
     }
 
     @Test
     fun `shows nothing yet during a lock even before the tracked folders arrive`() = runTest {
-        val r = rig(snapshotOf(1), lockState = locked)
+        val r = rig(NavState.Shown(emptyTop, anyTracked = false), lockState = locked)
         assertEquals(BrowseView.StillLooking, r.state.view.value)
         r.lock.value = LockState.Idle
         runCurrent()
@@ -123,63 +94,26 @@ class BrowseStateTest {
     }
 
     @Test
-    fun `shows tiles during a lock before anything else`() = runTest {
-        val r = rig(withPhotos(1, count = 1), lockState = locked)
-        assertTrue(r.state.view.value is BrowseView.Tiles)
-    }
-
-    @Test
     fun `shows nothing yet while a lock is on and no tile exists`() = runTest {
-        val r = rig(snapshotOf(1, tracked = listOf(pictures), folders = listOf(picturesNode)), lockState = locked)
+        val r = rig(NavState.Shown(emptyTop, anyTracked = true), lockState = locked)
         assertEquals(BrowseView.StillLooking, r.state.view.value)
     }
 
     @Test
     fun `shows the nothing found state after the lock when no tile exists`() = runTest {
-        val r = rig(snapshotOf(1, tracked = listOf(pictures), folders = listOf(picturesNode)), lockState = locked)
+        val r = rig(NavState.Shown(emptyTop, anyTracked = true), lockState = locked)
         r.lock.value = LockState.Idle
         runCurrent()
         assertEquals(BrowseView.NothingFound, r.state.view.value)
     }
 
     @Test
-    fun `fills in as a newer snapshot arrives`() = runTest {
-        val r = rig(snapshotOf(1, tracked = listOf(pictures), folders = listOf(picturesNode)), lockState = locked)
-        r.snapshot.value = withPhotos(2, count = 5)
+    fun `fills in as a newer level arrives during a lock`() = runTest {
+        val r = rig(NavState.Shown(emptyTop, anyTracked = true), lockState = locked)
+        r.shown.value = NavState.Shown(topWithTile, anyTracked = true)
         runCurrent()
-        val view = r.state.view.value as BrowseView.Tiles
-        assertEquals(5, view.tiles.single().photoCount)
+        val view = r.state.view.value as BrowseView.Level
+        assertEquals(3, view.level.tiles.single().photoCount)
         assertTrue(view.soFar)
-    }
-
-    @Test
-    fun `works out the level only when the snapshot's version changes`() = runTest {
-        val r = rig(withPhotos(1, count = 2))
-        verify(exactly = 1) { r.grouping.folderTopLevel(any()) }
-
-        r.lock.value = locked
-        runCurrent()
-        r.lock.value = LockState.Idle
-        runCurrent()
-        verify(exactly = 1) { r.grouping.folderTopLevel(any()) }
-
-        r.snapshot.value = withPhotos(2, count = 3)
-        runCurrent()
-        verify(exactly = 2) { r.grouping.folderTopLevel(any()) }
-    }
-
-    @Test
-    fun `works out the level on the CPU dispatcher`() = runTest {
-        val onCpu = mutableListOf<Boolean>()
-        val snapshot = MutableStateFlow(withPhotos(1, count = 2))
-        val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
-        val grouping = spyk(Grouping(Grouping.nameOrderFor(Locale.ROOT)))
-        every { grouping.folderTopLevel(any()) } answers {
-            onCpu += cpu.isRunningOnIt
-            callOriginal()
-        }
-        BrowseState(snapshot, MutableStateFlow(LockState.Idle), grouping, cpu, backgroundScope)
-        runCurrent()
-        assertEquals(listOf(true), onCpu)
     }
 }

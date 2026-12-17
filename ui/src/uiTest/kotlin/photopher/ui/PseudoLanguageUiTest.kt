@@ -38,6 +38,7 @@ class PseudoLanguageUiTest {
             runDesktopComposeUiTest(FIT_WIDTH, FIT_HEIGHT) {
                 val rig = case.build(this)
                 showApp(rig, case.startOnWelcome, appearance)
+                enterLevels(case)
                 awaitDrawn(case)
 
                 val texts = visibleTexts()
