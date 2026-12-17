@@ -1,5 +1,11 @@
 package photopher.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -7,6 +13,7 @@ import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -18,12 +25,16 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import photopher.core.appearance.Appearance
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 import photopher.services.photo.CopyResult
+import photopher.ui.app.PhotopherApp
+import photopher.ui.kit.PHOTO_AREA_TAG
 import photopher.ui.kit.photoTileTag
 import java.time.LocalDateTime
 import java.util.Locale
@@ -257,4 +268,61 @@ class PhotoViewUiTest {
     }
 
     private fun DesktopComposeUiTest.onNode(matcher: SemanticsMatcher) = onAllNodes(matcher)[0]
+
+    // ---- The two layouts ----
+
+    /** The top of the photo area in the window: it moves up as the narrow layout's area is scrolled down. */
+    private fun DesktopComposeUiTest.photoAreaTop(): Float =
+        onAllNodes(hasTestTag(PHOTO_AREA_TAG))[0].getUnclippedBoundsInRoot().top.value
+
+    private fun DesktopComposeUiTest.photoAreaBounds() = onAllNodes(hasTestTag(PHOTO_AREA_TAG))[0].getUnclippedBoundsInRoot()
+
+    private fun DesktopComposeUiTest.stepButtonBounds(text: String) =
+        onAllNodes(hasText(text).and(hasClickAction()))[0].getUnclippedBoundsInRoot()
+
+    @Test
+    fun `in the narrow layout Next and Previous keep the scroll position`() = runDesktopComposeUiTest(1024, 640) {
+        start()
+        openPhoto(2)
+        val top = photoAreaTop()
+        // The details panel runs below the fold in the narrow layout, so the area can be scrolled down.
+        onAllNodes(hasTestTag(PHOTO_AREA_TAG))[0].performMouseInput { moveTo(center); scroll(3f) }
+        waitForIdle()
+        val scrolled = photoAreaTop()
+        assertTrue(scrolled < top, "the area did not scroll: photo area top $top before, $scrolled after")
+        open("Next")
+        awaitUntil("photo 3") { shows("photo 3 of 3") }
+        assertEquals(scrolled, photoAreaTop(), "Next moved the scroll position")
+        open("Previous")
+        awaitUntil("photo 2 again") { shows("photo 2 of 3") }
+        assertEquals(scrolled, photoAreaTop(), "Previous moved the scroll position")
+    }
+
+    @Test
+    fun `widening the window past the switch point brings back the normal layout, and narrowing it the narrow one`() =
+        runDesktopComposeUiTest(1300, 640) {
+            val rig = Rig(snapshot = MutableStateFlow(pictures()))
+            // The window's width as the content sees it: the content area is this less the 232 wide side bar.
+            var width by mutableStateOf(1200.dp)
+            // Made once: new parts would make new state holders, as a new window would.
+            val parts = rig.parts(startOnWelcome = false)
+            setContent { Box(Modifier.width(width)) { PhotopherApp(parts, Appearance.DEFAULT) } }
+            open("Pictures")
+            open("Christmas 2019")
+            openPhoto(2)
+            awaitUntil("the photo area") { onAllNodes(hasTestTag(PHOTO_AREA_TAG)).fetchSemanticsNodes().isNotEmpty() }
+            fun previousBesideThePhoto(): Boolean {
+                val area = photoAreaBounds()
+                val previous = stepButtonBounds("Previous")
+                return previous.right <= area.left && previous.top == area.top
+            }
+            assertFalse(previousBesideThePhoto(), "a 1200 wide window should show the narrow layout")
+            width = 1280.dp
+            awaitUntil("the normal layout") { previousBesideThePhoto() }
+            assertTrue(stepButtonBounds("Next").left >= photoAreaBounds().right, "Next is not right of the photo")
+            width = 1279.dp
+            awaitUntil("the narrow layout again") { !previousBesideThePhoto() }
+            assertTrue(stepButtonBounds("Previous").top >= photoAreaBounds().bottom, "Previous is not below the photo")
+        }
 }
+
