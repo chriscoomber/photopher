@@ -55,7 +55,7 @@ class PseudoLanguageUiTest {
         }
 
     @Test
-    fun `the pseudo-language run really uses the pseudo strings`() = withDefaultLocale(pseudo) {
+    fun `the pseudo-language run really uses the pseudo strings`(): Unit = withDefaultLocale(pseudo) {
         runDesktopComposeUiTest(FIT_WIDTH, FIT_HEIGHT) {
             val rig = Rig(tracking = FakeTracking(emptyList()))
             showApp(rig, startOnWelcome = true)

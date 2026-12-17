@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  */
 final class SourceSetCoverage {
     /** The rules a source set can be covered by. */
-    enum Rule { NETWORKING, IDS, FILE_OPENING, THEME }
+    enum Rule { NETWORKING, IDS, FILE_OPENING, THEME, TEST_RETURNS }
 
     private static final Set<String> TOOLS =
             Set.of("perf-dataset", "perf-report", "source-rules", "two-cores", "photo-texture");
@@ -45,9 +45,11 @@ final class SourceSetCoverage {
         boolean shipped = FileOpeningRule.SHIPPED_MODULES.contains(module);
         boolean tool = module.startsWith("tools/") && TOOLS.contains(module.substring("tools/".length()));
         if (!(shipped || tool || module.equals("build-logic")) || !SET_NAMES.contains(set)) return Optional.empty();
-        return Optional.of(shipped && set.equals("main")
-                ? Set.of(Rule.NETWORKING, Rule.IDS, Rule.FILE_OPENING, Rule.THEME)
-                : Set.of(Rule.NETWORKING, Rule.IDS));
+        if (shipped && set.equals("main")) {
+            return Optional.of(Set.of(Rule.NETWORKING, Rule.IDS, Rule.FILE_OPENING, Rule.THEME));
+        }
+        // Tool and build-logic main sets hold no tests, so the skipped-test rule has nothing to find there.
+        return Optional.of(Set.of(Rule.NETWORKING, Rule.IDS, Rule.TEST_RETURNS));
     }
 
     /** Every source set folder (`<module>/src/<set>`, `tools/<module>/src/<set>`) under [repoRoot], relative to it. */

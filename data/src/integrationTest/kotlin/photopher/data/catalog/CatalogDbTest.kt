@@ -56,7 +56,7 @@ class CatalogDbTest {
     private fun idOf(result: SaveResult<PhotoId>) = assertIs<SaveResult.Ok<PhotoId>>(result).value
 
     @Test
-    fun `writing the same location twice keeps one row and its id`() = runBlocking {
+    fun `writing the same location twice keeps one row and its id`() = runBlocking<Unit> {
         val catalog = open()
         val first = idOf(catalog.putOne(location(), record(size = 1)))
         val second = idOf(catalog.putOne(location(), record(size = 2)))
@@ -67,7 +67,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `reads back the details and fingerprint that were written`() = runBlocking {
+    fun `reads back the details and fingerprint that were written`() = runBlocking<Unit> {
         val catalog = open()
         val written = record()
         val id = idOf(catalog.putOne(location(), written))
@@ -78,7 +78,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `reads back a photo with no date, camera or pixel size`() = runBlocking {
+    fun `reads back a photo with no date, camera or pixel size`() = runBlocking<Unit> {
         val catalog = open()
         val written = record(takenAt = null, camera = Camera.NOT_RECORDED, pixelSize = null)
         val id = idOf(catalog.putOne(location(), written))
@@ -87,7 +87,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `treats two names that differ only in non-ASCII case as the same location`() = runBlocking {
+    fun `treats two names that differ only in non-ASCII case as the same location`() = runBlocking<Unit> {
         val catalog = open()
         val first = idOf(catalog.putOne(location(name = "Ärger.jpg"), record()))
         val second = idOf(catalog.putOne(location(name = "ärger.jpg", folder = "c:\\fotos"), record()))
@@ -96,7 +96,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `keeps the user's choice when a row is written again`() = runBlocking {
+    fun `keeps the user's choice when a row is written again`() = runBlocking<Unit> {
         val catalog = open()
         val id = idOf(catalog.putOne(location(), record()))
         sql("UPDATE image_file SET user_verdict = 'NOT_PHOTO'")
@@ -106,7 +106,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `returns DiskFull when the database is full and keeps earlier rows`() = runBlocking {
+    fun `returns DiskFull when the database is full and keeps earlier rows`() = runBlocking<Unit> {
         val catalog = open(mapOf("max_page_count" to "40"))
         val firstId = idOf(catalog.putOne(location("first.jpg"), record()))
         var full = false
@@ -121,7 +121,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `returns nothing for an unknown id`() = runBlocking {
+    fun `returns nothing for an unknown id`() = runBlocking<Unit> {
         val catalog = open()
         assertNull(catalog.image(PhotoId(404)))
         catalog.close()
@@ -133,7 +133,7 @@ class CatalogDbTest {
     private fun idsOf(result: SaveResult<List<PhotoId>>) = assertIs<SaveResult.Ok<List<PhotoId>>>(result).value
 
     @Test
-    fun `a batch write gives each row's photo ID in order`() = runBlocking {
+    fun `a batch write gives each row's photo ID in order`() = runBlocking<Unit> {
         val catalog = open()
         val ids = idsOf(catalog.putImagesAt("C:\\Fotos", items(5)))
         assertEquals(5, ids.toSet().size)
@@ -142,7 +142,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `a batch write updates an existing row in place and keeps its ID`() = runBlocking {
+    fun `a batch write updates an existing row in place and keeps its ID`() = runBlocking<Unit> {
         val catalog = open()
         val first = idsOf(catalog.putImagesAt("C:\\Fotos", items(3, size = 1)))
         val second = idsOf(catalog.putImagesAt("C:\\Fotos", items(3, size = 2)))
@@ -153,7 +153,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `a batch write on a full disk changes nothing`() = runBlocking {
+    fun `a batch write on a full disk changes nothing`() = runBlocking<Unit> {
         val catalog = open(mapOf("max_page_count" to "40"))
         val bigBatch = (1..200).map { ImageAtLocation(location("x".repeat(2000) + it + ".jpg"), record()) }
         assertEquals(SaveResult.DiskFull, catalog.putImagesAt("C:\\Fotos", bigBatch))
@@ -162,7 +162,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `the stored files of a folder give each row's ID, name key and fingerprint`() = runBlocking {
+    fun `the stored files of a folder give each row's ID, name key and fingerprint`() = runBlocking<Unit> {
         val catalog = open()
         val ids = idsOf(catalog.putImagesAt("C:\\Fotos", items(2, size = 77)))
         val stored = catalog.storedFilesIn(DriveIdentity("drive-1"), "C:\\Fotos")
@@ -177,7 +177,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `the stored files of a folder are found whatever the case of the folder path given`() = runBlocking {
+    fun `the stored files of a folder are found whatever the case of the folder path given`() = runBlocking<Unit> {
         val catalog = open()
         catalog.putImagesAt("C:\\Fotos", items(2))
         assertEquals(2, catalog.storedFilesIn(DriveIdentity("drive-1"), "c:\\FOTOS").size)
@@ -185,7 +185,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `the stored files of an unknown folder are none`() = runBlocking {
+    fun `the stored files of an unknown folder are none`() = runBlocking<Unit> {
         val catalog = open()
         catalog.putImagesAt("C:\\Fotos", items(2))
         assertEquals(emptyList(), catalog.storedFilesIn(DriveIdentity("drive-1"), "C:\\Elsewhere"))
@@ -193,7 +193,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `the stored files of a folder on another drive are not included`() = runBlocking {
+    fun `the stored files of a folder on another drive are not included`() = runBlocking<Unit> {
         val catalog = open()
         catalog.putImagesAt("C:\\Fotos", items(2))
         assertEquals(emptyList(), catalog.storedFilesIn(DriveIdentity("drive-2"), "C:\\Fotos"))
@@ -201,7 +201,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `quick check of a healthy catalog is ok`() = runBlocking {
+    fun `quick check of a healthy catalog is ok`() = runBlocking<Unit> {
         val catalog = open()
         catalog.putImagesAt("C:\\Fotos", items(20))
         assertEquals(QuickCheckResult.Ok, catalog.quickCheck())
@@ -209,7 +209,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `quick check of a catalog with overwritten pages reports problems`() = runBlocking {
+    fun `quick check of a catalog with overwritten pages reports problems`() = runBlocking<Unit> {
         val catalog = open()
         catalog.putImagesAt("C:\\Fotos", (1..400).map { ImageAtLocation(location("p$it.jpg", "C:\\Fotos\\$it"), record()) })
         catalog.close()
@@ -233,7 +233,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `a compact copy opens with the same rows`() = runBlocking {
+    fun `a compact copy opens with the same rows`() = runBlocking<Unit> {
         val catalog = open()
         catalog.putImagesAt("C:\\Fotos", items(10))
         val copy = dir.resolve("copy.db")
@@ -245,7 +245,7 @@ class CatalogDbTest {
     }
 
     @Test
-    fun `a compact copy refuses a target that exists`() = runBlocking {
+    fun `a compact copy refuses a target that exists`() = runBlocking<Unit> {
         val catalog = open()
         val existing = dir.resolve("copy.db")
         java.nio.file.Files.writeString(existing, "x")

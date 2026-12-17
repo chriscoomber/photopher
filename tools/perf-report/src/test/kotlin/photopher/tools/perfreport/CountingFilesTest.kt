@@ -20,7 +20,7 @@ class CountingFilesTest {
     }
 
     @Test
-    fun `counts only reads`() = runBlocking {
+    fun `counts only reads`() = runBlocking<Unit> {
         val files = CountingFiles(Stub())
         files.list(path)
         files.attributes(path)
@@ -31,7 +31,7 @@ class CountingFilesTest {
     }
 
     @Test
-    fun `passes each call's answer through`() = runBlocking {
+    fun `passes each call's answer through`() = runBlocking<Unit> {
         val files = CountingFiles(Stub())
         assertEquals(ListResult.Absent, files.list(path))
         assertEquals(FileResult.Absent, files.attributes(path))

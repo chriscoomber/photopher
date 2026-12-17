@@ -59,7 +59,7 @@ class WindowsListerTest {
     }
 
     @Test
-    fun `the listing agrees with the attributes of each path`() = runBlocking {
+    fun `the listing agrees with the attributes of each path`() = runBlocking<Unit> {
         write("a.jpg", "abc")
         Files.createDirectory(dir.resolve("sub"))
         for (entry in listed()) {
@@ -70,7 +70,7 @@ class WindowsListerTest {
     }
 
     @Test
-    fun `lists and reads attributes of a file that another program holds open exclusively`() = runBlocking {
+    fun `lists and reads attributes of a file that another program holds open exclusively`() = runBlocking<Unit> {
         val file = write("held.jpg", "12345678")
         TestWindowsCalls.holdExclusively(file).use {
             val entry = listed().single()
@@ -95,7 +95,7 @@ class WindowsListerTest {
     }
 
     @Test
-    fun `a missing folder is absent`() = runBlocking {
+    fun `a missing folder is absent`() = runBlocking<Unit> {
         assertEquals(ListResult.Absent, files.list(dir.resolve("nothing-here")))
         assertEquals(ListResult.Absent, files.list(dir.resolve("nothing-here").resolve("deeper")))
     }
@@ -107,7 +107,7 @@ class WindowsListerTest {
     }
 
     @Test
-    fun `a folder the user may not list is not allowed`() = runBlocking {
+    fun `a folder the user may not list is not allowed`() = runBlocking<Unit> {
         val locked = Files.createDirectory(dir.resolve("locked"))
         val user = System.getProperty("user.name")
         val denied = ProcessBuilder("icacls", locked.toString(), "/deny", "$user:(RD)").redirectErrorStream(true).start().let { it.inputStream.readAllBytes(); it.waitFor() }
@@ -177,7 +177,7 @@ class WindowsListerTest {
     }
 
     @Test
-    fun `reading a file with a non-link reparse tag is a plain failure`() = runBlocking {
+    fun `reading a file with a non-link reparse tag is a plain failure`() = runBlocking<Unit> {
         val file = write("tagged.jpg", "123456")
         tagOrSkip(file)
         // Windows refuses to open such a file, so the read is a plain failure, not an exception and not an empty file.
@@ -186,7 +186,7 @@ class WindowsListerTest {
     }
 
     @Test
-    fun `listing a folder with a non-link reparse tag is a plain failure`() = runBlocking {
+    fun `listing a folder with a non-link reparse tag is a plain failure`() = runBlocking<Unit> {
         val folder = Files.createDirectory(dir.resolve("tagged"))
         tagOrSkip(folder)
         // Windows refuses to list such a folder (error 1920): a failure the walker counts as a folder it could not list.
@@ -195,7 +195,7 @@ class WindowsListerTest {
     }
 
     @Test
-    fun `the attributes of a drive root are a directory`() = runBlocking {
+    fun `the attributes of a drive root are a directory`() = runBlocking<Unit> {
         val root = dir.root
         val entry = assertIs<FileResult.Ok<DirEntry>>(files.attributes(root)).value
         assertEquals(EntryKind.DIRECTORY, entry.kind)

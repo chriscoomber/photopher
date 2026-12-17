@@ -114,6 +114,8 @@ explicit approval (ADR 0003).
 - Test names describe behaviour, using backtick names:
   `` `skips folders it has no permission to read` ``. In Java, put the same name in
   `@DisplayName`.
+- `@Test` functions return `Unit` (Java: `void`); JUnit silently skips any other. A source rule
+  checks this.
 - Tests never touch real user folders. Use temp directories and fixture images under
   `src/test/resources`.
 - UI composables keep logic in testable state holders. Composables themselves stay thin.

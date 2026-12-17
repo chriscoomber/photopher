@@ -33,26 +33,26 @@ class CheckTasksTestKitTest {
     }
 
     @Test
-    fun `checkDependencyLicences fails the build on a disallowed licence`() =
+    fun `checkDependencyLicences fails the build on a disallowed licence`(): Unit =
         assertFailsNaming("dependency-licences", "checkDependencyLicences", "evil:gpl-lib")
 
     @Test
-    fun `checkBundledParts fails the build on an unlisted bundled file`() =
+    fun `checkBundledParts fails the build on an unlisted bundled file`(): Unit =
         assertFailsNaming("bundled-parts", "checkBundledParts", "natives/mystery.dll")
 
     @Test
-    fun `checkNativeFileSet fails the build on an extra file`() =
+    fun `checkNativeFileSet fails the build on an extra file`(): Unit =
         assertFailsNaming("native-file-set", "checkNativeFileSet", "extra: extra.dll")
 
     @Test
-    fun `checkEditionContents fails the build on a model file in the standard edition`() =
+    fun `checkEditionContents fails the build on a model file in the standard edition`(): Unit =
         assertFailsNaming("edition-contents", "checkEditionContents", "clip.onnx")
 
     @Test
-    fun `checkProjectLicence fails the build on a non-MIT licence`() =
+    fun `checkProjectLicence fails the build on a non-MIT licence`(): Unit =
         assertFailsNaming("project-licence", "checkProjectLicence", "not the MIT licence")
 
     @Test
-    fun `checkSkikoVersion fails the build on a second Skiko version`() =
+    fun `checkSkikoVersion fails the build on a second Skiko version`(): Unit =
         assertFailsNaming("skiko-version", "checkSkikoVersion", "compose-desktop:1.0", "0.9.2")
 }

@@ -30,6 +30,9 @@ Write a code block only for a public signature at a boundary.
   modules or the tests use): package, role, public signatures (Kotlin), their data classes /
   sealed types, and collaborators. Name the internal pieces in a line each, without signatures.
   Show a Mermaid class diagram when there are more than a few classes.
+  **Every class or function the test lists name**, including small helpers and test seams
+  (an injectable call to count, a clock), gets its public signature here, or a line saying
+  "tested only through X".
 - **Behaviour**: algorithms, state machines and edge cases, with enough precision that two
   developers would produce the same observable behaviour.
 - **Persistence changes**: tables, columns, keys and constraints, what each query must return,
@@ -42,9 +45,15 @@ Write a code block only for a public signature at a boundary.
 - **HLD sections**: the `docs/03-hld.md` sections the implementer needs (conventions,
   components touched). The implementer reads only these.
 - **Threading**: which dispatcher each piece runs on, and cancellation behaviour.
-- **Error cases**: each expected failure and how it surfaces.
-- **Unit test list**: the behaviour-named test cases the implementation must pass.
-- **Changes to existing code.**
+- **Error cases**: each expected failure and how it surfaces. Also, for each new screen loader
+  or saver and for start-up: what is caught when something throws unexpectedly, what
+  propagates, and what the user sees.
+- **Unit test list**: the behaviour-named test cases the implementation must pass. Where a test
+  checks figures from an upstream document (e.g. contrast ratios), quote the figures: the test
+  author can't read that document.
+- **Changes to existing code.** Include the existing tests the new behaviour makes stale, any
+  new test-set dependencies (e.g. a runtime the tests need), and who updates tests that break
+  outside the test authors' modules.
 
 ## Rules
 - Assume the reader already knows Kotlin, Gradle, Compose and the libraries. Don't explain tools.
@@ -54,7 +63,9 @@ Write a code block only for a public signature at a boundary.
   `C-…` component names), in proposed code, KDoc examples or test names.
 - Name an exact third-party detail (a vcpkg feature, a file shipped in a jar, a tool option)
   only after checking it in the pinned version; otherwise describe what it must do and mark it
-  **unproven until built** (list these in §17 so the implementer tries them first).
+  **unproven until built** (list these in §17 so the implementer tries them first). For each,
+  say whether trying it needs the desktop (a real window, mouse or keyboard) or a first
+  download, so the owner knows to leave the machine alone.
 - When the feature generates files or runs on a large set of data, state how much disk space it
   needs (an estimate with its basis), and how the tool checks free space before it starts.
 - Number the LLD's own items in words: "decision 5", "question 2", "trade-off 1" (not `D5`,

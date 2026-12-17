@@ -131,10 +131,10 @@ class ContrastTest {
     }
 
     @Test
-    fun `normal text pairs meet their stated ratios`() = check(normal, normalTextPairs)
+    fun `normal text pairs meet their stated ratios`(): Unit = check(normal, normalTextPairs)
 
     @Test
-    fun `normal edge pairs meet their stated ratios`() = check(normal, normalEdgePairs)
+    fun `normal edge pairs meet their stated ratios`(): Unit = check(normal, normalEdgePairs)
 
     @Test
     fun `tint pairs meet their stated ratios at the worse end of each blend`() {
@@ -147,5 +147,5 @@ class ContrastTest {
     }
 
     @Test
-    fun `high contrast pairs meet their stated ratios`() = check(contrast, highContrastPairs)
+    fun `high contrast pairs meet their stated ratios`(): Unit = check(contrast, highContrastPairs)
 }
