@@ -59,6 +59,9 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    Never run it against the real app-data folder (e.g. `%LOCALAPPDATA%\Photopher`). You
    can't see the window, so this checks only that the app starts and runs on the copy without
    errors; say so in your report. The owner looks at the screens at the gate.
+   Bringing an already-open window to the front can't be judged from a Gradle run: Windows
+   refuses the foreground to a process launched in the background, so a refusal there is
+   expected, not a bug. Leave that check to the owner, launching from the Start menu.
 7. **Bring the HLD in line with the code.** If building showed the HLD was wrong or missing
    something at its level, fix the HLD now.
 
