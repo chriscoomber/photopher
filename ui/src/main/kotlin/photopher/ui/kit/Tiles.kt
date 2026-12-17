@@ -1,6 +1,12 @@
 package photopher.ui.kit
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,54 +19,88 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import photopher.core.grouping.GroupTile
 import photopher.core.photo.PhotoId
 import photopher.ui.theme.Theme
 
 /**
- * One tile of My photos: a 2 by 2 collage of up to four photos, the folder's name (which wraps, never cut off)
- * and a count line. [countText] is the finished words, for example "12 photos so far"; [cell] draws one
- * collage position for a photo (a position with no photo draws nothing). A tile has no hover, press or
- * focus look: it cannot be opened yet. It fills the height it is given, so a row of tiles lines up.
+ * One group tile of My photos: a 2 by 2 collage of up to four photos, the group's name (which wraps, never cut off)
+ * and a count line. [countText] is the finished words, for example "12 photos so far"; [cell] draws one collage
+ * position for a photo (a position with no photo draws nothing, so it shows the plain tile). [hoverText] (the
+ * folder's full place) shows about half a second after the pointer stops over the tile.
+ *
+ * The whole tile is one button that calls [onOpen]: hovered, its edge darkens and its shadow grows; pressed, it
+ * takes the hover fill; focused by the keyboard, it gets the focus ring, and Enter or Space opens it. During a lock
+ * ([LocalInputLocked]) it has no hover look, no hover text and ignores clicks. It fills the height it is given, so a
+ * row of tiles lines up.
  */
 @Composable
-fun GroupTileView(tile: GroupTile, countText: String, cell: @Composable (PhotoId) -> Unit) {
+fun GroupTileView(tile: GroupTile, countText: String, hoverText: String, onOpen: () -> Unit, cell: @Composable (PhotoId) -> Unit) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val sizes = Theme.sizes
     val spacing = Theme.spacing
-    Column(
-        Modifier
-            .fillMaxSize()
-            .elevated(Theme.elevation.level1, shapes.card)
-            .edged(shapes.card, colors.surface, colors.edge, shapes.controlEdge)
-            .padding(spacing.s2),
-    ) {
+    val active = !LocalInputLocked.current
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val fill by fadedTo(if (active && pressed) colors.hover else colors.surface)
+    val edge by fadedTo(if (active && (hovered || pressed)) colors.hoverEdge else colors.edge)
+    val shadow = if (active && hovered) Theme.elevation.level2 else Theme.elevation.level1
+
+    HoverText(hoverText, enabled = active) {
         Column(
-            Modifier.size(sizes.collage).clip(RoundedCornerShape(shapes.small)),
-            verticalArrangement = Arrangement.spacedBy(sizes.collageGap),
+            Modifier
+                .fillMaxSize()
+                .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
+                .focusRing(focused, shapes.card)
+                .elevated(shadow, shapes.card)
+                .edged(shapes.card, fill, edge, shapes.controlEdge)
+                .hoverable(interaction, enabled = active)
+                .clickable(interaction, indication = null, enabled = active, role = Role.Button, onClick = onOpen)
+                .padding(spacing.s2),
         ) {
-            for (row in 0 until 2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(sizes.collageGap)) {
-                    for (column in 0 until 2) {
-                        Box(Modifier.size(sizes.collageCell)) {
-                            tile.collage.getOrNull(row * 2 + column)?.let { cell(it) }
+            Column(
+                Modifier.size(sizes.collage).clip(RoundedCornerShape(shapes.small)),
+                verticalArrangement = Arrangement.spacedBy(sizes.collageGap),
+            ) {
+                for (row in 0 until 2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(sizes.collageGap)) {
+                        for (column in 0 until 2) {
+                            Box(Modifier.size(sizes.collageCell)) {
+                                tile.collage.getOrNull(row * 2 + column)?.let { cell(it) }
+                            }
                         }
                     }
                 }
             }
+            KitText(tile.name, TextKind.TILE_NAME, userData = true, modifier = Modifier.padding(top = spacing.s2))
+            KitText(
+                countText, TextKind.SMALL, TextTone.MUTED, tabularDigits = true,
+                modifier = Modifier.padding(top = spacing.s1),
+            )
         }
-        KitText(tile.name, TextKind.TILE_NAME, userData = true, modifier = Modifier.padding(top = spacing.s2))
-        KitText(
-            countText, TextKind.SMALL, TextTone.MUTED, tabularDigits = true,
-            modifier = Modifier.padding(top = spacing.s1),
-        )
     }
+}
+
+/**
+ * One photo tile: the square [bitmap] preview, cropped to fill the photo tile size with rounded corners, or the
+ * "preview not ready yet" grey block while it is null. It cannot be clicked yet, so it has no hover or focus look.
+ */
+@Composable
+fun PhotoTile(bitmap: ImageBitmap?) {
+    Box(Modifier.size(Theme.sizes.photoTile).clip(RoundedCornerShape(Theme.shapes.small))) { CollageCell(bitmap) }
 }
 
 /**

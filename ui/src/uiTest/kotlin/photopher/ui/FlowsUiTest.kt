@@ -31,6 +31,7 @@ import photopher.core.scan.ScanResult
 import photopher.core.ports.JobRunner
 import photopher.core.ports.LockProgress
 import photopher.core.grouping.Grouping
+import photopher.core.grouping.NameOrder
 import photopher.services.work.WorkQueue
 import photopher.ui.browse.BrowseState
 import photopher.ui.browse.BrowseView
@@ -217,10 +218,7 @@ class FlowsUiTest {
 
             showApp(windowRig, startOnWelcome = true)
             waitForIdle()
-            val recorder = BrowseState(
-                windowRig.snapshot, queue.lockState, Grouping(Grouping.nameOrderFor(Locale.getDefault())),
-                kotlinx.coroutines.Dispatchers.Default, recorderScope,
-            )
+            val recorder = BrowseState(navOver(windowRig.snapshot, recorderScope).shown, queue.lockState, recorderScope)
             recorderScope.launch { recorder.view.collect { seen += it } }
 
             onNodeWithText("Pictures").performClick()
@@ -237,8 +235,7 @@ class FlowsUiTest {
             windowRig.snapshot.value = snapshotOf(2, tracked = listOf(trackedFolder(1, "C:\\Users\\test\\Pictures", "Pictures")))
             // Wait for the new snapshot to be worked out: a probe with no lock on reaches NothingFound only once it has been.
             val probe = BrowseState(
-                windowRig.snapshot, kotlinx.coroutines.flow.MutableStateFlow(LockState.Idle), Grouping(Grouping.nameOrderFor(Locale.getDefault())),
-                kotlinx.coroutines.Dispatchers.Default, recorderScope,
+                navOver(windowRig.snapshot, recorderScope).shown, kotlinx.coroutines.flow.MutableStateFlow(LockState.Idle), recorderScope,
             )
             awaitUntil("the new snapshot to be worked out") { probe.view.value == BrowseView.NothingFound }
             awaitUntil("a frame after it") { true }
@@ -252,4 +249,8 @@ class FlowsUiTest {
             queueScope.cancel()
         }
     }
+
+    /** A place in My photos of its own over [snapshot], working out levels on the default context. */
+    private fun navOver(snapshot: kotlinx.coroutines.flow.StateFlow<photopher.core.library.LibrarySnapshot>, scope: CoroutineScope) =
+        photopher.ui.nav.NavState(snapshot, Grouping(NameOrder.forLocale(Locale.getDefault())), kotlinx.coroutines.Dispatchers.Default, scope)
 }

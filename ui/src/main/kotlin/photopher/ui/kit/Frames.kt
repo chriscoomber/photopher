@@ -3,7 +3,15 @@ package photopher.ui.kit
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import photopher.ui.theme.Theme
 
@@ -52,19 +61,52 @@ fun SideBarFrame(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** The path row above the content: the current part of the path ([text]) as plain text, not a button. */
+/** An earlier part of the "where am I" path: a button with [text] that goes to its level. [userData] for a folder's own name. */
+class PathRowPart(val text: String, val userData: Boolean, val onClick: () -> Unit)
+
+/** The Up button of the path row: its finished words ("Up to Pictures") and what it does. */
+class PathRowUp(val text: String, val onClick: () -> Unit)
+
+/**
+ * The path row above the content: the [up] button when there is one, then the earlier [parts] of the path as buttons
+ * with [separator] between them, then the [current] part as plain heading text (not a button), and under them the
+ * full [place] on the computer in small muted text, on a line of its own. The row wraps when it is too narrow.
+ * [currentIsUserData] marks the current part as the user's own name.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PathRow(text: String) {
+fun PathRow(
+    up: PathRowUp?,
+    parts: List<PathRowPart>,
+    separator: String,
+    current: String,
+    currentIsUserData: Boolean,
+    place: String?,
+) {
     val spacing = Theme.spacing
-    Box(
-        contentAlignment = Alignment.CenterStart,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(spacing.s1),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Theme.sizes.pathRowMinHeight)
             .background(Theme.colors.background)
             .padding(vertical = spacing.s3, horizontal = spacing.s4),
     ) {
-        KitText(text, TextKind.HEADING)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.s2),
+            verticalArrangement = Arrangement.spacedBy(spacing.s2),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (up != null) {
+                Box(Modifier.padding(end = spacing.s1)) { KitButton(up.text, ButtonKind.SECONDARY, icon = KitIcon.CHEVRON_LEFT, onClick = up.onClick) }
+            }
+            for (part in parts) {
+                KitButton(part.text, ButtonKind.PATH_PART, userData = part.userData, onClick = part.onClick)
+                KitText(separator, TextKind.HEADING, TextTone.MUTED)
+            }
+            KitText(current, TextKind.HEADING, userData = currentIsUserData, modifier = Modifier.padding(horizontal = spacing.s1))
+        }
+        if (place != null) KitText(place, TextKind.SMALL, TextTone.MUTED, userData = true)
     }
 }
 
@@ -74,26 +116,58 @@ fun PathRow(text: String) {
  */
 @Composable
 fun KitVerticalScroll(modifier: Modifier = Modifier.fillMaxSize(), content: @Composable ColumnScope.() -> Unit) {
-    val colors = Theme.colors
     val scroll = rememberScrollState()
     Box(modifier) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll), content = content)
-        if (scroll.canScrollForward || scroll.canScrollBackward) {
-            Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(Theme.sizes.scrollBarWidth).background(colors.background)) {
-                VerticalScrollbar(
-                    adapter = rememberScrollbarAdapter(scroll),
-                    modifier = Modifier.fillMaxHeight(),
-                    style = ScrollbarStyle(
-                        minimalHeight = 16.dp,
-                        thickness = Theme.sizes.scrollBarWidth,
-                        shape = RoundedCornerShape(Theme.shapes.control),
-                        hoverDurationMillis = Theme.motion.hoverMillis,
-                        unhoverColor = colors.border,
-                        hoverColor = colors.text,
-                    ),
-                )
-            }
-        }
+        if (scroll.canScrollForward || scroll.canScrollBackward) KitScrollbar(rememberScrollbarAdapter(scroll))
+    }
+}
+
+/**
+ * A lazy grid that scrolls vertically, with the style guide's scroll bar while there is something to scroll to.
+ * [state] holds and restores its position; [content] gives its cells, each [cellSize] square (as many columns as fit,
+ * [gap] apart, starting at the left), inside [padding].
+ */
+@Composable
+fun KitScrollingGrid(
+    state: LazyGridState,
+    cellSize: Dp,
+    gap: Dp,
+    padding: PaddingValues,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    content: LazyGridScope.() -> Unit,
+) {
+    Box(modifier) {
+        LazyVerticalGrid(
+            columns = GridCells.FixedSize(cellSize),
+            state = state,
+            contentPadding = padding,
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.Start),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            modifier = Modifier.fillMaxSize(),
+            content = content,
+        )
+        if (state.canScrollForward || state.canScrollBackward) KitScrollbar(rememberScrollbarAdapter(state))
+    }
+}
+
+/** The scroll bar at the right edge of the box it is in: always shown, on the page colour, thumb darker on hover. */
+@Composable
+private fun BoxScope.KitScrollbar(adapter: androidx.compose.foundation.v2.ScrollbarAdapter) {
+    val colors = Theme.colors
+    Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(Theme.sizes.scrollBarWidth).background(colors.background)) {
+        VerticalScrollbar(
+            adapter = adapter,
+            modifier = Modifier.fillMaxHeight(),
+            style = ScrollbarStyle(
+                minimalHeight = 16.dp,
+                thickness = Theme.sizes.scrollBarWidth,
+                shape = RoundedCornerShape(Theme.shapes.control),
+                hoverDurationMillis = Theme.motion.hoverMillis,
+                unhoverColor = colors.border,
+                hoverColor = colors.text,
+            ),
+        )
     }
 }
 
