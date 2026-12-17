@@ -19,13 +19,14 @@ object ProductionDispatchers {
         WorkerCounts(io = IO_WORKERS, cpu = cpuWorkers(hardwareThreads))
 
     /**
-     * IO reads (8 at once), CPU work, the single writer shared by both stores, and the single AI
-     * context. They share the underlying thread pools, only the number running at once differs.
+     * IO reads (8 at once), CPU work, the single writer shared by both stores, the single library
+     * context (the snapshot's one mutator) and the single AI context. They share the underlying thread pools, only the number running at once differs.
      */
     fun create(hardwareThreads: Int = Runtime.getRuntime().availableProcessors()): AppDispatchers = AppDispatchers(
         io = Dispatchers.IO.limitedParallelism(IO_WORKERS),
         cpu = Dispatchers.Default.limitedParallelism(cpuWorkers(hardwareThreads)),
         writer = Dispatchers.IO.limitedParallelism(1),
+        library = Dispatchers.IO.limitedParallelism(1),
         ai = Dispatchers.Default.limitedParallelism(1),
     )
 }

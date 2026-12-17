@@ -27,6 +27,15 @@ CREATE TABLE tracked_folder (
   UNIQUE (drive_id, path_key)
 );
 
+CREATE TABLE app_state (
+  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  welcome_completed INTEGER NOT NULL DEFAULT 0 CHECK (welcome_completed IN (0, 1)),
+  started_again INTEGER NOT NULL DEFAULT 0 CHECK (started_again IN (0, 1))
+);
+
+-- The one row of app_state, made with the schema.
+INSERT INTO app_state(id, welcome_completed, started_again) VALUES (1, 0, 0);
+
 CREATE TABLE folder (
   id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
   drive_id INTEGER NOT NULL REFERENCES drive(id),
@@ -59,6 +68,17 @@ CREATE TABLE image_file (
   orientation INTEGER NOT NULL CHECK (orientation BETWEEN 1 AND 8),
   details_version INTEGER NOT NULL,
   UNIQUE (folder_id, name_key)
+);
+
+CREATE TABLE skipped_item (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  drive_id INTEGER NOT NULL REFERENCES drive(id),
+  path TEXT NOT NULL,                        -- as the OS gave it
+  path_key TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('FILE', 'FOLDER')),
+  reason TEXT NOT NULL CHECK (reason IN ('DAMAGED', 'NOT_ALLOWED')),
+  found_at INTEGER NOT NULL,                 -- epoch milliseconds
+  UNIQUE (drive_id, path_key)
 );
 
 insertDriveIfAbsent:
@@ -101,3 +121,54 @@ FROM image_file
 JOIN folder ON folder.id = image_file.folder_id
 JOIN drive ON drive.id = folder.drive_id
 WHERE drive.identity = ? AND folder.path_key = ?;
+
+upsertDrive:
+INSERT INTO drive(identity, label) VALUES (?, ?)
+ON CONFLICT(identity) DO UPDATE SET label = excluded.label;
+
+folderRowAt:
+SELECT id, path, path_key, parent_id FROM folder WHERE drive_id = ? AND path_key = ?;
+
+setFolderParent:
+UPDATE folder SET parent_id = ? WHERE id = ?;
+
+insertTrackedFolder:
+INSERT INTO tracked_folder(drive_id, path, path_key, name, name_key, kind, reached_by_outer, added_at)
+VALUES (?, ?, ?, ?, ?, 'USER', ?, ?);
+
+trackedFolderIdAt:
+SELECT id FROM tracked_folder WHERE drive_id = ? AND path_key = ?;
+
+allTrackedFolders:
+SELECT tracked_folder.id, drive.identity AS drive_identity, tracked_folder.path, tracked_folder.path_key,
+  tracked_folder.name, tracked_folder.reached_by_outer
+FROM tracked_folder
+JOIN drive ON drive.id = tracked_folder.drive_id
+ORDER BY tracked_folder.id;
+
+appState:
+SELECT welcome_completed, started_again FROM app_state WHERE id = 1;
+
+completeWelcome:
+UPDATE app_state SET welcome_completed = 1, started_again = 0 WHERE id = 1;
+
+skippedItemKeysOn:
+SELECT id, path_key FROM skipped_item WHERE drive_id = ?;
+
+deleteSkippedItem:
+DELETE FROM skipped_item WHERE id = ?;
+
+insertSkippedItem:
+INSERT INTO skipped_item(drive_id, path, path_key, kind, reason, found_at) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(drive_id, path_key) DO UPDATE SET
+  path = excluded.path, kind = excluded.kind, reason = excluded.reason, found_at = excluded.found_at;
+
+libraryPhotos:
+SELECT id, folder_id, name_key, taken_at FROM image_file
+WHERE presence = 'PRESENT'
+  AND (user_verdict = 'PHOTO' OR (user_verdict IS NULL AND auto_verdict = 'PHOTO'));
+
+libraryFolders:
+SELECT folder.id, drive.identity AS drive_identity, folder.path, folder.path_key, folder.parent_id
+FROM folder
+JOIN drive ON drive.id = folder.drive_id;

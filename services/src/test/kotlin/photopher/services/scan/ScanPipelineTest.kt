@@ -16,6 +16,7 @@ import photopher.core.photo.Fingerprint
 import photopher.core.photo.ImageFormat
 import photopher.core.photo.Verdict
 import photopher.core.place.DriveIdentity
+import photopher.core.place.TrackedFolderId
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.place.locationKeyOf
 import photopher.core.ports.AnalysisResult
@@ -35,7 +36,7 @@ import kotlin.time.Duration.Companion.seconds
 class ScanPipelineTest {
     private val root: Path = Paths.get("").toAbsolutePath().resolve("scan-test-root")
     private val drive = DriveIdentity("test-drive")
-    private val scope = ScanScope(listOf(ScanRoot(root, drive)))
+    private val scope = ScanScope(listOf(ScanRoot(root, drive, TrackedFolderId(1))))
 
     /** Everything a pipeline needs, with fakes. */
     private inner class Rig(
@@ -61,7 +62,7 @@ class ScanPipelineTest {
         analyzers: List<FakeAnalyzer> = emptyList(),
     ): Rig {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        return Rig(AppDispatchers(dispatcher, dispatcher, dispatcher, dispatcher), settings, analyzers)
+        return Rig(dispatchersOf(dispatcher), settings, analyzers)
     }
 
     private fun finished(result: PipelineResult) = assertIs<PipelineResult.Finished>(result).summary
@@ -77,7 +78,7 @@ class ScanPipelineTest {
         assertEquals(rig.tree.reads.size, rig.tree.reads.toSet().size)
         assertEquals(3, rig.tree.reads.size)
         assertEquals(3, rig.catalog.allRows().size)
-        assertEquals(3, rig.previews.stored.size)
+        assertEquals(3, rig.previews.byId.size)
     }
 
     @Test
@@ -97,12 +98,12 @@ class ScanPipelineTest {
         val rig = rig()
         rig.photos("a.jpg")
         rig.pipeline.run(scope)
-        rig.previews.stored.clear()
+        rig.previews.byId.clear()
         rig.tree.reads.clear()
         val summary = finished(rig.pipeline.run(scope))
         assertEquals(1, rig.tree.reads.size)
         assertEquals(1, summary.walk.pending[PendingReason.NO_PREVIEW])
-        val preview = rig.previews.stored.values.single()
+        val preview = rig.previews.byId.values.single()
         assertEquals("photo-a.jpg".length.toLong(), preview.fingerprint.sizeBytes)
         assertEquals(1000, preview.fingerprint.modifiedAtMillis)
     }
@@ -113,12 +114,12 @@ class ScanPipelineTest {
         rig.photos("a.jpg")
         rig.pipeline.run(scope)
         val id = rig.catalog.allRows().single().id
-        rig.previews.stored[id] = rig.previews.stored.getValue(id).copy(fingerprint = Fingerprint(1, 1))
+        rig.previews.byId[id] = rig.previews.byId.getValue(id).copy(fingerprint = Fingerprint(1, 1))
         rig.tree.reads.clear()
         val summary = finished(rig.pipeline.run(scope))
         assertEquals(1, rig.tree.reads.size)
         assertEquals(1, summary.walk.pending[PendingReason.STALE_PREVIEW])
-        assertEquals(Fingerprint("photo-a.jpg".length.toLong(), 1000), rig.previews.stored.getValue(id).fingerprint)
+        assertEquals(Fingerprint("photo-a.jpg".length.toLong(), 1000), rig.previews.byId.getValue(id).fingerprint)
     }
 
     @Test
@@ -188,9 +189,93 @@ class ScanPipelineTest {
         val rig = rig()
         val second = rig.tree.dir(root.resolve("second")); rig.tree.file(second.resolve("x.jpg"))
         val missing = root.resolve("missing")
-        val summary = finished(rig.pipeline.run(ScanScope(listOf(ScanRoot(missing, drive), ScanRoot(second, drive)))))
+        val summary = finished(rig.pipeline.run(ScanScope(listOf(ScanRoot(missing, drive, TrackedFolderId(1)), ScanRoot(second, drive, TrackedFolderId(2))))))
         assertEquals(1, summary.walk.foldersNotListed)
         assertEquals(1, summary.walk.found)
+    }
+
+    @Test
+    fun `a root that is gone counts as not listed even when the root check finds it reachable`() = runTest {
+        val rig = rig()
+        val summary = finished(rig.pipeline.run(ScanScope(listOf(ScanRoot(root.resolve("gone"), drive, TrackedFolderId(1)))), rootCheck = { true }))
+        assertEquals(1, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `a root that is gone counts as not listed when the root check finds it unreachable`() = runTest {
+        val rig = rig()
+        val summary = finished(rig.pipeline.run(ScanScope(listOf(ScanRoot(root.resolve("gone"), drive, TrackedFolderId(1)))), rootCheck = { false }))
+        assertEquals(1, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `a root stored only online counts as not listed`() = runTest {
+        val rig = rig()
+        rig.tree.onlineOnly(root)
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(1, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `every folder that is not listed is counted whatever the reason`() = runTest {
+        val rig = rig()
+        rig.photos("a.jpg")
+        val denied = rig.tree.dir(root.resolve("denied"))
+        val broken = rig.tree.dir(root.resolve("broken"))
+        val refused = rig.tree.dir(root.resolve("refused"))
+        rig.tree.cannotList(denied); rig.tree.failList(broken); rig.tree.refuseList(refused)
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(3, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `hidden, system and online only folders below the root are not counted as not listed`() = runTest {
+        val rig = rig()
+        rig.photos("a.jpg")
+        rig.tree.hidden(rig.tree.dir(root.resolve("hidden")))
+        rig.tree.system(rig.tree.dir(root.resolve("system")))
+        rig.tree.onlineOnly(rig.tree.dir(root.resolve("cloud")))
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(0, summary.walk.foldersNotListed)
+    }
+
+    @Test
+    fun `a file found damaged is dropped and still decided`() = runTest {
+        val rig = rig()
+        rig.photos("a.jpg")
+        rig.tree.file(root.resolve("bad.jpg"), Content.DAMAGED)
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(1, summary.dropped)
+        assertEquals(1, summary.rowsWritten)
+        assertEquals(2, summary.decided)
+        assertEquals(summary.walk.found, summary.decided)
+    }
+
+    @Test
+    fun `unchanged files, written rows and dropped files add up to the files decided`() = runTest {
+        val rig = rig()
+        rig.photos("a.jpg", "b.jpg")
+        finished(rig.pipeline.run(scope))
+        rig.photos("c.jpg")
+        rig.tree.file(root.resolve("bad.jpg"), Content.DAMAGED)
+        val seen = mutableListOf<PipelineProgress>()
+        val summary = finished(rig.pipeline.run(scope, progress = { synchronized(seen) { seen += it } }))
+        assertEquals(2, summary.walk.unchanged)
+        assertEquals(1, summary.rowsWritten)
+        assertEquals(1, summary.dropped)
+        assertEquals(4, summary.decided)
+        assertEquals(summary.decided, seen.last().decided)
+    }
+
+    @Test
+    fun `a file that went before it was read is dropped and still decided`() = runTest {
+        val rig = rig()
+        val vanishing = rig.tree.file(root.resolve("vanishing.jpg"))
+        rig.photos("a.jpg")
+        rig.tree.onRead = { if (it == vanishing) rig.tree.remove(vanishing) }
+        val summary = finished(rig.pipeline.run(scope))
+        assertEquals(1, summary.dropped)
+        assertEquals(summary.walk.found, summary.decided)
     }
 
     @Test
@@ -231,12 +316,12 @@ class ScanPipelineTest {
         rig.pipeline.run(scope)
         assertEquals(listOf("catalog", "previews"), order)
         val ids = rig.catalog.allRows().associate { it.name to it.id }
-        rig.previews.stored.values.forEach { preview ->
+        rig.previews.byId.values.forEach { preview ->
             val name = ids.entries.first { it.value == preview.photoId }.key
             // The fake renderer's "JPEG" starts with the size of the file it came from.
             assertEquals("photo-$name".length, preview.jpeg[0].toInt(), "preview of $name")
         }
-        assertEquals(ids.values.toSet(), rig.previews.stored.keys)
+        assertEquals(ids.values.toSet(), rig.previews.byId.keys)
     }
 
     @Test
@@ -290,7 +375,7 @@ class ScanPipelineTest {
         val summary = finished(rig.pipeline.run(scope))
         assertEquals(1, summary.process.damaged)
         assertEquals(null, rig.catalog.rowOf(root.toString(), "odd.jpg"))
-        assertEquals(0, rig.previews.stored.size)
+        assertEquals(0, rig.previews.byId.size)
     }
 
     @Test
@@ -320,7 +405,7 @@ class ScanPipelineTest {
         rig.photos("Mixed.JPG")
         rig.pipeline.run(scope)
         val location = rig.catalog.batches.single().single().location
-        assertEquals(UpperCaseUtf16PathKeys.locationKeyOf(location), rig.previews.stored.values.single().locationKey)
+        assertEquals(UpperCaseUtf16PathKeys.locationKeyOf(location), rig.previews.byId.values.single().locationKey)
     }
 
     @Test
@@ -332,7 +417,7 @@ class ScanPipelineTest {
         val decoded = rig.decoder.pictures.single()
         assertEquals(listOf(decoded), first.seen.toList())
         assertEquals(listOf(decoded), second.seen.toList())
-        assertEquals(decoded.rgba.toList(), rig.previews.stored.values.single().jpeg.toList())
+        assertEquals(decoded.rgba.toList(), rig.previews.byId.values.single().jpeg.toList())
     }
 
     @Test
@@ -361,7 +446,7 @@ class ScanPipelineTest {
         val executors = listOf("io", "cpu", "writer", "ai").map { thread(it) }
         try {
             val (io, cpu, writer, ai) = executors.map { it.asCoroutineDispatcher() }
-            val dispatchers = AppDispatchers(io, cpu, writer, ai)
+            val dispatchers = AppDispatchers(io = io, cpu = cpu, writer = writer, library = writer, ai = ai)
             val analyzer = FakeAnalyzer()
             val rig = Rig(dispatchers, PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1), listOf(analyzer))
             rig.photos("a.jpg")
@@ -381,7 +466,7 @@ class ScanPipelineTest {
         val rig = rig(PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1))
         rig.photos("a.jpg", "b.jpg", "c.jpg")
         val seen = mutableListOf<PipelineProgress>()
-        rig.pipeline.run(scope) { synchronized(seen) { seen += it } }
+        rig.pipeline.run(scope, progress = { synchronized(seen) { seen += it } })
         val firstProcessed = seen.indexOfFirst { it.processed > 0 }
         assertTrue(seen.take(firstProcessed).any { it.found == 3 }, "all three were found before the first was processed")
         assertEquals(PipelineProgress(found = 3, unchanged = 0, processed = 3, written = 3), seen.last())
@@ -406,12 +491,12 @@ class ScanPipelineTest {
         rig.previews.diskFull = true
         assertIs<PipelineResult.StoppedDiskFull>(rig.pipeline.run(scope))
         assertEquals(3, rig.catalog.allRows().size)
-        assertEquals(0, rig.previews.stored.size)
+        assertEquals(0, rig.previews.byId.size)
         rig.previews.diskFull = false
         rig.tree.reads.clear()
         val summary = finished(rig.pipeline.run(scope))
         assertEquals(3, summary.walk.pending[PendingReason.NO_PREVIEW])
-        assertEquals(3, rig.previews.stored.size)
+        assertEquals(3, rig.previews.byId.size)
     }
 
     /** Runs the pipeline as a job the hook can cancel at an exact moment, then waits for it. */
@@ -435,7 +520,7 @@ class ScanPipelineTest {
         assertEquals(2, rig.catalog.allRows().size)
         finished(rig.pipeline.run(scope))
         assertEquals(5, rig.catalog.allRows().size)
-        assertEquals(5, rig.previews.stored.size)
+        assertEquals(5, rig.previews.byId.size)
     }
 
     @Test
@@ -445,10 +530,10 @@ class ScanPipelineTest {
         val job = runCancellable(rig) { j -> rig.catalog.afterCommit = { if (it == 2) j.cancel() } }
         joinQuietly(job)
         assertEquals(4, rig.catalog.allRows().size)
-        assertEquals(2, rig.previews.stored.size)
+        assertEquals(2, rig.previews.byId.size)
         val summary = finished(rig.pipeline.run(scope))
         assertEquals(2, summary.walk.pending[PendingReason.NO_PREVIEW])
-        assertEquals(5, rig.previews.stored.size)
+        assertEquals(5, rig.previews.byId.size)
     }
 
     @Test
@@ -457,7 +542,7 @@ class ScanPipelineTest {
         fiveFilesInBatchesOfTwo(rig)
         val job = runCancellable(rig) { j -> rig.previews.afterCommit = { if (it == 2) j.cancel() } }
         joinQuietly(job)
-        val done = rig.previews.stored.size
+        val done = rig.previews.byId.size
         assertEquals(4, done)
         rig.tree.reads.clear()
         finished(rig.pipeline.run(scope))
@@ -472,9 +557,9 @@ class ScanPipelineTest {
         joinQuietly(job)
         finished(rig.pipeline.run(scope))
         assertEquals(20, rig.catalog.allRows().size)
-        assertEquals(20, rig.previews.stored.size)
+        assertEquals(20, rig.previews.byId.size)
         rig.catalog.allRows().forEach { row ->
-            assertEquals(row.record.fingerprint, rig.previews.stored.getValue(row.id).fingerprint)
+            assertEquals(row.record.fingerprint, rig.previews.byId.getValue(row.id).fingerprint)
         }
     }
 
@@ -488,11 +573,11 @@ class ScanPipelineTest {
         joinQuietly(job)
         val id = rig.catalog.allRows().single().id
         assertEquals(3000, rig.catalog.allRows().single().record.fingerprint.modifiedAtMillis)
-        assertEquals(1000, rig.previews.stored.getValue(id).fingerprint.modifiedAtMillis)
+        assertEquals(1000, rig.previews.byId.getValue(id).fingerprint.modifiedAtMillis)
         rig.catalog.afterCommit = {}
         val summary = finished(rig.pipeline.run(scope))
         assertEquals(1, summary.walk.pending[PendingReason.STALE_PREVIEW])
-        assertEquals(3000, rig.previews.stored.getValue(id).fingerprint.modifiedAtMillis)
+        assertEquals(3000, rig.previews.byId.getValue(id).fingerprint.modifiedAtMillis)
     }
 
     @Test
@@ -521,7 +606,7 @@ class ScanPipelineTest {
         assertEquals(2, summary.processed)
         assertEquals(2, rig.tree.reads.size)
         assertEquals(0, rig.catalog.allRows().size)
-        assertEquals(0, rig.previews.stored.size)
+        assertEquals(0, rig.previews.byId.size)
     }
 
     @Test

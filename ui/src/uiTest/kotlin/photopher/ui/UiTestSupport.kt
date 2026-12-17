@@ -1,0 +1,237 @@
+package photopher.ui
+
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.DesktopComposeUiTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+import photopher.core.appearance.Appearance
+import photopher.core.concurrency.AppDispatchers
+import photopher.core.library.FolderNode
+import photopher.core.library.LibrarySnapshot
+import photopher.core.library.PhotoSummary
+import photopher.core.library.TrackedFolder
+import photopher.core.photo.Fingerprint
+import photopher.core.photo.PhotoId
+import photopher.core.place.DriveIdentity
+import photopher.core.place.FolderId
+import photopher.core.place.LocationKey
+import photopher.core.place.TrackedFolderId
+import photopher.core.place.UpperCaseUtf16PathKeys
+import photopher.core.ports.Clock
+import photopher.core.ports.DriveDetails
+import photopher.core.ports.KnownFolderKind
+import photopher.core.ports.SaveResult
+import photopher.core.ports.StoredPreview
+import photopher.core.ports.ThumbnailStore
+import photopher.core.tracking.Suggestion
+import photopher.core.work.LockKind
+import photopher.core.work.LockState
+import photopher.services.tracking.FolderTracking
+import photopher.services.welcome.WelcomeActions
+import photopher.ui.app.UiParts
+import java.nio.file.Path
+import java.time.Instant
+import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
+
+/** The four combinations of the appearance choices that the layout must fit in (fewer animations changes no size). */
+val appearanceCombinations: List<Pair<String, Appearance>> = listOf(
+    "normal" to Appearance.DEFAULT,
+    "larger text" to Appearance.DEFAULT.copy(largerText = true),
+    "high contrast" to Appearance.DEFAULT.copy(highContrast = true),
+    "larger text and high contrast" to Appearance.DEFAULT.copy(largerText = true, highContrast = true),
+)
+
+val testDrive = DriveDetails(DriveIdentity("ABCD1234"), "Windows")
+
+fun suggestionOf(name: String, kind: KnownFolderKind = KnownFolderKind.PICTURES, path: String = "C:\\Users\\test\\$name"): Suggestion =
+    Suggestion(kind, Path.of(path), name, testDrive)
+
+/** A tracking fake that gives a fixed list of suggestions, after [gate] opens when one is set. */
+class FakeTracking(var suggestionList: List<Suggestion> = emptyList(), var gate: CompletableDeferred<Unit>? = null) : FolderTracking {
+    override suspend fun suggestions(): List<Suggestion> {
+        gate?.await()
+        return suggestionList
+    }
+
+    override suspend fun addSuggested(chosen: List<Suggestion>, completingWelcome: Boolean): SaveResult<List<TrackedFolderId>> =
+        error("the screens never track folders themselves; they ask the welcome actions")
+}
+
+/** A welcome-actions fake that records what it was asked and answers with [onComplete] and [onSkip]. */
+class FakeWelcome : WelcomeActions {
+    val completed = mutableListOf<List<Suggestion>>()
+    var skipped = 0
+    var onComplete: suspend (List<Suggestion>) -> SaveResult<Unit> = { SaveResult.Ok(Unit) }
+    var onSkip: suspend () -> SaveResult<Unit> = { SaveResult.Ok(Unit) }
+
+    override suspend fun complete(chosen: List<Suggestion>): SaveResult<Unit> {
+        completed += chosen
+        return onComplete(chosen)
+    }
+
+    override suspend fun skip(): SaveResult<Unit> {
+        skipped++
+        return onSkip()
+    }
+}
+
+/** An in-memory preview store. */
+class FakeStore : ThumbnailStore {
+    val previews = ConcurrentHashMap<PhotoId, StoredPreview>()
+    private val storedFlow = MutableSharedFlow<Set<PhotoId>>(extraBufferCapacity = 64)
+    override val stored: SharedFlow<Set<PhotoId>> = storedFlow
+
+    fun add(id: PhotoId) {
+        previews[id] = StoredPreview(id, LocationKey("key-${id.value}"), Fingerprint(1, 1), byteArrayOf(id.value.toByte()))
+    }
+
+    suspend fun announce(ids: Set<PhotoId>) = storedFlow.emit(ids)
+
+    override suspend fun put(preview: StoredPreview): SaveResult<Unit> = SaveResult.Ok(Unit).also { previews[preview.photoId] = preview }
+
+    override suspend fun get(id: PhotoId): StoredPreview? = previews[id]
+
+    override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> =
+        SaveResult.Ok(Unit).also { previews.forEach { this.previews[it.photoId] = it } }
+
+    override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
+        ids.mapNotNull { id -> previews[id]?.let { id to it.fingerprint } }.toMap()
+}
+
+/** Every preview decodes to a blank square. Built through Skia, because an `ImageBitmap(w, h)` needs a running window. */
+fun blankPreview(edge: Int = 240) =
+    Image.makeRaster(ImageInfo.makeN32Premul(edge, edge), ByteArray(edge * edge * 4), edge * 4).toComposeImageBitmap()
+
+private val io: CoroutineDispatcher = Dispatchers.IO
+
+/** The contexts the screens use; all of them real, because the fakes do no blocking work. */
+fun testDispatchers() = AppDispatchers(io, Dispatchers.Default, io, io, io)
+
+/** Everything a test wants to drive the whole window content. */
+class Rig(
+    val tracking: FakeTracking = FakeTracking(),
+    val welcome: FakeWelcome = FakeWelcome(),
+    val lock: MutableStateFlow<LockState> = MutableStateFlow(LockState.Idle),
+    val snapshot: MutableStateFlow<LibrarySnapshot> = MutableStateFlow(snapshotOf(1)),
+    val store: FakeStore = FakeStore(),
+    var clock: Clock = Clock { Instant.EPOCH },
+) {
+    fun parts(startOnWelcome: Boolean) = UiParts(
+        tracking, welcome, lock, snapshot, store, testDispatchers(), Clock { clock.now() }, startOnWelcome,
+    )
+}
+
+/** A clock that reads the test's virtual time, so the lock's age follows [DesktopComposeUiTest.mainClock]. */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+fun DesktopComposeUiTest.virtualClock(): Clock = Clock { Instant.EPOCH.plusMillis(mainClock.currentTime) }
+
+fun lockedAt(millis: Long, done: Int = 0, total: Int = 0) =
+    LockState.Locked(LockKind.FIRST_SCAN, done, total, Instant.EPOCH.plusMillis(millis))
+
+// Snapshot builders. All folders sit on one drive.
+
+val snapshotDrive = DriveIdentity("D1")
+
+fun trackedFolder(id: Long, path: String, name: String, reachedByOuter: Boolean = false) =
+    TrackedFolder(TrackedFolderId(id), snapshotDrive, path, UpperCaseUtf16PathKeys.keyOf(path), name, reachedByOuter)
+
+fun folderNode(id: Long, path: String, parent: Long? = null) =
+    FolderNode(FolderId(id), snapshotDrive, path, UpperCaseUtf16PathKeys.keyOf(path), parent?.let { FolderId(it) })
+
+fun photoSummary(id: Long, folder: Long, fileName: String, takenAt: LocalDateTime? = null) =
+    PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(fileName), takenAt)
+
+fun snapshotOf(
+    version: Long,
+    tracked: List<TrackedFolder> = emptyList(),
+    folders: List<FolderNode> = emptyList(),
+    photos: List<PhotoSummary> = emptyList(),
+) = LibrarySnapshot(version, photos.associateBy { it.id }, folders.associateBy { it.id }, tracked)
+
+// ---- Driving the window content ----
+
+/** Shows the whole window content in [appearance]. */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+fun DesktopComposeUiTest.showApp(rig: Rig, startOnWelcome: Boolean, appearance: Appearance = Appearance.DEFAULT) {
+    setContent { photopher.ui.app.PhotopherApp(rig.parts(startOnWelcome), appearance) }
+}
+
+/**
+ * Lets frames and other threads' work go on until [condition] holds. For tests that stopped the clock's automatic
+ * advance (the busy sign's spinner never lets the app go idle), where waiting for idle would wait for ever.
+ */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+fun DesktopComposeUiTest.awaitUntil(what: String, timeoutMillis: Long = 15_000, condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + timeoutMillis
+    while (true) {
+        mainClock.advanceTimeByFrame()
+        if (condition()) return
+        check(System.currentTimeMillis() < end) { "timed out waiting for: $what" }
+        Thread.sleep(15)
+    }
+}
+
+/** True when some node shows text starting with [text]. */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+fun DesktopComposeUiTest.shows(text: String, substring: Boolean = false): Boolean =
+    onAllNodes(androidx.compose.ui.test.hasText(text, substring = substring), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+/** Runs [body] with [locale] as the default and puts the old one back, so one test's language never leaks into the next. */
+fun <T> withDefaultLocale(locale: java.util.Locale, body: () -> T): T {
+    val saved = java.util.Locale.getDefault()
+    java.util.Locale.setDefault(locale)
+    try {
+        return body()
+    } finally {
+        java.util.Locale.setDefault(saved)
+    }
+}
+
+/** A solid red JPEG the real preview decoder can read: easy to find among the pixels of a screenshot. */
+fun redJpeg(edge: Int = 240): ByteArray = org.jetbrains.skia.Surface.makeRasterN32Premul(edge, edge).use { surface ->
+    surface.canvas.clear(0xFFFF0000.toInt())
+    surface.makeImageSnapshot().use { checkNotNull(it.encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 95)).bytes }
+}
+
+/** A store that already holds a red preview for each of [ids]. */
+fun FakeStore.withRedPreviews(vararg ids: Long): FakeStore {
+    for (id in ids) {
+        val photo = PhotoId(id)
+        previews[photo] = StoredPreview(photo, LocationKey("key-$id"), Fingerprint(1, 1), redJpeg())
+    }
+    return this
+}
+
+/** How many pixels of the window are (nearly) pure red: what the red previews look like once drawn. */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+fun DesktopComposeUiTest.redPixels(): Int {
+    val map = onRoot().captureToImage().toPixelMap()
+    var count = 0
+    for (y in 0 until map.height) for (x in 0 until map.width) {
+        val c = map[x, y]
+        if (c.red > 0.8f && c.green < 0.25f && c.blue < 0.25f) count++
+    }
+    return count
+}
+
+/** A snapshot with tracked folders that each hold [photosPerFolder] photos, ids counting up from 1. */
+fun libraryOf(version: Long, names: List<String>, photosPerFolder: Int): LibrarySnapshot {
+    val tracked = names.mapIndexed { i, name -> trackedFolder(i + 1L, "C:\\Photos\\folder$i", name) }
+    val folders = names.indices.map { i -> folderNode(i + 1L, "C:\\Photos\\folder$i") }
+    val photos = names.indices.flatMap { i ->
+        (0 until photosPerFolder).map { n ->
+            photoSummary(i * 1000L + n + 1, i + 1L, "p$n.jpg", LocalDateTime.of(2024, 1, 1, 12, 0).plusDays(n.toLong()))
+        }
+    }
+    return snapshotOf(version, tracked, folders, photos)
+}

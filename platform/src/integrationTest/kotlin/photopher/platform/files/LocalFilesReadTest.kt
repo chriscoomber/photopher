@@ -5,6 +5,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import photopher.core.files.FileResult
+import photopher.core.place.PlaceList
+import photopher.core.place.UnchangedPathKeys
+import photopher.platform.OsFamily
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -16,7 +19,13 @@ class LocalFilesReadTest {
     @TempDir
     lateinit var dir: Path
 
-    private val files = LocalFiles(PortableLister(), Dispatchers.IO)
+    // The temp folder is only known once the test starts, so the guard is built on first use.
+    private val files by lazy {
+        LocalFiles(
+            PortableLister(), Dispatchers.IO, PlaceList(listOf(dir), UnchangedPathKeys),
+            PlatformFiles.onlineOnlyProbe(OsFamily.of(System.getProperty("os.name"))),
+        )
+    }
 
     @Test
     fun `reading gives the whole file's bytes`() = runBlocking {

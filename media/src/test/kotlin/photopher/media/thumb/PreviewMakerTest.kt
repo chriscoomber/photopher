@@ -1,6 +1,8 @@
 package photopher.media.thumb
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -34,20 +36,21 @@ import kotlin.test.assertTrue
 
 class PreviewMakerTest {
     private class FakeStore(private val full: Boolean = false) : ThumbnailStore {
-        val stored = mutableListOf<StoredPreview>()
+        val saved = mutableListOf<StoredPreview>()
+        override val stored: SharedFlow<Set<PhotoId>> = MutableSharedFlow()
 
         override suspend fun put(preview: StoredPreview): SaveResult<Unit> {
             if (full) return SaveResult.DiskFull
-            stored += preview
+            saved += preview
             return SaveResult.Ok(Unit)
         }
 
-        override suspend fun get(id: PhotoId): StoredPreview? = stored.lastOrNull { it.photoId == id }
+        override suspend fun get(id: PhotoId): StoredPreview? = saved.lastOrNull { it.photoId == id }
 
-        override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = SaveResult.Ok(Unit).also { stored += previews }
+        override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = SaveResult.Ok(Unit).also { saved += previews }
 
         override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
-            stored.filter { it.photoId in ids }.associate { it.photoId to it.fingerprint }
+            saved.filter { it.photoId in ids }.associate { it.photoId to it.fingerprint }
     }
 
     private class FixedDecoder(private val result: DecodeResult) : ImageDecoder {
@@ -70,7 +73,7 @@ class PreviewMakerTest {
         val result = runBlocking { maker(FixedDecoder(DecodeResult.Decoded(picture, DecodeRoute.JPEG_FULL)), store).make(source()) }
 
         assertEquals(ThumbResult.Made, result)
-        val preview = store.stored.single()
+        val preview = store.saved.single()
         assertEquals(PhotoId(7), preview.photoId)
         assertEquals(locationKey, preview.locationKey)
         assertEquals(fingerprint, preview.fingerprint)
@@ -92,7 +95,7 @@ class PreviewMakerTest {
         val store = FakeStore()
         runBlocking { maker(FixedDecoder(DecodeResult.Decoded(RgbaPicture(360, 240, rgba), DecodeRoute.JPEG_FULL)), store).make(source()) }
 
-        val decoded = decodedJpeg(store.stored.single())
+        val decoded = decodedJpeg(store.saved.single())
         for ((x, y) in listOf(2 to 2, 237 to 2, 2 to 237, 237 to 237)) assertPixelNear(decoded, x, y, 255, 255, 255, "corner")
     }
 
@@ -101,7 +104,7 @@ class PreviewMakerTest {
         val store = FakeStore()
         val result = runBlocking { maker(FixedDecoder(DecodeResult.Damaged), store).make(source()) }
         assertEquals(ThumbResult.Damaged, result)
-        assertTrue(store.stored.isEmpty())
+        assertTrue(store.saved.isEmpty())
     }
 
     @Test
@@ -127,7 +130,7 @@ class PreviewMakerTest {
         val result = runBlocking { maker(PictureDecoder(noHeic, Dispatchers.Default), store).make(source(transparentPng)) }
 
         assertIs<ThumbResult.Made>(result)
-        val decoded = decodedJpeg(store.stored.single())
+        val decoded = decodedJpeg(store.saved.single())
         assertPixelNear(decoded, 120, 120, 255, 255, 255, "centre")
         assertPixelNear(decoded, 5, 5, 255, 255, 255, "corner")
     }
@@ -158,7 +161,7 @@ class PreviewMakerTest {
     fun `render stores nothing`() {
         val store = FakeStore()
         runBlocking { maker(FixedDecoder(DecodeResult.Damaged), store).render(TestPictures.twoColours(240, 240, red, blue)) }
-        assertTrue(store.stored.isEmpty())
+        assertTrue(store.saved.isEmpty())
     }
 
     @Test
@@ -175,7 +178,7 @@ class PreviewMakerTest {
         val store = FakeStore()
         val maker = maker(FixedDecoder(DecodeResult.Decoded(picture, DecodeRoute.JPEG_FULL)), store)
         runBlocking { maker.make(source()) }
-        assertContentEquals(jpegOf(runBlocking { maker.render(picture) }), store.stored.single().jpeg)
+        assertContentEquals(jpegOf(runBlocking { maker.render(picture) }), store.saved.single().jpeg)
     }
 
     @Test

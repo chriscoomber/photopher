@@ -4,13 +4,29 @@ import photopher.core.photo.Fingerprint
 import photopher.core.photo.ImageFormat
 import photopher.core.place.DriveIdentity
 import photopher.core.place.ImageLocation
+import photopher.core.place.TrackedFolderId
 import photopher.core.ports.DecodeRoute
+import photopher.core.scan.SkippedItem
 import java.nio.file.Path
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** One tracked root of a scan: its path (absolute, normalised) and its drive's identity. */
-data class ScanRoot(val path: Path, val drive: DriveIdentity)
+/** One tracked root of a scan: its path (absolute, normalised), its drive's identity and the tracked folder it is. */
+data class ScanRoot(val path: Path, val drive: DriveIdentity, val trackedFolder: TrackedFolderId)
+
+/**
+ * Asked when something suggests a root has gone (its listing says Absent, or a read failed): is the
+ * tracked folder still reachable? The scanner's answer is the on-demand probe.
+ */
+fun interface RootCheck {
+    /** True when [root] can still be reached. */
+    suspend fun stillReachable(root: ScanRoot): Boolean
+
+    companion object {
+        /** For callers that never lose a root (tests, the stage-only perf runs). */
+        val ALWAYS_REACHABLE = RootCheck { true }
+    }
+}
 
 /** The roots a scan walks, in order. */
 data class ScanScope(val roots: List<ScanRoot>)
@@ -41,11 +57,26 @@ data class PipelineSettings(
 /** Why the walker sent a file on. */
 enum class PendingReason { NEW, CHANGED, NO_PREVIEW, STALE_PREVIEW }
 
-/** A file the walker sends on (also the input of `processOnly`). */
-data class PendingFile(val path: Path, val location: ImageLocation, val fingerprint: Fingerprint, val reason: PendingReason)
+/**
+ * A file the walker sends on (also the input of `processOnly`). [root] is the root it was found under;
+ * the walker always sets it, only callers of `processOnly` (which writes nothing) may leave it out.
+ */
+data class PendingFile(
+    val path: Path,
+    val location: ImageLocation,
+    val fingerprint: Fingerprint,
+    val reason: PendingReason,
+    val root: ScanRoot? = null,
+)
 
-/** Counts so far, as a scan runs. */
-data class PipelineProgress(val found: Int, val unchanged: Int, val processed: Int, val written: Int)
+/**
+ * Counts so far, as a scan runs. [dropped] is files found and then decided without a row (damaged,
+ * skipped, absent at read).
+ */
+data class PipelineProgress(val found: Int, val unchanged: Int, val processed: Int, val written: Int, val dropped: Int = 0) {
+    /** Files whose fate is settled: unchanged, written or dropped. */
+    val decided: Int get() = unchanged + written + dropped
+}
 
 /** Receives progress. Called from whichever stage changed a count: implementations must be thread-safe. */
 fun interface ProgressSink {
@@ -89,12 +120,34 @@ data class PipelineSummary(
     val rowsWritten: Int,
     val previewsWritten: Int,
     val batches: Int,
-)
+    /** The final value of [PipelineProgress.dropped]. */
+    val dropped: Int = 0,
+) {
+    /**
+     * Files whose fate is settled: unchanged, written or dropped. Equals the last
+     * [PipelineProgress.decided], but is read under the counter's lock, so it never depends on the
+     * order progress snapshots arrive in.
+     */
+    val decided: Int get() = walk.unchanged + rowsWritten + dropped
+}
 
 /** How a run ended. */
 sealed interface PipelineResult {
-    /** The whole scope was walked and everything pending was written. */
-    data class Finished(val summary: PipelineSummary) : PipelineResult
+    /**
+     * The whole scope was walked and everything pending was written.
+     *
+     * @property skipped the items that could not be read, as the OS gave their paths
+     * @property goneRoots the roots that became unreachable part-way and were stopped
+     * @property refused reads or listings the guard refused (a bug if not zero)
+     * @property inserted rows actually inserted by committed batches (a NEW file later found damaged is not counted)
+     */
+    data class Finished(
+        val summary: PipelineSummary,
+        val skipped: List<SkippedItem> = emptyList(),
+        val goneRoots: Set<TrackedFolderId> = emptySet(),
+        val refused: Int = 0,
+        val inserted: Int = 0,
+    ) : PipelineResult
 
     /** A catalog or preview write found the disk full; what was committed before stays. */
     data class StoppedDiskFull(val summary: PipelineSummary) : PipelineResult

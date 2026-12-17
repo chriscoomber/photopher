@@ -181,6 +181,8 @@ testing {
                 implementation(project(":data"))
                 implementation(project(":media"))
                 implementation(project(":app-shared"))
+                // The window's parts (UiParts) are what the wired app hands to the screens; the tests drive them.
+                implementation(project(":ui"))
                 implementation(libs.findLibrary("skiko-awt").get())
                 implementation(libs.findLibrary("compose-desktop").get())
             }
@@ -205,6 +207,8 @@ testing {
         }
     }
 }
+// The first-run tests fill their temp folders from the media module's committed fixture pictures, read from there so each stays committed once.
+sourceSets.named("endToEndTest") { resources.srcDir(rootProject.file("media/src/test/resources")) }
 configurations.named("endToEndTestImplementation") { extendsFrom(configurations.getByName("testImplementation")) }
 configurations.named("endToEndTestRuntimeOnly") { extendsFrom(configurations.getByName("testRuntimeOnly")) }
 tasks.named("check") { dependsOn(testing.suites.named("endToEndTest")) }

@@ -1,5 +1,8 @@
 package photopher.core.place
 
+import photopher.core.ports.AllowedPlaces
+import java.nio.file.Path
+
 /** Which drive a file is on (an identity that survives the drive letter changing). */
 @JvmInline
 value class DriveIdentity(val value: String)
@@ -35,3 +38,36 @@ object UnchangedPathKeys : PathKeyPolicy {
 /** "<drive identity>|<folder path key>/<file name key>". File names never contain '/'. */
 fun PathKeyPolicy.locationKeyOf(location: ImageLocation): LocationKey =
     LocationKey("${location.drive.value}|${keyOf(location.folderPath).value}/${keyOf(location.fileName).value}")
+
+/** The ID of a folder the user asked Photopher to track. */
+@JvmInline
+value class TrackedFolderId(val value: Long)
+
+/** The ID of a folder row in the catalog (any folder a photo was found in, tracked or not). */
+@JvmInline
+value class FolderId(val value: Long)
+
+/**
+ * True when [inner] is this place or lies inside it: equal keys, or [inner] starts with this key
+ * followed by [separator]. A key that already ends with [separator] (a drive top) needs only the prefix.
+ */
+fun PathKey.covers(inner: PathKey, separator: Char = java.io.File.separatorChar): Boolean {
+    val outerText = value
+    val innerText = inner.value
+    if (outerText == innerText) return true
+    if (!innerText.startsWith(outerText)) return false
+    return outerText.endsWith(separator) || innerText[outerText.length] == separator
+}
+
+/**
+ * An immutable list of allowed places, compared by path key with a separator boundary, so
+ * `Pictures2` is not inside `Pictures`.
+ */
+class PlaceList(paths: Collection<Path>, private val pathKeys: PathKeyPolicy) : AllowedPlaces {
+    private val keys: List<PathKey> = paths.map { pathKeys.keyOf(it.toString()) }
+
+    override fun allows(path: Path): Boolean {
+        val key = pathKeys.keyOf(path.toString())
+        return keys.any { it.covers(key) }
+    }
+}

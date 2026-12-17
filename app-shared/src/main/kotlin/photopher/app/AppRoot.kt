@@ -1,56 +1,124 @@
 package photopher.app
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import photopher.app.skeleton.ClasspathResources
-import photopher.app.skeleton.SampleIntake
-import photopher.app.skeleton.SampleReadBack
-import photopher.app.skeleton.SkeletonStateHolder
-import photopher.app.skeleton.SkiaPreviewBitmaps
-import photopher.app.skeleton.StartProblem
+import photopher.app.start.StartProblem
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.place.PathKeyPolicy
+import photopher.core.ports.AllowedPlaces
+import photopher.core.ports.Clock
+import photopher.core.ports.DriveInfo
+import photopher.core.ports.FileSystemPort
+import photopher.core.ports.KnownFolders
+import photopher.core.ports.SystemClock
 import photopher.data.AppDirs
-import photopher.media.decode.PictureDecoder
-import photopher.media.metadata.ExifMetadataReader
-import photopher.media.thumb.PreviewMaker
+import photopher.services.library.Library
+import photopher.services.tracking.AllowedPlaceSet
+import photopher.services.tracking.Tracking
+import photopher.services.welcome.Welcome
+import photopher.services.work.WorkQueue
+import photopher.ui.app.UiParts
 
 /** What [AppRoot.open] made. */
 sealed interface RootOpenResult {
-    /** Everything opened; [skeleton] is ready to start. */
-    data class Opened(val skeleton: SkeletonStateHolder) : RootOpenResult
+    /** Everything opened and started; [parts] is what the window shows. */
+    data class Opened(val parts: UiParts) : RootOpenResult
 
     /** Something could not be opened; the window shows [problem]. */
     data class Failed(val problem: StartProblem) : RootOpenResult
 }
 
 /**
- * The start-up wiring of the skeleton: the only place that knows the concrete classes.
+ * The platform pieces the root wires; tests pass fakes. [files] builds the guarded file port for the given
+ * allowed places.
+ */
+data class PlatformParts(
+    val files: (AllowedPlaces) -> FileSystemPort,
+    val drives: DriveInfo,
+    val knownFolders: KnownFolders,
+)
+
+/**
+ * The composition root: the only place that knows the concrete classes. It opens the stores, wires the services
+ * and the scan, and starts the library and the work queue.
  *
  * [open] and [close] are meant for the start-up thread, one after the other (no concurrent use).
+ *
+ * @param features the edition's parts (its analyzers run in the scan); none by default
+ * @param workers how many workers each context has, which sizes the scan's processing stage
  */
 class AppRoot(
     private val dirs: AppDirs,
     private val dispatchers: AppDispatchers,
     private val pathKeys: PathKeyPolicy,
     private val openers: RootOpeners,
+    private val platform: PlatformParts,
+    private val features: EditionFeatures = EditionFeatures(emptyList()),
+    private val workers: WorkerCounts = ProductionDispatchers.workerCounts(),
+    private val clock: Clock = SystemClock,
 ) : AutoCloseable {
     private var parts: RootParts? = null
 
     /**
-     * Opens the stores and libheif (see [RootParts.open]), then builds the skeleton. Blocking. A failure
-     * closes whatever was already opened and returns the problem.
+     * Opens the stores and libheif (see [RootParts.open]), wires everything, and starts the library and the
+     * work queue in [appScope]. A failure to open closes whatever was already opened and returns the problem.
+     *
+     * The order matters: the allowed places are loaded before anything can read a user file, and the library
+     * starts before the work queue, so no change set is missed. Nothing writes before the library starts.
+     * If a catalog read at start-up throws (an `Exception` other than cancellation, or a `LinkageError`), the
+     * stores are closed, a later [close] does nothing and the result is [RootOpenResult.Failed] with a
+     * [StartProblem.CatalogUnusable]; any other `Error` and cancellation propagate.
+     * Blocks on the stores; call it off the UI thread.
      */
-    fun open(uiScope: CoroutineScope): RootOpenResult {
+    suspend fun open(appScope: CoroutineScope): RootOpenResult {
         val opened = when (val result = RootParts.open(dirs, openers)) {
             is RootPartsResult.Opened -> result.parts
             is RootPartsResult.Failed -> return RootOpenResult.Failed(result.problem)
         }
         parts = opened
-        val cpu = dispatchers.cpu
-        val previewMaker = PreviewMaker(PictureDecoder(opened.heic, cpu), opened.previews, cpu)
-        val intake = SampleIntake(ClasspathResources(dispatchers.io)::read, ExifMetadataReader(cpu), opened.catalog, previewMaker, pathKeys)
-        val readBack = SampleReadBack(opened.catalog, opened.previews, SkiaPreviewBitmaps(cpu))
-        return RootOpenResult.Opened(SkeletonStateHolder(intake, readBack, uiScope))
+
+        val allowed = AllowedPlaceSet(pathKeys)
+        val files = platform.files(allowed)
+        val tracking = Tracking(
+            platform.knownFolders, files, platform.drives, opened.catalog, opened.catalog, allowed, pathKeys, clock, dispatchers.io,
+        )
+        val scan = ScanWiring.build(opened, files, platform.drives, features, pathKeys, dispatchers, workers, clock)
+        val workQueue = WorkQueue(listOf(scan.scanner), clock)
+        val library = Library(opened.catalog, opened.catalog.changes, workQueue.lockState, dispatchers.library)
+        val welcome = Welcome(tracking, opened.catalog, opened.catalog, workQueue)
+
+        // These three read the catalog. If one fails the stores are closed and nothing has been started in
+        // [appScope]: the work queue starts last, and the library launches its collectors only after its own read.
+        val startOnWelcome = try {
+            tracking.loadAllowedPlaces()
+            val onWelcome = !welcome.isCompleted()
+            library.start(appScope)
+            onWelcome
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return failedToRead(e)
+        } catch (e: LinkageError) {
+            return failedToRead(e)
+        }
+        workQueue.start(appScope)
+
+        return RootOpenResult.Opened(
+            UiParts(
+                tracking = tracking,
+                welcome = welcome,
+                lockState = workQueue.lockState,
+                snapshot = library.snapshot,
+                previews = opened.previews,
+                dispatchers = dispatchers,
+                clock = clock,
+                startOnWelcome = startOnWelcome,
+            ),
+        )
+    }
+
+    private fun failedToRead(cause: Throwable): RootOpenResult.Failed {
+        close()
+        return RootOpenResult.Failed(StartProblem.CatalogUnusable("could not read at start-up: $cause"))
     }
 
     /** Closes whatever is open, once; a second call does nothing. */

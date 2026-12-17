@@ -1,0 +1,60 @@
+package photopher.ui.kit
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import photopher.ui.theme.Theme
+
+/** The tick of a ticked row: 2.5 px strokes with round ends, drawn on a 24 grid scaled to the icon size. */
+@Composable
+internal fun TickIcon(color: Color) {
+    Canvas(Modifier.size(Theme.sizes.icon)) {
+        val unit = size.width / 24f
+        val path = Path().apply {
+            moveTo(5f * unit, 12.5f * unit)
+            lineTo(10f * unit, 17.5f * unit)
+            lineTo(19f * unit, 7f * unit)
+        }
+        drawPath(path, color, style = Stroke(2.5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/**
+ * The busy spinner: a ring in the edge colour with a quarter-turn arc in the accent colour going round, one
+ * turn per the theme's spinner time. It turns continuously, also with fewer animations: it is the one sign that
+ * something is still running.
+ */
+@Composable
+internal fun Spinner() {
+    val colors = Theme.colors
+    val ring = Theme.sizes.spinnerRing
+    val turn = rememberInfiniteTransition(label = "spinner").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(Theme.motion.spinnerTurnMillis, easing = LinearEasing), RepeatMode.Restart),
+        label = "spinnerTurn",
+    )
+    val angle by turn
+    Canvas(Modifier.size(Theme.sizes.spinner)) {
+        val stroke = ring.toPx()
+        val inset = stroke / 2
+        val box = Size(size.width - stroke, size.height - stroke)
+        drawArc(colors.edge, 0f, 360f, useCenter = false, topLeft = Offset(inset, inset), size = box, style = Stroke(stroke))
+        drawArc(colors.accent, angle - 90f, 90f, useCenter = false, topLeft = Offset(inset, inset), size = box, style = Stroke(stroke))
+    }
+}

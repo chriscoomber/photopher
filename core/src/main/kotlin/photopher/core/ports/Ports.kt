@@ -11,6 +11,14 @@ import photopher.core.place.DriveIdentity
 import photopher.core.place.ImageLocation
 import photopher.core.place.LocationKey
 import photopher.core.place.PathKey
+import photopher.core.place.TrackedFolderId
+import photopher.core.library.AppState
+import photopher.core.library.ChangeSet
+import photopher.core.library.LibraryContents
+import photopher.core.library.TrackedFolder
+import photopher.core.scan.SkippedItem
+import photopher.core.tracking.NewTrackedFolder
+import kotlinx.coroutines.flow.SharedFlow
 import java.nio.file.Path
 
 /** The result of a write that can fail only for lack of disk space (anything else is an exception). */
@@ -65,18 +73,39 @@ data class StoredFile(val id: PhotoId, val nameKey: PathKey, val fingerprint: Fi
 /** The catalog's write side. The single writer: every call runs on the writer context. */
 interface CatalogWriter {
     /**
-     * Inserts a PRESENT row at [location], creating its drive and folder rows if absent (folder
-     * with no parent), or updates the existing row's record in place, keeping its ID and the
-     * user's choice. It never judges identity: replacing a different file is a separate
-     * operation, added with the scanner.
+     * Every committed transaction's change set, emitted on the writer context after the commit, in
+     * commit order; buffer 64, suspends the writing call when full; never dropped while collected.
      */
-    suspend fun putImageAt(location: ImageLocation, record: ImageRecord): SaveResult<PhotoId>
+    val changes: SharedFlow<ChangeSet>
 
     /**
-     * Writes every item in one transaction (insert, or update in place keeping ID and choice, as
-     * [putImageAt] does) and returns the photo IDs in the items' order. DiskFull changes nothing.
+     * One transaction: for each item, its folder chain from [chainFrom] (the tracked folder's path, same
+     * drive) down to the item's folder, with parent links, then the row (insert, or update in place
+     * keeping ID and choice). Photo IDs in the items' order. DiskFull changes nothing.
+     * @throws IllegalArgumentException when an item's folder is not [chainFrom] or inside it
      */
-    suspend fun putImagesAt(items: List<ImageAtLocation>): SaveResult<List<PhotoId>>
+    suspend fun putImagesAt(chainFrom: String, items: List<ImageAtLocation>): SaveResult<List<PhotoId>>
+
+    /**
+     * One transaction: drive rows (insert, or refresh the label), tracked-folder rows, and when
+     * [completingWelcome] the app state's Welcome flag set and started-again cleared. IDs in order.
+     */
+    suspend fun addTrackedFolders(folders: List<NewTrackedFolder>, completingWelcome: Boolean): SaveResult<List<TrackedFolderId>>
+
+    /** Sets Welcome completed and clears started-again, alone. */
+    suspend fun completeWelcome(): SaveResult<Unit>
+
+    /**
+     * One transaction: deletes the skipped items on [drive] whose path key [under] covers, except those
+     * covered by any of [except], then inserts [items] with [foundAtMillis].
+     */
+    suspend fun replaceSkippedItems(
+        drive: DriveIdentity,
+        under: String,
+        except: List<String>,
+        items: List<SkippedItem>,
+        foundAtMillis: Long,
+    ): SaveResult<Unit>
 }
 
 /** The catalog's read side. Reads run on the IO context, on their own connections. */
@@ -89,6 +118,15 @@ interface CatalogReader {
      * is unknown. [folderPath] is the raw path; the catalog derives its path key with its own policy.
      */
     suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile>
+
+    /** What the library snapshot is built from. */
+    suspend fun loadLibrary(): LibraryContents
+
+    /** Every tracked folder, ordered by ID. */
+    suspend fun trackedFolders(): List<TrackedFolder>
+
+    /** The app-wide flags. */
+    suspend fun appState(): AppState
 }
 
 /** One stored preview. equals/hashCode compare [jpeg] by content. */
@@ -119,6 +157,12 @@ interface ThumbnailStore {
 
     /** The fingerprint each stored preview of [ids] was made for; IDs with no preview are absent. */
     suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint>
+
+    /**
+     * The photo IDs each committed preview transaction stored, emitted on the writer context after the
+     * commit; buffer 64, suspends when full. Nothing is emitted for DiskFull.
+     */
+    val stored: SharedFlow<Set<PhotoId>>
 }
 
 /** The bytes of one file, already read by the caller, and what the preview is stored under. equals by content. */

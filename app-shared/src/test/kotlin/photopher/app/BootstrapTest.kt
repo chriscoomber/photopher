@@ -1,6 +1,6 @@
 package photopher.app
 
-import photopher.app.skeleton.StartProblem
+import photopher.app.start.StartProblem
 import photopher.core.ports.AppDataRoot
 import org.junit.jupiter.api.io.TempDir
 import java.io.IOException

@@ -12,6 +12,7 @@ internal class WindowsRawAttributes(private val lister: WindowsLister) : RawAttr
             is FileResult.Ok -> RawAttributesResult.Found(checkNotNull(result.value.raw))
             FileResult.Absent -> RawAttributesResult.Absent
             FileResult.NotAllowed -> RawAttributesResult.Failed("access denied")
+            FileResult.Refused -> RawAttributesResult.Failed("refused by the guard")
             is FileResult.Failed -> RawAttributesResult.Failed(result.reason)
         }
 }

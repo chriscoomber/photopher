@@ -1,12 +1,18 @@
 package photopher.services.scan
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.yield
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.files.DirEntry
 import photopher.core.files.EntryKind
 import photopher.core.files.FileResult
 import photopher.core.files.ListResult
+import photopher.core.library.AppState
+import photopher.core.library.ChangeSet
+import photopher.core.library.LibraryContents
+import photopher.core.library.TrackedFolder
 import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.ImageFormat
@@ -16,17 +22,24 @@ import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
 import photopher.core.place.PathKey
 import photopher.core.place.PathKeyPolicy
+import photopher.core.place.TrackedFolderId
 import photopher.core.place.UpperCaseUtf16PathKeys
+import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.AnalysisResult
 import photopher.core.ports.AnalyzerReadiness
 import photopher.core.ports.CatalogReader
 import photopher.core.ports.CatalogWriter
 import photopher.core.ports.DecodeResult
+import photopher.core.ports.Clock
 import photopher.core.ports.DecodeRoute
+import photopher.core.ports.DriveDetails
+import photopher.core.ports.DriveInfo
 import photopher.core.ports.FileSystemPort
 import photopher.core.ports.ImageAtLocation
 import photopher.core.ports.ImageDecoder
 import photopher.core.ports.ImageRecord
+import photopher.core.ports.KnownFolder
+import photopher.core.ports.KnownFolders
 import photopher.core.ports.MetadataReader
 import photopher.core.ports.MetadataResult
 import photopher.core.ports.PhotoAnalyzer
@@ -42,7 +55,10 @@ import photopher.core.ports.ThumbnailMaker
 import photopher.core.ports.ThumbnailStore
 import photopher.core.ports.CatalogImage
 import photopher.core.ports.CatalogIdentity
+import photopher.core.scan.SkippedItem
+import photopher.core.tracking.NewTrackedFolder
 import java.nio.file.Path
+import java.time.Instant
 import java.time.LocalDateTime
 import java.util.Collections
 
@@ -53,17 +69,34 @@ object Content {
     const val HEIC = "HEIC"
 }
 
-/** An in-memory folder tree. Records every read. */
-class FakeTree : FileSystemPort {
-    private class Node(val kind: EntryKind, var bytes: ByteArray, var modified: Long)
+/**
+ * An in-memory folder tree. Records every read, listing and attribute call.
+ *
+ * With [allowed] set it plays the guarded file port: listing or reading outside the allowed places gives
+ * Refused, and attributes are never guarded. Links, entries stored only online and folders stored only
+ * online answer as the real guard does.
+ */
+class FakeTree(private val allowed: AllowedPlaces? = null) : FileSystemPort {
+    private class Node(val kind: EntryKind, var bytes: ByteArray, var modified: Long) {
+        var hidden = false
+        var system = false
+        var onlineOnly = false
+    }
 
     private val nodes = linkedMapOf<Path, Node>()
     val reads: MutableList<Path> = Collections.synchronizedList(mutableListOf())
     val lists: MutableList<Path> = Collections.synchronizedList(mutableListOf())
+    val attributeCalls: MutableList<Path> = Collections.synchronizedList(mutableListOf())
     val readThreads: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
     private val unlistable = mutableSetOf<Path>()
     private val unreadable = mutableSetOf<Path>()
+    private val failedLists = mutableSetOf<Path>()
+    private val failedReads = mutableSetOf<Path>()
+    private val refusedLists = mutableSetOf<Path>()
+    private val refusedReads = mutableSetOf<Path>()
     var onRead: suspend (Path) -> Unit = {}
+    var onList: suspend (Path) -> Unit = {}
+    var onAttributes: suspend (Path) -> Unit = {}
 
     fun dir(path: Path): Path = path.also { nodes[it] = Node(EntryKind.DIRECTORY, ByteArray(0), 0) }
 
@@ -76,28 +109,60 @@ class FakeTree : FileSystemPort {
         nodes.getValue(path).apply { bytes = content.toByteArray(); this.modified = modified }
     }
 
+    /** Takes the entry itself away (anything stored below it stays, but is no longer reachable by listing). */
+    fun remove(path: Path) { nodes.remove(path) }
+
+    fun hidden(path: Path): Path = path.also { nodes.getValue(it).hidden = true }
+    fun system(path: Path): Path = path.also { nodes.getValue(it).system = true }
+    fun onlineOnly(path: Path): Path = path.also { nodes.getValue(it).onlineOnly = true }
+
     fun cannotList(path: Path) { unlistable.add(path) }
     fun cannotRead(path: Path) { unreadable.add(path) }
+    /** Listing this folder fails for a reason other than permission. */
+    fun failList(path: Path) { failedLists.add(path) }
+    /** Reading this file fails for a reason other than permission. */
+    fun failRead(path: Path) { failedReads.add(path) }
+    /** Listing this folder is refused, as the guard does outside the allowed places. */
+    fun refuseList(path: Path) { refusedLists.add(path) }
+    /** Reading this file is refused, as the guard does outside the allowed places. */
+    fun refuseRead(path: Path) { refusedReads.add(path) }
 
     private fun entryOf(path: Path, node: Node) =
-        DirEntry(path.fileName.toString(), node.kind, node.bytes.size.toLong(), node.modified, hidden = false, system = false)
+        DirEntry(
+            path.fileName?.toString() ?: path.toString(), node.kind, node.bytes.size.toLong(), node.modified,
+            hidden = node.hidden, system = node.system, onlineOnly = node.onlineOnly,
+        )
 
     override suspend fun list(dir: Path): ListResult {
         lists.add(dir)
+        onList(dir)
+        if (allowed != null && !allowed.allows(dir)) return ListResult.Refused
+        if (dir in refusedLists) return ListResult.Refused
         if (dir in unlistable) return ListResult.NotAllowed
-        if (nodes[dir]?.kind != EntryKind.DIRECTORY) return ListResult.Absent
-        return ListResult.Listed(nodes.filterKeys { it.parent == dir }.map { (path, node) -> entryOf(path, node) })
+        if (dir in failedLists) return ListResult.Failed("the fake tree was told to fail")
+        val node = nodes[dir]
+        if (node?.kind != EntryKind.DIRECTORY) return ListResult.Absent
+        if (node.onlineOnly) return ListResult.OnlineOnlyFolder
+        return ListResult.Listed(nodes.filterKeys { it.parent == dir }.map { (path, child) -> entryOf(path, child) })
     }
 
-    override suspend fun attributes(path: Path): FileResult<DirEntry> =
-        nodes[path]?.let { FileResult.Ok(entryOf(path, it)) } ?: FileResult.Absent
+    override suspend fun attributes(path: Path): FileResult<DirEntry> {
+        attributeCalls.add(path)
+        onAttributes(path)
+        return nodes[path]?.let { FileResult.Ok(entryOf(path, it)) } ?: FileResult.Absent
+    }
 
     override suspend fun read(path: Path): FileResult<ByteArray> {
         readThreads.add(Thread.currentThread().name)
         reads.add(path)
         onRead(path)
+        if (allowed != null && !allowed.allows(path)) return FileResult.Refused
+        if (path in refusedReads) return FileResult.Refused
         if (path in unreadable) return FileResult.NotAllowed
-        return nodes[path]?.let { FileResult.Ok(it.bytes.copyOf()) } ?: FileResult.Absent
+        if (path in failedReads) return FileResult.Failed("the fake tree was told to fail")
+        val node = nodes[path] ?: return FileResult.Absent
+        if (node.kind == EntryKind.LINK || node.onlineOnly) return FileResult.Absent
+        return FileResult.Ok(node.bytes.copyOf())
     }
 }
 
@@ -165,28 +230,62 @@ class FakeAnalyzer(private val outcome: () -> AnalysisResult = { AnalysisResult.
 class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) : CatalogReader, CatalogWriter {
     class Row(val id: PhotoId, var record: ImageRecord, val folder: String, val name: String)
 
+    /** One call of replaceSkippedItems. */
+    data class SkippedWrite(
+        val drive: DriveIdentity, val under: String, val except: List<String>, val items: List<SkippedItem>, val foundAtMillis: Long,
+    )
+
+    /** One call of addTrackedFolders. */
+    data class TrackedWrite(val folders: List<NewTrackedFolder>, val completingWelcome: Boolean)
+
     private val rows = linkedMapOf<Pair<String, String>, Row>()
     private var nextId = 1L
+    private var nextTrackedId = 1L
+    private val tracked = mutableListOf<TrackedFolder>()
     val batches: MutableList<List<ImageAtLocation>> = Collections.synchronizedList(mutableListOf())
+    /** The chainFrom of each putImagesAt call, in order. */
+    val chains: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val queriedFolders: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    val skippedWrites: MutableList<SkippedWrite> = Collections.synchronizedList(mutableListOf())
+    val trackedWrites: MutableList<TrackedWrite> = Collections.synchronizedList(mutableListOf())
+    var welcomeCompletions = 0
+    var loadLibraryCalls = 0
+    var trackedFoldersCalls = 0
+    var appStateCalls = 0
+    /** What the Welcome and started-again flags currently are. */
+    var appState = AppState(welcomeCompleted = false, startedAgain = false)
+    /** What loadLibrary gives; null gives no photos, no folders and the tracked folders of this fake. */
+    var contents: LibraryContents? = null
     var diskFull = false
+    var diskFullOnSkippedItems = false
+    /** Fills the disk for addTrackedFolders and completeWelcome. */
+    var diskFullOnTrackedFolders = false
     /** Runs at the start of each batch write, before anything is committed. */
     var beforeCommit: suspend (batchNumber: Int) -> Unit = {}
     /** Runs after a batch is committed. */
     var afterCommit: suspend (batchNumber: Int) -> Unit = {}
+    /** Runs inside addTrackedFolders, before it commits. */
+    var onAddTrackedFolders: suspend (List<NewTrackedFolder>) -> Unit = {}
+
+    override val changes: MutableSharedFlow<ChangeSet> = MutableSharedFlow(extraBufferCapacity = 64)
 
     fun allRows(): List<Row> = rows.values.toList()
     fun rowOf(folder: String, name: String): Row? = rows[pathKeys.keyOf(folder).value to pathKeys.keyOf(name).value]
 
-    override suspend fun putImageAt(location: photopher.core.place.ImageLocation, record: ImageRecord): SaveResult<PhotoId> = error("unused")
+    /** Puts tracked folders in the catalog as if they had been added earlier. */
+    fun seedTracked(vararg folders: TrackedFolder) {
+        tracked.addAll(folders)
+        nextTrackedId = maxOf(nextTrackedId, (folders.maxOfOrNull { it.id.value } ?: 0) + 1)
+    }
 
-    override suspend fun putImagesAt(items: List<ImageAtLocation>): SaveResult<List<PhotoId>> {
+    override suspend fun putImagesAt(chainFrom: String, items: List<ImageAtLocation>): SaveResult<List<PhotoId>> {
         yield()
         val number = batches.size + 1
         beforeCommit(number)
         yield()
         if (diskFull) return SaveResult.DiskFull
         batches.add(items)
+        chains.add(chainFrom)
         val ids = items.map { item ->
             val key = pathKeys.keyOf(item.location.folderPath).value to pathKeys.keyOf(item.location.fileName).value
             val existing = rows[key]
@@ -201,6 +300,37 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         return SaveResult.Ok(ids)
     }
 
+    override suspend fun addTrackedFolders(
+        folders: List<NewTrackedFolder>, completingWelcome: Boolean,
+    ): SaveResult<List<TrackedFolderId>> {
+        onAddTrackedFolders(folders)
+        if (diskFullOnTrackedFolders) return SaveResult.DiskFull
+        trackedWrites.add(TrackedWrite(folders, completingWelcome))
+        val ids = folders.map { new ->
+            TrackedFolderId(nextTrackedId++).also {
+                tracked.add(TrackedFolder(it, new.drive.identity, new.path, pathKeys.keyOf(new.path), new.name, new.reachedByOuter))
+            }
+        }
+        if (completingWelcome) appState = AppState(welcomeCompleted = true, startedAgain = false)
+        return SaveResult.Ok(ids)
+    }
+
+    override suspend fun completeWelcome(): SaveResult<Unit> {
+        if (diskFullOnTrackedFolders) return SaveResult.DiskFull
+        welcomeCompletions++
+        appState = AppState(welcomeCompleted = true, startedAgain = false)
+        return SaveResult.Ok(Unit)
+    }
+
+    override suspend fun replaceSkippedItems(
+        drive: DriveIdentity, under: String, except: List<String>, items: List<SkippedItem>, foundAtMillis: Long,
+    ): SaveResult<Unit> {
+        yield()
+        if (diskFullOnSkippedItems) return SaveResult.DiskFull
+        skippedWrites.add(SkippedWrite(drive, under, except, items, foundAtMillis))
+        return SaveResult.Ok(Unit)
+    }
+
     override suspend fun image(id: PhotoId): CatalogImage? = null
 
     override suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile> {
@@ -208,10 +338,28 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         val folderKey = pathKeys.keyOf(folderPath).value
         return rows.filterKeys { it.first == folderKey }.values.map { StoredFile(it.id, PathKey(pathKeys.keyOf(it.name).value), it.record.fingerprint) }
     }
+
+    override suspend fun loadLibrary(): LibraryContents {
+        loadLibraryCalls++
+        return contents ?: LibraryContents(emptyList(), emptyList(), tracked.sortedBy { it.id.value })
+    }
+
+    override suspend fun trackedFolders(): List<TrackedFolder> {
+        trackedFoldersCalls++
+        return tracked.sortedBy { it.id.value }
+    }
+
+    override suspend fun appState(): AppState {
+        appStateCalls++
+        return appState
+    }
 }
 
 class FakePreviews : ThumbnailStore {
-    val stored = linkedMapOf<PhotoId, StoredPreview>()
+    /** The stored previews by photo. */
+    val byId = linkedMapOf<PhotoId, StoredPreview>()
+    private val storedFlow = MutableSharedFlow<Set<PhotoId>>(extraBufferCapacity = 64)
+    override val stored: SharedFlow<Set<PhotoId>> get() = storedFlow
     val batches: MutableList<List<StoredPreview>> = Collections.synchronizedList(mutableListOf())
     val queries: MutableList<Collection<PhotoId>> = Collections.synchronizedList(mutableListOf())
     var diskFull = false
@@ -219,7 +367,7 @@ class FakePreviews : ThumbnailStore {
     var afterCommit: suspend (batchNumber: Int) -> Unit = {}
 
     override suspend fun put(preview: StoredPreview): SaveResult<Unit> = error("unused")
-    override suspend fun get(id: PhotoId): StoredPreview? = stored[id]
+    override suspend fun get(id: PhotoId): StoredPreview? = byId[id]
 
     override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> {
         yield()
@@ -228,15 +376,49 @@ class FakePreviews : ThumbnailStore {
         yield()
         if (diskFull) return SaveResult.DiskFull
         batches.add(previews)
-        previews.forEach { stored[it.photoId] = it }
+        previews.forEach { byId[it.photoId] = it }
+        storedFlow.emit(previews.map { it.photoId }.toSet())
         afterCommit(number)
         return SaveResult.Ok(Unit)
     }
 
     override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> {
         queries.add(ids.toList())
-        return ids.mapNotNull { id -> stored[id]?.let { id to it.fingerprint } }.toMap()
+        return ids.mapNotNull { id -> byId[id]?.let { id to it.fingerprint } }.toMap()
     }
 }
 
-fun dispatchersOf(one: CoroutineDispatcher) = AppDispatchers(one, one, one, one)
+fun dispatchersOf(one: CoroutineDispatcher) = AppDispatchers(one, one, one, one, one)
+
+/** A clock that always says [millis] after the epoch. */
+fun clockAt(millis: Long) = Clock { Instant.ofEpochMilli(millis) }
+
+/**
+ * Drive details by path. The default answer is one drive for every path; tests replace [answer] to
+ * say a path has no readable drive or another identity.
+ */
+class FakeDrives(var answer: (Path) -> DriveDetails? = { DriveDetails(DriveIdentity("test-drive"), "Label") }) : DriveInfo {
+    val asked: MutableList<Path> = Collections.synchronizedList(mutableListOf())
+    var onDriveAt: suspend (Path) -> Unit = {}
+
+    override suspend fun driveAt(path: Path): DriveDetails? {
+        asked.add(path)
+        onDriveAt(path)
+        return answer(path)
+    }
+}
+
+/** The known folders the "system" reports, in the order given. */
+class FakeKnownFolders(var folders: List<KnownFolder> = emptyList(), var syncRoots: List<Path> = emptyList()) : KnownFolders {
+    /** Runs at the start of suggested(); a test makes it slow or never finish. */
+    var onSuggested: suspend () -> Unit = {}
+
+    override suspend fun suggested(): List<KnownFolder> {
+        onSuggested()
+        return folders
+    }
+
+    override suspend fun syncRoots(): List<Path> = syncRoots
+
+    override suspend fun pictures(): Path? = folders.firstOrNull { it.kind == photopher.core.ports.KnownFolderKind.PICTURES }?.path
+}

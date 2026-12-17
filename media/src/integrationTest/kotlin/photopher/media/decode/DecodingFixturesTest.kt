@@ -1,5 +1,7 @@
 package photopher.media.decode
 
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -101,6 +103,7 @@ class DecodingFixturesTest {
 
     private class RecordingStore : ThumbnailStore {
         var last: StoredPreview? = null
+        override val stored: SharedFlow<Set<PhotoId>> = MutableSharedFlow()
         override suspend fun put(preview: StoredPreview): SaveResult<Unit> {
             last = preview
             return SaveResult.Ok(Unit)

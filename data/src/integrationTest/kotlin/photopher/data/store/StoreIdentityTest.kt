@@ -92,7 +92,10 @@ class StoreIdentityTest {
     @Test
     fun `a previews generation change empties only the previews`() = runBlocking {
         val catalog = openCatalog().opened()
-        catalog.putImageAt(photopher.data.location(), photopher.data.record())
+        catalog.putImagesAt(
+            "C:\\Fotos",
+            listOf(photopher.core.ports.ImageAtLocation(photopher.data.location(), photopher.data.record())),
+        )
         ThumbStore.open(previewFile, catalog.identity, realDispatchers).opened().apply { put(preview); close() }
         // Another generation of the preview store: the file is built by a store that claims generation 2.
         val older = DevelopmentStoreFile(

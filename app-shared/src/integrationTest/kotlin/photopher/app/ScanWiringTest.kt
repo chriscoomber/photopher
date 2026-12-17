@@ -3,11 +3,14 @@ package photopher.app
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
+import photopher.core.place.PlaceList
+import photopher.core.place.TrackedFolderId
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AnalysisResult
 import photopher.core.ports.AnalyzerReadiness
@@ -19,6 +22,7 @@ import photopher.data.previews.ThumbStore
 import photopher.media.heif.HeifLoadResult
 import photopher.media.heif.LibheifLoader
 import photopher.platform.OsFamily
+import photopher.platform.PlatformPorts
 import photopher.platform.files.PlatformFiles
 import photopher.services.scan.PipelineResult
 import photopher.services.scan.ScanRoot
@@ -75,13 +79,14 @@ class ScanWiringTest {
         val previews = (ThumbStore.open(appData.resolve("previews.db"), catalog.identity, dispatchers) as StoreOpenResult.Opened).store
         val heic = assertIs<HeifLoadResult.Loaded>(LibheifLoader().load(nativeDir)).decoder
         RootParts(catalog, previews, heic).use { parts ->
-            val files = PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io)
-            val assembly = ScanWiring.build(parts, files, EditionFeatures(analyzers), UpperCaseUtf16PathKeys, dispatchers, workers)
+            val files = PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io, PlaceList(listOf(temp), UpperCaseUtf16PathKeys))
+            val drives = PlatformPorts.drives(OsFamily.WINDOWS, dispatchers.io)
+            val assembly = ScanWiring.build(parts, files, drives, EditionFeatures(analyzers), UpperCaseUtf16PathKeys, dispatchers, workers)
             return body(parts, assembly)
         }
     }
 
-    private fun scope(root: Path) = ScanScope(listOf(ScanRoot(root, drive)))
+    private fun scope(root: Path) = ScanScope(listOf(ScanRoot(root, drive, TrackedFolderId(1))))
 
     @Test
     fun `the wired pipeline scans a temp tree into the catalog and the preview store`() {
@@ -132,6 +137,154 @@ class ScanWiringTest {
         withParts(listOf(analyzer)) { _, assembly ->
             runBlocking { assembly.pipeline.run(scope(root)) }
             assertEquals(3, analyzer.seen.get())
+        }
+    }
+
+    // ---- The first scan as the scanner runs it: through the guard, with tracked folders in the catalog ----
+
+    private fun scanRig(vararg allowed: Path) = ScanRig(temp.resolve("appdata-rig"), allowed.toList())
+
+    @Test
+    fun `a first scan through the wired scanner over a temp tree finds every photo and meets no refusal`() {
+        val root = makeTree()
+        scanRig(root).use { rig ->
+            val done = rig.firstScan(rig.track(root))
+            val finished = done.result
+            assertEquals(3, finished.newPhotos)
+            assertEquals(0, finished.skippedItems)
+            assertEquals(emptyList(), finished.unreachable)
+            assertEquals(emptyList(), finished.goneDuringScan)
+            assertEquals(3, rig.photoCount())
+            assertEquals(0, rig.files.refused)
+        }
+    }
+
+    @Test
+    fun `nothing outside the tracked folder is listed or read`() {
+        val root = makeTree()
+        val elsewhere = temp.resolve("elsewhere")
+        picture(elsewhere.resolve("outside.jpg"), 100, 100, EncodedImageFormat.JPEG)
+        makeJunction(root.resolve("junction"), elsewhere)
+        scanRig(root).use { rig ->
+            rig.firstScan(rig.track(root))
+            val touched = rig.files.listed.toList() + rig.files.read.toList()
+            assertEquals(emptyList(), touched.filterNot { it.startsWith(root) }, "paths outside the tracked folder were asked for")
+            assertEquals(emptyList(), touched.filter { it.startsWith(root.resolve("junction")) }, "a junction was entered")
+            assertEquals(3, rig.photoCount())
+        }
+    }
+
+    @Test
+    fun `hidden and system folders in a temp tree are skipped and not recorded`() {
+        val root = temp.resolve("library")
+        picture(root.resolve("a.jpg"), 320, 240, EncodedImageFormat.JPEG)
+        picture(root.resolve("hidden-folder").resolve("b.jpg"), 320, 240, EncodedImageFormat.JPEG)
+        picture(root.resolve("system-folder").resolve("c.jpg"), 320, 240, EncodedImageFormat.JPEG)
+        Files.setAttribute(root.resolve("hidden-folder"), "dos:hidden", true)
+        Files.setAttribute(root.resolve("system-folder"), "dos:system", true)
+        scanRig(root).use { rig ->
+            val finished = rig.firstScan(rig.track(root)).result
+            assertEquals(1, finished.newPhotos)
+            assertEquals(0, finished.skippedItems)
+            assertEquals(emptyList(), rig.skippedItems())
+            assertEquals(emptyList(), rig.files.listed.filter { it.startsWith(root.resolve("hidden-folder")) || it.startsWith(root.resolve("system-folder")) })
+            assertEquals(emptyList(), rig.files.read.filter { it.startsWith(root.resolve("hidden-folder")) || it.startsWith(root.resolve("system-folder")) })
+        }
+    }
+
+    @Test
+    fun `a hidden tracked folder is scanned itself`() {
+        val root = temp.resolve(".hidden-library")
+        picture(root.resolve("a.jpg"), 320, 240, EncodedImageFormat.JPEG)
+        Files.setAttribute(root, "dos:hidden", true)
+        scanRig(root).use { rig ->
+            assertEquals(1, rig.firstScan(rig.track(root)).result.newPhotos)
+        }
+    }
+
+    @Test
+    fun `a folder without read permission is recorded as a skipped folder`() {
+        val root = temp.resolve("library")
+        picture(root.resolve("a.jpg"), 320, 240, EncodedImageFormat.JPEG)
+        picture(root.resolve("locked").resolve("hidden-away.jpg"), 320, 240, EncodedImageFormat.JPEG)
+        withDenied(root.resolve("locked"), "RD") {
+            scanRig(root).use { rig ->
+                val finished = rig.firstScan(rig.track(root)).result
+                assertEquals(1, finished.newPhotos)
+                assertEquals(1, finished.skippedItems)
+                assertEquals(
+                    listOf(SkippedRow(root.resolve("locked").toString(), "FOLDER", "NOT_ALLOWED")),
+                    rig.skippedItems(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `a non-link reparse-point file is sent to be read and becomes a skipped item`() {
+        val root = makeTree()
+        val tagged = root.resolve("tagged.jpg")
+        picture(tagged, 100, 100, EncodedImageFormat.JPEG)
+        val refused = ReparseTags.setReparseTag(tagged)
+        assumeTrue(refused == null, "Windows refused the test reparse tag (error $refused)")
+        scanRig(root).use { rig ->
+            val finished = rig.firstScan(rig.track(root)).result
+            assertEquals(3, finished.newPhotos)
+            assertEquals(1, finished.skippedItems)
+            assertEquals(listOf(SkippedRow(tagged.toString(), "FILE", "NOT_ALLOWED")), rig.skippedItems())
+            assertEquals(true, rig.files.read.any { it == tagged }, "the tagged file was never sent to be read")
+        }
+    }
+
+    @Test
+    fun `a damaged photo is recorded as a skipped item and gets no row`() {
+        val root = makeTree()
+        Files.write(root.resolve("broken.jpg"), ByteArray(64) { it.toByte() })
+        scanRig(root).use { rig ->
+            val finished = rig.firstScan(rig.track(root)).result
+            assertEquals(3, finished.newPhotos)
+            assertEquals(listOf(SkippedRow(root.resolve("broken.jpg").toString(), "FILE", "DAMAGED")), rig.skippedItems())
+            assertEquals(3, rig.photoCount())
+        }
+    }
+
+    @Test
+    fun `scanning again replaces the skipped items of the folder instead of adding to them`() {
+        val root = makeTree()
+        Files.write(root.resolve("broken.jpg"), ByteArray(64) { it.toByte() })
+        scanRig(root).use { rig ->
+            val id = rig.track(root)
+            rig.firstScan(id)
+            Files.delete(root.resolve("broken.jpg"))
+            val second = rig.firstScan(id).result
+            assertEquals(0, second.skippedItems)
+            assertEquals(emptyList(), rig.skippedItems())
+        }
+    }
+
+    @Test
+    fun `the lock's progress ends with every photo found and decided`() {
+        val root = makeTree()
+        scanRig(root).use { rig ->
+            val seen = java.util.concurrent.CopyOnWriteArrayList<Pair<Int, Int>>()
+            rig.firstScan(rig.track(root), progress = photopher.core.ports.LockProgress { done, total -> seen += done to total })
+            assertEquals(3 to 3, seen.last())
+            assertEquals(true, seen.all { (done, total) -> done <= total })
+            assertEquals(seen.map { it.second }.sorted(), seen.map { it.second }, "the total went down")
+            assertEquals(seen.map { it.first }.sorted(), seen.map { it.first }, "the done count went down")
+        }
+    }
+
+    @Test
+    fun `a tracked folder that is gone is named in the result and nothing is written for it`() {
+        val root = makeTree()
+        scanRig(root).use { rig ->
+            val id = rig.track(root)
+            root.toFile().deleteRecursively()
+            val finished = rig.firstScan(id).result
+            assertEquals(listOf(id), finished.unreachable)
+            assertEquals(0, finished.newPhotos)
+            assertEquals(0, rig.photoCount())
         }
     }
 }

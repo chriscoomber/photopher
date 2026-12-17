@@ -1,6 +1,7 @@
 package photopher.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -27,7 +28,8 @@ class SourceSetCoverageTest {
     @Test
     @DisplayName("shipped main sources get every rule and other source sets get the ID and networking rules")
     void shippedMainSourcesGetEveryRuleAndOtherSourceSetsGetTheIdAndNetworkingRules() {
-        Set<SourceSetCoverage.Rule> all = Set.of(SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS, SourceSetCoverage.Rule.FILE_OPENING);
+        Set<SourceSetCoverage.Rule> all = Set.of(
+                SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS, SourceSetCoverage.Rule.FILE_OPENING, SourceSetCoverage.Rule.THEME);
         Set<SourceSetCoverage.Rule> others = Set.of(SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS);
         assertEquals(Optional.of(all), SourceSetCoverage.coverageOf(Path.of("core/src/main")));
         assertEquals(Optional.of(all), SourceSetCoverage.coverageOf(Path.of("app-ai/src/main")));
@@ -44,5 +46,23 @@ class SourceSetCoverageTest {
         assertTrue(SourceSetCoverage.coverageOf(Path.of("newmodule/src/main")).isEmpty());
         assertTrue(SourceSetCoverage.coverageOf(Path.of("core/src/surprise")).isEmpty());
         assertTrue(SourceSetCoverage.coverageOf(Path.of("tools/unknown-tool/src/main")).isEmpty());
+    }
+
+    @Test
+    @DisplayName("covers the ui test source set")
+    void coversTheUiTestSourceSet() {
+        Set<SourceSetCoverage.Rule> others = Set.of(SourceSetCoverage.Rule.NETWORKING, SourceSetCoverage.Rule.IDS);
+        assertEquals(Optional.of(others), SourceSetCoverage.coverageOf(Path.of("ui/src/uiTest")));
+    }
+
+    @Test
+    @DisplayName("applies the theme rules to every shipped main source set")
+    void appliesTheThemeRulesToEveryShippedMainSourceSet() {
+        for (String module : FileOpeningRule.SHIPPED_MODULES) {
+            Optional<Set<SourceSetCoverage.Rule>> main = SourceSetCoverage.coverageOf(Path.of(module + "/src/main"));
+            assertTrue(main.orElseThrow().contains(SourceSetCoverage.Rule.THEME), module + " main");
+            Optional<Set<SourceSetCoverage.Rule>> test = SourceSetCoverage.coverageOf(Path.of(module + "/src/test"));
+            assertFalse(test.orElseThrow().contains(SourceSetCoverage.Rule.THEME), module + " test");
+        }
     }
 }

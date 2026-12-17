@@ -1,6 +1,8 @@
 package photopher.data.previews
 
 import app.cash.sqldelight.db.SqlDriver
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.photo.Fingerprint
@@ -30,6 +32,9 @@ class ThumbStore private constructor(
 ) : ThumbnailStore, AutoCloseable {
 
     private val queries = database.previewQueries
+    private val storedFlow = MutableSharedFlow<Set<PhotoId>>(replay = 0, extraBufferCapacity = STORED_BUFFER)
+
+    override val stored: SharedFlow<Set<PhotoId>> get() = storedFlow
 
     override suspend fun put(preview: StoredPreview): SaveResult<Unit> = withContext(dispatchers.writer) {
         try {
@@ -40,10 +45,12 @@ class ThumbStore private constructor(
                 preview.fingerprint.modifiedAtMillis,
                 preview.jpeg,
             )
-            SaveResult.Ok(Unit)
         } catch (e: SQLException) {
-            if (SqliteFailures.isDiskFull(e)) SaveResult.DiskFull else throw e
+            return@withContext if (SqliteFailures.isDiskFull(e)) SaveResult.DiskFull else throw e
         }
+        // After the commit; a collector that falls behind holds up this call, not the writer thread.
+        storedFlow.emit(setOf(preview.photoId))
+        SaveResult.Ok(Unit)
     }
 
     override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = withContext(dispatchers.writer) {
@@ -61,11 +68,12 @@ class ThumbStore private constructor(
                     throw e
                 }
             }
-            SaveResult.Ok(Unit)
         } catch (e: SQLException) {
             val cause = firstFailure ?: e
-            if (SqliteFailures.isDiskFull(cause)) SaveResult.DiskFull else throw cause
+            return@withContext if (SqliteFailures.isDiskFull(cause)) SaveResult.DiskFull else throw cause
         }
+        storedFlow.emit(previews.mapTo(HashSet()) { it.photoId })
+        SaveResult.Ok(Unit)
     }
 
     override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
@@ -91,6 +99,7 @@ class ThumbStore private constructor(
 
     companion object {
         private const val FINGERPRINT_CHUNK = 500
+        private const val STORED_BUFFER = 64
 
         /** The development generation of `previews.db`. */
         const val GENERATION: Long = 1

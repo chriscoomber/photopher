@@ -68,6 +68,25 @@ final class Rules {
                     + "|writeBytes|writeText|appendText|appendBytes|bufferedWriter|printWriter|walk|walkTopDown|walkBottomUp"
                     + "|list|listDirectoryEntries|useDirectoryEntries|forEachDirectoryEntry)\\s*\\("));
 
+    /**
+     * Colours written as values: hex or channel constructors and named constants. Only the theme package may
+     * write them; everything else asks the theme. Transparent and Unspecified are not design values.
+     */
+    static final List<Pattern> THEME_COLOURS = List.of(
+            Pattern.compile("\\bColor\\s*\\(\\s*(0x|red\\b|\\d)"),
+            Pattern.compile("\\bColor\\s*\\.\\s*(Red|Blue|Black|White|Gray|Grey|Green|Yellow|Cyan|Magenta|DarkGray|LightGray)\\b"));
+
+    /** A font size written as a number followed by the scalable-pixel unit. Only the theme package may. */
+    static final List<Pattern> THEME_FONT_SIZES =
+            List.of(Pattern.compile("(?<![\\w.])\\d[\\d_]*(\\.\\d+)?f?\\.sp\\b"));
+
+    /** A text style built from scratch (naming the type is fine). Only the theme package may. */
+    static final List<Pattern> THEME_TEXT_STYLES = List.of(Pattern.compile("\\bTextStyle\\s*\\("));
+
+    /** A size written as a non-zero number followed by the density-independent-pixel unit. Only the theme and kit packages may. */
+    static final List<Pattern> THEME_LITERAL_SIZES =
+            List.of(Pattern.compile("(?<![\\w.])(?!0+(\\.0+)?f?\\.dp\\b)\\d[\\d_]*(\\.\\d+)?f?\\.dp\\b"));
+
     private Rules() {}
 
     /** True when any of [patterns] matches somewhere in [line]. */

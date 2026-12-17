@@ -13,6 +13,8 @@ data class DirEntry(
     val modifiedAtMillis: Long,
     val hidden: Boolean,
     val system: Boolean,
+    /** True when the entry is stored only online and reading it would download it (from the lister's raw bits). */
+    val onlineOnly: Boolean = false,
 ) {
     /** The staleness fingerprint this entry gives: its size and modified time. */
     val fingerprint: Fingerprint get() = Fingerprint(sizeBytes, modifiedAtMillis)
@@ -31,6 +33,12 @@ sealed interface ListResult {
 
     /** Listing failed for another reason; [reason] is for a developer. */
     data class Failed(val reason: String) : ListResult
+
+    /** The folder is stored only online; it was not listed, because listing it would download it. */
+    data object OnlineOnlyFolder : ListResult
+
+    /** The guard refused: the folder is outside every allowed place. A programming error if it happens in a scan. */
+    data object Refused : ListResult
 }
 
 /** One path's attributes or bytes, or why not. A [ByteArray] value compares by reference. */
@@ -46,4 +54,7 @@ sealed interface FileResult<out T> {
 
     /** The read failed for another reason; [reason] is for a developer. */
     data class Failed(val reason: String) : FileResult<Nothing>
+
+    /** The guard refused: the path is outside every allowed place. A programming error if it happens in a scan. */
+    data object Refused : FileResult<Nothing>
 }

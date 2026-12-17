@@ -2,6 +2,9 @@ package photopher.services.scan
 
 import photopher.core.photo.ImageFormat
 import photopher.core.ports.DecodeRoute
+import photopher.core.scan.SkipReason
+import photopher.core.scan.SkippedItem
+import photopher.core.scan.SkippedKind
 
 /** Thread-safe counts behind the summaries and the progress. Every change reports progress. */
 internal class SummaryCounter(private val progress: ProgressSink) {
@@ -22,11 +25,15 @@ internal class SummaryCounter(private val progress: ProgressSink) {
     private var rowsWritten = 0
     private var previewsWritten = 0
     private var batches = 0
+    private var dropped = 0
+    private var inserted = 0
+    private var refused = 0
+    private val skipped = ArrayList<SkippedItem>()
 
     private inline fun change(block: () -> Unit) {
         val snapshot = synchronized(lock) {
             block()
-            PipelineProgress(found, unchanged, processed, rowsWritten)
+            PipelineProgress(found, unchanged, processed, rowsWritten, dropped)
         }
         progress.update(snapshot)
     }
@@ -48,12 +55,31 @@ internal class SummaryCounter(private val progress: ProgressSink) {
                 routes.merge(outcome.route, 1, Int::plus)
                 analyzerFailures += outcome.analyzerFailures
             }
-            is FileOutcome.ReadProblem -> readProblems++
-            is FileOutcome.Damaged -> damaged++
+            is FileOutcome.ReadProblem -> {
+                readProblems++
+                dropped++
+                if (outcome.why != ReadFailure.ABSENT) skipped += skippedFile(outcome, SkipReason.NOT_ALLOWED)
+                if (outcome.why == ReadFailure.REFUSED) refused++
+            }
+            is FileOutcome.Damaged -> {
+                damaged++
+                dropped++
+                skipped += skippedFile(outcome, SkipReason.DAMAGED)
+            }
         }
     }
 
-    fun batchWritten(rows: Int, previews: Int, complete: Boolean) = change {
+    private fun skippedFile(outcome: FileOutcome, reason: SkipReason) =
+        SkippedItem(outcome.file.location.drive, outcome.file.path.toString(), SkippedKind.FILE, reason)
+
+    /** A folder that was asked to list and could not be; [wasRefused] is the guard saying no. */
+    fun folderSkipped(item: SkippedItem, wasRefused: Boolean) = change {
+        skipped += item
+        if (wasRefused) refused++
+    }
+
+    fun batchWritten(rows: Int, previews: Int, complete: Boolean, newRows: Int = 0) = change {
+        inserted += newRows
         rowsWritten += rows
         previewsWritten += previews
         if (complete) batches++
@@ -68,6 +94,13 @@ internal class SummaryCounter(private val progress: ProgressSink) {
     }
 
     fun pipelineSummary(): PipelineSummary = synchronized(lock) {
-        PipelineSummary(walkSummary(), processSummary(), rowsWritten, previewsWritten, batches)
+        PipelineSummary(walkSummary(), processSummary(), rowsWritten, previewsWritten, batches, dropped)
     }
+
+    /** Everything skipped so far, in the order it was found. */
+    fun skippedItems(): List<SkippedItem> = synchronized(lock) { skipped.toList() }
+
+    fun refusedCount(): Int = synchronized(lock) { refused }
+
+    fun insertedCount(): Int = synchronized(lock) { inserted }
 }

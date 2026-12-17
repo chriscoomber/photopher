@@ -1,6 +1,6 @@
 package photopher.app
 
-import photopher.app.skeleton.StartProblem
+import photopher.app.start.StartProblem
 import photopher.data.AppDirs
 import photopher.data.StoreOpenResult
 import photopher.data.catalog.CatalogDb

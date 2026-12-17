@@ -1,0 +1,212 @@
+package photopher.ui
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import photopher.core.place.FolderId
+import photopher.core.library.FolderNode
+import photopher.core.library.LibrarySnapshot
+import photopher.core.library.PhotoSummary
+import photopher.core.library.TrackedFolder
+import photopher.core.photo.Fingerprint
+import photopher.core.photo.PhotoId
+import photopher.core.place.DriveIdentity
+import photopher.core.place.LocationKey
+import photopher.core.place.UpperCaseUtf16PathKeys
+import photopher.core.ports.DriveDetails
+import photopher.core.ports.KnownFolderKind
+import photopher.core.ports.SaveResult
+import photopher.core.ports.StoredPreview
+import photopher.core.ports.ThumbnailStore
+import photopher.core.tracking.Suggestion
+import photopher.core.place.TrackedFolderId
+import photopher.services.tracking.FolderTracking
+import photopher.services.welcome.WelcomeActions
+import photopher.ui.browse.PreviewDecoder
+import java.nio.file.Path
+import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * A dispatcher that hands every block to [delegate] and remembers that it did, so a test can tell
+ * which work ran "on" this dispatcher.
+ */
+class RecordingDispatcher(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
+    private val depth = AtomicInteger(0)
+    private val dispatches = AtomicInteger(0)
+
+    /** How many blocks were handed to this dispatcher. */
+    val dispatchCount: Int get() = dispatches.get()
+
+    /** True while a block dispatched through this dispatcher is running on the calling thread's turn. */
+    val isRunningOnIt: Boolean get() = depth.get() > 0
+
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = delegate.isDispatchNeeded(context)
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        dispatches.incrementAndGet()
+        delegate.dispatch(context, Runnable {
+            depth.incrementAndGet()
+            try {
+                block.run()
+            } finally {
+                depth.decrementAndGet()
+            }
+        })
+    }
+}
+
+val testDrive = DriveDetails(DriveIdentity("ABCD1234"), "Windows")
+
+fun suggestion(name: String, kind: KnownFolderKind = KnownFolderKind.PICTURES, path: String = "C:/Users/test/$name"): Suggestion =
+    Suggestion(kind, Path.of(path), name, testDrive)
+
+/** A tracking fake that gives a fixed list of suggestions and counts the asks. */
+class FakeFolderTracking(var suggestionList: List<Suggestion> = emptyList()) : FolderTracking {
+    var suggestionCalls = 0
+        private set
+
+    /** Replaceable so a test can make the lookup throw or suspend. */
+    var suggestionsAnswer: suspend () -> List<Suggestion> = { suggestionList }
+
+    override suspend fun suggestions(): List<Suggestion> {
+        suggestionCalls++
+        return suggestionsAnswer()
+    }
+
+    override suspend fun addSuggested(chosen: List<Suggestion>, completingWelcome: Boolean): SaveResult<List<TrackedFolderId>> =
+        error("The Welcome state never tracks folders itself; it asks WelcomeActions.")
+}
+
+/** A WelcomeActions fake. Each answer can be replaced, and can suspend. */
+class FakeWelcomeActions : WelcomeActions {
+    val completeCalls = mutableListOf<List<Suggestion>>()
+    var skipCalls = 0
+        private set
+    var completeAnswer: suspend (List<Suggestion>) -> SaveResult<Unit> = { SaveResult.Ok(Unit) }
+    var skipAnswer: suspend () -> SaveResult<Unit> = { SaveResult.Ok(Unit) }
+
+    override suspend fun complete(chosen: List<Suggestion>): SaveResult<Unit> {
+        completeCalls += chosen
+        return completeAnswer(chosen)
+    }
+
+    override suspend fun skip(): SaveResult<Unit> {
+        skipCalls++
+        return skipAnswer()
+    }
+}
+
+/** An in-memory preview store. Records reads and lets a test hook into each read. */
+class FakeThumbnailStore(private val readDispatcher: RecordingDispatcher? = null) : ThumbnailStore {
+    val previews = ConcurrentHashMap<PhotoId, StoredPreview>()
+    private val storedFlow = MutableSharedFlow<Set<PhotoId>>(extraBufferCapacity = 64)
+    override val stored: SharedFlow<Set<PhotoId>> = storedFlow
+
+    /** Number of subscribers to [stored] right now. */
+    val storedSubscribers: Int get() = storedFlow.subscriptionCount.value
+
+    var getCalls = 0
+        private set
+    val readsRanOnIo = mutableListOf<Boolean>()
+    var getWasCancelled = false
+        private set
+
+    /** When set, [get] waits for it before answering. */
+    var getGate: CompletableDeferred<Unit>? = null
+
+    /** Runs inside [get] after the lookup and before it answers (to make a race). Gets the call number from 1. */
+    var duringGet: suspend (id: PhotoId, callNumber: Int) -> Unit = { _, _ -> }
+
+    suspend fun emitStored(ids: Set<PhotoId>) = storedFlow.emit(ids)
+
+    fun add(id: PhotoId, jpegMarker: Byte = id.value.toByte()): StoredPreview =
+        storedPreview(id, jpegMarker).also { previews[id] = it }
+
+    override suspend fun get(id: PhotoId): StoredPreview? {
+        getCalls++
+        val callNumber = getCalls
+        readsRanOnIo += readDispatcher?.isRunningOnIt ?: false
+        val found = previews[id]
+        try {
+            getGate?.await()
+            duringGet(id, callNumber)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            getWasCancelled = true
+            throw e
+        }
+        return found
+    }
+
+    override suspend fun put(preview: StoredPreview): SaveResult<Unit> {
+        previews[preview.photoId] = preview
+        return SaveResult.Ok(Unit)
+    }
+
+    override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> {
+        previews.forEach { this.previews[it.photoId] = it }
+        return SaveResult.Ok(Unit)
+    }
+
+    override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
+        ids.mapNotNull { id -> previews[id]?.let { id to it.fingerprint } }.toMap()
+}
+
+fun storedPreview(id: PhotoId, marker: Byte = id.value.toByte()): StoredPreview =
+    StoredPreview(id, LocationKey("key-${id.value}"), Fingerprint(1, 1), byteArrayOf(marker))
+
+/**
+ * A blank square image made through Skia directly. `ImageBitmap(width, height)` needs the Compose window runtime
+ * to have registered its graphics, which a plain unit test never starts; the Skia route is the one the real
+ * decoder takes.
+ */
+fun previewBitmap(edge: Int = FakePreviewDecoder.PREVIEW_EDGE): ImageBitmap =
+    Image.makeRaster(ImageInfo.makeN32Premul(edge, edge), ByteArray(edge * edge * 4), edge * 4).toComposeImageBitmap()
+
+/** A decoder fake: counts decodes and answers with [answer]. */
+class FakePreviewDecoder(
+    var answer: (ByteArray) -> ImageBitmap? = { previewBitmap() },
+) : PreviewDecoder {
+    var decodeCalls = 0
+        private set
+
+    override suspend fun decode(jpeg: ByteArray): ImageBitmap? {
+        decodeCalls++
+        return answer(jpeg)
+    }
+
+    companion object {
+        const val PREVIEW_EDGE = 240
+        /** What one decoded 240 x 240 preview weighs: four bytes a pixel. */
+        const val PREVIEW_BYTES = PREVIEW_EDGE * PREVIEW_EDGE * 4L
+    }
+}
+
+// Snapshot builders. All folders sit on one drive unless a test says otherwise.
+
+val snapshotDrive = DriveIdentity("D1")
+
+fun trackedFolder(
+    id: Long, path: String, name: String, reachedByOuter: Boolean = false, drive: DriveIdentity = snapshotDrive,
+) = TrackedFolder(TrackedFolderId(id), drive, path, UpperCaseUtf16PathKeys.keyOf(path), name, reachedByOuter)
+
+fun folderNode(id: Long, path: String, parent: Long? = null, drive: DriveIdentity = snapshotDrive) =
+    FolderNode(FolderId(id), drive, path, UpperCaseUtf16PathKeys.keyOf(path), parent?.let { FolderId(it) })
+
+fun photoSummary(id: Long, folder: Long, fileName: String, takenAt: LocalDateTime? = null) =
+    PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(fileName), takenAt)
+
+fun snapshotOf(
+    version: Long,
+    tracked: List<TrackedFolder> = emptyList(),
+    folders: List<FolderNode> = emptyList(),
+    photos: List<PhotoSummary> = emptyList(),
+) = LibrarySnapshot(version, photos.associateBy { it.id }, folders.associateBy { it.id }, tracked)
+

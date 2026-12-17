@@ -3,7 +3,7 @@ package photopher.app
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import photopher.app.skeleton.StartProblem
+import photopher.app.start.StartProblem
 import photopher.core.ports.CatalogIdentity
 import photopher.data.AppDirs
 import photopher.data.Replacement

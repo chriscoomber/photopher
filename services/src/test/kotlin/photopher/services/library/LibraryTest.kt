@@ -1,0 +1,273 @@
+package photopher.services.library
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import photopher.core.library.ChangeSet
+import photopher.core.library.FolderNode
+import photopher.core.library.LibraryContents
+import photopher.core.library.PhotoSummary
+import photopher.core.library.TrackedFolder
+import photopher.core.photo.PhotoId
+import photopher.core.place.DriveIdentity
+import photopher.core.place.FolderId
+import photopher.core.place.PathKey
+import photopher.core.place.TrackedFolderId
+import photopher.core.work.LockKind
+import photopher.core.work.LockState
+import photopher.services.scan.FakeCatalog
+import java.time.Instant
+import java.time.LocalDateTime
+import java.util.Collections
+import java.util.concurrent.Executors
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class LibraryTest {
+    private val drive = DriveIdentity("drive-1")
+    private val locked = LockState.Locked(LockKind.FIRST_SCAN, 0, 0, Instant.EPOCH)
+
+    private fun photo(id: Long, folder: Long = 1, name: String = "p$id.jpg", takenAt: LocalDateTime? = null) =
+        PhotoSummary(PhotoId(id), FolderId(folder), PathKey(name.uppercase()), takenAt)
+
+    private fun folder(id: Long, path: String, parent: Long? = null) =
+        FolderNode(FolderId(id), drive, path, PathKey(path.uppercase()), parent?.let { FolderId(it) })
+
+    private fun tracked(id: Long, path: String, name: String, reachedByOuter: Boolean = false) =
+        TrackedFolder(TrackedFolderId(id), drive, path, PathKey(path.uppercase()), name, reachedByOuter)
+
+    private fun added(vararg ids: Long) = ChangeSet(photosAdded = ids.map { photo(it) })
+
+    private class Rig(scope: TestScope, contents: LibraryContents, lock: LockState) {
+        val catalog = FakeCatalog().also { it.contents = contents }
+        val changes = MutableSharedFlow<ChangeSet>(extraBufferCapacity = 64)
+        val lockState = MutableStateFlow(lock)
+        val library = Library(catalog, changes, lockState, StandardTestDispatcher(scope.testScheduler))
+        val snapshot get() = library.snapshot.value
+    }
+
+    private val empty = LibraryContents(emptyList(), emptyList(), emptyList())
+
+    private fun TestScope.rig(contents: LibraryContents = empty, lock: LockState = LockState.Idle) = Rig(this, contents, lock)
+
+    private suspend fun TestScope.send(rig: Rig, change: ChangeSet) {
+        rig.changes.emit(change)
+        runCurrent()
+    }
+
+    /** Moves virtual time on by [millis] and runs everything that falls due. */
+    private fun TestScope.pass(millis: Long) {
+        advanceTimeBy(millis)
+        runCurrent()
+    }
+
+    @Test
+    fun `loading builds the first snapshot from the catalog's photos, folders and tracked folders`() = runTest {
+        val contents = LibraryContents(
+            photos = listOf(photo(1), photo(2, folder = 2)),
+            folders = listOf(folder(1, "/lib"), folder(2, "/lib/sub", parent = 1)),
+            trackedFolders = listOf(tracked(5, "/lib", "Lib"), tracked(3, "/other", "Other")),
+        )
+        val rig = rig(contents)
+        assertEquals(0, rig.snapshot.version)
+        rig.library.start(backgroundScope)
+        val snapshot = rig.snapshot
+        assertEquals(1, snapshot.version)
+        assertEquals(setOf(PhotoId(1), PhotoId(2)), snapshot.photos.keys)
+        assertEquals(setOf(FolderId(1), FolderId(2)), snapshot.folders.keys)
+        assertEquals(FolderId(1), snapshot.folders.getValue(FolderId(2)).parent)
+        assertEquals(listOf(TrackedFolderId(3), TrackedFolderId(5)), snapshot.trackedFolders.map { it.id })
+    }
+
+    @Test
+    fun `a change set emitted right after start is applied`() = runTest {
+        val rig = rig()
+        rig.library.start(backgroundScope)
+        send(rig, added(7))
+        assertEquals(setOf(PhotoId(7)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `applies added photos without reading the catalog`() = runTest {
+        val rig = rig()
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosAdded = listOf(photo(1)), foldersPut = listOf(folder(1, "/lib"))))
+        assertEquals(1, rig.catalog.loadLibraryCalls)
+        assertEquals(0, rig.catalog.trackedFoldersCalls)
+        assertEquals(0, rig.catalog.appStateCalls)
+        assertEquals(1, rig.snapshot.photos.size)
+    }
+
+    @Test
+    fun `applies changed photos`() = runTest {
+        val taken = LocalDateTime.of(2020, 1, 2, 3, 4)
+        val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosChanged = listOf(photo(1, takenAt = taken))))
+        assertEquals(taken, rig.snapshot.photos.getValue(PhotoId(1)).takenAt)
+        assertEquals(1, rig.snapshot.photos.size)
+    }
+
+    @Test
+    fun `applies new folders and changed parent links`() = runTest {
+        val rig = rig(LibraryContents(emptyList(), listOf(folder(1, "/lib/sub")), emptyList()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(foldersPut = listOf(folder(2, "/lib"), folder(1, "/lib/sub", parent = 2))))
+        assertEquals(setOf(FolderId(1), FolderId(2)), rig.snapshot.folders.keys)
+        assertEquals(FolderId(2), rig.snapshot.folders.getValue(FolderId(1)).parent)
+    }
+
+    @Test
+    fun `applies added tracked folders with their names and reached flag`() = runTest {
+        val rig = rig()
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(trackedFoldersAdded = listOf(tracked(2, "/b", "Beta", reachedByOuter = true), tracked(1, "/a", "Alpha"))))
+        assertEquals(listOf("Alpha", "Beta"), rig.snapshot.trackedFolders.map { it.name })
+        assertEquals(listOf(false, true), rig.snapshot.trackedFolders.map { it.reachedByOuter })
+    }
+
+    @Test
+    fun `publishes at once when no lock is on`() = runTest {
+        val rig = rig()
+        rig.library.start(backgroundScope)
+        send(rig, added(1))
+        assertEquals(2, rig.snapshot.version)
+        assertEquals(0, currentTime)
+    }
+
+    @Test
+    fun `each publication raises the version by one`() = runTest {
+        val rig = rig()
+        rig.library.start(backgroundScope)
+        val versions = mutableListOf(rig.snapshot.version)
+        for (id in 1L..3L) {
+            send(rig, added(id))
+            versions += rig.snapshot.version
+        }
+        assertEquals(listOf(1L, 2L, 3L, 4L), versions)
+    }
+
+    @Test
+    fun `publishes at most once every three hundred milliseconds during a lock`() = runTest {
+        val rig = rig(lock = locked)
+        rig.library.start(backgroundScope)
+        pass(1_000)
+        send(rig, added(1))
+        assertEquals(2, rig.snapshot.version)
+        pass(100); send(rig, added(2))
+        pass(100); send(rig, added(3))
+        assertEquals(2, rig.snapshot.version, "held back inside the three hundred milliseconds")
+        assertEquals(setOf(PhotoId(1)), rig.snapshot.photos.keys)
+        pass(100)
+        assertEquals(3, rig.snapshot.version, "both held changes went out together")
+        assertEquals(setOf(PhotoId(1), PhotoId(2), PhotoId(3)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `the last change during a lock is published within three hundred milliseconds`() = runTest {
+        val rig = rig(lock = locked)
+        rig.library.start(backgroundScope)
+        pass(1_000)
+        send(rig, added(1))
+        pass(150); send(rig, added(2))
+        pass(150)
+        assertEquals(1_300, currentTime)
+        assertTrue(PhotoId(2) in rig.snapshot.photos, "not published three hundred milliseconds after the last publication")
+    }
+
+    @Test
+    fun `the first snapshot counts as a publication for the three hundred millisecond rule`() = runTest {
+        val rig = rig(lock = locked)
+        rig.library.start(backgroundScope)
+        assertEquals(1, rig.snapshot.version)
+        pass(100); send(rig, added(1))
+        assertEquals(1, rig.snapshot.version, "held back: the first snapshot was published 100 ms ago")
+        pass(199)
+        assertEquals(1, rig.snapshot.version, "still held back just before 300 ms")
+        pass(1)
+        assertEquals(300, currentTime)
+        assertEquals(2, rig.snapshot.version)
+        assertTrue(PhotoId(1) in rig.snapshot.photos)
+    }
+
+    @Test
+    fun `publishes a pending change at once when the lock ends`() = runTest {
+        val rig = rig(lock = locked)
+        rig.library.start(backgroundScope)
+        pass(1_000)
+        send(rig, added(1))
+        pass(100); send(rig, added(2))
+        assertEquals(2, rig.snapshot.version)
+        rig.lockState.value = LockState.Idle
+        runCurrent()
+        assertEquals(3, rig.snapshot.version)
+        assertTrue(PhotoId(2) in rig.snapshot.photos)
+        // The publication that had been waiting was cancelled, so nothing more comes.
+        pass(1_000)
+        assertEquals(3, rig.snapshot.version)
+    }
+
+    @Test
+    fun `does not publish again when a lock ends with nothing pending`() = runTest {
+        val rig = rig(lock = locked)
+        rig.library.start(backgroundScope)
+        pass(1_000)
+        send(rig, added(1))
+        pass(500)
+        val before = rig.snapshot.version
+        rig.lockState.value = LockState.Idle
+        runCurrent()
+        assertEquals(before, rig.snapshot.version)
+    }
+
+    @Test
+    fun `loaded and added photos carry their file name key`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1, name = "Loaded.JPG")), emptyList(), emptyList()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosAdded = listOf(photo(2, name = "Added.png"))))
+        assertEquals(PathKey("LOADED.JPG"), rig.snapshot.photos.getValue(PhotoId(1)).nameKey)
+        assertEquals(PathKey("ADDED.PNG"), rig.snapshot.photos.getValue(PhotoId(2)).nameKey)
+    }
+
+    @Test
+    fun `applies and publishes on the library dispatcher`() {
+        val executor = Executors.newSingleThreadExecutor { Thread(it, "library-under-test") }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            runBlocking {
+                val catalog = FakeCatalog().also { it.contents = empty }
+                val changes = MutableSharedFlow<ChangeSet>(extraBufferCapacity = 64)
+                val library = Library(catalog, changes, MutableStateFlow(LockState.Idle), executor.asCoroutineDispatcher())
+                library.start(scope)
+                val publishedOn = Collections.synchronizedSet(mutableSetOf<String>())
+                // An unconfined collector resumes on the thread that sets the new value, which is the publisher.
+                val watcher = launch(Dispatchers.Unconfined) {
+                    library.snapshot.collect { if (it.version >= 2) publishedOn += Thread.currentThread().name }
+                }
+                changes.emit(ChangeSet(photosAdded = listOf(photo(1))))
+                withTimeout(10_000) { library.snapshot.first { it.version >= 2 } }
+                watcher.cancel()
+                // Coroutine debugging adds " @coroutine#N" to the name of a thread that is running a coroutine.
+                assertEquals(setOf("library-under-test"), publishedOn.map { it.substringBefore(" ") }.toSet())
+            }
+        } finally {
+            scope.cancel()
+            executor.shutdown()
+        }
+    }
+}
