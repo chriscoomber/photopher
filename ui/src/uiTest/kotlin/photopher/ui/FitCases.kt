@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import photopher.core.library.LibrarySnapshot
 import photopher.core.ports.KnownFolderKind
+import photopher.core.work.LockKind
 import photopher.ui.kit.KitSemantics
 import photopher.ui.kit.PHOTO_TILE_TAG_PREFIX
 import kotlin.test.assertEquals
@@ -175,7 +176,7 @@ val fitCases: List<FitCase> = listOf(
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
             it.clock = virtualClock()
-            it.lock.value = lockedAt(-5_000, done = 3214, total = 8000, kind = photopher.core.work.LockKind.STARTUP_CHECK)
+            it.lock.value = lockedAt(-5_000, done = 3214, total = 8000, kind = LockKind.STARTUP_CHECK)
         }
     },
     FitCase(
@@ -186,7 +187,7 @@ val fitCases: List<FitCase> = listOf(
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked = listOf(trackedFolder(1, "C:\\Photos\\none", "Empty"))))).also {
             it.clock = virtualClock()
-            it.lock.value = lockedAt(-5_000, kind = photopher.core.work.LockKind.STARTUP_CHECK)
+            it.lock.value = lockedAt(-5_000, kind = LockKind.STARTUP_CHECK)
         }
     },
 )

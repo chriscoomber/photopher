@@ -846,9 +846,10 @@ online-only flag and the guard come when the scanner is completed.
 C-Instance (built with the startup check; ADR 0016):
 - **The lock.** `acquireOrSignal(appData)` opens `instance.lock` in app data and takes an exclusive
   `FileChannel` lock on it without waiting. C-Root calls it as soon as the app data folder is found,
-  before any store is opened or any window made (4.1, first step). The result is `First` (the lock
-  is held until the process ends; the OS lets it go if the process dies), `AlreadyRunning` or
-  `Unavailable`. Both editions share app data (ADR 0005), so this also keeps them from running at
+  before any store is opened or any window made (4.1, first step), through a small gate that runs
+  the rest of start-up only when this Photopher may run (so a test shows `AlreadyRunning` opens
+  nothing). The result is `First` (the lock is held until the app has closed its stores; the OS
+  lets it go if the process dies), `AlreadyRunning` or `Unavailable`. Both editions share app data (ADR 0005), so this also keeps them from running at
   once.
 - **A second launch** (`AlreadyRunning`) first hands its right to bring a window to the front to
   whichever process asks next (`ForegroundHandover`, 2.4), then sets `wake`'s modified time to now
@@ -886,7 +887,7 @@ C-Instance (built with the startup check; ADR 0016):
 | **C-Selection** | The selection across groups, albums and search; undo of Stop selecting; pruning of removed photos. | `SelectionState` | — |
 | **C-Messages** | The message area rules of ux.md 3.5, including the order of notices (M-29, M-28, M-25, M-27 first) and holding notices back in full window mode. | `MessagesState` | — |
 | **C-AfterChange** | Apply to the UI a change that removed photos or folders (details below the table). | `onOutcome(outcome)`; `onGone(photoId, action)` | C-WorkQueue, C-Nav, C-Selection, C-Messages, C-Grouping |
-| **C-ThumbCache** | In-memory LRU of decoded previews (bounded by bytes), loaded off the UI thread: read on IO, decoded on CPU. A photo with no stored preview yet is not remembered as missing: the cache asks again when C-ThumbStore's `stored` names it (4.16). A preview it already holds is dropped whenever `stored` names that photo again, and a cell showing it loads the new one, so a preview remade by a check replaces the one drawn earlier. | `previews(id): Flow<ImageBitmap?>` (the current preview, then each remade one); `forgetRemade()`, run beside the grid, drops held previews `stored` names again | C-ThumbStore |
+| **C-ThumbCache** | In-memory LRU of decoded previews (bounded by bytes), loaded off the UI thread: read on IO, decoded on CPU. A photo with no stored preview yet is not remembered as missing: the cache asks again when C-ThumbStore's `stored` names it (4.16). A preview it already holds is dropped whenever `stored` names that photo again, and a cell showing it loads the new one, so a preview remade by a check replaces the one drawn earlier. | `previews(id): Flow<ImageBitmap?>` (the current preview, then each remade one); `followStored()`, the one listener to `stored` for every cell, run beside the grid on IO: it drops held previews `stored` names again and tells the cells showing them, so no cell subscribes to `stored` and the store's announcements never wait on the UI thread | C-ThumbStore |
 | **C-WelcomeUi** | S-01 (UX-01), with the suggestions' names filled in; the box **M-33** at the top of S-01 while the persisted "started again" flag is set (UX-31 D5). | screen + state holder | C-Tracking (suggestions), C-Welcome |
 | **C-BrowseUi** | S-02 at any level, and Show by (UX-06, UX-07, UX-28); banner M-08. | screen + state holder | C-Grouping, C-Library, C-Nav, C-Selection, C-ThumbCache |
 | **C-PhotoUi** | S-03, both layouts (UX-08, UX-09). | screen + state holder | C-PhotoAccess, C-Share, C-Albums, C-Nav, C-AfterChange |
@@ -2052,11 +2053,11 @@ sequenceDiagram
         Root->>Root: exit, no store opened, no window
     end
     Root->>Root: set native library paths, open catalog then previews, load libheif
-    Root->>Root: load the allowed places from the catalog
+    Root->>Root: load the allowed places, whether Welcome is done, and whether any folder is tracked (catalog reads)
     Root->>Lib: load the snapshot, present photos only, then follow change sets
     Root->>TS: follow change sets (delete previews of photos made missing, replaced or removed)
     Root->>WQ: start taking lock jobs
-    opt at least one folder is tracked
+    opt at least one folder was tracked (read before the snapshot load, sent after it)
         Root->>WQ: send StartupCheck, the lock goes on before send returns
     end
     Root->>UI: open the window on My photos at the top level, already locked, busy sign then panel after about 1 s
@@ -2078,14 +2079,22 @@ sequenceDiagram
     WQ-->>UI: lock off, nothing said
 ```
 
+- **When it is sent.** C-Root reads whether any folder is tracked with its other start-up catalog
+  reads, before C-Library loads its snapshot, so a failed read stops start-up before anything runs
+  (4.1). It sends StartupCheck only after the snapshot is loaded and C-Library and C-ThumbStore
+  follow the change sets, and after C-WorkQueue has started.
 - **No folder tracked** (Welcome not completed, or **Not now**): no job and no lock; the window opens
   as before.
+- **Analyzers (AI edition)** may still be loading their model when the check reaches them. Each one
+  prepares, once, before its first analysis (C-Root wraps them so), so no photo is analysed by an
+  analyzer with nothing loaded.
 - **Closing the window during the check** cancels it like any job (section 5). What was committed
   stays, and the next start's check carries on: unchanged files with their previews are not read
   again, and work a stopped first scan left (rows without previews, files with no row) is finished,
   because the startup check is the same reconcile.
 - **A second launch during the check** brings the window to the front with the lock still on;
-  nothing about the lock changes.
+  nothing about the lock changes. Bringing the window forward never looks at the lock: the input
+  gate stops the user's input only, not the window's own calls.
 - **Interim, until the reachability feature:** the photos of a tracked folder that can't be reached
   at start stay shown as before, not faded and with no banner, and opening one shows M-10.
 - **No notices after the check** come with this feature (they arrive with their features, 4.1).

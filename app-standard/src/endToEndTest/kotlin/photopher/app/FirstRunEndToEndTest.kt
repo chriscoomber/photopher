@@ -1,52 +1,25 @@
 package photopher.app
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
-import photopher.core.files.DirEntry
-import photopher.core.files.FileResult
-import photopher.core.files.ListResult
-import photopher.core.grouping.GroupLevel
-import photopher.core.grouping.GroupTile
-import photopher.core.grouping.Grouping
-import photopher.core.grouping.NameOrder
-import photopher.core.place.UpperCaseUtf16PathKeys
-import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.Clipboard
 import photopher.core.ports.ClipboardResult
-import photopher.core.ports.FileSystemPort
 import photopher.core.ports.KnownFolder
 import photopher.core.ports.KnownFolderKind
-import photopher.core.ports.KnownFolders
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
-import photopher.core.ports.TargetSize
-import photopher.core.work.LockState
-import photopher.data.AppDirs
-import photopher.platform.OsFamily
-import photopher.platform.PlatformPorts
-import photopher.platform.files.PlatformFiles
 import photopher.services.photo.ImageResult
 import photopher.ui.app.UiParts
 import java.nio.file.Files
 import java.nio.file.Path
-import java.security.MessageDigest
 import java.sql.DriverManager
-import java.util.Locale
-import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The first run, end to end: the wired app root over a temp app-data folder, the shipped natives, production
@@ -244,19 +217,7 @@ class FirstRunEndToEndTest {
     @Test
     fun `a first scan, opening and copying every photo, then a startup check leave every original unchanged and add no file`() {
         makeKnownFolders()
-        fun survey(): Map<String, List<Any>> = listOf(pictures, desktop, known.resolve("Untracked")).flatMap { folder ->
-            Files.walk(folder).use { stream ->
-                stream.toList().map { path ->
-                    val isFile = Files.isRegularFile(path)
-                    folder.parent.relativize(path).toString() to listOf<Any>(
-                        isFile,
-                        if (isFile) MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path)).joinToString("") { "%02x".format(it) } else "",
-                        if (isFile) Files.size(path) else -1L,
-                        Files.getLastModifiedTime(path).toMillis().takeIf { isFile } ?: -1L,
-                    )
-                }
-            }
-        }.toMap()
+        fun survey() = survey(pictures, desktop, known.resolve("Untracked"))
 
         val before = survey()
         var shown = 0

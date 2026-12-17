@@ -28,13 +28,13 @@ import photopher.core.place.UnchangedPathKeys
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AnalyzerReadiness
 import photopher.core.work.LockState
+import photopher.services.scan.ReadyFirstAnalyzer
 import photopher.platform.OsFamily
 import photopher.platform.PlatformPorts
 import photopher.platform.PortableAppDataLocation
 import photopher.platform.WindowsAppDataLocation
 import photopher.platform.clipboard.AwtClipboard
 import photopher.platform.files.PlatformFiles
-import photopher.platform.instance.InstanceStart
 import photopher.platform.instance.RunningInstance
 import photopher.platform.instance.SingleInstance
 import photopher.platform.instance.WindowRestore
@@ -74,16 +74,21 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     else PortableAppDataLocation(os, System::getenv, userHome)
 
     val located = AppBootstrap.locate(location, System::getProperty)
-    val running: RunningInstance? = if (located is BootstrapResult.Located) {
-        when (val start = SingleInstance(PlatformPorts.foregroundHandover(os)).acquireOrSignal(located.dirs.appData)) {
-            is InstanceStart.First -> start.instance
-            InstanceStart.AlreadyRunning -> return
-            // Better a second Photopher than none at all for a problem she can't fix.
-            is InstanceStart.Unavailable -> null.also { System.err.println("Photopher starts without the one-at-a-time guard: ${start.reason}") }
-        }
-    } else {
-        null
+    val appData = (located as? BootstrapResult.Located)?.dirs?.appData
+    // When another Photopher is running, it is asked forward and nothing below runs: no store, context or window.
+    LaunchGate.passOrExit(appData, SingleInstance(PlatformPorts.foregroundHandover(os)), System.err::println) { running ->
+        runPhotopher(os, userHome, located, running, buildFeatures)
     }
+}
+
+/** Everything after the instance lock: see [launchPhotopher]. [running] is the held lock, or null without the guard. */
+private fun runPhotopher(
+    os: OsFamily,
+    userHome: String,
+    located: BootstrapResult,
+    running: RunningInstance?,
+    buildFeatures: (EditionContext) -> EditionFeatures,
+) {
     if (located is BootstrapResult.Located) NativeLibraryPaths.configure(located.dirs.nativeDir)
 
     val dispatchers = ProductionDispatchers.create()
@@ -95,7 +100,8 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     val started: Started = when (located) {
         is BootstrapResult.Failed -> Started.Failed(located.problem)
         is BootstrapResult.Located -> {
-            features = buildFeatures(EditionContext(located.dirs, dispatchers))
+            // Each analyzer prepares before its first analysis: the startup check can reach it while it is loading.
+            features = EditionFeatures(buildFeatures(EditionContext(located.dirs, dispatchers)).analyzers.map(::ReadyFirstAnalyzer))
             val pathKeys: PathKeyPolicy = if (os == OsFamily.WINDOWS) UpperCaseUtf16PathKeys else UnchangedPathKeys
             val platform = PlatformParts(
                 files = { allowed -> PlatformFiles.forOs(os, dispatchers.io, allowed) },
@@ -144,6 +150,7 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
         ) {
             // Each later launch asks this window forward: shown again if minimised (still maximised if it was),
             // then to the front and focused. Nothing else changes, so a lock, a photo or a dialog stay as they were.
+            // It never looks at the lock: the input gate stops only the user's input, not this window's own calls.
             if (running != null) {
                 LaunchedEffect(window) {
                     running.activationRequests(dispatchers.io).collect {
@@ -172,7 +179,6 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     runBlocking { withTimeoutOrNull(5.seconds) { appScope.coroutineContext.job.cancelAndJoin() } }
     features.analyzers.forEach { it.close() }
     root?.close()
-    running?.close()
 }
 
 private const val WINDOW_SHOWING_POLL_MILLIS = 20L

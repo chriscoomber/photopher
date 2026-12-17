@@ -32,6 +32,7 @@ import photopher.platform.files.PlatformFiles
 import photopher.ui.app.UiParts
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 import java.sql.DriverManager
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -128,3 +129,22 @@ fun <T> sqlOn(db: Path, query: String, read: (java.sql.ResultSet) -> T): List<T>
 /** The bytes of the committed fixture picture [name] (a path under `fixtures/`). */
 fun fixture(name: String): ByteArray =
     checkNotNull(WiredRun::class.java.getResourceAsStream("/fixtures/$name")) { "fixture $name is missing" }.use { it.readAllBytes() }
+
+/**
+ * Every file and folder under [folders]: for each, by its path relative to the folder's parent, whether it is a
+ * file and, for a file, its SHA-256, size and modified time. Two equal surveys mean nothing was changed, added,
+ * moved or deleted there.
+ */
+fun survey(vararg folders: Path): Map<String, List<Any>> = folders.flatMap { folder ->
+    Files.walk(folder).use { stream ->
+        stream.toList().map { path ->
+            val isFile = Files.isRegularFile(path)
+            folder.parent.relativize(path).toString() to listOf<Any>(
+                isFile,
+                if (isFile) MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path)).joinToString("") { "%02x".format(it) } else "",
+                if (isFile) Files.size(path) else -1L,
+                Files.getLastModifiedTime(path).toMillis().takeIf { isFile } ?: -1L,
+            )
+        }
+    }
+}.toMap()

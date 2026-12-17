@@ -35,7 +35,11 @@ class ThumbCacheTest {
         val io = RecordingDispatcher(StandardTestDispatcher(testScheduler))
         val store = FakeThumbnailStore(io)
         val decoder = FakePreviewDecoder()
-        return Rig(io, store, decoder, ThumbCache(store, decoder, io, maxBytes))
+        val cache = ThumbCache(store, decoder, io, maxBytes)
+        // As the app does: one listener for every cell, running while previews are shown.
+        backgroundScope.launch { cache.followStored() }
+        runCurrent()
+        return Rig(io, store, decoder, cache)
     }
 
     @Test
@@ -139,10 +143,8 @@ class ThumbCacheTest {
         val r = rig()
         val pending = async { r.cache.preview(one) }
         runCurrent()
-        assertEquals(1, r.store.storedSubscribers)
         pending.cancel()
         runCurrent()
-        assertEquals(0, r.store.storedSubscribers)
         r.store.add(one)
         r.store.emitStored(setOf(one))
         runCurrent()
@@ -186,7 +188,6 @@ class ThumbCacheTest {
         runCurrent()
         assertTrue(pending.isCompleted)
         assertNull(pending.await())
-        assertEquals(0, r.store.storedSubscribers)
     }
     // ---- previews that are remade ----
 
@@ -246,14 +247,45 @@ class ThumbCacheTest {
     }
 
     @Test
-    fun `forgetting remade previews drops a held preview when stored names it again`() = runTest {
+    fun `the store has one listener however many photos are shown or waiting`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        collecting(r, one)
+        collecting(r, two)
+        collecting(r, three)
+        assertEquals(1, r.store.storedSubscribers)
+    }
+
+    @Test
+    fun `two cells showing the same photo both get its remade preview`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        val first = collecting(r, one)
+        val second = collecting(r, one)
+        r.store.emitStored(setOf(one))
+        runCurrent()
+        assertEquals(2, first.size)
+        assertEquals(2, second.size)
+    }
+
+    @Test
+    fun `an announcement before a cell was shown does not make it load again`() = runTest {
+        val r = rig()
+        r.store.add(one)
+        r.store.emitStored(setOf(one))
+        runCurrent()
+        val seen = collecting(r, one)
+        assertEquals(1, seen.size)
+        assertEquals(1, r.store.getCalls)
+    }
+
+    @Test
+    fun `the listener drops a held preview when stored names it again`() = runTest {
         val r = rig()
         r.store.add(one)
         r.store.add(two)
         r.cache.preview(one)
         r.cache.preview(two)
-        backgroundScope.launch { r.cache.forgetRemade() }
-        runCurrent()
         r.store.emitStored(setOf(one))
         runCurrent()
         assertNull(r.cache.cached(one))

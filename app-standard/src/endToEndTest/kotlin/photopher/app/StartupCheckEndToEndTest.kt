@@ -137,6 +137,32 @@ class StartupCheckEndToEndTest {
     }
 
     @Test
+    fun `startup checks after files are added, changed, replaced, deleted, put back and moved leave every file as it was`() {
+        makeKnownFolders()
+        firstRun()
+        fun everything() = survey(pictures, desktop, untracked, temp.resolve("kept"))
+        Files.createDirectories(temp.resolve("kept"))
+
+        // Added, changed in place, replaced by another picture, deleted (kept aside to put back), moved, moved out.
+        put(pictures, "orientation/orientation-5.jpg", "new.jpg")
+        Files.write(pictures.resolve("a.jpg"), ByteArray(100) { 0 }, StandardOpenOption.APPEND)
+        put(pictures, "heic/with-thumbnail.heic", "c.heic")
+        Files.move(pictures.resolve("g.jpg"), temp.resolve("kept").resolve("g.jpg"))
+        Files.move(pictures.resolve("sub").resolve("d.jpg"), pictures.resolve("d.jpg"))
+        Files.move(pictures.resolve("b.png"), untracked.resolve("b.png"))
+        val afterChanges = everything()
+        start { app -> app.awaitScanEnd() }
+        assertEquals(afterChanges, everything(), "the startup check changed, added or removed a file")
+
+        // Put back.
+        Files.move(temp.resolve("kept").resolve("g.jpg"), pictures.resolve("g.jpg"))
+        val afterPuttingBack = everything()
+        start { app -> app.awaitScanEnd() }
+        assertEquals(afterPuttingBack, everything(), "the startup check changed, added or removed a file")
+        assertTrue(afterPuttingBack.size >= 12, "the survey saw too little: ${afterPuttingBack.keys}")
+    }
+
+    @Test
     fun `a photo put back where it was comes back with its old ID`() {
         makeKnownFolders()
         firstRun()
