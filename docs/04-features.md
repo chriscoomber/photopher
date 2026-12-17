@@ -915,8 +915,9 @@ C-Heif, C-Files, C-Library, C-Shell (p: message area), C-Kit (p), C-Strings.
    extended). A new action message replaces the one showing; moving between views doesn't remove
    it.
 8. A file changed by another program since the last check opens as it is now, with nothing said.
-9. S-03 in both layouts, with the reason line, and the message bar with M-01, fit at 1024 × 640 in
-   all four appearance combinations, with the button row in view.
+9. S-03 in both layouts, with the reason line, and the message bar with M-01, fit at a window
+   height of 640 in all four appearance combinations, with the button row in view: the narrow
+   layout at 1024 wide, the normal layout at the narrowest width that uses it (V-T19).
 10. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): a JPEG and a
     HEIC photo from the generated library each open within 10 seconds (REQ-NFR-PERF-02).
 11. **Owner check:** a copied photo pastes as a picture into Outlook (or Mail), Word and a chat app
