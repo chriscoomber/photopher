@@ -47,7 +47,7 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    prescribes for this feature.
 5. **Green build.** Run the build and tests so they really execute:
    `./gradlew cleanTest cleanIntegrationTest cleanEndToEndTest check` and
-   `./gradlew :build-logic:test --rerun`.
+   `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
 6. **Run the app on the previous feature's data, safely.** Start the app once against a **temp
    copy** of the app-data folder the previous build left (point the app-data location at the
    copy). Never run it against the real app-data folder (e.g. `%LOCALAPPDATA%\Photopher`).
@@ -78,6 +78,12 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
   changes what another's measurement sees. Set them in that order and run again to confirm.
 - No new libraries without an ADR. No IDs from the `CLAUDE.md` register in code, comments or
   test names.
+- **Keep build output out of your context.** Never let a full Gradle or test log print into
+  the conversation. Send each run's output to a log file in the scratchpad and read only what
+  you need from it: the result line, compile errors, and the failing tests with their messages
+  (`--quiet` helps). Take test counts and skip reasons from the test result files under
+  `build/test-results/`, not from the console. Re-run only the failing tests while fixing, then
+  the full set once at the end.
 - **Keep a progress note** in the scratchpad (never in the repo), so a run interrupted by a
   shutdown can resume cheaply without re-reading everything.
 - Before finishing, run `git status --ignored` and check no source file you wrote is ignored.

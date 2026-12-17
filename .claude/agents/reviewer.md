@@ -33,8 +33,10 @@ spend their time on design judgment rather than mechanical issues. You do not ed
    inheritance, no hidden globals, unsurprising library use), no IDs in code, tests present
    and behaviour-named. Run the build and tests so they really execute, not from Gradle's
    up-to-date cache: `./gradlew cleanTest cleanIntegrationTest cleanEndToEndTest check` plus
-   `./gradlew :build-logic:test --rerun` (cleaning doesn't reach the included build). Report
-   the results. Report every skipped test with its reason, and check the reason is the real cause: a skip
+   `./gradlew :build-logic:test --rerun` (cleaning doesn't reach the included build). Send the
+   output to a log file in the scratchpad and read only the result, errors and failing tests;
+   never let the full log print into the conversation. Take test counts and skip reasons from
+   `build/test-results/`. Report the results. Report every skipped test with its reason, and check the reason is the real cause: a skip
    for "the machine can't do this" whose underlying error says otherwise is a finding (the test
    may be broken). Check that each source rule actually scans the files it claims to (a rule
    that silently skips folders passes for the wrong reason).
