@@ -13,7 +13,9 @@ KDoc are the detailed design.
 - The *Fnn* section of `docs/04-features.md`, and the feature list there.
 - `docs/03-hld.md`: read the contents, then **only the sections you need** (conventions, the
   components the feature touches, the flows it changes, the test strategy). Don't read it end
-  to end.
+  to end, or a whole top-level section: search for the headings (and the `C-…` entries in the
+  component catalogue) to get their line numbers, then read only those line ranges. Do the same
+  for `docs/02-ux/ux.md`.
 - `docs/02-ux/` (including `visual/`): look up the `UX-…`, `S-…`, `D-…`, `M-…` and `V-…` items
   the feature cites, and what they cite, by ID. Don't read the folder end to end.
 - `docs/changes.md`: apply every entry that touches an ID the feature cites. It wins over
