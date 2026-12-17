@@ -7,10 +7,15 @@
 > development machine limited to 2 cores) and `docs/03-hld.md`, with the ADRs it cites.
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
-> requirement to the features that deliver it. Section 5 details only the **current batch**: F00
-> (walking skeleton), F01 (performance baseline) and F02 to F04 (owner decision, Step 4 review).
-> Later batches are detailed two or three at a time, just before they are built, using what the
-> built ones showed (`docs/process.md` §5). The one-line list may be re-planned then.
+> requirement to the features that deliver it. Section 5 holds the detailed sections: the first
+> batch, F00 (walking skeleton), F01 (performance baseline) and F02 to F04 (built and merged), and
+> **this batch, F05 and F06**. Later batches are detailed two or three at a time, just before they
+> are built, using what the built ones showed (`docs/process.md` §5). The one-line list may be
+> re-planned then.
+>
+> **Who reads a section.** From F03 on there are no LLDs: one feature builder builds each feature
+> from its section, the HLD sections it needs and the UX items it cites (`docs/process.md` §1). The
+> F00 to F02 sections still say "for the LLD" in places; that is history.
 >
 > **IDs.** Features are `Fnn`. Everything else is cited by its own ID: `REQ-…`, `CHG-…`, `UX-nn`,
 > `S-nn`, `D-nn`, `M-nn`, `T-nn`, `V-…`, `C-…`, ADRs. No new kind of ID is introduced. Deferred
@@ -26,7 +31,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features (this batch): F00, F01, F02, F03, F04
+5. Detailed features: F00 to F04 (built); F05, F06 (this batch)
 
 ---
 
@@ -67,11 +72,11 @@ lists only direct dependencies.
 | **F02** | First run: find the photos in the suggested folders | She ticks the folders Photopher suggests, sees it working, and then sees a tile for each folder with her photos. Includes the owner's first HEIC timing. | REQ-SCAN-01 (p), 02, 04 (p), 05 (p), 06, 11 (p), 13, 16, 17, 26 (p), 29 (p), 30 (p), 33 (p); REQ-BROWSE-01 (p), 04 (p); REQ-GROUP-01 (p), 04 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-01 (p); REQ-NFR-DISK-01 (p); REQ-NFR-USE-01 (p), 02 (p), 03 (p), 06 (p), 07 (p), 08 (p), 09 (p), 10, 12 (p); REQ-NFR-SAFE-01 (p), 02 (p); REQ-NFR-PLAT-07 (p) | F01 | Must |
 | **F03** | Browse by folder | She goes into her folders and back out, and sees the photos in each as previews. | REQ-GROUP-01 (p), 02 (p), 04 (p), 05, 09 (p), 11, 13; REQ-BROWSE-01 (p), 05 (p); REQ-SCAN-05 (p), 27 (p), 33 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p) | F02 | Must |
 | **F04** | Look at a photo large and copy it | She opens a photo large, steps through its folder, sees its details, and copies it to paste into an email. | REQ-BROWSE-02 (p), 04 (p), 06 (p), 07; REQ-SHARE-01 (p); REQ-SCAN-09 (p), 11 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p), 12 (p) | F03 | Must |
-| F05 | Startup check | Photos added, changed or deleted while Photopher was closed are taken in each time it starts, and opening it twice never gives two windows. | REQ-SCAN-08, 10 (p), 18, 26 (p), 31, 32 (p); REQ-ALBUM-06 (p); REQ-NFR-PERF-03 (p) | F02 | Must |
-| F06 | Add a folder at any time | She adds another folder from anywhere she browses, names it, and its photos appear. (M-19's "only left-out images" wording and **Check them** can't occur until F08 adds the filter; F08 adds them.) | REQ-SCAN-01 (p), 03, 12 (p), 26 (p), 27 (p), 29 (p), 33 (p); REQ-GROUP-04 (p); REQ-NFR-USE-02 (p) | F03 | Must |
-| F07 | Show by date taken and camera | She switches between Folder, Date taken and Camera, and the choice is remembered. | REQ-BROWSE-03 (p), 04 (p), 05 (p); REQ-GROUP-02 (p), 03, 06, 07, 09 (p); REQ-SETTINGS-02 (p); REQ-NFR-USE-02 (p) | F04 | Must |
-| F08 | Leave out images that aren't photos | Icons and screenshots no longer clutter her photos; the side bar says how many were left out, and she can look at them. | REQ-SCAN-07, 20 (p); REQ-GROUP-04 (p) | F03 | Must |
-| F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. | REQ-SCAN-20 (p), 25 | F08 | Must |
+| **F05** | Startup check | Photos added, changed or deleted while Photopher was closed are taken in each time it starts, and opening it twice never gives two windows. | REQ-SCAN-08, 10 (p), 18, 26 (p), 30 (p), 31 (p), 32 (p); REQ-ALBUM-06 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-06 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F02 | Must |
+| **F06** | Add a folder at any time | She adds another folder from My photos or the Welcome screen, names it, and its photos appear. (M-19's "only left-out images" wording and **Check them** can't occur until F08 adds the filter; F08 adds them. Picking the top of a drive adds nothing until F20 adds D-07.) | REQ-SCAN-01 (p), 03, 12 (p), 26 (p), 27 (p), 29 (p), 33 (p); REQ-GROUP-04 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-02 (p), 06 (p); REQ-NFR-SAFE-01 (p), 02 (p); REQ-NFR-PLAT-05 (p), 07 (p) | F03, F05 | Must |
+| F07 | Show by date taken and camera | She switches between Folder, Date taken and Camera, and the choice is remembered. (M-19's **Show them** switching Show by to Folder comes here.) | REQ-BROWSE-03 (p), 04 (p), 05 (p); REQ-GROUP-02 (p), 03, 06, 07, 09 (p); REQ-SETTINGS-02 (p); REQ-NFR-USE-02 (p) | F04 | Must |
+| F08 | Leave out images that aren't photos | Icons and screenshots no longer clutter her photos; the side bar says how many were left out, and she can look at them. | REQ-SCAN-07, 20 (p), 31 (p); REQ-GROUP-04 (p) | F03 | Must |
+| F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. | REQ-SCAN-20 (p), 25, 31 (p) | F08 | Must |
 | F10 | Make albums and add a photo | She makes an album, adds the photo she is looking at, and looks inside her albums. | REQ-ALBUM-01, 02, 03, 05, 06 (p); REQ-BROWSE-06 (p); REQ-NFR-USE-02 (p) | F04 | Must |
 | F11 | Take photos out of albums, rename and delete albums | She tidies her albums without any risk to her photos. | REQ-ALBUM-04, 09, 10 | F10 | Must |
 | F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. | REQ-ALBUM-07, 08, 11; REQ-SCAN-26 (p); REQ-NFR-USE-02 (p) | F07, F10 | Must |
@@ -137,12 +142,12 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-23 | Must | F19, F20 |
 | REQ-SCAN-24 | Must | F20 |
 | REQ-SCAN-25 | Must | F09 |
-| REQ-SCAN-26 | Must | F02 (first scan lock), F05, F06, F12 (selection survives), F16 (after-lock rules), F17 (without a lock), F19 (frozen dialogs, plug-in check) |
+| REQ-SCAN-26 | Must | F02 (first scan lock), F05 (startup check lock), F06 (folder-added lock), F12 (selection survives), F16 (after-lock rules), F17 (without a lock), F19 (frozen dialogs, plug-in check) |
 | REQ-SCAN-27 | Must | F03, F06, F15 |
 | REQ-SCAN-28 | Stretch | F26 |
 | REQ-SCAN-29 | Must | F02, F06 |
-| REQ-SCAN-30 | Must | F02 (never opened or listed), F21 |
-| REQ-SCAN-31 | Must | F05 |
+| REQ-SCAN-30 | Must | F02 (never opened or listed), F05 (a known photo that became stored only online goes missing and comes back), F21 |
+| REQ-SCAN-31 | Must | F05 (the identity rule at every check), F08 (a changed image with no choice judged afresh), F09 (choices follow identity) |
 | REQ-SCAN-32 | Must | F05, F17, F21 |
 | REQ-SCAN-33 | Must | F02, F03, F06, F14, F20 |
 | REQ-BROWSE-01 | Must | F00, F02, F03 |
@@ -200,7 +205,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SETTINGS-04 | Must | F13 |
 | REQ-NFR-PERF-01 | Must | F01 (measured), F02 (first scan) |
 | REQ-NFR-PERF-02 | Must | F01 (measured), F03 (browsing, previews), F04 (photo open) |
-| REQ-NFR-PERF-03 | Must | F01 (measured), F05 (startup check), F16 (look for new photos) |
+| REQ-NFR-PERF-03 | Must | F01 (measured), F05 (startup check, warm file cache), F06 (owner's cold-cache startup check on the generated library), F16 (look for new photos) |
 | REQ-NFR-PERF-04 | Stretch | F33 |
 | REQ-NFR-PERF-05 | Stretch | F33 |
 | REQ-NFR-DISK-01 | Must | F01 (quality fixed so `perfReport`'s average stored preview is at most 19 KB), F02 |
@@ -253,7 +258,8 @@ These apply to every feature, so they are not repeated in each section.
    actions (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02).
 4. **Offline.** No networking, enforced by the source-rule test from F00 (REQ-NFR-OFF-01).
 5. **Words.** Every user-facing string is in C-Strings' resources and follows ux.md section 7
-   (REQ-NFR-USE-01, 09, 10). Exact strings come from `docs/02-ux/` via the LLD.
+   (REQ-NFR-USE-01, 09, 10). Exact strings come from `docs/02-ux/`: the feature builder takes them
+   from the UX items its section cites, with the `CHG-…` entries that touch them.
 6. **New dependencies** need an ADR and a licence on ADR 0003's list; C-Licences checks it
    (REQ-NFR-PLAT-05).
 7. **Platform-specific code** stays behind a `platform` port with a portable stub
@@ -261,8 +267,8 @@ These apply to every feature, so they are not repeated in each section.
 8. **Disk full is a value from the start.** Every catalog or settings write returns its
    `SaveResult` (HLD 6.1) from the feature that adds it. Until F23, a `DiskFull` result leaves
    things unchanged and is logged; F23 connects every such result to M-25 / M-26 / M-27.
-9. **Clarity over polish.** Each LLD records any clarity-versus-polish trade-off it makes, for the
-   owner (REQ-NFR-USE-04).
+9. **Clarity over polish.** The feature builder lists, in its report, any clarity-versus-polish
+   trade-off it makes, for the owner (REQ-NFR-USE-04).
 10. **Each lock kind brings its own heading** (ux.md section 6) and its own after-lock notices,
     in the feature that adds the lock.
 11. **Side bar entries appear with their feature.** The side bar shows only entries that work:
@@ -272,7 +278,9 @@ These apply to every feature, so they are not repeated in each section.
 
 ---
 
-## 5. Detailed features (this batch)
+## 5. Detailed features
+
+F00 to F04 are built and merged; their sections are kept as built. F05 and F06 are this batch.
 
 ### F00 Walking skeleton
 
@@ -847,7 +855,8 @@ into an email or a document.
   F19 (unreachable), a photo whose file can't be read for either reason shows the damaged box M-10
   and its Copy button is greyed out with M-24's damaged wording. F17 and F19 replace this.
 - Photo sets other than a folder group (loose photos F07, albums F10, search F32).
-- Notices and their stacking (from F05 onwards); the removed-open-photo rules after a lock (F16).
+- Notices and their stacking (F06, with its notice M-19; F05 raises none); the removed-open-photo
+  rules after a lock (F16).
 
 **Requirements covered.**
 - REQ-BROWSE-02 (p: open any photo from a folder group and go back exactly where she was; the
@@ -934,3 +943,473 @@ C-Heif, C-Files, C-Library, C-Shell (p: message area), C-Kit (p), C-Strings.
 2. **The interim for unreadable files.** Until F17 and F19, a gone or unreachable file shows the
    damaged wording (scope, above). Is that acceptable for internal builds, or should F17's
    gone-file handling move earlier?
+
+---
+
+### F05 Startup check
+
+**Goal.** Each time she opens Photopher, the photos added, changed or deleted while it was closed
+are taken in while she waits, and opening Photopher a second time just brings its window to the
+front.
+
+**Scope: in.**
+- **The startup check as a scan lock** (a StartupCheck lock job on C-WorkQueue, run by C-Scanner).
+  C-Root sends it after the snapshot is loaded and the work queue has started, whenever at least
+  one folder is tracked, so the lock is already on when the window first shows and no input gets
+  in before it. Its scope is every tracked folder; one that can't be reached is left exactly as it
+  is (HLD 4.2). With no tracked folder (Welcome not completed, or after **Not now**) there is no
+  check and no lock. The window opens as it does now, after the stores open and the snapshot
+  loads; opening it first in a "starting" state belongs with repair (F24, HLD 4.1).
+- **What she sees.** My photos at the top level (shown by Folder until F07), the busy sign at once
+  and, after about a second, the progress panel with the startup-check heading and second line
+  (ux.md section 6) and "N of about M". New photos appear as they are found, changed ones update,
+  and deleted ones disappear when their folder's check ends. Nothing is said when it ends (UX-03
+  step 3). The window's close button works throughout, and the next start's check carries on.
+- **The scanner's identity and presence rules** (C-Scanner and the new C-IdentityRule; HLD 2.3
+  "Completing the scanner, in steps", 3.2, 3.3, 4.2; ADR 0007). They apply to every check from now
+  on, the first scan included:
+  - the walker's full decision for each file: new; unchanged (not opened); changed; a missing row
+    whose file is back with the same fingerprint (present again, preview remade);
+  - a changed file is read once and judged by C-IdentityRule. REQ-SCAN-31, quoted: "**If they all
+    match**, it is the same photo, edited. It keeps its albums and choices, and its preview and
+    details are brought up to date." "**If any of them differ**, it is a different photo."
+    "'Match' includes a camera make or model that was not recorded before and is still not
+    recorded." "**A photo with no recorded date taken** (for example, many screenshots) counts as
+    a different photo whenever its file changes, whether the date was missing before, now, or
+    both." Same: the row is updated in place and keeps its ID. Different: the old row is deleted
+    and a new one inserted in one transaction, with a "replaced" change set;
+  - **missing marking**, after the tracked folder is probed again and is still reachable on its
+    own drive: every row it covers that the walk did not find becomes `MISSING`, except rows under
+    a tracked folder this walk does not reach (`reached_by_outer` false). A folder that went during
+    the check marks nothing missing;
+  - a file stored only online, a folder stored only online, and a read that returns `Absent` make
+    known rows missing, never skipped items; they come back as the same photos once local and
+    unchanged;
+  - **a known file the check can't read now** (damaged, locked by another program, not allowed,
+    or in a folder the check can't list) is **not** marked missing (owner decision, Step 4 review):
+    its row stays present and shown, unchanged, and the check records it as a skipped item (UX-20's
+    list, shown from F18). Opening it shows F04's damaged box (M-10). `MISSING` keeps meaning gone
+    or stored only online (HLD 3.2, 2.3 unchanged). So the walker must tell "not found" from "found
+    but not readable", including for every known row under a folder that can't be listed. When the
+    file reads fine again, a later check simply treats it as a changed or unchanged file by the
+    rules above.
+- **Change sets and the stores that follow them** (HLD 2.3 C-CatalogDb): made missing, returned,
+  replaced and removed, each carrying what the snapshot needs. C-Library takes missing, replaced
+  and removed photos out of the snapshot and puts returned ones back; C-ThumbStore deletes their
+  previews. **C-ThumbCache** also drops or reloads a decoded preview it holds when C-ThumbStore's
+  `stored` names that photo again, so a photo edited while Photopher was closed shows its new
+  preview even if the old one was drawn during the check (HLD 2.3 covers only cells found empty;
+  the builder extends the rule and the HLD).
+- **Work a stopped lock left is finished at the next start.** The startup check is the same
+  reconcile, so a first scan closed part-way (F02) is completed: every file gets one row and one
+  preview, and nothing already done is read again. This is F02's "F05 finishes the work at the next
+  start".
+- **Single instance** (C-Instance, ADR 0016; UX-03 variation "Photopher is already open"): an
+  exclusive lock on `instance.lock` in app data, taken as soon as the app data folder is found and
+  before any store is opened (HLD 4.1, first step). A second launch touches
+  `wake` and exits without opening a window or any store. The running Photopher checks the wake
+  file's modified time once a second and brings its window to the front, shown again if minimised,
+  exactly as it was (a lock included), with no message. Both editions share the app data (ADR
+  0005), so the lock also keeps the two editions from running at once: starting one while the
+  other runs brings the running one forward. No sockets (ADR 0016). C-Instance joins the
+  file-opening rule's named list of owners of the app's own files (HLD 7.2).
+- **perfReport's rescans now mark missing and replace** (C-PerfReport). This closes the first gap
+  the performance runs noted: the rescan after `--mutate` now pays for its 25 deleted and 25
+  replaced files. The report's note that rescans mark nothing missing goes, and HLD 6.5's "What the
+  baseline's scan leaves out" is updated.
+- **The safety-of-originals hash test** is extended: startup checks after files are added, changed
+  in place, replaced by another file, deleted, restored and moved leave every original unchanged
+  and add no file.
+- **HLD.** The builder adds the startup check's part of 4.1 (as 4.16 does for the first run), the
+  change-set kinds, the C-ThumbCache rule and the unreadable-known-file rule above. Putting the
+  startup check's lock on before the window first shows is a **deliberate change to HLD 4.1's
+  sequence** (where the window opens first in a starting state and the check is sent later); the
+  builder records it in 4.1, and F24 revisits it when the window-first starting state arrives.
+
+**Scope: out.**
+- **Notices after the check**: M-05 (F18), M-08 and faded photos (F19), M-28 and M-29 (F23, F24),
+  M-20 (Stretch, F30), and M-34 with the scanner's online-only flag (F21). So F05 raises no notice;
+  notices and their stacking arrive with F06's M-19. **Interim:** until F19, the photos of a tracked
+  folder that can't be reached at start stay shown as before, not faded and with no banner, and
+  opening one shows F04's damaged box.
+- Repair, the backup, the session marker and the window opening first in a starting state (F23,
+  F24).
+- Look for new photos (F16). A file found gone on use (F17): until then F04's interim stands for a
+  file deleted since the last check. The after-lock rules for an open photo, the selection and an
+  emptied group (F16): they can't arise after the startup check, which starts before she can open
+  anything.
+- Show by as last chosen (F07). The left-out count (F08). Albums (F10) and choices (F09): F05 keeps
+  missing rows and their IDs, so memberships and choices stay with them once those exist; F09 and
+  F10 test that.
+- Keeping `reached_by_outer` up to date during walks (F06, which adds folders inside folders).
+- **Damaged files are still read again at every check** (the second gap the performance runs
+  noted). A damaged file has no catalog row (HLD 2.3), so nothing tells the walker it was found
+  damaged before. The cost grows only with the number of damaged files, the measured rescans
+  already include it, no requirement asks for it, and reading again is what finds a repaired file
+  (UX-20: "If you fix these, Photopher will find them next time it checks your folders"). No feature
+  plans it; F33 may revisit it if the 50,000-photo run shows a cost.
+- Keeping a moved photo's identity (not required; HLD section 9). AI embeddings kept or remade
+  (F31).
+
+**Requirements covered.**
+- REQ-SCAN-08 (every criterion; UX-03's "shown by the grouping the user last chose" is F07).
+- REQ-SCAN-10 (p: a deleted or moved-away photo disappears from groups, collages and counts at the
+  startup check; a photo moved inside the tracked folders is a new photo there and missing at its
+  old place; a photo that became stored only online drops out. Albums are F10; Look for new photos
+  F16).
+- REQ-SCAN-18.
+- REQ-SCAN-26 (p: the startup check's lock: busy sign, panel, photos appearing as found, nothing
+  else allowed).
+- REQ-SCAN-30 (p: a known photo whose file, or folder, became stored only online becomes missing
+  at the check without being opened, and comes back when local).
+- REQ-SCAN-31 (p: the identity rule at every check. Choices following identity are seen with F09,
+  a changed image judged afresh with F08, tags with F31, Photopher's own edits with F30).
+- REQ-SCAN-32 (p: missing rows remembered with their IDs, hidden, previews deleted, coming back as
+  the same photos. Albums F10, choices F09, found gone on use F17, the online-only note F21).
+- REQ-ALBUM-06 (p: missing rows keep their IDs, so memberships survive; albums arrive in F10).
+- REQ-NFR-PERF-03 (p: the startup check, timed by `perfReport` with a warm file cache; Look for new
+  photos F16; the cold-cache check in the running app F06).
+- REQ-NFR-USE-06 (p: the startup check's heading).
+- REQ-NFR-SAFE-01 (p), 02 (p): the hash test extended.
+
+**UX items covered.**
+- **UX-03**: steps 1 to 3 (step 1 shown by Folder until F07; step 3 without albums, F10, and the
+  left-out count, F08); step 4's panel going away only (M-05 F18, M-08 F19, M-20 F30, M-28 F23,
+  M-29 F24, the M-34 lines F21). Variation "Photopher is already open". Not: "Photopher's own
+  information can't be repaired" (F24).
+- **UX-02**: variation "The user closes the window during the scan", the next start's part.
+- **UX-31**: A1's last sentence and B3 (the startup check finishing work a stopped lock left), the
+  check only; M-25 and M-27 are F23.
+- **S-10** Please wait (p): section 6 row "Startup check"; ux.md 3.4 "The view does not change"
+  for My photos (photos appear, update and disappear as found) and "The window's own close button
+  still works".
+- **S-02** My photos (p): the top level under the startup check; ux.md 3.2's count bullet (photos
+  no longer there are not counted, and nothing says they are gone) and "Photo tiles" last sentence
+  (a preview brought up to date at the next check).
+- **T-12** (applies to the new lock).
+- **Visual items**: style guide 7.11 for the new heading; nothing else new.
+
+**Components touched.** C-Scanner (p: identity, presence, missing marking, replacement),
+C-IdentityRule, C-CatalogDb (p: presence and replacement writes, change-set kinds), C-Library (p),
+C-ThumbStore (p: follows missing, replaced and removed), C-ThumbCache (p: refresh on `stored`),
+C-WorkQueue (p: StartupCheck), C-Reachability (p: the probe before missing marking), C-Root (p:
+instance first, StartupCheck sent), C-Instance, C-Shell (p: the heading by lock kind), C-Strings,
+C-Domain (p), C-PerfReport (p), C-SourceRules (p: C-Instance in the named list).
+
+**Acceptance criteria.**
+1. With folders tracked, starting Photopher shows My photos at the top level with the busy sign at
+   once and, for a check longer than about a second, the panel reading "Please wait: Photopher is
+   checking your folders for changes." with "You can look around once this is finished." and a
+   moving count. The lock is on before the window first shows; every control looks unavailable and
+   does nothing; the window's close button closes Photopher. With no folder tracked there is no
+   lock. (UI tests with a fake lock state, timing in virtual time.)
+2. End-to-end on a temp library (wired app, temp app data): after a first run and a close, a photo
+   added appears after the next start; a deleted one has gone from its tile, count and collage; one
+   changed in place with the same date taken and camera keeps its photo ID and shows its new
+   preview; one whose date taken changed is a new photo and the old row is gone; one moved to
+   another folder is a new photo there and the old one is missing; one moved out of the tracked
+   folders is missing.
+3. Scanner unit tests (HLD 7.2, "identity and missing" and "other cases"): a replaced file is
+   forgotten; a file restored unchanged returns with its ID; an edited file whose date and camera
+   match keeps its ID; an undated changed file becomes a new photo; an unchanged undated file stays
+   the same; missing photos have no preview; a file or folder the fake probe marks as stored only
+   online makes its rows missing without being opened or listed, and they return as the same photos
+   when it is local again; a read that returns `Absent` makes the row missing, not a skipped item;
+   an unreachable tracked folder is untouched; a folder that disappears mid-check has nothing marked
+   missing; the covered rule stops at folder boundaries (`C:\PICS` does not cover `C:\PICSOLD`); a
+   tracked folder inside a hidden folder of another keeps its rows present through two checks of
+   the outer one, and its own check marks them missing when they go.
+4. A known file that is now damaged or can't be opened, and every known file in a folder that can
+   no longer be listed, keeps its row present, unchanged and shown after the check, and is recorded
+   as a skipped item (the folder as one skipped item); opening such a photo shows M-10. Once
+   readable again, the next check treats it as a changed or unchanged file.
+5. With a recording `FileSystemPort`, a check opens no unchanged file and opens each changed file
+   once; nothing outside the tracked folders is opened.
+6. Closing during a first scan, at each cut point (before a batch's catalog transaction, between the
+   catalog and preview transactions, after both): the next start's check leaves every file with
+   exactly one row and one preview, and reads no file whose row and preview were both committed.
+7. A scan's change sets give the same snapshot as loading the catalog afterwards, with missing,
+   returned, replaced and removed photos among them; the preview store holds no preview for a
+   missing, replaced or removed photo.
+8. A preview drawn during the check is replaced by the new one when the check remakes that photo's
+   preview (C-ThumbCache test).
+9. Single instance (unit tests on temp app data, virtual time): with the lock held, a second start
+   touches the wake file and exits without opening a window or a store; the running instance asks
+   for its window to come to the front within about a second of the wake file changing, also
+   during a lock; nothing uses a socket.
+10. The hash test passes for the startup-check scenarios in scope.
+11. S-10 with the startup-check heading, over My photos with and without tiles, fits at 1024 × 640
+    in all four appearance combinations.
+12. The build, all automated tests and the build checks pass on the development machine.
+13. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): `perfReport` in
+    both editions; the rescan with no changes and the rescan after `--mutate` (now marking missing
+    and replacing) each finish well under REQ-NFR-PERF-03's limit, quoted: "A startup rescan of a
+    library with few changes since last time finishes in **under 5 minutes**", at 10,000 photos and
+    as worked out for 50,000. The output goes in the gate report.
+14. **Owner check** in the running app, on a temp app-data copy, with a few photos in a tracked
+    suggested folder: close Photopher, add one photo, delete one and turn one in another program;
+    start Photopher: the startup panel shows (or only the busy sign, if it is quick), then the new
+    photo is there, the deleted one gone and the turned one turned. Closing during a first scan and
+    starting again finishes it.
+15. **Owner check:** starting Photopher while it is already open (from Gradle or the installed app,
+    including the other edition) opens no second window and brings the open one to the front,
+    shown again if minimised, with no message, also during the startup check (deferred question 1).
+
+**Depends on.** F02.
+
+**Priority.** Must.
+
+**Deferred questions** (for the feature builder).
+1. **Bringing the window to the front.** Windows only lets a process take the foreground in certain
+   conditions; the running Photopher is not the process the user just started, so a plain "bring to
+   front" may only flash its taskbar button. **Unproven until built.** If it only flashes, is that
+   acceptable, or should the second launch hand over its right to the foreground before it exits
+   (Windows `AllowSetForegroundWindow`, through FFM behind a `platform` port with a portable stub)?
+
+---
+
+### F06 Add a folder at any time
+
+**Goal.** From My photos or the Welcome screen, she adds another folder by picking it in the
+computer's own folder picker and naming it, and its photos appear while she waits.
+
+**Scope: in.**
+- **+ Add a folder** in My photos' top bar at every level, and on the empty states: **+ Add a
+  folder** on "No folders chosen" and **+ Add another folder** on "Folders chosen, nothing found"
+  (UX-28). Until F07, F12 and F32 add theirs, it is the top bar's only item; it sits where style
+  guide 7.7 puts it (right-aligned, last in the second group), so nothing moves when they arrive.
+- **The folder picker** (C-FolderPicker, FileKit, ADR 0011) behind the `FolderPicker` port, with a
+  portable stub where FileKit has no picker. **Unproven until built, so tried first:** FileKit's
+  Windows folder picker opening from the Compose window, modal to it, and returning the folder;
+  JNA's native part loading from the install folder's `natives\` with nothing unpacked
+  (`jna.nounpack`); the licence check and the exact native file set taking in FileKit and JNA (ADR
+  0003, 0016). If FileKit can't be used as its documentation shows, the builder stops and reports
+  (ADR 0011 names the fallback).
+- **C-Tracking's `checkAdd` and `add`** (HLD 2.3, 4.7): already tracked gives D-13 with no lock; the
+  top of a drive gives the interim below; anything else gives D-16. `add` records the name, the
+  drive's identity and label, and `reached_by_outer` for the new folder and for any tracked folder
+  inside it; updates the allowed places before any job is sent; and sends FolderAdded.
+- **D-16 Name this folder** with M-30's rules (C-NameRules `checkFolderName`) and **D-13 Already in
+  Photopher**. These are the first dialogs, so **C-Dialogs** arrives: one dialog at a time over a
+  scrim; its top stays where it opened (V-D49); a long dialog scrolls between its title and buttons
+  (V-D50); Escape is its safe button (ux.md 4.2 rule 9, Escape step 1) and Enter is **Add folder**
+  when it isn't greyed out.
+- **The folder-added lock** (FolderAdded, with C-Scanner as its runner) on the same screen, headed
+  "Please wait: Photopher is looking for photos in *Holidays*." with the name just given (ux.md
+  section 6). At the top level the new folder's tile appears and fills in.
+- **M-19 after the lock** (C-AfterChange, its first part): "Finished looking in *Holidays*. 340
+  photos found." with **Show them**, which goes to My photos at that folder's group (a combined
+  chain's group included), and **OK**; "No photos or images were found in it." with **OK** only;
+  and "*Holidays* has been added. Its photos were already in Photopher, inside *Pictures*." with
+  **OK** only, for a folder inside a tracked folder whose walk reaches it.
+- **Notices in the message area** (C-Messages). M-19 is the first notice, so the notice rules
+  arrive: a notice stays until **OK**, the same notice is never shown twice at once, and notices due
+  together stack in ux.md 3.5's fixed order with the action message below them. The order is built
+  in full now (it is one rule), though most notices come with later features. Holding notices back
+  in full window mode is F13. This takes on F04's "Notices and their stacking"; F05 raises none.
+- **Folders inside and around tracked folders** (C-Tracking, C-Grouping, C-Scanner):
+  - a folder inside a tracked folder, whose walk reaches it, shares its rows and changes no group;
+  - a folder inside a hidden or system folder of a tracked folder is its own top-level group under
+    its name, and the outer folder's checks never mark its rows missing (F05's rule);
+  - a folder that holds tracked folders becomes the top-level group, and the inner ones stay tracked
+    and leave the top level (unless they sit inside a hidden or system folder of it);
+  - each walk of an outer tracked folder keeps its inner folders' `reached_by_outer` up to date
+    (HLD 3.2).
+
+  C-Grouping's top-level rule for these cases (HLD 2.3), left out of F03, comes here.
+- **Welcome's other folder** (UX-01): **Choose a different folder…** opens the picker, then D-16
+  with its main button **Add to the list**, checking the name against every row, ticked or not;
+  the folder becomes a new, ticked row. The variation "None of the suggested folders exist":
+  "Choose a folder where your photos are", **Choose a folder…** and **Not now**. UX-01 doesn't say
+  what follows a pick there; **assumption (planner's, for the builder to confirm, deferred question
+  4):** the chosen folder shows as a ticked row with the main button, as step 1 says of a folder
+  chosen with **Choose a different folder…**.
+- **Interim for the top of a drive** (D-07 is F20). REQ-SCAN-24, quoted: "If the user picks the top
+  of a drive to track, the app shall warn them before tracking it." Until F20, a picked drive top is
+  not added: the picker closes and nothing happens, with no message, from **+ Add a folder** and on
+  Welcome alike. This is a **deliberate interim the owner accepted** (Step 4 review), so a drive is
+  never tracked without its warning; nothing is shipped to users before the Musts are complete.
+- **The safety-of-originals hash test** is extended to adding folders: inside a tracked folder,
+  around tracked folders, and inside a hidden folder of one.
+- **HLD.** The builder records the dialog host, the notice rules, the picker's results and the
+  drive-top interim. F06 needs C-Drives' `isDriveTop` for that interim, so the builder also
+  updates HLD 2.3's sentence that the drive top check "comes with the whole-drive feature".
+
+**Scope: out.**
+- D-07 and the whole-drive warning, and D-16's other-drive line (F20).
+- M-19's left-out wording with **Check them**, and its count when a folder holds photos and
+  left-out images (F08).
+- **+ Add a folder** in an album's top bar (F10), the selection bar (F12), search results (F32),
+  and the Folders screen and its empty state (F14). REQ-SCAN-03's "A non-technical tester can add a
+  folder on their first try" is checked in the release checks (HLD 7.5, check 8).
+- A folder picked while a lock is on, and dialogs frozen by a lock (F19). Until plug-in checks exist
+  no lock can start while the picker or a dialog is open: every other lock starts from a control
+  that isn't inside a dialog (ux.md 3.4), and the startup check starts before any input.
+- M-05 after a folder with skipped items (F18); M-25, M-26 and M-27 (F23; until then section 4
+  rule 8); the Folders row, its photo count and M-34 (F14, F21).
+- **Show them** switching Show by to Folder (F07, when Show by exists).
+
+**Requirements covered.**
+- REQ-SCAN-01 (p: a folder added by picking it, without typing a path; its photos appear without
+  restarting; it is named when added; browsing is locked while it is scanned; nothing outside the
+  chosen folders is read. The list of tracked folders is F14, the same place on another drive F20,
+  the online-only line F21).
+- REQ-SCAN-03 (from My photos and the empty states, and not during a lock; the album, selection,
+  search and Folders places come with those screens).
+- REQ-SCAN-12 (p: overlapping tracked folders show each photo once; stopping one is F15).
+- REQ-SCAN-26 (p: the folder-added lock).
+- REQ-SCAN-27 (p: a folder inside or around tracked folders changes no group below the top; one
+  inside a hidden or system folder of another is a top-level group of its own).
+- REQ-SCAN-29 (p: a tracked folder inside a hidden or system folder of another is scanned in its
+  own right; a picked hidden folder is scanned).
+- REQ-SCAN-33 (p: naming when adding, with its rules; the name used in the lock heading, M-19, D-13
+  and the top-level tile. A drive top's label is F20; changing the name F14).
+- REQ-GROUP-04 (p: nested tracked folders).
+- REQ-NFR-PERF-03 (p: the owner's startup check with a cold file cache, on the generated library,
+  which can only be added to the running app from now on).
+- REQ-NFR-USE-02 (p: "add another folder"), REQ-NFR-USE-06 (p: the folder-added heading).
+- REQ-NFR-PLAT-05 (p: FileKit and JNA through the licence check), REQ-NFR-PLAT-07 (p: the picker
+  behind a port).
+- REQ-NFR-SAFE-01 (p), 02 (p): the hash test extended.
+
+**UX items covered.**
+- **UX-04**: steps 1 to 5, from My photos and the empty states (**Show them** without a Show by
+  switch until F07). Variations: "The folder holds nothing Photopher can show"; "The user cancels
+  the picker"; "The folder is already in the list"; "The folder is inside a hidden or system folder
+  of a folder already in the list"; "The folder is inside a folder already in the list"; "The folder
+  holds folders already in the list"; "The folder holds hidden folders or the computer's own system
+  folders"; "The user picks a hidden or system folder itself"; "The folder holds files or folders
+  stored only online" (never opened, listed or mentioned; M-34 is F21); "The picked folder is
+  itself kept only online" (its M-19, wording per deferred question 5, and no tile; its Folders
+  row is F14, F21); "During a scan lock"
+  (**+ Add a folder** greyed out; the picker and frozen dialogs are F19); "The folder can't be
+  opened" (the scan carries on; M-05 is F18); "Photopher can't save the new folder, or the scan is
+  stopped" (only "closing and reopening Photopher finishes looking in it", through F05; the
+  messages are F23). Not: "only left-out images" and "photos and left-out images" (F08), "While
+  selecting" (F12), "The folder is the top of a drive" (F20; interim above), "The same place, but on
+  a different drive" (F20).
+- **UX-01**: step 1's **Choose a different folder…**; variation "None of the suggested folders
+  exist". Not: "A picked folder is the top of a drive" (F20).
+- **UX-02**: variation "No photos found", its **+ Add another folder**.
+- **UX-28**: rows "My photos / No folders chosen" (**+ Add a folder**) and "My photos / Folders
+  chosen, nothing found" (**+ Add another folder**; the **Look for new photos** sentence is F16).
+- **UX-06**: variation "A chosen folder inside a hidden or system folder of another" (except its
+  sentence on changing the name, F14); "Combined chain at the top level", the part about M-19's
+  **Show them**.
+- **S-01** Welcome: **Choose a different folder…** and the none-exist variation.
+- **S-02** My photos (p): **+ Add a folder** (ux.md 3.1 column "+ Add a folder" for My photos;
+  "Parts of the top bar" item 6); 3.2 "Folder tile names", its exception for a folder inside a
+  hidden or system folder of another.
+- **S-10** Please wait (p): section 6 row "Folder added".
+- **D-16** (p: not the other-drive line, F20, or the Stretch copies-name rule, F29), **D-13**.
+- **M-19** (p: the three wordings above; not the left-out wording or **Check them**, F08).
+- **M-30** (p: empty, already used, 40 letters; not the Stretch copies name).
+- **ux.md 2.2** dialog rules (safe choice on the left, named in words); **3.5** notices, stacking
+  and the action message below them; **4.2** rule 9, Escape step 1 (a dialog open).
+- **Visual items**: style guide 7.4 (name boxes: place, reason line, explanation; the box opening
+  with its name selected), 7.7 (top bar), 7.9 (dialogs: scrim, placement, long dialogs, ordinary
+  dialogs), 7.10 (message bar with stacked notices); V-D18 (top bar wrap groups), V-D21 (stacked
+  divider), V-D48 (reason line looks), V-D49, V-D50; V-T26.
+
+**Components touched.** C-Tracking (p: `pick`, `checkAdd`, `add`, `reached_by_outer` on add),
+C-FolderPicker, C-NameRules (p: folder names), C-Drives (p: `isDriveTop`), C-Welcome (p: picked
+rows), C-WelcomeUi (p), C-BrowseUi (p: top bar, empty-state buttons), C-Shell (p: top bar, notice
+rows), C-Dialogs (p: host, D-16, D-13), C-Messages (p: notices and stacking), C-AfterChange (p:
+M-19 and **Show them**), C-Nav (p: **Show them**), C-KeyRouting (p: Escape and Enter in a dialog),
+C-WorkQueue (p: FolderAdded), C-Scanner (p: FolderAdded, M-19's counts, `reached_by_outer` kept up
+to date), C-Grouping (p: top-level groups with nested tracked folders), C-Library, C-CatalogDb (p:
+tracked-folder add), C-Kit (p: dialog, name box, top bar, notice rows), C-Strings, C-Root,
+C-Licences (p: FileKit, JNA, native file set), C-Build (p: JNA's native part bundled).
+
+**Acceptance criteria.**
+1. **+ Add a folder** shows in My photos' top bar at every level, and **+ Add a folder** / **+ Add
+   another folder** on the two empty states; each opens the folder picker (a fake `FolderPicker` in
+   tests). Cancelling the picker changes nothing.
+2. D-16 opens with the folder's own name filled in (its first 40 letters) and selected, and its
+   place in small grey text. As she types, M-30's reason line follows the rules: empty (plain grey,
+   **Add folder** greyed out); already used, ignoring capitals and end spaces (problem look, greyed
+   out, shown at once if the filled-in name is taken); 40 letters (plain grey, **Add folder** still
+   works; a longer paste is cut to 40). End spaces are dropped. Enter adds when allowed; **Cancel**
+   and Escape track nothing.
+3. **Add folder** tracks the folder with its name, drive identity and label, and starts the lock on
+   the same screen with the heading naming it; at the top level the new tile appears and fills in.
+   With a recording `FileSystemPort`, nothing outside the tracked folders is opened or listed. The
+   only reads outside them are attribute reads, which open nothing: for example, of the folders
+   between an outer tracked folder and the new one, to work out `reached_by_outer`.
+4. After the lock, M-19 shows the right wording: photos found, with **Show them** going to the
+   folder's group (a combined chain's group included) and **OK**; nothing found, **OK** only, and no
+   tile; inside a tracked folder whose walk reaches it, the "already in Photopher" wording, **OK**
+   only, with the groups unchanged and each photo shown once.
+5. Picking a folder already tracked shows D-13 with its name in Photopher and its place, **OK**, and
+   no lock.
+6. A folder inside a hidden folder of a tracked folder gets the normal M-19 and its own top-level
+   tile under its name; its photos never show inside the outer folder, and the outer folder's next
+   check leaves its rows present.
+7. A folder added around tracked folders becomes the top-level tile, the inner ones leave the top
+   level, and no photo appears twice; the inner folders' `reached_by_outer` is set on add, and an
+   outer walk updates it when a folder between them becomes hidden or visible again.
+8. A picked hidden folder is scanned; hidden and system folders inside it are skipped.
+9. Picking the top of a drive (a fake `DriveInfo`) tracks nothing and opens no dialog.
+10. On Welcome, **Choose a different folder…** leads to D-16 with **Add to the list**, whose name
+    check covers every row; the folder becomes a ticked row under that name, and the main button
+    counts it. With no suggested folder, the none-exist variation shows; what follows a pick there
+    is as settled for deferred question 4.
+11. Notices (C-Messages unit tests, with every notice of ux.md 3.5, including those later features
+    raise): each stays until **OK**; the same notice is never added twice at once; notices due
+    together stack in the fixed order; the action message sits below them.
+12. Closing Photopher during an added folder's lock leaves the folder tracked; the next start's
+    check finishes looking in it.
+13. During a lock **+ Add a folder** looks unavailable and does nothing, and Escape and Enter do
+    nothing.
+14. The hash test passes for the adding scenarios in scope.
+15. The licence check lists FileKit and JNA with allowed licences, and the exact native file set
+    includes JNA's native part.
+16. The top bar, D-16 (each reason line, a long place), D-13, Welcome with a picked row and the
+    none-exist variation, and the message bar with M-19 stacked above an action message fit at
+    1024 × 640 in all four appearance combinations.
+17. The build, all automated tests and the build checks pass on the development machine.
+18. **Owner check:** the picker is the computer's own folder picker; adding a folder on the system
+    drive, a folder on a USB drive and a folder inside another tracked folder each behave as above.
+    In the installed app, Process Monitor shows JNA loading from the install folder and nothing
+    unpacked to `%TEMP%` when the picker opens.
+19. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02), on a temp
+    app-data copy: add the generated 10,000-photo library with **+ Add a folder**; its photos appear.
+    Then make the file cache cold: restart the computer (a restart, not shut down and start, which
+    Windows' fast start-up may treat as a resume), and don't open the library folder or run
+    anything that reads it before Photopher. Start Photopher limited to 2 cores. Time the startup check
+    with a stopwatch, from starting Photopher until the startup check's panel goes away (owner
+    decision, Step 4 review: no logging is set up for this; C-Logging comes with its own feature).
+    It finishes in
+    under 5 minutes (REQ-NFR-PERF-03, quoted under F05 criterion 13). The gate report notes whether
+    the library is excluded from antivirus scanning and indexing, as `perfReport` does. This is the
+    first measurement of a cold-cache check (HLD 6.5 estimates 15 to 45 s at 50,000).
+
+**Depends on.** F03, F05 (missing marking for folders inside a hidden folder of another, and
+finishing an added folder's scan at the next start).
+
+**Priority.** Must.
+
+**Deferred questions** (for the feature builder).
+1. **The first folder added after Not now.** UX-01 says "The first folder added later starts the
+   first scan", and section 1.5 of the requirements defines that scan as the first scan, but UX-04
+   gives an added folder its own heading and M-19. Which heading and ending does it get? Suggested:
+   UX-04's (folder-added heading, then M-19 with **Show them**), since she is in the add-a-folder
+   flow; the first-scan definition matters only for REQ-NFR-PERF-01's time limit.
+2. **M-19's count for a folder around known photos.** When the added folder holds tracked folders,
+   some of its photos were already in Photopher. Does "340 photos found" count every photo now in
+   it, or only photos that are new? Suggested: every photo in it, the number its tile shows, since
+   "found in *Holidays*" reads as "in it".
+3. **Welcome: picking a folder already in the list.** If **Choose a different folder…** picks a
+   suggested folder, or one picked before, what happens? Suggested: that row is ticked, no new row
+   and no dialog.
+4. **Welcome with no suggested folders: what follows a pick.** UX-01's variation gives only
+   "Choose a folder where your photos are", **Choose a folder…** and **Not now**. Planner's
+   assumption: the chosen folder shows as a ticked row with the main button ("Look for photos in 1
+   folder"), as step 1 says of a folder chosen with **Choose a different folder…**, so she can still
+   add another or start. Confirm with the running build.
+5. **The nothing-found wording (a UX source inconsistency).** UX-04's variation "The picked folder
+   is itself kept only online" quotes M-19 as "Finished looking in *Name*. No photos were found.",
+   but the M-19 table's nothing-found wording is "Finished looking in *Empty folder*. No photos or
+   images were found in it." Suggested: use the M-19 table's wording, since that is the message's
+   own definition and a folder kept only online shows no images either; the owner may record a
+   `CHG-…` if the other is wanted.
