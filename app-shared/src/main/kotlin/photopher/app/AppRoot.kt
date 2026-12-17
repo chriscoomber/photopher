@@ -6,13 +6,18 @@ import photopher.app.start.StartProblem
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.AllowedPlaces
+import photopher.core.ports.Clipboard
 import photopher.core.ports.Clock
 import photopher.core.ports.DriveInfo
 import photopher.core.ports.FileSystemPort
 import photopher.core.ports.KnownFolders
 import photopher.core.ports.SystemClock
+import photopher.core.ports.TargetSize
 import photopher.data.AppDirs
 import photopher.services.library.Library
+import photopher.services.photo.CatalogPhotoFacts
+import photopher.services.photo.PhotoAccess
+import photopher.services.photo.Share
 import photopher.services.tracking.AllowedPlaceSet
 import photopher.services.tracking.Tracking
 import photopher.services.welcome.Welcome
@@ -30,12 +35,15 @@ sealed interface RootOpenResult {
 
 /**
  * The platform pieces the root wires; tests pass fakes. [files] builds the guarded file port for the given
- * allowed places.
+ * allowed places. [clipboard] is where copied pictures go. [viewTarget] is the size the photo view decodes
+ * pictures to (see [WindowSizing.pictureTarget]).
  */
 data class PlatformParts(
     val files: (AllowedPlaces) -> FileSystemPort,
     val drives: DriveInfo,
     val knownFolders: KnownFolders,
+    val clipboard: Clipboard,
+    val viewTarget: TargetSize,
 )
 
 /**
@@ -101,6 +109,8 @@ class AppRoot(
             return failedToRead(e)
         }
         workQueue.start(appScope)
+        // The photo view reads through the same guarded file port, metadata reader and decoder as the scan.
+        val pictures = PhotoAccess(opened.catalog, files, scan.metadata, scan.decoder, appScope)
 
         return RootOpenResult.Opened(
             UiParts(
@@ -112,6 +122,10 @@ class AppRoot(
                 dispatchers = dispatchers,
                 clock = clock,
                 startOnWelcome = startOnWelcome,
+                pictures = pictures,
+                facts = CatalogPhotoFacts(opened.catalog),
+                sharing = Share(pictures, platform.clipboard),
+                viewTarget = platform.viewTarget,
             ),
         )
     }

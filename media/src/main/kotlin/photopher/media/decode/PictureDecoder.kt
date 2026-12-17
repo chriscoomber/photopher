@@ -31,7 +31,8 @@ import photopher.media.heif.HeicSource
 /**
  * Finds the format from the bytes; JPEG, PNG and WebP are decoded with Skia, HEIC with
  * [heic]. The result is upright (orientation applied once) and scaled to the target: for
- * [TargetSize.Cover] the short side is the edge, for [TargetSize.FitWithin] both sides fit the box.
+ * [TargetSize.Cover] the short side is the edge, for [TargetSize.FitWithin] both sides fit the box, for
+ * [TargetSize.AtMostPixels] the pixel count is at most the limit.
  * Each result says which [DecodeRoute] made it.
  *
  * Runs on [cpu]. Never throws for bad input: damaged, cut-off or unknown bytes give `Damaged`.
@@ -127,6 +128,7 @@ class PictureDecoder(
         return when (target) {
             is TargetSize.Cover -> CoverScaling.coverSize(oriented.width, oriented.height, target.edge)
             is TargetSize.FitWithin -> CoverScaling.fitWithin(oriented.width, oriented.height, target.maxWidth, target.maxHeight)
+            is TargetSize.AtMostPixels -> CoverScaling.atMostPixels(oriented.width, oriented.height, target.maxPixels)
         }
     }
 

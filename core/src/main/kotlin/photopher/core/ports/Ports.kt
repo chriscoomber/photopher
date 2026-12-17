@@ -234,6 +234,9 @@ sealed interface TargetSize {
 
     /** Scaled down so both sides fit, aspect kept; never scaled up. For views. */
     data class FitWithin(val maxWidth: Int, val maxHeight: Int) : TargetSize
+
+    /** Scaled down so width x height is at most [maxPixels], aspect kept; never scaled up. For the clipboard copy. */
+    data class AtMostPixels(val maxPixels: Long) : TargetSize
 }
 
 /** Which decoding path made a picture (for the timing report and the tests). */

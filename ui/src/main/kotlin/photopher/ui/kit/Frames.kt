@@ -153,7 +153,7 @@ fun KitScrollingGrid(
 
 /** The scroll bar at the right edge of the box it is in: always shown, on the page colour, thumb darker on hover. */
 @Composable
-private fun BoxScope.KitScrollbar(adapter: androidx.compose.foundation.v2.ScrollbarAdapter) {
+internal fun BoxScope.KitScrollbar(adapter: androidx.compose.foundation.v2.ScrollbarAdapter) {
     val colors = Theme.colors
     Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(Theme.sizes.scrollBarWidth).background(colors.background)) {
         VerticalScrollbar(

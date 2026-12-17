@@ -18,16 +18,21 @@ import photopher.core.grouping.Grouping
 import photopher.core.grouping.NameOrder
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AllowedPlaces
+import photopher.core.ports.Clipboard
+import photopher.core.ports.ClipboardResult
 import photopher.core.ports.FileSystemPort
 import photopher.core.ports.KnownFolder
 import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.KnownFolders
+import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
+import photopher.core.ports.TargetSize
 import photopher.core.work.LockState
 import photopher.data.AppDirs
 import photopher.platform.OsFamily
 import photopher.platform.PlatformPorts
 import photopher.platform.files.PlatformFiles
+import photopher.services.photo.ImageResult
 import photopher.ui.app.UiParts
 import java.nio.file.Files
 import java.nio.file.Path
@@ -80,6 +85,18 @@ class FirstRunEndToEndTest {
         put(known.resolve("Untracked"), "formats/pattern-lower.jpg")
     }
 
+    /** A clipboard that keeps the size of each picture put on it: the tests never touch the computer's clipboard. */
+    private class RecordingClipboard : Clipboard {
+        val pictures: MutableList<Pair<Int, Int>> = java.util.Collections.synchronizedList(mutableListOf())
+
+        override suspend fun putImage(picture: RgbaPicture): ClipboardResult {
+            pictures += picture.width to picture.height
+            return ClipboardResult.Put
+        }
+    }
+
+    private val clipboard = RecordingClipboard()
+
     /** A file port that records every call that reaches it, in front of the real guarded one. */
     private class Recording(private val inner: FileSystemPort) : FileSystemPort {
         val listed = ConcurrentLinkedQueue<Path>()
@@ -114,6 +131,8 @@ class FirstRunEndToEndTest {
                     KnownFolder(KnownFolderKind.DOWNLOADS, downloads),
                 ),
             ),
+            clipboard = clipboard,
+            viewTarget = TargetSize.FitWithin(1920, 1080),
         )
         val root = AppRoot(dirs, dispatchers, UpperCaseUtf16PathKeys, ProductionOpeners(UpperCaseUtf16PathKeys, dispatchers), platform)
         try {
@@ -281,7 +300,7 @@ class FirstRunEndToEndTest {
     }
 
     @Test
-    fun `a first scan leaves every original unchanged and adds no file`() {
+    fun `a first scan, then opening and copying every photo, leaves every original unchanged and adds no file`() {
         makeKnownFolders()
         fun survey(): Map<String, List<Any>> = listOf(pictures, desktop, known.resolve("Untracked")).flatMap { folder ->
             Files.walk(folder).use { stream ->
@@ -298,10 +317,25 @@ class FirstRunEndToEndTest {
         }.toMap()
 
         val before = survey()
-        start { app -> app.completeWelcome() }
+        var shown = 0
+        start { app ->
+            app.completeWelcome()
+            val ids = app.parts.snapshot.value.photos.keys.sortedBy { it.value }
+            runBlocking {
+                app.parts.pictures.prefetch(ids, app.parts.viewTarget)
+                for (id in ids) {
+                    if (app.parts.pictures.load(id, app.parts.viewTarget) is ImageResult.Loaded) shown++
+                    assertNotNull(app.parts.facts.facts(id), "no details for $id")
+                    app.parts.sharing.copy(id)
+                }
+            }
+        }
         val after = survey()
 
         assertTrue(before.size >= 15, "the survey saw too little: ${before.keys}")
         assertEquals(before, after)
+        // Every photo but the cut-off one opens, and each that opens is copied.
+        assertTrue(shown >= 8, "only $shown photos opened")
+        assertEquals(shown, clipboard.pictures.size, "copied pictures")
     }
 }

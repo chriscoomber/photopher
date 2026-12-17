@@ -123,6 +123,30 @@ class GroupingFolderLevelsTest {
         assertEquals(emptyList(), level.photos)
     }
 
+    // ---- A photo's folder by real names ----
+
+    @Test
+    fun `a folder's names run from the tracked folder's real name down, never its name in Photopher`() {
+        assertEquals(listOf("Pictures", "Holidays", "2019"), grouping.folderNames(pictures().snapshot(), FolderId(12)))
+        assertEquals(listOf("Pictures"), grouping.folderNames(pictures().snapshot(), FolderId(10)))
+    }
+
+    @Test
+    fun `a folder inside a combined chain is named part by part`() {
+        assertEquals(listOf("Pictures", "Scans", "Family"), grouping.folderNames(pictures().snapshot(), FolderId(16)))
+    }
+
+    @Test
+    fun `a tracked folder reached by an outer one is named from the outer folder down`() {
+        val lib = pictures().apply { tracked(2, testPath("Pictures", "Holidays"), "Trips", reachedByOuter = true) }
+        assertEquals(listOf("Pictures", "Holidays", "2019"), grouping.folderNames(lib.snapshot(), FolderId(12)))
+    }
+
+    @Test
+    fun `a folder under no top-level group has no names`() {
+        assertNull(grouping.folderNames(pictures().snapshot(), FolderId(999)))
+    }
+
     // ---- The hide rule ----
 
     @Test

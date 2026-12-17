@@ -1,0 +1,269 @@
+package photopher.ui.photo
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+import photopher.core.grouping.Grouping
+import photopher.core.library.LibrarySnapshot
+import photopher.core.photo.Camera
+import photopher.core.photo.PhotoId
+import photopher.core.ports.RgbaPicture
+import photopher.core.ports.TargetSize
+import photopher.services.photo.CopyResult
+import photopher.services.photo.ImageResult
+import photopher.services.photo.PhotoFactsSource
+import photopher.services.photo.PhotoPictures
+import photopher.services.photo.PhotoSharing
+import photopher.ui.nav.NavState
+import photopher.ui.nav.OpenPhoto
+import photopher.ui.shell.ActionMessage
+import photopher.ui.shell.CantCopyReason
+import photopher.ui.shell.MessagesState
+import java.time.LocalDateTime
+
+/** What the photo area shows. */
+sealed interface PictureView {
+    /** The picture is still being read and decoded: the grey "Loading…" box. */
+    data object Loading : PictureView
+
+    /** The picture, ready to draw. */
+    data class Shown(val bitmap: ImageBitmap) : PictureView
+
+    /** The picture can't be shown: the damaged message box. */
+    data object Damaged : PictureView
+}
+
+/**
+ * The details panel's contents: when the photo was taken (null: not known), its folder by real names from the
+ * tracked folder down with the folder's full place, the camera, and the file name.
+ */
+data class PhotoDetailsView(
+    val takenAt: LocalDateTime?,
+    val folderNames: List<String>,
+    val folderPlace: String,
+    val camera: Camera,
+    val fileName: String,
+)
+
+/**
+ * Everything the photo view shows for one photo. [path] is the names of the group's path parts after "My photos"
+ * and [groupName] the last of them (for **‹ Back to …**); [position] counts from 1 among the group's own [count]
+ * photos. [details] is null until read.
+ */
+data class PhotoScreen(
+    val photo: PhotoId,
+    val groupName: String,
+    val path: List<String>,
+    val position: Int,
+    val count: Int,
+    val picture: PictureView,
+    val details: PhotoDetailsView?,
+) {
+    /** Previous is greyed out at the first photo. */
+    val canGoPrevious: Boolean get() = position > 1
+
+    /** Next is greyed out at the last photo. */
+    val canGoNext: Boolean get() = position < count
+
+    /** Copy picture is greyed out for a photo that can't be shown. */
+    val canCopy: Boolean get() = picture !is PictureView.Damaged
+}
+
+/** Turns a decoded picture into something Compose can draw. */
+fun interface PictureConverter {
+    /** [picture] as a bitmap. */
+    suspend fun toBitmap(picture: RgbaPicture): ImageBitmap
+}
+
+/** Converts through Skia on [cpu]: the pixels are copied once into a Skia image. */
+class SkiaPictureConverter(private val cpu: CoroutineDispatcher) : PictureConverter {
+    override suspend fun toBitmap(picture: RgbaPicture): ImageBitmap = withContext(cpu) {
+        val info = ImageInfo(picture.width, picture.height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+        Image.makeRaster(info, picture.rgba, picture.width * 4).toComposeImageBitmap()
+    }
+}
+
+/**
+ * The photo view's state holder. From the library [snapshot] and the open photo in [nav] it works out, on [cpu], the
+ * group's sequence (its own photos, in the order shown), the photo's position and the folder's real names; it asks
+ * [pictures] for the picture at [viewTarget] and prefetches the neighbours, and [facts] for the details. A load or
+ * read for a photo the user has already left is cancelled, so its result never shows. When a new snapshot no longer
+ * has the open photo in its group, the view closes back to the group.
+ *
+ * Copying goes through [sharing] and says how it went in [messages]: copied, or can't be copied (with the reason for
+ * a damaged photo). While one copy runs, another is ignored.
+ *
+ * Main thread only: its methods are called from the UI and [scope] runs on the main thread. Unexpected failures
+ * (a catalog read that throws) are not caught: they reach [scope]'s handling of uncaught failures.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PhotoViewState(
+    private val nav: NavState,
+    snapshot: StateFlow<LibrarySnapshot>,
+    private val grouping: Grouping,
+    private val pictures: PhotoPictures,
+    private val facts: PhotoFactsSource,
+    private val sharing: PhotoSharing,
+    private val converter: PictureConverter,
+    private val messages: MessagesState,
+    private val viewTarget: TargetSize,
+    private val cpu: CoroutineDispatcher,
+    private val scope: CoroutineScope,
+) {
+    /** Where the open photo sits in its group, worked out from one snapshot. */
+    private data class Placed(
+        val open: OpenPhoto,
+        val sequence: List<PhotoId>,
+        val groupName: String,
+        val path: List<String>,
+        val folderNames: List<String>,
+    )
+
+    /** The picture and facts read for one photo. */
+    private data class Loaded(val photo: PhotoId, val picture: PictureView, val details: PhotoDetailsView?)
+
+    private val placed = MutableStateFlow<Placed?>(null)
+    private val loaded = MutableStateFlow<Loaded?>(null)
+    private val screenState = MutableStateFlow<PhotoScreen?>(null)
+    private var copying = false
+    private var prefetched: List<PhotoId>? = null
+
+    /** What the photo view shows, or null while no photo is open. */
+    val screen: StateFlow<PhotoScreen?> get() = screenState
+
+    init {
+        scope.launch {
+            combine(snapshot, nav.photo) { current, open -> current to open }
+                .mapLatest { (current, open) -> open?.let { withContext(cpu) { place(current, it) } } to open }
+                .collect { (place, open) -> onPlaced(place, open) }
+        }
+        scope.launch {
+            // A new photo cancels the reads of the one before, so a late result is never shown.
+            nav.photo.map { it?.photo }.distinctUntilChanged().mapLatest { id -> id?.let { read(it) } }.collect { result ->
+                loaded.value = result
+                publish()
+            }
+        }
+    }
+
+    /** Steps to the previous photo of the group; nothing at the first. */
+    fun previous() = stepBy(-1)
+
+    /** Steps to the next photo of the group; nothing at the last. */
+    fun next() = stepBy(1)
+
+    /** Leaves the photo view for the group it was opened from. */
+    fun back() = nav.closePhoto()
+
+    /**
+     * Copies the photo on screen. A photo already known to be damaged is not tried: the message says why it can't
+     * be copied. Ignored while a copy is running.
+     */
+    fun copy() {
+        val shown = screenState.value ?: return
+        if (shown.picture is PictureView.Damaged) {
+            messages.showAction(ActionMessage.CantCopy(CantCopyReason.DAMAGED))
+            return
+        }
+        if (copying) return
+        copying = true
+        scope.launch {
+            try {
+                val message = when (sharing.copy(shown.photo)) {
+                    CopyResult.Copied -> ActionMessage.Copied
+                    CopyResult.Damaged -> ActionMessage.CantCopy(CantCopyReason.DAMAGED)
+                    CopyResult.ClipboardBusy -> ActionMessage.CantCopy(null)
+                }
+                messages.showAction(message)
+            } finally {
+                copying = false
+            }
+        }
+    }
+
+    private fun stepBy(offset: Int) {
+        val place = placed.value ?: return
+        val index = place.sequence.indexOf(place.open.photo)
+        if (index < 0) return
+        place.sequence.getOrNull(index + offset)?.let(nav::stepTo)
+    }
+
+    private fun place(snapshot: LibrarySnapshot, open: OpenPhoto): Placed? {
+        val level = grouping.level(snapshot, open.from) ?: return null
+        val sequence = level.photos
+        if (open.photo !in sequence) return null
+        val folder = snapshot.photos[open.photo]?.folder
+        val names = folder?.let { grouping.folderNames(snapshot, it) }.orEmpty()
+        val path = level.path.map { it.name }
+        return Placed(open, sequence, path.lastOrNull().orEmpty(), path, names)
+    }
+
+    private fun onPlaced(place: Placed?, open: OpenPhoto?) {
+        if (open != null && place == null) {
+            // The photo, or its group, is no longer there: back to the group (or the nearest level that still exists).
+            nav.closePhoto()
+            return
+        }
+        // Only the result for the photo open now counts; one for a photo just left is stale.
+        placed.value = place?.takeIf { it.open == nav.photo.value }
+        place?.let { prefetchAround(it) }
+        publish()
+    }
+
+    private fun prefetchAround(place: Placed) {
+        val index = place.sequence.indexOf(place.open.photo)
+        val neighbours = listOfNotNull(place.sequence.getOrNull(index - 1), place.sequence.getOrNull(index + 1))
+        if (neighbours == prefetched) return
+        prefetched = neighbours
+        pictures.prefetch(neighbours, viewTarget)
+    }
+
+    private suspend fun read(id: PhotoId): Loaded {
+        loaded.value = Loaded(id, PictureView.Loading, null)
+        publish()
+        val factsRead = facts.facts(id)
+        val details = factsRead?.let { PhotoDetailsView(it.takenAt, emptyList(), it.folderPlace, it.camera, it.fileName) }
+        loaded.value = Loaded(id, PictureView.Loading, details)
+        publish()
+        val picture = when (val result = pictures.load(id, viewTarget)) {
+            is ImageResult.Loaded -> PictureView.Shown(converter.toBitmap(result.picture))
+            ImageResult.Damaged -> PictureView.Damaged
+        }
+        return Loaded(id, picture, details)
+    }
+
+    private fun publish() {
+        val place = placed.value
+        val open = nav.photo.value
+        if (open == null) {
+            screenState.value = null
+            return
+        }
+        // Just after a step the place is still being worked out: the previous photo stays on screen for that moment.
+        if (place == null || place.open != open) return
+        val read = loaded.value?.takeIf { it.photo == open.photo }
+        screenState.value = PhotoScreen(
+            photo = open.photo,
+            groupName = place.groupName,
+            path = place.path,
+            position = place.sequence.indexOf(open.photo) + 1,
+            count = place.sequence.size,
+            picture = read?.picture ?: PictureView.Loading,
+            details = read?.details?.copy(folderNames = place.folderNames),
+        )
+    }
+}

@@ -1,0 +1,186 @@
+package photopher.ui
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+import photopher.core.appearance.Appearance
+import photopher.core.library.LibrarySnapshot
+import photopher.core.photo.PhotoId
+import photopher.ui.kit.MESSAGE_BAR_TAG
+import photopher.ui.kit.PHOTO_AREA_TAG
+import photopher.ui.kit.photoTileTag
+import java.time.LocalDateTime
+import java.util.Locale
+import java.util.stream.Stream
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The photo view fits the window in both layouts, in all four appearance combinations, in English and in the
+ * pseudo-language: the way back, the position and the button row are in view without scrolling and never under the
+ * message bar; Previous and Next are in view (narrow: after scrolling to them); no text is cut off; and the photo
+ * area has the same size and place for an ordinary photo, a damaged one and one with a message showing.
+ *
+ * The narrow layout is checked at the smallest window (1024 x 640). The normal layout needs a content area at least
+ * as wide as the switch point, so it is checked at the narrowest width that shows it (1280, or 1464 with Larger
+ * text) and the smallest height, 640.
+ */
+@OptIn(ExperimentalTestApi::class)
+class PhotoViewFitUiTest {
+    /** One of the photo view's states: ordinary, damaged, or ordinary with the "Copied" message showing. */
+    enum class Variant { ORDINARY, DAMAGED, WITH_MESSAGE }
+
+    private val longPlace = "C:\\Users\\someone-with-a-long-name\\Documents\\Photos and Pictures\\From Many Years Ago"
+    private val longName = "Holiday photos from the long summer trip with all the family"
+
+    /** A tracked folder with a photo of its own, holding a folder with a long name and 212 photos. */
+    private fun library(): LibrarySnapshot {
+        val inner = "$longPlace\\$longName"
+        return snapshotOf(
+            1,
+            listOf(trackedFolder(1, longPlace, "Photos and Pictures")),
+            listOf(folderNode(10, longPlace), folderNode(11, inner, parent = 10)),
+            listOf(photoSummary(1000, 10, "own.jpg")) + (1..212L).map { photoSummary(it, 11, "IMG_$it.JPG", LocalDateTime.of(2019, 12, 25, 10, 41).minusMinutes(it)) },
+        )
+    }
+
+    private fun windowWidth(narrow: Boolean, appearance: Appearance) = when {
+        narrow -> FIT_WIDTH
+        appearance.largerText -> NORMAL_WIDTH_LARGER_TEXT
+        else -> NORMAL_WIDTH
+    }
+
+    private fun DesktopComposeUiTest.openPhotoView(rig: Rig, appearance: Appearance, photo: Long) {
+        showApp(rig, startOnWelcome = false, appearance)
+        clickText("Photos and Pictures")
+        clickText(longName)
+        val tile = hasTestTag(photoTileTag(PhotoId(photo)))
+        awaitUntil("the photo tile") { onAllNodes(tile).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(tile)[0].performClick()
+        awaitUntil("the photo view") { onAllNodes(hasTestTag(PHOTO_AREA_TAG)).fetchSemanticsNodes().isNotEmpty() && shows("IMG_$photo.JPG") }
+        repeat(5) { mainClock.advanceTimeByFrame() }
+    }
+
+    private fun DesktopComposeUiTest.clickText(text: String) {
+        val matcher = hasText(text, substring = true).and(hasClickAction())
+        awaitUntil("'$text'") { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        val nodes = onAllNodes(matcher)
+        nodes[nodes.fetchSemanticsNodes().withIndex().maxBy { it.value.positionInRoot.x }.index].performClick()
+        waitForIdle()
+    }
+
+    /** The bounds of the clickable with [text] in it, or of the node with [tag]. */
+    private fun DesktopComposeUiTest.boundsOf(matcher: SemanticsMatcher): Rect {
+        val node = onAllNodes(matcher)[0].getUnclippedBoundsInRoot()
+        return Rect(node.left.value, node.top.value, node.right.value, node.bottom.value)
+    }
+
+    private fun clickableWith(text: String) = hasClickAction().and(hasText(text, substring = true))
+
+    private fun assertInside(what: String, bounds: Rect, width: Int) {
+        assertTrue(
+            bounds.left >= 0f && bounds.top >= 0f && bounds.right <= width && bounds.bottom <= FIT_HEIGHT,
+            "$what is not inside the $width x $FIT_HEIGHT window: $bounds",
+        )
+    }
+
+    private fun DesktopComposeUiTest.checkFits(narrow: Boolean, appearance: Appearance, variant: Variant, words: Words): Rect {
+        val width = windowWidth(narrow, appearance)
+        val rig = Rig(snapshot = MutableStateFlow(library()))
+        if (variant == Variant.DAMAGED) rig.pictures.damaged += PhotoId(2)
+        openPhotoView(rig, appearance, photo = 2)
+        if (variant == Variant.WITH_MESSAGE) {
+            clickText(words.copyPicture)
+            awaitUntil("the message bar") { onAllNodes(hasTestTag(MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }
+            repeat(5) { mainClock.advanceTimeByFrame() }
+        }
+        val photoArea = boundsOf(hasTestTag(PHOTO_AREA_TAG))
+        // In view without scrolling: the way back, the position, the photo area and the button row.
+        assertInside("Back", boundsOf(clickableWith(words.back)), width)
+        assertInside("the photo area", photoArea, width)
+        val copy = boundsOf(clickableWith(words.copyPicture))
+        assertInside("Copy picture", copy, width)
+        if (variant == Variant.WITH_MESSAGE) {
+            val bar = boundsOf(hasTestTag(MESSAGE_BAR_TAG))
+            assertInside("the message bar", bar, width)
+            assertTrue(copy.bottom <= bar.top, "Copy picture ($copy) is under the message bar ($bar)")
+            assertInside("OK", boundsOf(clickableWith(words.ok)), width)
+        }
+        // Previous and Next: beside the photo in the normal layout; in the narrow one they may need scrolling to.
+        for (step in listOf(words.previous, words.next)) {
+            val node = onAllNodes(clickableWith(step))[0]
+            if (narrow) node.performScrollTo()
+            val bounds = boundsOf(clickableWith(step))
+            assertInside(step, bounds, width)
+            if (narrow && variant == Variant.WITH_MESSAGE) {
+                assertTrue(bounds.bottom <= boundsOf(hasTestTag(MESSAGE_BAR_TAG)).top, "$step is under the message bar")
+            }
+        }
+        assertNoTextClipped()
+        return photoArea
+    }
+
+    @ParameterizedTest(name = "{0} layout in {1}")
+    @MethodSource("bothLayoutsInEveryAppearance")
+    fun `the photo view fits and the photo area keeps its size whatever the photo`(layout: String, appearanceName: String, appearance: Appearance) {
+        val narrow = layout == "narrow"
+        val width = windowWidth(narrow, appearance)
+        val areas = withDefaultLocale(Locale.UK) {
+            Variant.entries.associateWith { variant ->
+                var area: Rect? = null
+                runDesktopComposeUiTest(width, FIT_HEIGHT) { area = checkFits(narrow, appearance, variant, Words.ENGLISH) }
+                area!!
+            }
+        }
+        assertEquals(areas[Variant.ORDINARY], areas[Variant.DAMAGED], "a damaged photo moves the photo area")
+        assertEquals(areas[Variant.ORDINARY], areas[Variant.WITH_MESSAGE], "a one-row message moves the photo area")
+    }
+
+    @ParameterizedTest(name = "{0} layout in {1}")
+    @MethodSource("bothLayoutsInEveryAppearance")
+    fun `the photo view fits in the pseudo-language`(layout: String, appearanceName: String, appearance: Appearance) {
+        val narrow = layout == "narrow"
+        withDefaultLocale(Locale.forLanguageTag("en-XA")) {
+            runDesktopComposeUiTest(windowWidth(narrow, appearance), FIT_HEIGHT) {
+                checkFits(narrow, appearance, Variant.WITH_MESSAGE, Words.PSEUDO)
+                val own = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+                    .fetchSemanticsNodes()
+                    .filter { it.config.getOrElseNullable(photopher.ui.kit.KitSemantics.UserData) { null } != true }
+                    .map { node -> node.config[SemanticsProperties.Text].joinToString("") { it.text } }
+                val notBracketed = own.filterNot { it.startsWith("[") && it.endsWith("]") }
+                assertEquals(emptyList(), notBracketed, "these texts are not in the pseudo-language")
+            }
+        }
+    }
+
+    /** The words the checks look for: parts of the English or of the pseudo-language's words. */
+    enum class Words(val back: String, val copyPicture: String, val ok: String, val previous: String, val next: String) {
+        ENGLISH("Back to", "Copy picture", "OK", "Previous", "Next"),
+        PSEUDO("B\u00e1\u00e7k", "\u00c7\u00f3py", "[\u00d3K", "Pr\u00e9v", "[\u00d1\u00e9xt"),
+    }
+
+    companion object {
+        /** The narrowest windows (with the 232 or 272 wide side bar) whose content area gets the normal layout. */
+        const val NORMAL_WIDTH = 1280
+        const val NORMAL_WIDTH_LARGER_TEXT = 1464
+
+        @JvmStatic
+        fun bothLayoutsInEveryAppearance(): Stream<Arguments> =
+            listOf("narrow", "normal").flatMap { layout ->
+                appearanceCombinations.map { (name, appearance) -> Arguments.of(layout, name, appearance) }
+            }.stream()
+    }
+}

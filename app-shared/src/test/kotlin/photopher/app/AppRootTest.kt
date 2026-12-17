@@ -23,12 +23,16 @@ import photopher.core.place.DriveIdentity
 import photopher.core.place.UnchangedPathKeys
 import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.CatalogIdentity
+import photopher.core.ports.Clipboard
+import photopher.core.ports.ClipboardResult
 import photopher.core.ports.DriveDetails
 import photopher.core.ports.DriveInfo
 import photopher.core.ports.FileSystemPort
 import photopher.core.ports.KnownFolder
 import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.KnownFolders
+import photopher.core.ports.RgbaPicture
+import photopher.core.ports.TargetSize
 import photopher.data.AppDirs
 import photopher.data.Replacement
 import photopher.data.StoreOpenResult
@@ -116,6 +120,8 @@ class AppRootTest {
         files = { _: AllowedPlaces -> EveryPathIsAFolder() },
         drives = OneDrive(),
         knownFolders = FixedKnownFolders(known),
+        clipboard = TakingClipboard,
+        viewTarget = TargetSize.FitWithin(1920, 1080),
     )
 
     private fun root(openers: RootOpeners, known: List<KnownFolder> = emptyList()) =
@@ -239,5 +245,10 @@ class AppRootTest {
             result,
         )
         appScope.cancel()
+    }
+
+    /** A clipboard that only says it took each picture: tests never touch the computer's clipboard. */
+    private object TakingClipboard : Clipboard {
+        override suspend fun putImage(picture: RgbaPicture): ClipboardResult = ClipboardResult.Put
     }
 }

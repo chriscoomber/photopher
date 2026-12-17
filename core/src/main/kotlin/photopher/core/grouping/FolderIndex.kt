@@ -59,6 +59,12 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
         return GroupLevel(sortTiles(tiles), ownOf(folder).map { it.summary.id }, path, folder.path)
     }
 
+    /** The real names from the top-level root down to [folderId], or null when no top-level root is above it. */
+    fun realNamesDownTo(folderId: FolderId): List<String>? {
+        val folder = folders[folderId] ?: return null
+        return ancestryOf(folder)?.map(::realNameOf)
+    }
+
     // ---- Paths and chains ----
 
     /**

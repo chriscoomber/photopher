@@ -19,6 +19,7 @@ import photopher.core.grouping.NameOrder
 import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
 import photopher.core.library.PhotoSummary
+import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.ui.RecordingDispatcher
 import photopher.ui.folderNode
@@ -310,4 +311,49 @@ class NavStateTest {
         runCurrent()
         assertEquals(ScrollSpot(6, 2), r.nav.scrollFor(key(11)))
     }
+
+    // ---- The open photo ----
+
+    @Test
+    fun `opening a photo remembers the group it was opened from and leaves the level and its scroll position alone`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.scrolled(key(10), ScrollSpot(5, 9))
+        r.nav.openPhoto(PhotoId(1))
+        runCurrent()
+        assertEquals(OpenPhoto(key(10), PhotoId(1)), r.nav.photo.value)
+        assertEquals(listOf("Pictures"), r.pathNames)
+        assertEquals(ScrollSpot(5, 9), r.nav.scrollFor(key(10)))
+    }
+
+    @Test
+    fun `stepping to another photo keeps the group it was opened from`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.openPhoto(PhotoId(1))
+        r.nav.stepTo(PhotoId(7))
+        assertEquals(OpenPhoto(key(10), PhotoId(7)), r.nav.photo.value)
+    }
+
+    @Test
+    fun `closing the photo goes back to the same level at the same scroll position`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.scrolled(key(10), ScrollSpot(5, 9))
+        r.nav.openPhoto(PhotoId(1))
+        r.nav.closePhoto()
+        runCurrent()
+        assertNull(r.nav.photo.value)
+        assertEquals(listOf("Pictures"), r.pathNames)
+        assertEquals(ScrollSpot(5, 9), r.nav.scrollFor(key(10)))
+    }
+
+    @Test
+    fun `nothing opens from the top level, which has no photos of its own, and stepping with no photo open does nothing`() = runTest {
+        val r = rig()
+        r.nav.openPhoto(PhotoId(1))
+        r.nav.stepTo(PhotoId(2))
+        assertNull(r.nav.photo.value)
+    }
 }
+

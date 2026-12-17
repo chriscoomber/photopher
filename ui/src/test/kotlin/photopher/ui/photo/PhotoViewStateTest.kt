@@ -1,0 +1,289 @@
+package photopher.ui.photo
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import photopher.core.grouping.GroupKey
+import photopher.core.grouping.Grouping
+import photopher.core.grouping.NameOrder
+import photopher.core.library.LibrarySnapshot
+import photopher.core.photo.Camera
+import photopher.core.photo.PhotoId
+import photopher.core.place.FolderId
+import photopher.core.ports.RgbaPicture
+import photopher.core.ports.TargetSize
+import photopher.services.photo.CopyResult
+import photopher.services.photo.ImageResult
+import photopher.services.photo.PhotoFacts
+import photopher.services.photo.PhotoFactsSource
+import photopher.services.photo.PhotoPictures
+import photopher.services.photo.PhotoSharing
+import photopher.ui.folderNode
+import photopher.ui.nav.NavState
+import photopher.ui.photoSummary
+import photopher.ui.previewBitmap
+import photopher.ui.shell.ActionMessage
+import photopher.ui.shell.CantCopyReason
+import photopher.ui.shell.MessagesState
+import photopher.ui.snapshotOf
+import photopher.ui.trackedFolder
+import java.time.LocalDateTime
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PhotoViewStateTest {
+    private val viewTarget = TargetSize.FitWithin(1920, 1080)
+
+    /** Pictures for each photo, by default a 1 x 1 picture; a photo listed in [damaged] is damaged; [gates] hold loads. */
+    private class FakePictures : PhotoPictures {
+        val damaged = mutableSetOf<PhotoId>()
+        val gates = HashMap<PhotoId, CompletableDeferred<Unit>>()
+        val loads = mutableListOf<Pair<PhotoId, TargetSize>>()
+        val prefetches = mutableListOf<Pair<List<PhotoId>, TargetSize>>()
+
+        override suspend fun load(id: PhotoId, target: TargetSize): ImageResult {
+            loads += id to target
+            gates[id]?.await()
+            return if (id in damaged) ImageResult.Damaged else ImageResult.Loaded(RgbaPicture(1, 1, ByteArray(4)))
+        }
+
+        override fun prefetch(ids: List<PhotoId>, target: TargetSize) {
+            prefetches += ids to target
+        }
+    }
+
+    private class FakeFacts : PhotoFactsSource {
+        override suspend fun facts(id: PhotoId): PhotoFacts =
+            PhotoFacts(LocalDateTime.of(2019, 12, 26 - id.value.toInt(), 10, 41), Camera("Canon", "Canon EOS 450D"), "IMG_${id.value}.JPG", CHRISTMAS)
+    }
+
+    private class FakeSharing : PhotoSharing {
+        var answer: CopyResult = CopyResult.Copied
+        var gate: CompletableDeferred<Unit>? = null
+        val copied = mutableListOf<PhotoId>()
+
+        override suspend fun copy(id: PhotoId): CopyResult {
+            copied += id
+            gate?.await()
+            return answer
+        }
+    }
+
+    private fun day(day: Int) = LocalDateTime.of(2019, 12, day, 10, 41)
+
+    /**
+     * "Holiday snaps" (C:\Pictures, one photo of its own) holds Christmas 2019 with photos 1, 2 and 3 (newest
+     * first) and a sub-folder Later holding photo 9.
+     */
+    private fun library(version: Long = 1, christmas: List<Long> = listOf(1, 2, 3)): LibrarySnapshot = snapshotOf(
+        version,
+        listOf(trackedFolder(1, PICTURES, "Holiday snaps")),
+        listOf(folderNode(10, PICTURES), folderNode(11, CHRISTMAS, parent = 10), folderNode(12, "$CHRISTMAS\\Later", parent = 11)),
+        listOf(photoSummary(5, 10, "own.jpg")) + christmas.map { photoSummary(it, 11, "IMG_$it.JPG", day(26 - it.toInt())) } +
+            photoSummary(9, 12, "later.jpg"),
+    )
+
+    private class Rig(
+        val snapshot: MutableStateFlow<LibrarySnapshot>,
+        val nav: NavState,
+        val pictures: FakePictures,
+        val sharing: FakeSharing,
+        val messages: MessagesState,
+        val state: PhotoViewState,
+    ) {
+        val screen: PhotoScreen get() = assertNotNull(state.screen.value, "no photo is showing")
+    }
+
+    /** Opens Christmas 2019 and, when [open] is set, that photo in it. */
+    private fun TestScope.rig(open: Long? = 1): Rig {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val snapshot = MutableStateFlow(library())
+        val grouping = Grouping(NameOrder.forLocale(Locale.ROOT))
+        val nav = NavState(snapshot, grouping, dispatcher, backgroundScope)
+        val pictures = FakePictures()
+        val sharing = FakeSharing()
+        val messages = MessagesState()
+        val state = PhotoViewState(
+            nav, snapshot, grouping, pictures, FakeFacts(), sharing, { previewBitmap(1) }, messages, viewTarget, dispatcher, backgroundScope,
+        )
+        runCurrent()
+        nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
+        nav.open(GroupKey.Folder(FolderId(11))); runCurrent()
+        if (open != null) {
+            nav.openPhoto(PhotoId(open))
+            runCurrent()
+        }
+        return Rig(snapshot, nav, pictures, sharing, messages, state)
+    }
+
+    // ---- What the view shows ----
+
+    @Test
+    fun `nothing shows while no photo is open`() = runTest {
+        assertNull(rig(open = null).state.screen.value)
+    }
+
+    @Test
+    fun `an open photo shows its group's name and path and its place among the group's own photos`() = runTest {
+        val screen = rig(open = 2).screen
+        assertEquals("Christmas 2019", screen.groupName)
+        assertEquals(listOf("Holiday snaps", "Christmas 2019"), screen.path)
+        assertEquals(2, screen.position)
+        assertEquals(3, screen.count, "the sub-folder's photo is not counted")
+    }
+
+    @Test
+    fun `the picture shows as loading until it has been decoded at the view's size`() = runTest {
+        val r = rig(open = null)
+        val gate = CompletableDeferred<Unit>()
+        r.pictures.gates[PhotoId(1)] = gate
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        assertIs<PictureView.Loading>(r.screen.picture)
+        gate.complete(Unit); runCurrent()
+        assertIs<PictureView.Shown>(r.screen.picture)
+        assertEquals(listOf<Pair<PhotoId, TargetSize>>(PhotoId(1) to viewTarget), r.pictures.loads)
+    }
+
+    @Test
+    fun `a photo that can't be read shows as damaged and can't be copied`() = runTest {
+        val r = rig(open = null)
+        r.pictures.damaged += PhotoId(1)
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        assertIs<PictureView.Damaged>(r.screen.picture)
+        assertFalse(r.screen.canCopy)
+    }
+
+    @Test
+    fun `the details are the recorded facts with the folder by its real names`() = runTest {
+        val details = assertNotNull(rig(open = 1).screen.details)
+        assertEquals(day(25), details.takenAt)
+        assertEquals(listOf("Pictures", "Christmas 2019"), details.folderNames)
+        assertEquals(CHRISTMAS, details.folderPlace)
+        assertEquals(Camera("Canon", "Canon EOS 450D"), details.camera)
+        assertEquals("IMG_1.JPG", details.fileName)
+    }
+
+    @Test
+    fun `the neighbours are prefetched at the view's size`() = runTest {
+        val r = rig(open = 2)
+        assertEquals<Pair<List<PhotoId>, TargetSize>>(listOf(PhotoId(1), PhotoId(3)) to viewTarget, r.pictures.prefetches.last())
+    }
+
+    // ---- Stepping ----
+
+    @Test
+    fun `next and previous step through the group's own photos in order`() = runTest {
+        val r = rig(open = 1)
+        r.state.next(); runCurrent()
+        assertEquals(PhotoId(2), r.screen.photo)
+        r.state.next(); runCurrent()
+        assertEquals(PhotoId(3), r.screen.photo)
+        r.state.previous(); runCurrent()
+        assertEquals(PhotoId(2), r.screen.photo)
+    }
+
+    @Test
+    fun `previous does nothing at the first photo and next does nothing at the last`() = runTest {
+        val r = rig(open = 1)
+        assertFalse(r.screen.canGoPrevious)
+        r.state.previous(); runCurrent()
+        assertEquals(PhotoId(1), r.screen.photo)
+        r.nav.stepTo(PhotoId(3)); runCurrent()
+        assertFalse(r.screen.canGoNext)
+        assertTrue(r.screen.canGoPrevious)
+        r.state.next(); runCurrent()
+        assertEquals(PhotoId(3), r.screen.photo)
+    }
+
+    @Test
+    fun `a picture that arrives for a photo already left is dropped`() = runTest {
+        val r = rig(open = null)
+        val gate = CompletableDeferred<Unit>()
+        r.pictures.gates[PhotoId(1)] = gate
+        r.pictures.damaged += PhotoId(1)
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.state.next(); runCurrent()
+        gate.complete(Unit); runCurrent()
+        assertEquals(PhotoId(2), r.screen.photo)
+        assertIs<PictureView.Shown>(r.screen.picture)
+    }
+
+    @Test
+    fun `back closes the photo view`() = runTest {
+        val r = rig(open = 1)
+        r.state.back(); runCurrent()
+        assertNull(r.nav.photo.value)
+        assertNull(r.state.screen.value)
+    }
+
+    @Test
+    fun `when the open photo is no longer in its group the view closes back to the group`() = runTest {
+        val r = rig(open = 2)
+        r.snapshot.value = library(version = 2, christmas = listOf(1, 3))
+        runCurrent()
+        assertNull(r.nav.photo.value)
+    }
+
+    // ---- Copying ----
+
+    @Test
+    fun `copying says it is copied`() = runTest {
+        val r = rig(open = 1)
+        r.state.copy(); runCurrent()
+        assertEquals(listOf(PhotoId(1)), r.sharing.copied)
+        assertEquals(ActionMessage.Copied, r.messages.action.value)
+    }
+
+    @Test
+    fun `Ctrl+C on a damaged photo says it can't be copied and why, and copies nothing`() = runTest {
+        val r = rig(open = null)
+        r.pictures.damaged += PhotoId(1)
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.state.copy(); runCurrent()
+        assertEquals(ActionMessage.CantCopy(CantCopyReason.DAMAGED), r.messages.action.value)
+        assertTrue(r.sharing.copied.isEmpty())
+    }
+
+    @Test
+    fun `a copy that finds the photo damaged says so`() = runTest {
+        val r = rig(open = 1)
+        r.sharing.answer = CopyResult.Damaged
+        r.state.copy(); runCurrent()
+        assertEquals(ActionMessage.CantCopy(CantCopyReason.DAMAGED), r.messages.action.value)
+    }
+
+    @Test
+    fun `a busy clipboard says the photo can't be copied right now, with no reason`() = runTest {
+        val r = rig(open = 1)
+        r.sharing.answer = CopyResult.ClipboardBusy
+        r.state.copy(); runCurrent()
+        assertEquals(ActionMessage.CantCopy(null), r.messages.action.value)
+    }
+
+    @Test
+    fun `a second copy while one is still running is ignored`() = runTest {
+        val r = rig(open = 1)
+        val gate = CompletableDeferred<Unit>()
+        r.sharing.gate = gate
+        r.state.copy(); runCurrent()
+        r.state.copy(); runCurrent()
+        gate.complete(Unit); runCurrent()
+        assertEquals(1, r.sharing.copied.size)
+    }
+
+    private companion object {
+        const val PICTURES = "C:\\Pictures"
+        const val CHRISTMAS = "C:\\Pictures\\Christmas 2019"
+    }
+}
