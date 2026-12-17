@@ -3,8 +3,7 @@
 > **What this document is.** How Photopher is built: its parts, what each part owns, how the
 > parts talk, what is stored where, which threads do what, and how it is tested. It is built
 > from `docs/01-requirements.md`, `docs/02-ux/` (including `visual/`) and the ADRs in
-> `docs/adr/`. It states the current design. Class-level detail belongs in the per-feature LLDs
-> (`docs/lld/`).
+> `docs/adr/`. It states the current design. Class-level detail lives in the code and its KDoc.
 >
 > **IDs.** Components are `C-…` (section 2). Other items are cited by their own IDs:
 > requirements (`REQ-…`), UX items (`UX-nn`, `S-nn`, `D-nn`, `M-nn`, `T-nn`), visual items (`V-…`)

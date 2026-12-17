@@ -17,7 +17,7 @@ what, and the clean-room rule about which documents you may read.
 | `docs/03-hld.md` | High-level design + test strategy (Step 3) |
 | `docs/changes.md` | Changes to the frozen requirements and UX baseline (wins over them) |
 | `docs/04-features.md` | Feature slice definitions (Step 4) |
-| `docs/lld/` | One low-level design per feature |
+| `docs/lld/` | Low-level designs for F00–F02 (history only; later features have none, see `docs/process.md` §1) |
 | `docs/adr/` | Architecture decision records |
 | `docs/perf/` | Measured performance runs (the owner's `perfReport` output) |
 | `.claude/agents/` | Agent role definitions |
