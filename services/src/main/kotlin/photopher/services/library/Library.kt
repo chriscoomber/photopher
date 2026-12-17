@@ -35,7 +35,8 @@ class Library(
     private val published = MutableStateFlow(LibrarySnapshot.EMPTY)
     private val throttle = PublicationThrottle(INTERVAL_MILLIS)
 
-    // Everything below is touched only on [dispatcher].
+    // [scope] is set once in [start] before anything else uses it, then only read; the rest is touched only on
+    // [dispatcher].
     private lateinit var scope: CoroutineScope
     private lateinit var model: WorkingModel
     private var version = 0L
@@ -95,6 +96,8 @@ class Library(
                 val timer = holdOff
                 scheduled = scope.launch(dispatcher) {
                     timer?.join()
+                    // This job is the one `scheduled` holds and it is running: let go of it without cancelling itself.
+                    scheduled = null
                     publish()
                 }
             }

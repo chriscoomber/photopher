@@ -1,5 +1,6 @@
 package photopher.ui.welcome
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,11 @@ sealed interface WelcomeView {
  *
  * [onFinished] is called once the choice has been saved, to move on to My photos. A full disk keeps the screen as
  * it was and says so through [reportProblem] (a developer-facing line; the user-facing message comes later).
+ *
+ * Unexpected failures are handled the same way. A load that throws (an `Exception` other than cancellation, or a
+ * `LinkageError` such as a system library that fails to link) shows the no-suggestions view and reports once. A
+ * save that throws keeps the screen as it was, does not call [onFinished], lets the buttons work again and reports
+ * once. Any other `Error` (for example out of memory) is not caught.
  */
 class WelcomeState(
     private val tracking: FolderTracking,
@@ -59,8 +65,17 @@ class WelcomeState(
         if (loadStarted) return
         loadStarted = true
         scope.launch {
-            val suggestions = tracking.suggestions()
-            state.value = WelcomeView.Ready(suggestions.map { WelcomeRow(it, ticked = false) })
+            val rows = try {
+                tracking.suggestions().map { WelcomeRow(it, ticked = false) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                reportProblem("Photopher could not find the folders to suggest: $e")
+                emptyList()
+            } catch (e: LinkageError) {
+                reportProblem("Photopher could not find the folders to suggest: $e")
+                emptyList()
+            }
+            state.value = WelcomeView.Ready(rows)
         }
     }
 
@@ -97,6 +112,11 @@ class WelcomeState(
                     }
                     SaveResult.DiskFull -> reportProblem("Photopher could not save: the disk is full")
                 }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                reportProblem("Photopher could not save: $e")
+            } catch (e: LinkageError) {
+                reportProblem("Photopher could not save: $e")
             } finally {
                 // After a successful save the screen is gone, so presses stay ignored; otherwise the user may try again.
                 if (!finished) saving = false

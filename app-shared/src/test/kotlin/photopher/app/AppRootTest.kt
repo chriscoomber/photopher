@@ -163,4 +163,81 @@ class AppRootTest {
         val openers = FakeOpeners(catalogResult = StoreOpenResult.Failed(IOException("no library")))
         assertEquals(RootOpenResult.Failed(StartProblem.CatalogUnusable("no library")), root(openers).open(appScope))
     }
+
+    private fun failingRead(read: String, failure: Throwable) {
+        when (read) {
+            "allowed places" -> coEvery { catalog.trackedFolders() } throws failure
+            "welcome" -> coEvery { catalog.appState() } throws failure
+            "library" -> coEvery { catalog.loadLibrary() } throws failure
+            else -> error(read)
+        }
+    }
+
+    private fun assertCatalogStartProblem(result: RootOpenResult) {
+        val failed = assertIs<RootOpenResult.Failed>(result)
+        assertIs<StartProblem.CatalogUnusable>(failed.problem)
+    }
+
+    @Test
+    fun `a catalog read that fails while loading the allowed places gives the catalog start problem`() = runBlocking<Unit> {
+        failingRead("allowed places", IOException("tracked folders unreadable"))
+        assertCatalogStartProblem(root(FakeOpeners()).open(appScope))
+        appScope.cancel()
+    }
+
+    @Test
+    fun `a catalog read that fails while checking whether Welcome is done gives the catalog start problem`() = runBlocking<Unit> {
+        failingRead("welcome", IOException("app state unreadable"))
+        assertCatalogStartProblem(root(FakeOpeners()).open(appScope))
+        appScope.cancel()
+    }
+
+    @Test
+    fun `a catalog read that fails while the library loads gives the catalog start problem`() = runBlocking<Unit> {
+        failingRead("library", IOException("library unreadable"))
+        assertCatalogStartProblem(root(FakeOpeners()).open(appScope))
+        appScope.cancel()
+    }
+
+    @Test
+    fun `a failed start-up read closes the stores it opened`() = runBlocking<Unit> {
+        failingRead("welcome", IOException("app state unreadable"))
+        assertCatalogStartProblem(root(FakeOpeners()).open(appScope))
+        verify(exactly = 1) { previews.close() }
+        verify(exactly = 1) { catalog.close() }
+        appScope.cancel()
+    }
+
+    @Test
+    fun `closing the root after a failed start-up read closes nothing twice`() = runBlocking<Unit> {
+        failingRead("welcome", IOException("app state unreadable"))
+        val root = root(FakeOpeners())
+        assertCatalogStartProblem(root.open(appScope))
+        root.close()
+        root.close()
+        verify(exactly = 1) { previews.close() }
+        verify(exactly = 1) { catalog.close() }
+        appScope.cancel()
+    }
+
+    @Test
+    fun `a failed start-up read leaves no work running in the app scope`() = runBlocking<Unit> {
+        failingRead("library", IOException("library unreadable"))
+        assertCatalogStartProblem(root(FakeOpeners()).open(appScope))
+        val running = appScope.coroutineContext[Job]!!.children.filter { it.isActive }.toList()
+        assertEquals(emptyList(), running, "work is still running in the app scope")
+        appScope.cancel()
+    }
+
+    @Test
+    fun `a start-up read problem names the exception in its detail`() = runBlocking<Unit> {
+        val failure = IllegalStateException("tracked folders unreadable")
+        failingRead("allowed places", failure)
+        val result = root(FakeOpeners()).open(appScope)
+        assertEquals(
+            RootOpenResult.Failed(StartProblem.CatalogUnusable("could not read at start-up: $failure")),
+            result,
+        )
+        appScope.cancel()
+    }
 }

@@ -230,26 +230,23 @@ class FlowsUiTest {
             awaitUntil("My photos") { !shows("Welcome to Photopher") && shows("My photos") }
 
             // The library has not yet published the new tracked folder; the lock is already on.
-            for (i in 0 until 20) {
-                awaitUntil("a frame") { true }
-                assertFalse(shows("We didn't find any photos", substring = true), "the nothing found state showed while the scan was still to run")
-                assertFalse(shows("No photos yet."), "the no folders state showed while the scan was still to run")
-            }
+            assertFalse(shows("We didn't find any photos", substring = true), "the nothing found state showed while the scan was still to run")
+            assertFalse(shows("No photos yet."), "the no folders state showed while the scan was still to run")
+
             // The library now publishes the tracked folder, still with no photos, while the job is still running.
             windowRig.snapshot.value = snapshotOf(2, tracked = listOf(trackedFolder(1, "C:\\Users\\test\\Pictures", "Pictures")))
-            Thread.sleep(300)
-            for (i in 0 until 20) {
-                awaitUntil("a frame") { true }
-                assertFalse(shows("We didn't find any photos", substring = true), "the nothing found state showed before the runner was released")
-            }
+            // Wait for the new snapshot to be worked out: a probe with no lock on reaches NothingFound only once it has been.
+            val probe = BrowseState(
+                windowRig.snapshot, kotlinx.coroutines.flow.MutableStateFlow(LockState.Idle), Grouping(Grouping.nameOrderFor(Locale.getDefault())),
+                kotlinx.coroutines.Dispatchers.Default, recorderScope,
+            )
+            awaitUntil("the new snapshot to be worked out") { probe.view.value == BrowseView.NothingFound }
+            awaitUntil("a frame after it") { true }
+            assertFalse(shows("We didn't find any photos", substring = true), "the nothing found state showed before the runner was released")
             assertFalse(seen.any { it == BrowseView.NothingFound || it == BrowseView.NoFolders }, "views seen: $seen")
 
             release.complete(Unit)
-            try {
-                awaitUntil("the nothing found state after the lock") { shows("We didn't find any photos", substring = true) }
-            } catch (e: IllegalStateException) {
-                throw IllegalStateException("${e.message}; views seen: $seen; lock: ${windowRig.lock.value}; queue: ${queue.lockState.value}; snapshot v${windowRig.snapshot.value.version}", e)
-            }
+            awaitUntil("the nothing found state after the lock") { shows("We didn't find any photos", substring = true) }
         } finally {
             recorderScope.cancel()
             queueScope.cancel()

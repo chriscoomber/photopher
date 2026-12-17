@@ -1,9 +1,6 @@
 package photopher.app
 
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Surface
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
@@ -49,7 +46,6 @@ class ScanWiringTreeCasesTest {
     private val dispatchers = ProductionDispatchers.create()
     private val workers = ProductionDispatchers.workerCounts()
     private val drive = DriveIdentity("wiring-tree-cases")
-    private val user: String = System.getProperty("user.name")
 
     private fun fixture(name: String): ByteArray =
         checkNotNull(ScanWiringTreeCasesTest::class.java.getResourceAsStream("/fixtures/$name")) { "fixture $name is missing" }.use { it.readAllBytes() }
@@ -57,14 +53,6 @@ class ScanWiringTreeCasesTest {
     private fun copyFixture(name: String, into: Path, asName: String = name.substringAfterLast('/')): Path {
         Files.createDirectories(into)
         return into.resolve(asName).also { Files.write(it, fixture(name)) }
-    }
-
-    private fun jpeg(path: Path, width: Int, height: Int, colour: Int = 0xFF3070C0.toInt()) {
-        Files.createDirectories(path.parent)
-        Surface.makeRasterN32Premul(width, height).use { surface ->
-            surface.canvas.clear(colour)
-            surface.makeImageSnapshot().use { Files.write(path, checkNotNull(it.encodeToData(EncodedImageFormat.JPEG, 90)).bytes) }
-        }
     }
 
     private fun <T> withParts(body: (RootParts, ScanAssembly) -> T): T {
@@ -83,9 +71,6 @@ class ScanWiringTreeCasesTest {
 
     private fun scan(assembly: ScanAssembly, root: Path) =
         assertIs<PipelineResult.Finished>(runBlocking { assembly.pipeline.run(ScanScope(listOf(ScanRoot(root, drive, TrackedFolderId(1))))) }).summary
-
-    private fun icacls(path: Path, vararg args: String): Int =
-        ProcessBuilder("icacls", path.toString(), *args).redirectErrorStream(true).start().let { it.inputStream.readAllBytes(); it.waitFor() }
 
     private fun fingerprintOf(path: Path) = photopher.core.photo.Fingerprint(Files.size(path), Files.getLastModifiedTime(path).toMillis())
 
@@ -148,9 +133,9 @@ class ScanWiringTreeCasesTest {
     @Test
     fun `hidden and system folders in a temp tree are skipped and not recorded`() {
         val root = temp.resolve("library")
-        jpeg(root.resolve("a.jpg"), 320, 240)
-        jpeg(root.resolve("hidden-folder").resolve("b.jpg"), 320, 240)
-        jpeg(root.resolve("system-folder").resolve("c.jpg"), 320, 240)
+        writePicture(root.resolve("a.jpg"), 320, 240)
+        writePicture(root.resolve("hidden-folder").resolve("b.jpg"), 320, 240)
+        writePicture(root.resolve("system-folder").resolve("c.jpg"), 320, 240)
         Files.setAttribute(root.resolve("hidden-folder"), "dos:hidden", true)
         Files.setAttribute(root.resolve("system-folder"), "dos:system", true)
         withParts { parts, assembly ->
@@ -168,34 +153,28 @@ class ScanWiringTreeCasesTest {
     @Test
     fun `a folder the user may not list is counted and the scan goes on`() {
         val root = temp.resolve("library")
-        jpeg(root.resolve("a.jpg"), 320, 240)
-        jpeg(root.resolve("locked").resolve("hidden-away.jpg"), 320, 240)
-        assumeTrue(icacls(root.resolve("locked"), "/deny", "$user:(RD)") == 0, "this machine does not allow changing a folder's permissions")
-        try {
+        writePicture(root.resolve("a.jpg"), 320, 240)
+        writePicture(root.resolve("locked").resolve("hidden-away.jpg"), 320, 240)
+        withDenied(root.resolve("locked"), "RD") {
             withParts { _, assembly ->
                 val summary = scan(assembly, root)
                 assertEquals(1, summary.walk.foldersNotListed)
                 assertEquals(1, summary.rowsWritten)
             }
-        } finally {
-            icacls(root.resolve("locked"), "/remove:d", user)
         }
     }
 
     @Test
     fun `a photo the user may not read is counted as a read problem and the others are scanned`() {
         val root = temp.resolve("library")
-        jpeg(root.resolve("a.jpg"), 320, 240)
-        jpeg(root.resolve("secret.jpg"), 320, 240)
-        assumeTrue(icacls(root.resolve("secret.jpg"), "/deny", "$user:(R)") == 0, "this machine does not allow changing a file's permissions")
-        try {
+        writePicture(root.resolve("a.jpg"), 320, 240)
+        writePicture(root.resolve("secret.jpg"), 320, 240)
+        withDenied(root.resolve("secret.jpg"), "R") {
             withParts { _, assembly ->
                 val summary = scan(assembly, root)
                 assertEquals(1, summary.process.readProblems)
                 assertEquals(1, summary.rowsWritten)
             }
-        } finally {
-            icacls(root.resolve("secret.jpg"), "/remove:d", user)
         }
     }
 
@@ -203,7 +182,7 @@ class ScanWiringTreeCasesTest {
     fun `photos in a folder whose path is longer than 260 characters are scanned`() {
         var deep = temp.resolve("library")
         while (deep.toString().length < 300) deep = deep.resolve("a-folder-with-a-fairly-long-name")
-        jpeg(deep.resolve("deep.jpg"), 320, 240)
+        writePicture(deep.resolve("deep.jpg"), 320, 240)
         assertTrue(deep.resolve("deep.jpg").toString().length > 260)
         withParts { _, assembly ->
             val summary = scan(assembly, temp.resolve("library"))
@@ -216,12 +195,12 @@ class ScanWiringTreeCasesTest {
     fun `a file replaced between two scans keeps its row and gets a preview for its new fingerprint`() {
         val root = temp.resolve("library")
         val photo = root.resolve("a.jpg")
-        jpeg(photo, 320, 240)
-        jpeg(root.resolve("b.jpg"), 320, 240)
+        writePicture(photo, 320, 240)
+        writePicture(root.resolve("b.jpg"), 320, 240)
         withParts { parts, assembly ->
             scan(assembly, root)
             val before = runBlocking { parts.catalog.storedFilesIn(drive, root.toString()) }.single { it.nameKey == UpperCaseUtf16PathKeys.keyOf("a.jpg") }
-            jpeg(photo, 640, 480, colour = 0xFFC03070.toInt())
+            writePicture(photo, 640, 480, colour = 0xFFC03070.toInt())
             Files.setLastModifiedTime(photo, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(photo).toMillis() + 60_000))
 
             val second = scan(assembly, root)
@@ -241,8 +220,8 @@ class ScanWiringTreeCasesTest {
     fun `a file deleted and put back unchanged keeps its row and is not read again`() {
         val root = temp.resolve("library")
         val photo = root.resolve("a.jpg")
-        jpeg(photo, 320, 240)
-        jpeg(root.resolve("b.jpg"), 320, 240)
+        writePicture(photo, 320, 240)
+        writePicture(root.resolve("b.jpg"), 320, 240)
         withParts { parts, assembly ->
             scan(assembly, root)
             val before = runBlocking { parts.catalog.storedFilesIn(drive, root.toString()) }.toSet()
@@ -264,8 +243,8 @@ class ScanWiringTreeCasesTest {
     @Test
     fun `scanning leaves every original unchanged and adds no file beside it`() {
         val root = temp.resolve("library")
-        jpeg(root.resolve("a.jpg"), 320, 240)
-        jpeg(root.resolve("sub").resolve("b.jpg"), 640, 480)
+        writePicture(root.resolve("a.jpg"), 320, 240)
+        writePicture(root.resolve("sub").resolve("b.jpg"), 640, 480)
         copyFixture("formats/pattern-lower.png", root.resolve("sub"))
         copyFixture("problems/truncated.jpg", root)
         Files.writeString(root.resolve("notes.txt"), "not a picture")

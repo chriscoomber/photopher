@@ -1,5 +1,7 @@
 package photopher.app
 
+import io.mockk.coEvery
+import io.mockk.spyk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,9 +78,21 @@ class AppRootStartupOrderTest {
 
     private val nativeDir = Path.of(requireNotNull(System.getProperty("photopher.nativeDir")))
 
+    /** When set, the catalog's check of whether Welcome is completed writes "welcome" to this log as it is asked. */
+    private var readLog: MutableList<String>? = null
+
+    /** The real catalog, watched: every call still reaches it. */
+    private fun noteWelcomeRead(catalog: CatalogDb, log: MutableList<String>): CatalogDb =
+        spyk(catalog).also { watched -> coEvery { watched.appState() } coAnswers { log += "welcome"; callOriginal() } }
+
     private val openers = object : RootOpeners {
         private val dispatchers = ProductionDispatchers.create()
-        override fun openCatalog(file: Path): StoreOpenResult<CatalogDb> = CatalogDb.open(file, UpperCaseUtf16PathKeys, dispatchers)
+        override fun openCatalog(file: Path): StoreOpenResult<CatalogDb> {
+            val result = CatalogDb.open(file, UpperCaseUtf16PathKeys, dispatchers)
+            val log = readLog
+            if (log == null || result !is StoreOpenResult.Opened) return result
+            return StoreOpenResult.Opened(noteWelcomeRead(result.store, log), result.replacement)
+        }
         override fun openPreviews(file: Path, catalogIdentity: CatalogIdentity): StoreOpenResult<ThumbStore> = ThumbStore.open(file, catalogIdentity, dispatchers)
         override fun loadHeif(nativeDir: Path): HeifLoadResult = LibheifLoader().load(this@AppRootStartupOrderTest.nativeDir)
     }
@@ -90,6 +104,7 @@ class AppRootStartupOrderTest {
     private fun open(watchedFolder: Path? = null, knownFolders: List<KnownFolder> = emptyList()): Opened {
         val base = ProductionDispatchers.create()
         val log = CopyOnWriteArrayList<String>()
+        readLog = log
         var allowedRef: AllowedPlaces? = null
         var allowedAtLibrary: Boolean? = null
         val dispatchers = base.copy(
@@ -147,6 +162,20 @@ class AppRootStartupOrderTest {
             assertTrue(library >= 0, "the library never did any work: ${opened.log}")
             assertTrue(queue >= 0, "the work queue never started: ${opened.log}")
             assertTrue(library < queue, "the work queue started first: ${opened.log}")
+        } finally {
+            opened.close()
+        }
+    }
+
+    @Test
+    fun `whether Welcome is completed is read before the library starts`() {
+        val opened = open()
+        try {
+            val welcome = opened.log.indexOf("welcome")
+            val library = opened.log.indexOf("library")
+            assertTrue(welcome >= 0, "whether Welcome is completed was never read: ${opened.log}")
+            assertTrue(library >= 0, "the library never did any work: ${opened.log}")
+            assertTrue(welcome < library, "the library started before Welcome's state was read: ${opened.log}")
         } finally {
             opened.close()
         }

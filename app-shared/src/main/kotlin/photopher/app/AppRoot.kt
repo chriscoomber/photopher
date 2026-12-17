@@ -1,5 +1,6 @@
 package photopher.app
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import photopher.app.start.StartProblem
 import photopher.core.concurrency.AppDispatchers
@@ -64,6 +65,9 @@ class AppRoot(
      *
      * The order matters: the allowed places are loaded before anything can read a user file, and the library
      * starts before the work queue, so no change set is missed. Nothing writes before the library starts.
+     * If a catalog read at start-up throws (an `Exception` other than cancellation, or a `LinkageError`), the
+     * stores are closed, a later [close] does nothing and the result is [RootOpenResult.Failed] with a
+     * [StartProblem.CatalogUnusable]; any other `Error` and cancellation propagate.
      * Blocks on the stores; call it off the UI thread.
      */
     suspend fun open(appScope: CoroutineScope): RootOpenResult {
@@ -83,10 +87,20 @@ class AppRoot(
         val library = Library(opened.catalog, opened.catalog.changes, workQueue.lockState, dispatchers.library)
         val welcome = Welcome(tracking, opened.catalog, opened.catalog, workQueue)
 
-        tracking.loadAllowedPlaces()
-        library.start(appScope)
+        // These three read the catalog. If one fails the stores are closed and nothing has been started in
+        // [appScope]: the work queue starts last, and the library launches its collectors only after its own read.
+        val startOnWelcome = try {
+            tracking.loadAllowedPlaces()
+            val onWelcome = !welcome.isCompleted()
+            library.start(appScope)
+            onWelcome
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return failedToRead(e)
+        } catch (e: LinkageError) {
+            return failedToRead(e)
+        }
         workQueue.start(appScope)
-        val startOnWelcome = !welcome.isCompleted()
 
         return RootOpenResult.Opened(
             UiParts(
@@ -100,6 +114,11 @@ class AppRoot(
                 startOnWelcome = startOnWelcome,
             ),
         )
+    }
+
+    private fun failedToRead(cause: Throwable): RootOpenResult.Failed {
+        close()
+        return RootOpenResult.Failed(StartProblem.CatalogUnusable("could not read at start-up: $cause"))
     }
 
     /** Closes whatever is open, once; a second call does nothing. */

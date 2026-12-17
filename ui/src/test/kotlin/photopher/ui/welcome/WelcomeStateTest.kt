@@ -1,6 +1,11 @@
 package photopher.ui.welcome
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -31,12 +36,12 @@ class WelcomeStateTest {
         var finished = 0
     }
 
-    private fun TestScope.rig(suggestions: List<Suggestion>): Rig {
+    private fun TestScope.rig(suggestions: List<Suggestion>, scope: CoroutineScope = backgroundScope): Rig {
         val tracking = FakeFolderTracking(suggestions)
         val actions = FakeWelcomeActions()
         val problems = mutableListOf<String>()
         lateinit var rig: Rig
-        val state = WelcomeState(tracking, actions, { rig.finished++ }, backgroundScope) { problems += it }
+        val state = WelcomeState(tracking, actions, { rig.finished++ }, scope) { problems += it }
         rig = Rig(tracking, actions, state, problems)
         return rig
     }
@@ -219,5 +224,103 @@ class WelcomeStateTest {
         r.state.load()
         runCurrent()
         assertEquals(1, r.tracking.suggestionCalls)
+    }
+
+    @Test
+    fun `suggestions that fail to load show no suggestions and report the problem`() = runTest {
+        val r = rig(listOf(pictures))
+        val failure = IllegalStateException("catalog read failed")
+        r.tracking.suggestionsAnswer = { throw failure }
+        r.state.load()
+        runCurrent()
+        assertEquals(emptyList(), r.ready().rows)
+        assertFalse(r.ready().hasSuggestions)
+        assertEquals(listOf("Photopher could not find the folders to suggest: $failure"), r.problems)
+        r.state.load()
+        runCurrent()
+        assertEquals(1, r.tracking.suggestionCalls, "a later load still does nothing")
+        assertEquals(1, r.problems.size)
+    }
+
+    @Test
+    fun `a system library that fails to link while loading shows no suggestions`() = runTest {
+        val r = rig(listOf(pictures))
+        val failure = UnsatisfiedLinkError("shell32 missing")
+        r.tracking.suggestionsAnswer = { throw failure }
+        r.state.load()
+        runCurrent()
+        assertEquals(emptyList(), r.ready().rows)
+        assertEquals(listOf("Photopher could not find the folders to suggest: $failure"), r.problems)
+    }
+
+    @Test
+    fun `a save that fails keeps the screen, reports the problem and lets the user press again`() = runTest {
+        val r = loaded()
+        r.state.toggle(pictures.path)
+        runCurrent()
+        val before = r.state.view.value
+        val failure = IllegalStateException("name clash")
+        r.actions.completeAnswer = { throw failure }
+        r.state.lookForPhotos()
+        runCurrent()
+        assertEquals(0, r.finished)
+        assertEquals(before, r.state.view.value)
+        assertEquals(listOf("Photopher could not save: $failure"), r.problems)
+
+        r.actions.completeAnswer = { SaveResult.Ok(Unit) }
+        r.state.lookForPhotos()
+        runCurrent()
+        assertEquals(2, r.actions.completeCalls.size)
+        assertEquals(1, r.finished)
+    }
+
+    @Test
+    fun `a not now that fails keeps the screen, reports the problem and lets the user press again`() = runTest {
+        val r = loaded()
+        val before = r.state.view.value
+        val failure = IllegalStateException("write failed")
+        r.actions.skipAnswer = { throw failure }
+        r.state.notNow()
+        runCurrent()
+        assertEquals(0, r.finished)
+        assertEquals(before, r.state.view.value)
+        assertEquals(listOf("Photopher could not save: $failure"), r.problems)
+
+        r.actions.skipAnswer = { SaveResult.Ok(Unit) }
+        r.state.notNow()
+        runCurrent()
+        assertEquals(2, r.actions.skipCalls)
+        assertEquals(1, r.finished)
+    }
+
+    @Test
+    fun `a cancelled load is not reported as a problem`() = runTest {
+        val job = Job()
+        val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + job)
+        val r = rig(listOf(pictures), scope)
+        val gate = CompletableDeferred<List<Suggestion>>()
+        r.tracking.suggestionsAnswer = { gate.await() }
+        r.state.load()
+        runCurrent()
+        job.cancel(CancellationException("window closed"))
+        runCurrent()
+        assertTrue(r.problems.isEmpty(), r.problems.toString())
+        assertEquals(WelcomeView.Loading, r.state.view.value)
+    }
+
+    @Test
+    fun `an error other than a linkage error is not caught`() = runTest {
+        val handled = mutableListOf<Throwable>()
+        val scope = CoroutineScope(
+            StandardTestDispatcher(testScheduler) + Job() + CoroutineExceptionHandler { _, e -> handled += e },
+        )
+        val r = rig(listOf(pictures), scope)
+        val oom = OutOfMemoryError("test")
+        r.tracking.suggestionsAnswer = { throw oom }
+        r.state.load()
+        runCurrent()
+        assertEquals(listOf<Throwable>(oom), handled)
+        assertEquals(WelcomeView.Loading, r.state.view.value)
+        assertTrue(r.problems.isEmpty())
     }
 }

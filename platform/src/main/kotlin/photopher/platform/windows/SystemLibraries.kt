@@ -88,20 +88,38 @@ internal class SystemLibraries {
     }
 
     /**
-     * The path of the known folder [id] without checking that it exists (`KF_FLAG_DONT_VERIFY`, so a
-     * dead network share can't block here), or null when the system gives none (a failed HRESULT). The
-     * system's string is always freed.
+     * Asks the system for the known folder [id] without checking that it exists (`KF_FLAG_DONT_VERIFY`, so a
+     * dead network share can't block here). The system's string address is written to [out], an
+     * address-sized slot; the result is the HRESULT (0 is success). The caller frees the string
+     * ([freeTaskMemory]).
      */
-    fun knownFolderPath(id: Guid): String? = Arena.ofConfined().use { arena ->
+    fun lookUpKnownFolder(id: Guid, out: MemorySegment): Int = Arena.ofConfined().use { arena ->
+        getKnownFolderPath.invoke(id.writeTo(arena), KF_FLAG_DONT_VERIFY, MemorySegment.NULL, out) as Int
+    }
+
+    /** Frees a string the system handed out (`CoTaskMemFree`); a null address does nothing. */
+    fun freeTaskMemory(address: MemorySegment) {
+        coTaskMemFree.invoke(address)
+    }
+
+    /**
+     * The path of the known folder [id], or null when the system gives none (a failed HRESULT). The system's
+     * string is freed through [free] whenever the system set an address, also after a failed call (the
+     * documented rule). [lookup] and [free] are seams so a test can watch them; they default to the real calls.
+     */
+    fun knownFolderPath(
+        id: Guid,
+        lookup: (Guid, MemorySegment) -> Int = ::lookUpKnownFolder,
+        free: (MemorySegment) -> Unit = ::freeTaskMemory,
+    ): String? = Arena.ofConfined().use { arena ->
         val out = arena.allocate(ValueLayout.ADDRESS)
-        val result = getKnownFolderPath.invoke(id.writeTo(arena), KF_FLAG_DONT_VERIFY, MemorySegment.NULL, out) as Int
+        val result = lookup(id, out)
         val text = out.get(ValueLayout.ADDRESS, 0)
         try {
             if (result != 0 || text.address() == 0L) null
             else text.reinterpret(Long.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE)
         } finally {
-            // Even a failed call may have set the pointer; CoTaskMemFree accepts null.
-            coTaskMemFree.invoke(text)
+            if (text.address() != 0L) free(text)
         }
     }
 

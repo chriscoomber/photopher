@@ -14,6 +14,7 @@ import java.util.Locale
 import java.util.stream.Stream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -58,10 +59,10 @@ class PseudoLanguageUiTest {
         runDesktopComposeUiTest(FIT_WIDTH, FIT_HEIGHT) {
             val rig = Rig(tracking = FakeTracking(emptyList()))
             showApp(rig, startOnWelcome = true)
-            awaitUntil("the title") { visibleTexts().isNotEmpty() }
-            val title = visibleTexts().map { it.first }.first { it.contains("Photopher", ignoreCase = true) || it.contains("Phótóphér") }
-            // The plain English title is not what is shown.
-            assertTrue(title != "Welcome to Photopher", "the real English title was shown: $title")
+            // The welcome title as the pseudo-language generator writes it: accented, bracketed and padded with tildes.
+            val pseudoTitle = "[W\u00e9l\u00e7\u00f3m\u00e9 t\u00f3 Ph\u00f3t\u00f3ph\u00e9r~~~~~~~~]"
+            awaitUntil("the title") { shows(pseudoTitle) }
+            assertFalse(shows("Welcome to Photopher"), "the real English title was shown")
         }
     }
 

@@ -7,7 +7,10 @@ import org.junit.jupiter.api.condition.OS
 import photopher.core.ports.KnownFolderKind
 import photopher.platform.OsFamily
 import photopher.platform.PlatformPorts
+import java.lang.foreign.MemorySegment
+import java.lang.foreign.ValueLayout
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -41,5 +44,32 @@ class WindowsKnownFoldersTest {
     @Test
     fun `asking again gives the same places`() = runBlocking<Unit> {
         assertEquals(folders.suggested(), folders.suggested())
+    }
+
+    @Test
+    fun `the folder string is freed after every successful lookup`() = runBlocking<Unit> {
+        val libraries = SystemLibraries()
+        val returnedBySuccessfulLookups = CopyOnWriteArrayList<Long>()
+        val freed = CopyOnWriteArrayList<Long>()
+        val counting = WindowsKnownFolders(
+            io = Dispatchers.IO,
+            env = System::getenv,
+            libraries = lazyOf(libraries),
+            lookup = { id: Guid, out: MemorySegment ->
+                libraries.lookUpKnownFolder(id, out).also { result ->
+                    if (result == 0) returnedBySuccessfulLookups += out.get(ValueLayout.ADDRESS, 0).address()
+                }
+            },
+            freeTaskMemory = { address: MemorySegment ->
+                freed += address.address()
+                libraries.freeTaskMemory(address)
+            },
+        )
+
+        repeat(100) { counting.suggested() }
+
+        assertTrue(returnedBySuccessfulLookups.isNotEmpty(), "no lookup succeeded, so there is nothing to free")
+        assertEquals(returnedBySuccessfulLookups.size, freed.size, "every successful lookup frees its string exactly once")
+        assertEquals(returnedBySuccessfulLookups.toList(), freed.toList(), "each freed address is the one the lookup returned")
     }
 }

@@ -73,9 +73,12 @@ class FakeFolderTracking(var suggestionList: List<Suggestion> = emptyList()) : F
     var suggestionCalls = 0
         private set
 
+    /** Replaceable so a test can make the lookup throw or suspend. */
+    var suggestionsAnswer: suspend () -> List<Suggestion> = { suggestionList }
+
     override suspend fun suggestions(): List<Suggestion> {
         suggestionCalls++
-        return suggestionList
+        return suggestionsAnswer()
     }
 
     override suspend fun addSuggested(chosen: List<Suggestion>, completingWelcome: Boolean): SaveResult<List<TrackedFolderId>> =
