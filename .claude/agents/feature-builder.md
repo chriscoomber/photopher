@@ -43,8 +43,9 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    scratchpad, not in the repo. Say in your report whether a check needed the desktop (a real
    window, mouse or keyboard) or a first download.
 3. **Tests first, then code.** For each class with logic, write its behaviour-named unit tests
-   before its code, from the HLD and UX items, and see them fail. Then write the code to make
-   them pass without weakening them.
+   before its code, from the HLD and UX items, and see them fail. For a brand-new class, a
+   compile failure because the class doesn't exist yet counts as failing. Then write the code to
+   make them pass without weakening them.
 4. **Other automated tests**: integration, UI and performance tests as the HLD's test strategy
    prescribes for this feature.
 5. **Green build.** Run the build and tests so they really execute:
@@ -52,7 +53,9 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
 6. **Run the app on the previous feature's data, safely.** Start the app once against a **temp
    copy** of the app-data folder the previous build left (point the app-data location at the
-   copy). Never run it against the real app-data folder (e.g. `%LOCALAPPDATA%\Photopher`).
+   copy). Never run it against the real app-data folder (e.g. `%LOCALAPPDATA%\Photopher`). You
+   can't see the window, so this checks only that the app starts and runs on the copy without
+   errors; say so in your report. The owner looks at the screens at the gate.
 7. **Bring the HLD in line with the code.** If building showed the HLD was wrong or missing
    something at its level, fix the HLD now.
 
