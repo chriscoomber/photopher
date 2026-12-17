@@ -19,10 +19,17 @@ Photos with no date taken are ordered among themselves by full file path, A to Z
 found when trying section 17. No scope was added. The changed places are: D20, D27, D34, D35; 3.2
 to 3.7; 4.1, 4.3, 4.7 to 4.10; 5.2 to 5.5; 7.1, 7.2; 8.2; 10; 11; 12.1 to 12.6; 13.3; 14; 17.
 
+**Step 4c/4d review revision.** States what happens on two unexpected-exception paths the reviewer
+found with no stated behaviour: a Welcome load or save that throws, and a catalog read that throws
+at start-up after the stores have opened. No scope was added and no string was added. The changed
+places are: D36, D37 (new); 2.4 (Q3, deferred); 3.6 (`WelcomeState`), 3.7 (`AppRoot.open`); 4.5; 4.10 (step 5, reads
+reordered); 6.2; 9 (HLD 6.1 line); 11; 12.5 (`WelcomeStateTest`), 12.7 (new: app-shared); 13.2
+(`AppRootStartupOrderTest`); 14 (`AppRoot.kt`, `AppRootTest.kt`, new `WelcomeState.kt` row).
+
 Requirement, UX and component IDs appear in this document only. None of them may appear in code,
 KDoc or test names.
 
-The labels D1 to D35 (decisions), Q2 (question; Q1 was closed at the pre-review) and LLD-T1 to
+The labels D1 to D37 (decisions), Q2 and Q3 (questions; Q1 was closed at the pre-review) and LLD-T1 to
 LLD-T7 (trade-offs) are
 numbers local to this document, not register IDs. They have no hyphen, so D5 here is not the
 dialog D-05.
@@ -149,12 +156,15 @@ Reasons:
 | D33 | **Hand pointer** over every enabled clickable kit control: buttons, Welcome rows and side bar place items, including the current one. No hand when greyed out or locked. No hand over tiles in F02 (they can't be clicked). | Style guide 7.1. |
 | D34 | **Time limit on suggestion checks.** The checks run in a scope **detached from the caller** and owned by `Tracking`: `CoroutineScope(SupervisorJob() + io)`, made once in its constructor. First `suggested()` is started there and given 2 s. Then each known folder's check (`attributes` plus `driveAt`) is started there as its own `async`, all in parallel, against **one shared deadline** of 2 s from when the folder checks start. At the deadline, a check whose `isCompleted` is true is kept. A check that is not complete drops that folder, and if `suggested()` is not complete, nothing is suggested. A check is never awaited past the deadline. So a blocked folder check costs about 2 s. The worst case, just under 4 s, needs `suggested()` to finish just inside its own 2 s and then a folder check to block. The blocked call finishes on its IO thread in the background, and its result is ignored. | A folder redirected to a network share that can't be reached can block those calls for tens of seconds. Blocking calls can't be cancelled, only stopped being waited for. Tried (4c): `async` children of the caller's scope make `withTimeoutOrNull` wait for the blocked call (8 s measured), so the checks must not be the caller's children. With the detached scope and the shared deadline, the measured wait was 2,017 ms, and the fast results were kept. |
 | D35 | **`GetVolumePathNameW` buffer:** 32,768 UTF-16 units (the longest Windows path), and the path is passed as given. Its KDoc states the risk: for a path longer than 260 characters while Windows' long-path setting is off, the call may fail, and then `driveAt` returns null. The folder is then not suggested, or probes unreachable. | Known folders are short in practice. Prefixing with `\\?\` changes what the call returns (unproven), so it is not used. Tried (4c): with the setting off, a 491-character plain path still gave the right root (`C:\`, one volume). The null case is kept as the worst case. |
+| D36 | **Unexpected failures on Welcome.** `WelcomeState` catches a throwable from `suggestions()`, `complete()` or `skip()` when it is an `Exception` other than `CancellationException`, or a `LinkageError` (which covers `UnsatisfiedLinkError`, `NoClassDefFoundError` and `ExceptionInInitializerError`, the ways a missing system library shows). A failed load gives `Ready(emptyList())`, which is the "no suggestions" view that the 2 s limit already gives (only **Not now**). A failed save works like the full-disk case: the screen stays, the buttons work again, `onFinished` is not called. Each writes one `reportProblem` line. Other `Error`s (`OutOfMemoryError`, `StackOverflowError` and the like) and `CancellationException` are not caught. **Interim until F23**, which brings C-Failures: HLD 6.1 routes an unexpected exception in a user action outside a lock to D-15, and F23 replaces the failed-save behaviour with that (question 3 covers the failed load). | A failure to find suggestions is not worth stopping the user over: Welcome stays usable and folders can be added later (F06), which is how 11 already treats a timeout. Waiting on Loading for ever, or crashing on Main, would be worse. A linkage failure comes from the system library lookups (D19) and leaves the app sound. Other errors mean the runtime itself is in trouble; HLD 6.1 puts `OutOfMemoryError` under "anything else", where the process ends, so they are left uncaught. Cancellation is the scope ending (the window closing) and is not a problem. No new string: F02 has no D-15 and no M-26, so the failed save is handled like the full disk. |
+| D37 | **Start-up reads after the stores open.** In `AppRoot.open`, the catalog reads after the stores have opened (`tracking.loadAllowedPlaces()`, `welcome.isCompleted()`, `library.start`) run in that order, **before** `workQueue.start`. A throwable from them, caught by the rule of D36, closes the opened stores (as a failed open already does), and `open` returns `Failed(StartProblem.CatalogUnusable(detail))`, with `detail` = `"could not read at start-up: "` followed by the throwable's `toString()`. The window shows the existing start-problem text for the catalog (6.6, `start_catalog`). | Every one of these reads is a catalog read, so the catalog start problem is the true reason, and its text ("it couldn't open its own information about your photos.") fits a catalog that opened but can't be read. Reading whether Welcome is completed before the library starts (it was after the work queue started) means a failure leaves nothing long-running in `appScope` over closed stores: `library.start` launches its collectors only after its own read succeeds. It is a read, so "nothing writes before the library starts" still holds. Like every start problem, this is interim until F23 (D30), when C-Repair and C-Failures handle start-up. |
 
 ### 2.4 Open questions
 
 | # | Question | Kind |
 |---|---|---|
 | Q2 | Which reason should D-10 show for a file that could not be read for a reason other than damage or permission (for example, another program has it open)? F02 stores `NOT_ALLOWED` (D15). | **deferred** (F18) |
+| Q3 | When suggestions can't be worked out because of an unexpected exception, should Welcome keep showing "no suggestions" (only **Not now**, as F02 does, D36), or should it go to D-15 as HLD 6.1 routes unexpected exceptions in a service outside a lock? F02 has no D-15, so it uses the first. | **deferred** (F23) |
 
 Nothing is blocking.
 
@@ -742,6 +752,17 @@ class WelcomeState(tracking: FolderTracking, actions: WelcomeActions, onFinished
 }
 ```
 
+`WelcomeState` failure handling (D36). "Caught" below means an `Exception` other than
+`CancellationException`, or a `LinkageError`; anything else propagates unchanged.
+- `load()`: a caught throwable from `tracking.suggestions()` sets `view` to `Ready(emptyList())` and
+  calls `reportProblem` once with `"Photopher could not find the folders to suggest: "` followed by
+  the throwable's `toString()`. A later `load()` still does nothing.
+- `lookForPhotos()` / `notNow()`: a caught throwable from `actions.complete(...)` or `actions.skip()`
+  leaves `view` as it was, does not call `onFinished`, ends the "saving" guard (D28) so a later
+  press saves again, and calls `reportProblem` once with `"Photopher could not save: "` followed by
+  the throwable's `toString()`.
+- KDoc on the class states both.
+
 ```kotlin
 package photopher.ui.browse
 sealed interface BrowseView {
@@ -816,7 +837,8 @@ data class PlatformParts(
 class AppRoot(
     dirs: AppDirs, dispatchers: AppDispatchers, pathKeys: PathKeyPolicy, openers: RootOpeners, platform: PlatformParts,
 ) : AutoCloseable {
-    /** Opens the stores, wires everything and starts the library and the work queue in [appScope] (4.10). */
+    /** Opens the stores, wires everything and starts the library and the work queue in [appScope] (4.10).
+     *  A catalog read that fails after the stores opened closes them and gives Failed(CatalogUnusable) (D37). */
     suspend fun open(appScope: CoroutineScope): RootOpenResult
     override fun close()
 }
@@ -968,6 +990,8 @@ deduplicated.
   3. `Ok(ids)` → `lockJobs.send(LockJob.FirstScan(ids))` → `Ok(Unit)`.
 - **`skip()`** = `catalogWriter.completeWelcome()`. Nothing is sent.
 - **Closing the window on Welcome** calls nothing, so nothing is written.
+- `Welcome` itself catches nothing: an exception from `addSuggested`, `completeWelcome` or `send`
+  reaches the caller, and `WelcomeState` handles it (3.6, D36).
 
 ### 4.6 Work queue
 
@@ -1180,10 +1204,19 @@ The work is proportional to folders × tracked folders plus photos; it is called
       `workQueue = WorkQueue(listOf(scanner), clock)`, `library`, `welcome` (with `workQueue` as its
       `LockJobs`);
    4. `tracking.loadAllowedPlaces()`;
-   5. `library.start(appScope)`;
-   6. `workQueue.start(appScope)`;
-   7. `startOnWelcome = !welcome.isCompleted()`;
+   5. `startOnWelcome = !welcome.isCompleted()` (moved before the library starts, D37);
+   6. `library.start(appScope)`;
+   7. `workQueue.start(appScope)`;
    8. return `UiParts`.
+
+   Steps 4 to 6 read the catalog. If one throws (caught by the rule of D36: an `Exception` other
+   than `CancellationException`, or a `LinkageError`), the later steps are not run, the opened stores
+   (catalog, previews, libheif) are closed, a later `close()` does nothing more, and `open` returns
+   `Failed(StartProblem.CatalogUnusable("could not read at start-up: " + throwable.toString()))`.
+   The launcher then prints the problem on stderr and shows the start-problem window (6.6) with
+   `start_catalog`, as for a catalog that can't be opened. Nothing long-running is left in
+   `appScope`: the work queue has not started, and `library.start` launches its collectors only after
+   its own read succeeds. `CancellationException` and other `Error`s propagate as before.
 6. Start the analyzers' preparation (as now).
 7. `application { Window(...) }`:
    - opening size and minimum per 2.1;
@@ -1420,7 +1453,7 @@ The whole row is the click target. Space or Enter on a focused row toggles it.
 |---|---|
 | `Loading` | Title, lead and reassurance, which need no data. No heading, rows or buttons yet. It usually lasts milliseconds, and at most about 2 s when a known folder is on a network share that can't be reached (D34). |
 | `Ready`, with suggestions | Everything above. |
-| `Ready`, no suggestions | Title, lead and reassurance, then **Not now** alone, `spacing.s5` below. No heading, instruction, rows or main button. |
+| `Ready`, no suggestions | Title, lead and reassurance, then **Not now** alone, `spacing.s5` below. No heading, instruction, rows or main button. This is also what shows when the suggestions could not be worked out at all (D36). |
 
 **Actions:**
 - the main button calls `lookForPhotos()`;
@@ -1428,7 +1461,8 @@ The whole row is the click target. Space or Enter on a focused row toggles it.
 - on success, `onFinished` switches the window to My photos. After `complete`, the lock is already
   `Locked` (D31), so My photos opens under the veil and busy sign, never on "We didn't find any
   photos…";
-- on `DiskFull`, the screen stays as it was and the buttons work again (11).
+- on `DiskFull`, or when the save throws (D36), the screen stays as it was and the buttons work
+  again (11). No message on screen in F02.
 
 ### 6.3 My photos content (S-02 top level; ux.md 3.2; style guide 7.6, 7.12)
 
@@ -1915,7 +1949,8 @@ are bracketed like any other text.
 - **3.6** Schema changes before the first release.
 - **4.2** Notes. **4.5** Previews coming into view. **4.16** The first run.
 - **5** Threading and concurrency.
-- **6.1** (expected failures as values), **6.6**, **6.8**, **6.9**, **6.10**, **6.11**.
+- **6.1** (expected failures as values, and the failure table: which unexpected failures end the
+  app, D36), **6.6**, **6.8**, **6.9**, **6.10**, **6.11**.
 - **7.2** rows: C-Grouping, C-Scanner, C-WorkQueue, C-Files/C-OnlineOnlyProbe/C-Drives, C-Library,
   C-Welcome, C-ThumbCache, C-Tracking, C-CatalogDb, C-ThumbStore, Safety of originals, Theme,
   Source rules; "The file-opening rule"; "C-Scanner unit tests: the pipeline" and "the first-run
@@ -1975,6 +2010,10 @@ are bracketed like any other text.
 | A start problem's technical detail | `StartProblemScreen` | Printed on stderr only; the window shows the plain reason (6.6). |
 | A preview that can't be decoded | `ThumbCache` → null | The cell keeps the not-ready fill. Not remembered: a later request reads and decodes again (3.6). |
 | A start problem (stores, libheif, app data) | `AppRoot.open` → `Failed` | The start-problem window (6.6). |
+| Suggestions can't be worked out: `Tracking.suggestions` throws (for example a system library that fails to link, a `LinkageError`, or a catalog read that fails) | `WelcomeState.load` (D36) | Welcome shows the no-suggestions view: title, lead and reassurance, then only **Not now**. A stderr line ("could not find the folders to suggest:" and the exception). No message on screen (question 3, F23). |
+| Saving the Welcome choice throws (for example the name clash above, or a catalog write failing other than a full disk) | `Welcome.complete` / `Welcome.skip` → `WelcomeState` (D36) | As for a full disk: S-01 stays as it was, the buttons work again, `onFinished` is not called, a stderr line ("could not save:" and the exception). Interim until F23 (D-15 per HLD 6.1). |
+| A catalog read fails at start-up after the stores opened (`loadAllowedPlaces`, `isCompleted`, the library's first load) | `AppRoot.open` (D37) | The stores are closed. `Failed(CatalogUnusable)`: the start-problem window with "Photopher couldn't start, because it couldn't open its own information about your photos." and "Your photos on your computer have not been touched." (6.6). The detail goes to stderr. |
+| Any other `Error` (for example `OutOfMemoryError`), on Welcome or at start-up | not caught (D36) | Propagates: the app ends, as HLD 6.1's "anything else". |
 
 ---
 
@@ -2318,6 +2357,13 @@ because they are the contracts' tests.
 - `looking for photos with nothing ticked does nothing`
 - `with no suggestions there are no rows`
 - `loading twice loads once`
+- `suggestions that fail to load show no suggestions and report the problem`
+- `a system library that fails to link while loading shows no suggestions`
+- `a save that fails keeps the screen, reports the problem and lets the user press again`
+- `a not now that fails keeps the screen, reports the problem and lets the user press again`
+- `a cancelled load is not reported as a problem`
+- `an error other than a linkage error is not caught` (an `OutOfMemoryError` from the fake reaches
+  the scope's exception handler, and `view` stays `Loading`)
 
 **`BrowseStateTest`**
 - `shows the no folders state when nothing is tracked`
@@ -2510,6 +2556,18 @@ Exempt:
 - colours, font sizes and text styles inside `ui/src/main/kotlin/photopher/ui/theme/`;
 - literal sizes inside `.../ui/theme/` and `.../ui/kit/`.
 
+### 12.7 app-shared (`app-shared/src/test`)
+
+**`AppRootTest`** (added cases; the catalog mock throws from the named read):
+- `a catalog read that fails while loading the allowed places gives the catalog start problem`
+- `a catalog read that fails while checking whether Welcome is done gives the catalog start problem`
+- `a catalog read that fails while the library loads gives the catalog start problem`
+- `a failed start-up read closes the stores it opened`
+- `closing the root after a failed start-up read closes nothing twice`
+- `a failed start-up read leaves no work running in the app scope` (the scope's job has no active
+  children after `open` returns `Failed`)
+- `a start-up read problem names the exception in its detail`
+
 ---
 
 ## 13. Integration, UI and end-to-end tests
@@ -2559,6 +2617,7 @@ skipped with the reason, as F01's tests do.
 recording decorators over the reader and the work queue's runner list):
 - `the allowed places are loaded before the library starts`
 - `the library starts before the work queue starts`
+- `whether Welcome is completed is read before the library starts`
 - `opens on Welcome when the catalog says Welcome is not completed`
 - `opens on My photos when the catalog says Welcome is completed`
 - `a scan started straight after opening reads files in tracked folders without a refusal`
@@ -2656,10 +2715,11 @@ lock to end (`lockState` back to `Idle` after `Locked`, at most 60 s). No window
 | `ui/src/main/composeResources/values/strings.xml` | Keys per 8.1. `skeleton_*` removed. `skeleton_start_*` renamed to `start_*`. |
 | `ui/src/main/kotlin` | `theme`, `kit`, `strings` (`Formats`), `shell`, `welcome`, `browse`, `app`. |
 | `app-shared/.../Launcher.kt` | `appScope` on IO (D23). Window size and minimum (2.1). `onPreviewKeyEvent` gate that lets Alt+F4 through (4.10). Builds `PlatformParts`; calls `AppRoot.open` in `runBlocking`. `PhotopherTheme` + `PhotopherApp`, or `StartProblemScreen`. |
-| `app-shared/.../AppRoot.kt` | Full wiring and startup order (4.10). `PlatformParts` injection; `open` becomes `suspend` and takes `appScope` (3.7). `RootOpenResult.Opened(UiParts)`. |
+| `app-shared/.../AppRoot.kt` | Full wiring and startup order (4.10). `PlatformParts` injection; `open` becomes `suspend` and takes `appScope` (3.7). `RootOpenResult.Opened(UiParts)`. **Review revision:** `isCompleted()` is read before `library.start`; a throwing start-up read closes the stores and gives `Failed(CatalogUnusable)` (D37). |
+| `ui/.../welcome/WelcomeState.kt` | **Review revision:** catches a throwing load or save per D36 (3.6). |
 | `app-shared/.../ScanWiring.kt` | Builds `Reachability` and `Scanner`. Takes `drives`. `ScanAssembly.scanner`. |
 | `app-shared/.../ProductionDispatchers.kt` | Creates `library = Dispatchers.IO.limitedParallelism(1)`. |
-| `app-shared/src/test/kotlin/photopher/app/AppRootTest.kt` | Updated: `open` returns `RootOpenResult.Opened(UiParts)`; its existing cases check the stores through `UiParts` and pass a fake `KnownFolders` through `PlatformParts`. Startup order cases are in `AppRootStartupOrderTest` (13.2). |
+| `app-shared/src/test/kotlin/photopher/app/AppRootTest.kt` | Updated: `open` returns `RootOpenResult.Opened(UiParts)`; its existing cases check the stores through `UiParts` and pass a fake `KnownFolders` through `PlatformParts`. Startup order cases are in `AppRootStartupOrderTest` (13.2). **Review revision:** the start-up read failure cases of 12.7. |
 | `app-shared/src/test/kotlin/photopher/app/ProductionDispatchersTest.kt` | Updated: also checks that `library` runs one task at a time. |
 | `app-shared/.../skeleton/*` | **Removed:** the code, its tests in `app-shared/src/test/.../skeleton`, and the resources `app-shared/src/main/resources/photopher/app/skeleton/samples/*`. `StartProblem` moves to `photopher.app.start`. |
 | `licences/bundled-parts.json` | Remove the two `classpath:photopher/app/skeleton/samples/...` entries, or C-Licences fails on the changed bundle. |
