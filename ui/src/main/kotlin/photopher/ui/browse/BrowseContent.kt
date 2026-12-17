@@ -10,9 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -114,11 +112,14 @@ private fun LevelGrid(view: BrowseView.Level, nav: NavState, cache: ThumbCache, 
     }
 }
 
-/** The preview of [id]: at once if it is in memory, else null until it has loaded. Leaving composition cancels the load. */
+/**
+ * The preview of [id]: at once if it is in memory, else null until it has loaded, then each remade one.
+ * Leaving composition cancels the load and the wait.
+ */
 @Composable
 private fun rememberPreview(id: PhotoId, cache: ThumbCache): ImageBitmap? {
-    var bitmap by remember(id) { mutableStateOf(cache.cached(id)) }
-    LaunchedEffect(id) { if (bitmap == null) bitmap = cache.preview(id) }
+    val previews = remember(id, cache) { cache.previews(id) }
+    val bitmap by previews.collectAsState(initial = remember(id, cache) { cache.cached(id) })
     return bitmap
 }
 

@@ -186,8 +186,8 @@ class Rig(
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 fun DesktopComposeUiTest.virtualClock(): Clock = Clock { Instant.EPOCH.plusMillis(mainClock.currentTime) }
 
-fun lockedAt(millis: Long, done: Int = 0, total: Int = 0) =
-    LockState.Locked(LockKind.FIRST_SCAN, done, total, Instant.EPOCH.plusMillis(millis))
+fun lockedAt(millis: Long, done: Int = 0, total: Int = 0, kind: LockKind = LockKind.FIRST_SCAN) =
+    LockState.Locked(kind, done, total, Instant.EPOCH.plusMillis(millis))
 
 // Snapshot builders. All folders sit on one drive.
 

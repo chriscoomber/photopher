@@ -103,6 +103,11 @@ internal class ScanRig(private val appData: Path, allowedPlaces: List<Path>) : A
 
     fun firstScan(id: TrackedFolderId, progress: LockProgress = LockProgress { _, _ -> }): JobResult.Done = firstScan(listOf(id), progress)
 
+    /** Runs the startup check over every tracked folder as the work queue would and returns what it finished with. */
+    fun startupCheck(progress: LockProgress = LockProgress { _, _ -> }): JobResult.Done = runBlocking {
+        assertIs<JobResult.Done>(assembly.scanner.run(LockJob.StartupCheck, progress))
+    }
+
     fun photoCount(): Int = runBlocking { catalog.loadLibrary().photos.size }
 
     /** Every skipped item the scan recorded, in the order of their paths. */

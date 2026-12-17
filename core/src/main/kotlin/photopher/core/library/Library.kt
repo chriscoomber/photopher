@@ -32,17 +32,31 @@ data class LibraryContents(val photos: List<PhotoSummary>, val folders: List<Fol
 /**
  * One committed catalog transaction's changes, with the values the snapshot needs. Later
  * features add fields with empty defaults.
+ *
+ * Kinds the snapshot only drops carry IDs. A different file found at a known place gives the old row's ID in
+ * [photosReplaced] and the new row in [photosAdded].
  */
 data class ChangeSet(
     val photosAdded: List<PhotoSummary> = emptyList(),
     val photosChanged: List<PhotoSummary> = emptyList(),
+    /** Rows that were missing and are present again, with their IDs kept. */
+    val photosReturned: List<PhotoSummary> = emptyList(),
+    /** Rows now missing: kept in the catalog, out of the snapshot, their previews deleted. */
+    val photosMadeMissing: List<PhotoId> = emptyList(),
+    /** Rows deleted because a different file took their place. */
+    val photosReplaced: List<PhotoId> = emptyList(),
+    /** Rows deleted with nothing in their place. */
+    val photosRemoved: List<PhotoId> = emptyList(),
     /** New rows and rows whose parent link changed. */
     val foldersPut: List<FolderNode> = emptyList(),
     val trackedFoldersAdded: List<TrackedFolder> = emptyList(),
     val skippedItemsReplaced: Boolean = false,
     /** Set when the transaction changed it. */
     val appState: AppState? = null,
-)
+) {
+    /** Every photo this change takes out of the snapshot (and whose preview goes): made missing, replaced or removed. */
+    val photosGone: List<PhotoId> get() = photosMadeMissing + photosReplaced + photosRemoved
+}
 
 /** An immutable view of the library. [version] 0 is the empty snapshot before loading; each publication adds 1. */
 data class LibrarySnapshot(

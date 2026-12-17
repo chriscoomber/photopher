@@ -178,6 +178,7 @@ private fun AppContent(parts: UiParts) {
                     val cache = remember(parts) {
                         ThumbCache(parts.previews, SkiaPreviewDecoder(parts.dispatchers.cpu), parts.dispatchers.io)
                     }
+                    LaunchedEffect(cache) { cache.followStored() }
                     MyPhotosScreen(shell, browse, nav, cache, photoView, messages)
                 }
             }

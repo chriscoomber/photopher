@@ -56,6 +56,8 @@
     <string name="progress_count">%1$s of about %2$s</string>
     <string name="first_scan_note_after_count">· You can look around once this is finished.</string>
     <string name="first_scan_note_alone">You can look around once this is finished.</string>
+    <string name="startup_check_heading">Please wait: Photopher is checking your folders for changes.</string>
+    <string name="startup_check_second_line">You can look around once this is finished.</string>
 
     <string name="start_failed">Photopher couldn&#39;t start, because %1$s</string>
     <string name="start_app_data">it couldn&#39;t find the folder where it keeps its own information.</string>

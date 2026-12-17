@@ -34,4 +34,13 @@ class FileOpeningRuleTest {
         assertFalse(FileOpeningRule.isAllowedOwner(Path.of("platform/src/main/kotlin/photopher/platform/windows/WindowsDrives.kt")));
         assertFalse(FileOpeningRule.isAllowedOwner(Path.of("platform/src/main/kotlin/photopher/platform/windows/WindowsKnownFolders.kt")));
     }
+
+    @Test
+    @DisplayName("allows the user32 lookup and the instance files, and nothing else in the platform's other folders")
+    void allowsTheUser32LookupAndTheInstanceFiles() {
+        assertTrue(FileOpeningRule.isAllowedOwner(Path.of("platform/src/main/kotlin/photopher/platform/windows/User32.kt")));
+        assertTrue(FileOpeningRule.isAllowedOwner(Path.of("platform/src/main/kotlin/photopher/platform/instance/SingleInstance.kt")));
+        assertFalse(FileOpeningRule.isAllowedOwner(Path.of("platform/src/main/kotlin/photopher/platform/PlatformPorts.kt")));
+        assertFalse(FileOpeningRule.isAllowedOwner(Path.of("platform/src/main/kotlin/photopher/platform/clipboard/AwtClipboard.kt")));
+    }
 }

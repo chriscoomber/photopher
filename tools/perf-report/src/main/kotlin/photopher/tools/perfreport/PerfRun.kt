@@ -333,7 +333,10 @@ internal class PerfRun(
             "Rescan after changes, total scaled to 50,000", Scaling.toFiftyThousand(changed.metered.wallMs, count) / 1000, "s", 300.0,
             Estimate.range(15.0 + extra, 45.0 + extra), 1, note,
         )
-        measurements.text("Rescan after changes: ${changed.found} files found, $read read again")
+        measurements.text(
+            "Rescan after changes: ${changed.found} files found, $read read again, ${changed.finished.newPhotos} new photos, " +
+                "${changed.finished.replaced} replaced, ${changed.finished.madeMissing} marked missing",
+        )
 
         // 15. Photo open.
         for ((format, label, estimate) in listOf(

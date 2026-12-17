@@ -563,8 +563,8 @@ class ScannerFirstRunTest {
     }
 
     @Test
-    fun `a scanner takes first scan jobs`() = runTest {
-        assertEquals(setOf(photopher.core.work.LockKind.FIRST_SCAN), rig().scanner.kinds)
+    fun `a scanner takes first scan and startup check jobs`() = runTest {
+        assertEquals(setOf(photopher.core.work.LockKind.FIRST_SCAN, photopher.core.work.LockKind.STARTUP_CHECK), rig().scanner.kinds)
     }
 
     // --- the result ----------------------------------------------------------------------------

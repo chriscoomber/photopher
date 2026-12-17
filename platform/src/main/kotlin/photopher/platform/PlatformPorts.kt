@@ -3,10 +3,13 @@ package photopher.platform
 import kotlinx.coroutines.CoroutineDispatcher
 import photopher.core.ports.DriveInfo
 import photopher.core.ports.KnownFolders
+import photopher.platform.instance.ForegroundHandover
+import photopher.platform.instance.NoForegroundHandover
 import photopher.platform.windows.WindowsDrives
+import photopher.platform.windows.WindowsForegroundHandover
 import photopher.platform.windows.WindowsKnownFolders
 
-/** Builds the platform's drive and known-folder ports. */
+/** Builds the platform's drive, known-folder and foreground-handover ports. */
 object PlatformPorts {
     /** Windows: volume serial and label; other systems: a stub named by the path's root. Calls run on [io]. */
     fun drives(os: OsFamily, io: CoroutineDispatcher): DriveInfo =
@@ -18,4 +21,8 @@ object PlatformPorts {
      */
     fun knownFolders(os: OsFamily, io: CoroutineDispatcher, env: (String) -> String?, userHome: String): KnownFolders =
         if (os == OsFamily.WINDOWS) WindowsKnownFolders(io, env) else PortableKnownFolders(userHome)
+
+    /** Windows: `AllowSetForegroundWindow` from `user32`; other systems: a handover that does nothing. */
+    fun foregroundHandover(os: OsFamily): ForegroundHandover =
+        if (os == OsFamily.WINDOWS) WindowsForegroundHandover() else NoForegroundHandover
 }

@@ -28,12 +28,16 @@ import photopher.core.place.UnchangedPathKeys
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AnalyzerReadiness
 import photopher.core.work.LockState
+import photopher.services.scan.ReadyFirstAnalyzer
 import photopher.platform.OsFamily
 import photopher.platform.PlatformPorts
 import photopher.platform.PortableAppDataLocation
 import photopher.platform.WindowsAppDataLocation
 import photopher.platform.clipboard.AwtClipboard
 import photopher.platform.files.PlatformFiles
+import photopher.platform.instance.RunningInstance
+import photopher.platform.instance.SingleInstance
+import photopher.platform.instance.WindowRestore
 import photopher.ui.app.PhotopherApp
 import photopher.ui.app.UiParts
 import photopher.ui.shell.InputGate
@@ -53,10 +57,12 @@ private sealed interface Started {
 /**
  * The entry both editions' `main` call. Blocks until the window closes.
  *
- * Start-up runs on the calling thread, never the UI thread: locate the folders, point the native
- * libraries at the app's own copies (before anything loads one), open and wire everything (see [AppRoot]),
- * start each analyzer's preparation, show the window. Afterwards it waits up to five seconds for running work,
- * closes the analyzers, then the stores.
+ * Start-up runs on the calling thread, never the UI thread: locate the folders, take the single-instance lock
+ * (when another Photopher holds it, ask that one to come to the front and return at once, having opened nothing),
+ * point the native libraries at the app's own copies (before anything loads one), open and wire everything (see
+ * [AppRoot]), start each analyzer's preparation, show the window. While the window is open, each later launch
+ * brings it to the front. Afterwards it waits up to five seconds for running work, closes the analyzers, then the
+ * stores.
  *
  * @param buildFeatures builds the edition's parts; it runs after the library paths are set, so it
  *   may construct classes that load native code later
@@ -68,6 +74,21 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     else PortableAppDataLocation(os, System::getenv, userHome)
 
     val located = AppBootstrap.locate(location, System::getProperty)
+    val appData = (located as? BootstrapResult.Located)?.dirs?.appData
+    // When another Photopher is running, it is asked forward and nothing below runs: no store, context or window.
+    LaunchGate.passOrExit(appData, SingleInstance(PlatformPorts.foregroundHandover(os)), System.err::println) { running ->
+        runPhotopher(os, userHome, located, running, buildFeatures)
+    }
+}
+
+/** Everything after the instance lock: see [launchPhotopher]. [running] is the held lock, or null without the guard. */
+private fun runPhotopher(
+    os: OsFamily,
+    userHome: String,
+    located: BootstrapResult,
+    running: RunningInstance?,
+    buildFeatures: (EditionContext) -> EditionFeatures,
+) {
     if (located is BootstrapResult.Located) NativeLibraryPaths.configure(located.dirs.nativeDir)
 
     val dispatchers = ProductionDispatchers.create()
@@ -79,7 +100,8 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     val started: Started = when (located) {
         is BootstrapResult.Failed -> Started.Failed(located.problem)
         is BootstrapResult.Located -> {
-            features = buildFeatures(EditionContext(located.dirs, dispatchers))
+            // Each analyzer prepares before its first analysis: the startup check can reach it while it is loading.
+            features = EditionFeatures(buildFeatures(EditionContext(located.dirs, dispatchers)).analyzers.map(::ReadyFirstAnalyzer))
             val pathKeys: PathKeyPolicy = if (os == OsFamily.WINDOWS) UpperCaseUtf16PathKeys else UnchangedPathKeys
             val platform = PlatformParts(
                 files = { allowed -> PlatformFiles.forOs(os, dispatchers.io, allowed) },
@@ -126,6 +148,18 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
                 InputGate.blocksKey(lock, event.isAltPressed, event.key)
             },
         ) {
+            // Each later launch asks this window forward: shown again if minimised (still maximised if it was),
+            // then to the front and focused. Nothing else changes, so a lock, a photo or a dialog stay as they were.
+            // It never looks at the lock: the input gate stops only the user's input, not this window's own calls.
+            if (running != null) {
+                LaunchedEffect(window) {
+                    running.activationRequests(dispatchers.io).collect {
+                        window.extendedState = WindowRestore.shownAgain(window.extendedState)
+                        window.toFront()
+                        window.requestFocus()
+                    }
+                }
+            }
             // The frame's size is known only once the window is showing, so the minimum is set then.
             LaunchedEffect(window) {
                 while (!window.isShowing) delay(WINDOW_SHOWING_POLL_MILLIS)

@@ -34,6 +34,10 @@ final class FileOpeningRule {
         owners.put("platform/src/main/kotlin/photopher/platform/files/", "the file gateway itself");
         owners.put("platform/src/main/kotlin/photopher/platform/windows/SystemLibraries.kt",
                 "loads Windows system libraries for drive details and known folders; neither call opens a user file");
+        owners.put("platform/src/main/kotlin/photopher/platform/windows/User32.kt",
+                "loads Windows' user32 to hand over the right to come to the front; opens no file");
+        owners.put("platform/src/main/kotlin/photopher/platform/instance/",
+                "the instance lock and wake files in the app data folder");
         owners.put("data/src/main/", "Photopher's own stores and files in its app data folder");
         owners.put("media/src/main/kotlin/photopher/media/heif/LibheifLoader.kt", "loads the bundled native libraries");
         owners.put("ai/src/main/kotlin/photopher/ai/clip/ClipModel.kt", "opens the bundled model file");

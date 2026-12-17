@@ -13,6 +13,7 @@ import photopher.core.ports.FileSystemPort
 import photopher.core.ports.KnownFolders
 import photopher.core.ports.SystemClock
 import photopher.core.ports.TargetSize
+import photopher.core.work.LockJob
 import photopher.data.AppDirs
 import photopher.services.library.Library
 import photopher.services.photo.CatalogPhotoFacts
@@ -68,11 +69,14 @@ class AppRoot(
     private var parts: RootParts? = null
 
     /**
-     * Opens the stores and libheif (see [RootParts.open]), wires everything, and starts the library and the
-     * work queue in [appScope]. A failure to open closes whatever was already opened and returns the problem.
+     * Opens the stores and libheif (see [RootParts.open]), wires everything, and starts the library, the preview
+     * store's following of the catalog and the work queue in [appScope]. With any folder tracked it then sends the
+     * startup check, so its lock is on before this returns (and so before the window first shows). A failure to
+     * open closes whatever was already opened and returns the problem.
      *
      * The order matters: the allowed places are loaded before anything can read a user file, and the library
-     * starts before the work queue, so no change set is missed. Nothing writes before the library starts.
+     * and the preview store subscribe before the work queue starts, so no change set is missed. Nothing writes
+     * before they have.
      * If a catalog read at start-up throws (an `Exception` other than cancellation, or a `LinkageError`), the
      * stores are closed, a later [close] does nothing and the result is [RootOpenResult.Failed] with a
      * [StartProblem.CatalogUnusable]; any other `Error` and cancellation propagate.
@@ -97,11 +101,13 @@ class AppRoot(
 
         // These three read the catalog. If one fails the stores are closed and nothing has been started in
         // [appScope]: the work queue starts last, and the library launches its collectors only after its own read.
-        val startOnWelcome = try {
+        val (startOnWelcome, anyTracked) = try {
             tracking.loadAllowedPlaces()
             val onWelcome = !welcome.isCompleted()
+            val tracked = opened.catalog.trackedFolders().isNotEmpty()
             library.start(appScope)
-            onWelcome
+            opened.previews.followCatalog(opened.catalog.changes, appScope)
+            onWelcome to tracked
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             return failedToRead(e)
@@ -109,6 +115,8 @@ class AppRoot(
             return failedToRead(e)
         }
         workQueue.start(appScope)
+        // Every start with folders tracked checks them for changes; the lock is on as soon as this returns.
+        if (anyTracked) workQueue.send(LockJob.StartupCheck)
         // The photo view reads through the same guarded file port, metadata reader and decoder as the scan.
         val pictures = PhotoAccess(opened.catalog, files, scan.metadata, scan.decoder, appScope)
 

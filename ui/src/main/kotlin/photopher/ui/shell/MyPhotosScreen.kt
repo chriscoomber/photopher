@@ -45,6 +45,8 @@ import photopher.ui.strings.first_scan_heading
 import photopher.ui.strings.first_scan_note_after_count
 import photopher.ui.strings.first_scan_note_alone
 import photopher.ui.strings.first_scan_second_line
+import photopher.ui.strings.startup_check_heading
+import photopher.ui.strings.startup_check_second_line
 import photopher.ui.strings.message_cant_copy
 import photopher.ui.strings.message_cant_copy_with_reason
 import photopher.ui.strings.message_copied
@@ -166,5 +168,12 @@ private fun LockPanel(panel: LockOverlay.Panel) {
                 note = stringResource(if (count == null) Res.string.first_scan_note_alone else Res.string.first_scan_note_after_count),
             )
         }
+        // Every other lock's layout: its own second line, and the count alone on the last line.
+        LockKind.STARTUP_CHECK -> ProgressPanel(
+            heading = stringResource(Res.string.startup_check_heading),
+            secondLine = stringResource(Res.string.startup_check_second_line),
+            fraction = panel.fraction,
+            countText = panel.count?.let { stringResource(Res.string.progress_count, Formats.count(it.done), Formats.count(it.aboutTotal)) },
+        )
     }
 }

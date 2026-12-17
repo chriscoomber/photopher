@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -101,9 +103,13 @@ fun BusySign(modifier: Modifier = Modifier.fillMaxSize()) {
 
 private const val CENTRE_HEIGHT = 0.45f
 
+/** The test tag of the progress panel. */
+const val PROGRESS_PANEL_TAG = "progressPanel"
+
 /**
  * The progress panel: [heading], a [secondLine], a bar filled to [fraction] (0 to 1) and a last line. The last
- * line is [note], with [countText] in front of it in semibold when it is not null. The bar glides to each new
+ * line is [note], with [countText] in front of it in semibold when it is not null. With neither, the last line
+ * stays as an empty line, so the panel does not grow when the count first appears. The bar glides to each new
  * fraction (at once with fewer animations).
  */
 @Composable
@@ -112,7 +118,7 @@ fun ProgressPanel(
     secondLine: String,
     fraction: Float,
     countText: String?,
-    note: String,
+    note: String = "",
     modifier: Modifier = Modifier,
 ) {
     val colors = Theme.colors
@@ -121,6 +127,7 @@ fun ProgressPanel(
     val shown = fraction.coerceIn(0f, 1f)
     Column(
         modifier
+            .testTag(PROGRESS_PANEL_TAG)
             .fillMaxWidth()
             .elevated(Theme.elevation.level2, shapes.card)
             .edged(shapes.card, colors.surface, colors.accent, shapes.controlEdge)
@@ -129,7 +136,9 @@ fun ProgressPanel(
         KitText(heading, TextKind.HEADING)
         KitText(secondLine, TextKind.BODY, modifier = Modifier.padding(top = spacing.s1))
         ProgressBar(shown, Modifier.padding(top = spacing.s3, bottom = spacing.s2))
-        KitText(lastLine(countText, note), TextKind.BODY)
+        val last = lastLine(countText, note)
+        // An empty last line keeps its height but is no text: there is nothing to read or translate in it.
+        KitText(last, TextKind.BODY, modifier = if (last.isEmpty()) Modifier.clearAndSetSemantics {} else Modifier)
     }
 }
 
@@ -139,8 +148,10 @@ private fun lastLine(countText: String?, note: String): AnnotatedString {
     val count = tabular(Theme.type.bodySemibold).toSpanStyle()
     return buildAnnotatedString {
         withStyle(count) { append(countText) }
-        append(" ")
-        append(note)
+        if (note.isNotEmpty()) {
+            append(" ")
+            append(note)
+        }
     }
 }
 

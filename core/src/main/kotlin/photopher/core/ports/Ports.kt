@@ -1,6 +1,7 @@
 package photopher.core.ports
 
 import photopher.core.photo.Fingerprint
+import photopher.core.photo.IdentityDetails
 import photopher.core.photo.ImageFormat
 import photopher.core.photo.Orientation
 import photopher.core.photo.PhotoDetails
@@ -17,6 +18,7 @@ import photopher.core.library.ChangeSet
 import photopher.core.library.LibraryContents
 import photopher.core.library.TrackedFolder
 import photopher.core.scan.SkippedItem
+import photopher.core.scan.WalkFindings
 import photopher.core.tracking.NewTrackedFolder
 import kotlinx.coroutines.flow.SharedFlow
 import java.nio.file.Path
@@ -64,11 +66,20 @@ data class ImageRecord(
 /** One image file as the catalog holds it. */
 data class CatalogImage(val id: PhotoId, val location: ImageLocation, val presence: Presence, val record: ImageRecord)
 
-/** A record to write at a location (one item of a batch write). */
-data class ImageAtLocation(val location: ImageLocation, val record: ImageRecord)
+/**
+ * A record to write at a location (one item of a batch write). [replacing] is the ID of the row a different file
+ * is taking the place of: that row is deleted and a new one made in the same transaction.
+ */
+data class ImageAtLocation(val location: ImageLocation, val record: ImageRecord, val replacing: PhotoId? = null)
 
-/** What the catalog holds for one file of a folder, for the walker's comparison. */
-data class StoredFile(val id: PhotoId, val nameKey: PathKey, val fingerprint: Fingerprint)
+/** What the catalog holds for one file of a folder, for the walker's comparison and the identity rule. */
+data class StoredFile(
+    val id: PhotoId,
+    val nameKey: PathKey,
+    val fingerprint: Fingerprint,
+    val presence: Presence,
+    val identity: IdentityDetails,
+)
 
 /** The catalog's write side. The single writer: every call runs on the writer context. */
 interface CatalogWriter {
@@ -80,8 +91,10 @@ interface CatalogWriter {
 
     /**
      * One transaction: for each item, its folder chain from [chainFrom] (the tracked folder's path, same
-     * drive) down to the item's folder, with parent links, then the row (insert, or update in place
-     * keeping ID and choice). Photo IDs in the items' order. DiskFull changes nothing.
+     * drive) down to the item's folder, with parent links, then the row: inserted; updated in place keeping
+     * ID and choice (and made present again if it was missing); or, when the item names a row it is
+     * [ImageAtLocation.replacing], that row deleted and a new one inserted. Photo IDs in the items' order.
+     * The change set says which rows were added, changed, returned and replaced. DiskFull changes nothing.
      * @throws IllegalArgumentException when an item's folder is not [chainFrom] or inside it
      */
     suspend fun putImagesAt(chainFrom: String, items: List<ImageAtLocation>): SaveResult<List<PhotoId>>
@@ -91,6 +104,13 @@ interface CatalogWriter {
      * [completingWelcome] the app state's Welcome flag set and started-again cleared. IDs in order.
      */
     suspend fun addTrackedFolders(folders: List<NewTrackedFolder>, completingWelcome: Boolean): SaveResult<List<TrackedFolderId>>
+
+    /**
+     * One transaction: marks `MISSING` every present row on [drive] covered by the findings' root that is under
+     * none of its kept places and either sits in a folder the walk did not list or is one of its not-found rows.
+     * Returns the IDs made missing (in no particular order); the change set names them. DiskFull changes nothing.
+     */
+    suspend fun markMissing(drive: DriveIdentity, findings: WalkFindings): SaveResult<List<PhotoId>>
 
     /** Sets Welcome completed and clears started-again, alone. */
     suspend fun completeWelcome(): SaveResult<Unit>
@@ -114,8 +134,9 @@ interface CatalogReader {
     suspend fun image(id: PhotoId): CatalogImage?
 
     /**
-     * Every row of the folder at [folderPath] on [drive], whatever its presence; empty when the folder
-     * is unknown. [folderPath] is the raw path; the catalog derives its path key with its own policy.
+     * Every row of the folder at [folderPath] on [drive], whatever its presence, with its presence and identity
+     * details; empty when the folder is unknown. [folderPath] is the raw path; the catalog derives its path key
+     * with its own policy.
      */
     suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile>
 

@@ -82,6 +82,49 @@ class LibraryCatalogTest {
     }
 
     @Test
+    fun `a startup check's change sets give the same snapshot as loading the catalog, and gone photos lose their previews`() {
+        val library = temp.resolve("library")
+        writePicture(library.resolve("a.jpg"))
+        writePicture(library.resolve("b.jpg"))
+        writePicture(library.resolve("sub").resolve("c.jpg"))
+        writePicture(library.resolve("sub").resolve("d.jpg"))
+        ScanRig(temp.resolve("appdata"), listOf(library)).use { rig ->
+            rig.firstScan(rig.track(library))
+            val before = runBlocking { rig.catalog.loadLibrary().photos.associate { it.nameKey.value to it.id } }
+            val lock = MutableStateFlow<LockState>(LockState.Idle)
+            val live = Library(rig.catalog, rig.catalog.changes, lock, rig.dispatchers.library)
+            val scope = CoroutineScope(Job())
+            try {
+                runBlocking {
+                    live.start(scope)
+                    rig.previews.followCatalog(rig.catalog.changes, scope)
+                }
+                // Deleted, replaced by another picture (no date or camera, so a different photo), and added.
+                java.nio.file.Files.delete(library.resolve("b.jpg"))
+                writePicture(library.resolve("sub").resolve("c.jpg"), width = 200, height = 100)
+                writePicture(library.resolve("e.jpg"))
+                java.nio.file.Files.delete(library.resolve("sub").resolve("d.jpg"))
+                lock.value = LockState.Locked(LockKind.STARTUP_CHECK, 0, 0, Instant.now())
+                val done = rig.startupCheck()
+                lock.value = LockState.Idle
+
+                assertSameAsCatalog(rig, live)
+                val finished = done.result
+                assertEquals(2, finished.madeMissing)
+                assertEquals(1, finished.replaced)
+                val gone = listOf(before.getValue("B.JPG"), before.getValue("C.JPG"), before.getValue("D.JPG"))
+                runBlocking {
+                    withTimeout(10.seconds) { while (gone.any { rig.previews.get(it) != null }) delay(25) }
+                    assertTrue(rig.previews.get(before.getValue("A.JPG")) != null, "a kept photo lost its preview")
+                }
+                assertEquals(3, live.snapshot.value.photos.size)
+            } finally {
+                scope.cancel()
+            }
+        }
+    }
+
+    @Test
     fun `a library started on a catalog that already holds photos starts with them`() {
         val library = temp.resolve("library")
         writePicture(library.resolve("a.jpg"))
