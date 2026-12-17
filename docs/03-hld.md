@@ -287,7 +287,7 @@ Each component has one responsibility. Interfaces are indicative and settled in 
 | **C-Classifier** | Decide whether an image file is a photo or a non-photo image (REQ-SCAN-07). Pure, best effort. | `classify(facts: ImageFacts): Verdict` | C-Domain |
 | **C-IdentityRule** | Decide whether a changed file at a known location is **the same photo, edited** or **a different photo** (REQ-SCAN-31, ADR 0007). It compares the stored and new date taken, camera make and camera model. An unrecorded date on either side means different. Pure. | `judge(before: IdentityDetails, now: IdentityDetails): SameOrDifferent` | C-Domain |
 | **C-NameRules** | The name rules for albums (REQ-ALBUM-01, 09) and tracked folders' friendly names (REQ-SCAN-33): drop end spaces, not empty, at most 40 characters, unique ignoring case and end spaces, not the copies group's name (Stretch). Gives each name its comparison key. Pure. | `checkFolderName(text, others, self?)`, `checkAlbumName(...)`: `NameCheck` (Ok, Empty, Taken, TooLong, Reserved); `nameKey(text)` | C-Domain |
-| **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, showBy, key)`; `photoSequence(snapshot, showBy, key, part)`; `nearestExisting(...)`; `breadcrumb(...)` | C-Domain |
+| **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)` | C-Domain |
 
 C-Grouping's output for one level:
 - group tiles, each with its name, photo count (including sub-groups), collage photo IDs and full
@@ -319,13 +319,13 @@ sequences come with the features that show them; each is added inside C-Grouping
 the shape of its output. Which four photos make a collage follows REQ-GROUP-09's fixed ordering
 (LLD).
 
-**Browsing by folder (F03)** adds every folder level:
+**Browsing by folder** adds every folder level:
 - **Keys and places.** A folder level's key is `GroupKey.Folder(folderId)`, the folder it shows (for a
   chain, its last folder). The user's place is the list of keys of the path parts after "My photos"
   (empty at the top level). `level(snapshot, key)` gives the level, or nothing when that key is not
   a level now (its folder is gone, holds no photos at any depth, or sits inside a chain);
   `nearestExisting(snapshot, place)` gives the deepest key of the place that is still a level (or
-  the top level); `photoSequence(snapshot, key)` is the level's own photos in the fixed order.
+  the top level), and `levelOrNearest(snapshot, place)` gives that level directly; `photoSequence(snapshot, key)` is the level's own photos in the fixed order.
 - **A level carries its path and place**: the path parts (each a name and the key it opens; a chain
   is one part) and the folder's full place on the computer, so the path row needs no second call.
 - **The folder tree comes from the folder rows' parent links** (3.2). A top-level tracked folder's
@@ -344,7 +344,7 @@ the shape of its output. Which four photos make a collage follows REQ-GROUP-09's
   counts and collages up the tree) is done once per snapshot and kept for the last snapshot; each
   level is then read from it in time that grows only with that level's own size.
 
-**How names are put in A to Z order** (decided for F03; every later list of names uses the same
+**How names are put in A to Z order** (decided with browsing by folder; every later list of names uses the same
 comparator: friendly names, camera makes and models, albums). C-Grouping's `NameOrder` compares
 in the UI language's order, ignoring capitals and accents (a collator at secondary strength), and
 compares runs of digits by their value, so "Trip 2" comes before "Trip 10". Names it finds equal
@@ -811,7 +811,7 @@ grids.
   C-Appearance arrives; the other three combinations exist so the layout-fit tests run in all four
   (7.3).
 
-**What browsing by folder (F03) builds of the UI.**
+**What browsing by folder builds of the UI.**
 - **C-Nav** (`NavState`): the place in My photos (the path keys) and each level's scroll position.
   It works out the shown level from the snapshot and the place on the CPU context, through
   C-Grouping, and keeps the place valid: when the snapshot changes, a place that is no longer a
@@ -830,7 +830,7 @@ grids.
 - **C-Kit**: the path row (**‹ Up to …**, path parts as buttons, the current part as plain text,
   the full place in small text), group tiles that open (hover, press and focus looks, hover text
   after about half a second, none during a lock), and photo tiles. A photo tile has no hover,
-  focus or click until opening a photo exists (F04), as group tiles had none before F03.
+  focus or click until opening a photo exists, as group tiles had none before browsing by folder.
 
 #### ai (AI edition only)
 
@@ -1432,7 +1432,7 @@ sequenceDiagram
     participant Lib as C-Library
     UI->>Nav: open group tile (GroupKey)
     Nav->>Nav: keep scroll position of this level; the new one starts at the top
-    Nav->>G: level(snapshot, showBy, key), on the CPU context
+    Nav->>G: level(snapshot, key), on the CPU context
     G-->>Nav: GroupLevel with its path (a chain is one part) and place, from the per-snapshot work
     Nav-->>UI: shown level
     UI->>Nav: Up, path part, Escape, mouse back button, or Show by change
@@ -2101,7 +2101,7 @@ hardware.
 | Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo) with scaled JPEG decoding; HEIC embedded thumbnails where large enough; 3 CPU workers | **8.5 ms per photo** wall, 22.6 ms process CPU (10,000 in about 85 s; 50,000 in about 7 min, worked out). Processor stage alone: JPEG 23 ms CPU, HEIC by its thumbnail 8 ms CPU. If every photo were 48 MP: about 35 ms per photo (worked out from decode times). A HEIC decoded in full (no thumbnail large enough) costs about 300 ms; if 10% of photos took that route, about 12 ms more per photo (worked out) | **Met, about 17× margin** (about 4× if every photo were 48 MP). |
 | AI first scan: 10,000 in 48 min, 50,000 in 4 h = **288 ms per photo** | As above, plus CLIP ViT-B/32 int8 sharing the CPU | **16.5 ms per photo** wall, 52 ms process CPU (50,000 in about 14 min, worked out). Processor and analyzer stages alone: JPEG 54 ms CPU, HEIC 34 ms CPU; if every photo were 48 MP, about 67 ms per photo | **Met, about 17× margin.** |
 | Startup check, and **Look for new photos**, with few changes: under 5 min (REQ-NFR-PERF-03) | Walk plus attributes (including the online-only flag) only. Unchanged files are not opened. Changed files are opened once for the identity check | With a warm file cache: walk alone 0.5 to 0.7 s at 10,000; rescan with no changes about **3.5 to 4 s at 50,000** (worked out); each changed file read again adds about as much as a first-scan file (the 1% rescan read 83 files in about 0.4 s more). After a restart the file cache is cold, which was not measured; **15 to 45 s at 50,000** is the cold-cache bound (estimate) | **Met, large margin.** |
-| No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms**. A throwaway timing during F03 (warm, one thread, not under the 2-core limit, generated folder tree) took about 15 to 20 ms for the per-snapshot work at 50,000 and 3 to 6 ms at 10,000, then well under 1 ms per level; not yet measured by `perfReport` | **Achievable.** |
+| No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms**. A throwaway timing while browsing by folder was built (warm, one thread, not under the 2-core limit, generated folder tree) took about 15 to 20 ms for the per-snapshot work at 50,000 and 3 to 6 ms at 10,000, then well under 1 ms per level; not yet measured by `perfReport` | **Achievable.** |
 | Previews within 5 s | Pre-made, memory LRU, `previews.db` on the SSD | One screenful of 100 previews read and decoded one after another: **136 to 180 ms** across both editions and cold and warm passes; estimate **under 200 ms** per screenful. Decoding, not reading, is most of it (the warm pass, with SQLite's cache full, was no faster), so C-ThumbCache's decoded LRU is what makes returning to a screenful cheap | **Met, large margin.** |
 | Photo open within 10 s | Decode scaled to the view, neighbours prefetched | 12 MP to 1920 × 1080: JPEG about **40 to 60 ms**, HEIC (full decode) about **300 ms** | **Met, large margin.** |
 | Memory at 50,000 (REQ-NFR-PERF-04) | Snapshot 20 to 30 MB; preview LRU 128 MB; at most 3 full pictures; clipboard copy capped at 24 MP (about 100 MB while copying); AI: embeddings 100 MB plus the model, about 150 MB | During the first scan of 10,000: peak heap 371 MB standard, 343 MB AI; peak committed process memory 693 MB and 899 MB (with native memory). Heap limit 1 GB standard, 2 GB AI | **Met** for the scan; the snapshot and LRU at 50,000 are still estimates. |
