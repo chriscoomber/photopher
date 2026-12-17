@@ -34,26 +34,31 @@ internal fun TickIcon(color: Color) {
     }
 }
 
-/** The icons that sit before a button's words. */
-enum class KitIcon { CHEVRON_LEFT }
+/** The icons that sit beside or above a button's words. */
+enum class KitIcon { CHEVRON_LEFT, CHEVRON_RIGHT }
 
 /** [icon] at the icon size, in [color] (the colour of the words beside it). */
 @Composable
 internal fun KitIconView(icon: KitIcon, color: Color) {
     when (icon) {
-        KitIcon.CHEVRON_LEFT -> ChevronLeftIcon(color)
+        KitIcon.CHEVRON_LEFT -> ChevronIcon(color, pointsLeft = true)
+        KitIcon.CHEVRON_RIGHT -> ChevronIcon(color, pointsLeft = false)
     }
 }
 
-/** The left chevron of Up and Back: 2.5 px strokes with round ends, drawn on a 24 grid scaled to the icon size. */
+/**
+ * A chevron (Up, Back, Previous pointing left; Next pointing right): 2.5 px strokes with round ends, drawn on a 24
+ * grid scaled to the icon size.
+ */
 @Composable
-private fun ChevronLeftIcon(color: Color) {
+private fun ChevronIcon(color: Color, pointsLeft: Boolean) {
     Canvas(Modifier.size(Theme.sizes.icon)) {
         val unit = size.width / 24f
+        val (outer, tip) = if (pointsLeft) 15f to 8f else 9f to 16f
         val path = Path().apply {
-            moveTo(15f * unit, 5f * unit)
-            lineTo(8f * unit, 12f * unit)
-            lineTo(15f * unit, 19f * unit)
+            moveTo(outer * unit, 5f * unit)
+            lineTo(tip * unit, 12f * unit)
+            lineTo(outer * unit, 19f * unit)
         }
         drawPath(path, color, style = Stroke(2.5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }

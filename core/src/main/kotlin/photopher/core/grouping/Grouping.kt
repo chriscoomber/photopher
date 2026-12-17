@@ -86,6 +86,13 @@ class Grouping(private val nameOrder: Comparator<String>) {
      */
     fun photoSequence(snapshot: LibrarySnapshot, key: GroupKey): List<PhotoId> = level(snapshot, key)?.photos.orEmpty()
 
+    /**
+     * The real names of the folders from the top-level tracked folder down to [folder], both included: never the
+     * tracked folder's name in Photopher, and every part of a combined chain on its own. This is how a photo's
+     * folder is named in its details. Null when [folder] is under no top-level group.
+     */
+    fun folderNames(snapshot: LibrarySnapshot, folder: FolderId): List<String>? = indexOf(snapshot).realNamesDownTo(folder)
+
     private fun indexOf(snapshot: LibrarySnapshot): FolderIndex {
         lastIndex.get()?.let { if (it.snapshot === snapshot) return it }
         // Snapshots are immutable, so two threads that both miss simply work out the same index.

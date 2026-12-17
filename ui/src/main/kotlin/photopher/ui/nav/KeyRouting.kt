@@ -3,24 +3,54 @@ package photopher.ui.nav
 /** The inputs that mean "go back out": the Escape key and the mouse's back button. */
 enum class BackInput { ESCAPE, MOUSE_BACK }
 
-/** What a routed input does. Later screens (dialogs, selecting, the photo view) add their own actions. */
+/** The keys the photo view uses besides Escape. */
+enum class PhotoKey { LEFT_ARROW, RIGHT_ARROW, CTRL_C }
+
+/** Where the user is, as far as keys and the mouse's back button are concerned. */
+enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW }
+
+/** What a routed input does. Later screens (dialogs, selecting, full window mode) add their own actions. */
 sealed interface RoutedAction {
     /** Go up one level in My photos. */
     data object Up : RoutedAction
+
+    /** Leave the photo view for the group it was opened from. */
+    data object Back : RoutedAction
+
+    /** Step to the previous photo (nothing happens at the first). */
+    data object Previous : RoutedAction
+
+    /** Step to the next photo (nothing happens at the last). */
+    data object Next : RoutedAction
+
+    /** Copy the photo on screen. */
+    data object Copy : RoutedAction
 }
 
 /**
- * What Escape and the mouse's back button mean where the user is. In My photos both go up one level; at the top
- * level, and during a lock, they do nothing. Later features put dialogs, selecting and the photo view in front of
- * this, in the order the design gives for Escape. Pure.
+ * What Escape, the mouse's back button, the arrows and Ctrl+C mean where the user is. In My photos Escape and the
+ * back button go up one level, and do nothing at the top level. In the photo view they go back, the arrows step and
+ * Ctrl+C copies. During a lock nothing does anything. Later features put dialogs, selecting and full window mode in
+ * front of this, in the order the design gives for Escape. Pure.
  */
 object KeyRouting {
-    /** The action for [input], or null when it does nothing. */
-    fun route(input: BackInput, atTopLevel: Boolean, locked: Boolean): RoutedAction? = when {
+    /** The action for [input] at [where], or null when it does nothing. */
+    fun route(input: BackInput, where: Where, locked: Boolean): RoutedAction? = when {
         locked -> null
-        atTopLevel -> null
-        else -> when (input) {
-            BackInput.ESCAPE, BackInput.MOUSE_BACK -> RoutedAction.Up
+        else -> when (where) {
+            Where.TOP_LEVEL -> null
+            Where.INSIDE_A_GROUP -> RoutedAction.Up
+            Where.PHOTO_VIEW -> RoutedAction.Back
+        }
+    }
+
+    /** The action for [key] at [where], or null when it does nothing (anywhere but the photo view). */
+    fun route(key: PhotoKey, where: Where, locked: Boolean): RoutedAction? = when {
+        locked || where != Where.PHOTO_VIEW -> null
+        else -> when (key) {
+            PhotoKey.LEFT_ARROW -> RoutedAction.Previous
+            PhotoKey.RIGHT_ARROW -> RoutedAction.Next
+            PhotoKey.CTRL_C -> RoutedAction.Copy
         }
     }
 }

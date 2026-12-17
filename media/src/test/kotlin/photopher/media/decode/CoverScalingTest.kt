@@ -3,6 +3,7 @@ package photopher.media.decode
 import photopher.core.photo.PixelSize
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CoverScalingTest {
     @Test
@@ -43,5 +44,23 @@ class CoverScalingTest {
     @Test
     fun `fit-within never scales up`() {
         assertEquals(PixelSize(320, 240), CoverScaling.fitWithin(320, 240, 1920, 1080))
+    }
+
+    @Test
+    fun `at-most-pixels scales a large picture down to no more than the pixel count, keeping its shape`() {
+        val size = CoverScaling.atMostPixels(8000, 6000, 24_000_000)
+        assertTrue(size.width.toLong() * size.height <= 24_000_000, "$size is more than 24 megapixels")
+        assertEquals(5656, size.width)
+        assertEquals(4242, size.height)
+    }
+
+    @Test
+    fun `at-most-pixels leaves a picture that is small enough at its own size`() {
+        assertEquals(PixelSize(4000, 3000), CoverScaling.atMostPixels(4000, 3000, 24_000_000))
+    }
+
+    @Test
+    fun `at-most-pixels keeps each side at least one pixel and still keeps to the count`() {
+        assertEquals(PixelSize(1, 1), CoverScaling.atMostPixels(100_000, 1, 1))
     }
 }

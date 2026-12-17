@@ -30,6 +30,26 @@
         <item quantity="other">%1$s photos so far</item>
     </plurals>
 
+    <string name="back_to">Back to %1$s</string>
+    <string name="photo_position">photo %1$s of %2$s</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="copy_picture">Copy picture</string>
+    <string name="photo_loading">Loading…</string>
+    <string name="photo_damaged_heading">This photo can&#39;t be shown.</string>
+    <string name="photo_damaged_body">The file may be damaged.</string>
+    <string name="reason_damaged">Can&#39;t show this photo. The file may be damaged.</string>
+    <string name="details_date_taken">Date taken</string>
+    <string name="details_folder">Folder</string>
+    <string name="details_camera">Camera</string>
+    <string name="details_file_name">File name</string>
+    <string name="details_not_known">Not known</string>
+    <string name="date_taken_value">%1$s %2$s %3$s %4$s, %5$s</string>
+    <string name="message_copied">Copied. You can now paste it into an email or a document.</string>
+    <string name="message_cant_copy">This photo can&#39;t be copied right now.</string>
+    <string name="message_cant_copy_with_reason">This photo can&#39;t be copied right now. %1$s</string>
+    <string name="message_ok">OK</string>
+
     <string name="busy_please_wait">Please wait</string>
     <string name="first_scan_heading">Please wait: Photopher is looking for your photos.</string>
     <string name="first_scan_second_line">Finding photos and making small previews of them.</string>

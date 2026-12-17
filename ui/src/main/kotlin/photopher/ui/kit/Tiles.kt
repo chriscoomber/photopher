@@ -94,13 +94,40 @@ fun GroupTileView(tile: GroupTile, countText: String, hoverText: String, onOpen:
     }
 }
 
+/** The start of every photo tile's test tag. */
+const val PHOTO_TILE_TAG_PREFIX = "photo-"
+
+/** The test tag of the photo tile of photo [id], for the UI tests that open a photo. */
+fun photoTileTag(id: PhotoId): String = "$PHOTO_TILE_TAG_PREFIX${id.value}"
+
 /**
  * One photo tile: the square [bitmap] preview, cropped to fill the photo tile size with rounded corners, or the
- * "preview not ready yet" grey block while it is null. It cannot be clicked yet, so it has no hover or focus look.
+ * "preview not ready yet" grey block while it is null. The whole tile is a button that calls [onOpen]: hovered, a
+ * ring in the border colour shows round it; focused by the keyboard, the focus ring replaces that ring, and Enter
+ * or Space opens it. During a lock ([LocalInputLocked]) it has no hover look and ignores clicks. [modifier] lets a
+ * test find it.
  */
 @Composable
-fun PhotoTile(bitmap: ImageBitmap?) {
-    Box(Modifier.size(Theme.sizes.photoTile).clip(RoundedCornerShape(Theme.shapes.small))) { CollageCell(bitmap) }
+fun PhotoTile(bitmap: ImageBitmap?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val active = !LocalInputLocked.current
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val radius = Theme.shapes.small
+    val ring = when {
+        focused && LocalFocusVisible.current -> Modifier.focusRing(true, radius)
+        active && hovered -> Modifier.focusRing(true, radius, Theme.colors.border, always = true)
+        else -> Modifier
+    }
+    Box(
+        modifier
+            .size(Theme.sizes.photoTile)
+            .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
+            .then(ring)
+            .hoverable(interaction, enabled = active)
+            .clickable(interaction, indication = null, enabled = active, role = Role.Button, onClick = onOpen)
+            .clip(RoundedCornerShape(radius)),
+    ) { CollageCell(bitmap) }
 }
 
 /**

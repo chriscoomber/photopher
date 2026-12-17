@@ -32,6 +32,7 @@ import photopher.platform.OsFamily
 import photopher.platform.PlatformPorts
 import photopher.platform.PortableAppDataLocation
 import photopher.platform.WindowsAppDataLocation
+import photopher.platform.clipboard.AwtClipboard
 import photopher.platform.files.PlatformFiles
 import photopher.ui.app.PhotopherApp
 import photopher.ui.app.UiParts
@@ -84,6 +85,8 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
                 files = { allowed -> PlatformFiles.forOs(os, dispatchers.io, allowed) },
                 drives = PlatformPorts.drives(os, dispatchers.io),
                 knownFolders = PlatformPorts.knownFolders(os, dispatchers.io, System::getenv, userHome),
+                clipboard = AwtClipboard(dispatchers.io),
+                viewTarget = WindowSizing.pictureTarget(screenSizes()),
             )
             val appRoot = AppRoot(
                 located.dirs, dispatchers, pathKeys, ProductionOpeners(pathKeys, dispatchers), platform,
@@ -145,3 +148,13 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
 }
 
 private const val WINDOW_SHOWING_POLL_MILLIS = 20L
+
+/** Every screen's logical size and display scale; none when there is no display. */
+private fun screenSizes(): List<ScreenSize> {
+    val environment = GraphicsEnvironment.getLocalGraphicsEnvironment()
+    if (GraphicsEnvironment.isHeadless()) return emptyList()
+    return environment.screenDevices.map { device ->
+        val configuration = device.defaultConfiguration
+        ScreenSize(configuration.bounds.width, configuration.bounds.height, configuration.defaultTransform.scaleX)
+    }
+}

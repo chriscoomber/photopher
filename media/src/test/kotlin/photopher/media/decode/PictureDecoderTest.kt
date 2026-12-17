@@ -126,4 +126,22 @@ class PictureDecoderTest {
         assertEquals(240, decoded.height)
         assertEquals(null, heic.lastMinShortSide)
     }
+
+    @Test
+    fun `an at-most-pixels target scales a large picture down to that many pixels at most`() {
+        val heic = FakeHeicDecoder(HeicDecodeResult.Decoded(TestPictures.twoColours(400, 300, red, blue), HeicSource.PRIMARY))
+        val decoded = picture(runBlocking { decoder(heic).decode(heicBytes, Orientation.NORMAL, TargetSize.AtMostPixels(30_000)) })
+        assertEquals(200, decoded.width)
+        assertEquals(150, decoded.height)
+        assertEquals(null, heic.lastMinShortSide, "a copy is made from the full picture, never a thumbnail")
+    }
+
+    @Test
+    fun `an at-most-pixels target applies the recorded orientation of a JPEG`() {
+        val landscape = TestPictures.redBlueEncoded(400, 200, EncodedImageFormat.JPEG)
+        val decoded = picture(runBlocking { decoder().decode(landscape, Orientation.ROTATE_90_CW, TargetSize.AtMostPixels(1_000_000)) })
+        assertEquals(200, decoded.width)
+        assertEquals(400, decoded.height)
+    }
 }
+

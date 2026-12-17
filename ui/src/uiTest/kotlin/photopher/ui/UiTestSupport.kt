@@ -19,6 +19,7 @@ import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
 import photopher.core.library.PhotoSummary
 import photopher.core.library.TrackedFolder
+import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
@@ -29,12 +30,20 @@ import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.Clock
 import photopher.core.ports.DriveDetails
 import photopher.core.ports.KnownFolderKind
+import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
 import photopher.core.ports.StoredPreview
+import photopher.core.ports.TargetSize
 import photopher.core.ports.ThumbnailStore
 import photopher.core.tracking.Suggestion
 import photopher.core.work.LockKind
 import photopher.core.work.LockState
+import photopher.services.photo.CopyResult
+import photopher.services.photo.ImageResult
+import photopher.services.photo.PhotoFacts
+import photopher.services.photo.PhotoFactsSource
+import photopher.services.photo.PhotoPictures
+import photopher.services.photo.PhotoSharing
 import photopher.services.tracking.FolderTracking
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.app.UiParts
@@ -117,6 +126,45 @@ private val io: CoroutineDispatcher = Dispatchers.IO
 /** The contexts the screens use; all of them real, because the fakes do no blocking work. */
 fun testDispatchers() = AppDispatchers(io, Dispatchers.Default, io, io, io)
 
+/**
+ * Pictures for the photo view: each photo is a [width] x [height] picture in its own grey, except those in
+ * [damaged]; a photo with a [gates] entry waits for it.
+ */
+class FakePictures(var width: Int = 600, var height: Int = 400) : PhotoPictures {
+    val damaged: MutableSet<PhotoId> = ConcurrentHashMap.newKeySet()
+    val gates = ConcurrentHashMap<PhotoId, CompletableDeferred<Unit>>()
+
+    override suspend fun load(id: PhotoId, target: TargetSize): ImageResult {
+        gates[id]?.await()
+        if (id in damaged) return ImageResult.Damaged
+        val grey = (id.value * 40 % 200 + 30).toByte()
+        val rgba = ByteArray(width * height * 4) { if (it % 4 == 3) -1 else grey }
+        return ImageResult.Loaded(RgbaPicture(width, height, rgba))
+    }
+
+    override fun prefetch(ids: List<PhotoId>, target: TargetSize) = Unit
+}
+
+/** Facts for every photo in [snapshot]: taken on Christmas Day 2019 unless the snapshot says otherwise, by a Canon. */
+class FakeFacts(private val snapshot: () -> LibrarySnapshot) : PhotoFactsSource {
+    override suspend fun facts(id: PhotoId): PhotoFacts? {
+        val current = snapshot()
+        val photo = current.photos[id] ?: return null
+        val folder = current.folders[photo.folder] ?: return null
+        return PhotoFacts(photo.takenAt, Camera("Canon", "Canon EOS 450D"), "IMG_${id.value}.JPG", folder.path)
+    }
+}
+
+/** A sharing fake that records what was copied and answers with [answer]. */
+class FakeSharing(var answer: CopyResult = CopyResult.Copied) : PhotoSharing {
+    val copied: MutableList<PhotoId> = java.util.Collections.synchronizedList(mutableListOf())
+
+    override suspend fun copy(id: PhotoId): CopyResult {
+        copied += id
+        return answer
+    }
+}
+
 /** Everything a test wants to drive the whole window content. */
 class Rig(
     val tracking: FakeTracking = FakeTracking(),
@@ -125,9 +173,12 @@ class Rig(
     val snapshot: MutableStateFlow<LibrarySnapshot> = MutableStateFlow(snapshotOf(1)),
     val store: FakeStore = FakeStore(),
     var clock: Clock = Clock { Instant.EPOCH },
+    val pictures: FakePictures = FakePictures(),
+    val sharing: FakeSharing = FakeSharing(),
 ) {
     fun parts(startOnWelcome: Boolean) = UiParts(
         tracking, welcome, lock, snapshot, store, testDispatchers(), Clock { clock.now() }, startOnWelcome,
+        pictures, FakeFacts { snapshot.value }, sharing, TargetSize.FitWithin(1920, 1080),
     )
 }
 

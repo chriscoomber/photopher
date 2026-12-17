@@ -16,6 +16,7 @@ import photopher.core.grouping.GroupKey
 import photopher.core.grouping.GroupLevel
 import photopher.core.grouping.Grouping
 import photopher.core.library.LibrarySnapshot
+import photopher.core.photo.PhotoId
 
 /** Where a level's grid was scrolled to: its first visible item and how far past that item's top, in pixels. */
 data class ScrollSpot(val index: Int, val offset: Int) {
@@ -25,6 +26,9 @@ data class ScrollSpot(val index: Int, val offset: Int) {
     }
 }
 
+/** The photo open in the photo view: the group it was opened from, and the photo on screen now. */
+data class OpenPhoto(val from: GroupKey, val photo: PhotoId)
+
 /**
  * Where the user is in My photos: the place (the keys of the path parts after "My photos"; empty at the top level)
  * and the scroll position of each level on the way down to it.
@@ -32,6 +36,9 @@ data class ScrollSpot(val index: Int, val offset: Int) {
  * It works out the level shown from the library snapshot and the place, on [cpu], and keeps the place valid as the
  * snapshot changes: a place that is no longer a level gives way to the nearest level above it that still exists,
  * and a path that changed shape (a chain that split or formed) is taken from the level worked out.
+ *
+ * It also holds the open photo, if any ([photo]): opening one leaves the place and the scroll positions alone, so
+ * closing it shows the same level at the same position.
  *
  * Scroll positions: a level opened from a tile starts at the top; going up or to a path part returns to the
  * position the level had; the positions of levels below the place are forgotten.
@@ -57,9 +64,13 @@ class NavState(
     private val place = MutableStateFlow<List<GroupKey>>(emptyList())
     private val shownState = MutableStateFlow<Shown?>(null)
     private val spots = HashMap<GroupKey?, ScrollSpot>()
+    private val photoState = MutableStateFlow<OpenPhoto?>(null)
 
     /** The level on screen; null until the first real snapshot has been worked out. */
     val shown: StateFlow<Shown?> get() = shownState
+
+    /** The photo open in the photo view, or null while My photos shows a level. */
+    val photo: StateFlow<OpenPhoto?> get() = photoState
 
     /** True while the top level is on screen (or nothing is yet): there is nowhere to go up to. */
     val atTopLevel: Boolean get() = shownState.value?.level?.path.isNullOrEmpty()
@@ -100,6 +111,23 @@ class NavState(
         if (key == null) return moveTo(emptyList())
         val index = here.indexOf(key)
         if (index >= 0) moveTo(here.subList(0, index + 1))
+    }
+
+    /** Opens photo [id] of the shown level in the photo view. Does nothing at the top level, which has no photos of its own. */
+    fun openPhoto(id: PhotoId) {
+        val from = shownState.value?.level?.key ?: return
+        photoState.value = OpenPhoto(from, id)
+    }
+
+    /** Shows photo [id] instead of the open one, from the same group. Does nothing while no photo is open. */
+    fun stepTo(id: PhotoId) {
+        val open = photoState.value ?: return
+        photoState.value = open.copy(photo = id)
+    }
+
+    /** Leaves the photo view for the level it was opened from. */
+    fun closePhoto() {
+        photoState.value = null
     }
 
     /** Records where the grid of level [key] (null: the top level) is scrolled to. Ignored for a level not on the path. */

@@ -64,14 +64,14 @@ internal fun Modifier.elevated(spec: ShadowSpec, radius: Dp): Modifier = when (s
 
 /**
  * The focus ring: drawn round the control, outside it, only while the control has focus and the keyboard has
- * been used.
+ * been used. [color] is the ring's colour (a different one on the dark bars). [always] draws it whether or not the
+ * keyboard has been used: a photo tile's hover ring is the same ring in the border colour.
  */
 @Composable
-internal fun Modifier.focusRing(focused: Boolean, radius: Dp): Modifier {
-    if (!(focused && LocalFocusVisible.current)) return this
+internal fun Modifier.focusRing(focused: Boolean, radius: Dp, color: Color = Theme.colors.focusRing, always: Boolean = false): Modifier {
+    if (!(focused && (always || LocalFocusVisible.current))) return this
     val ring = Theme.shapes.focusRing
     val gap = Theme.shapes.focusGap
-    val color = Theme.colors.focusRing
     return drawBehind {
         val stroke = ring.toPx()
         val outset = gap.toPx() + stroke / 2

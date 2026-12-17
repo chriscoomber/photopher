@@ -3,7 +3,9 @@ package photopher.app
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import photopher.ui.theme.WindowSizes
+import photopher.core.ports.TargetSize
 import java.awt.Dimension
+import kotlin.math.ceil
 import kotlin.math.min
 
 /**
@@ -28,4 +30,23 @@ object WindowSizing {
         min(WindowSizes.smallestContent.width.value.toInt() + frameWidth, usable.width),
         min(WindowSizes.smallestContent.height.value.toInt() + frameHeight, usable.height),
     )
+
+    /**
+     * The size the photo view decodes pictures to: big enough to fill the largest of [screens] in real pixels
+     * (logical size times display scale), so a picture is never decoded again when the window is resized or
+     * moved, and never shown blurred on a scaled display. Bigger pictures are scaled down when drawn. With no
+     * screen known (no display), an ordinary full HD screen.
+     */
+    fun pictureTarget(screens: List<ScreenSize>): TargetSize.FitWithin {
+        val pixels = screens.map { ceil(it.width * it.scale).toInt() to ceil(it.height * it.scale).toInt() }
+        val largest = pixels.maxByOrNull { (width, height) -> width.toLong() * height } ?: (FULL_HD_WIDTH to FULL_HD_HEIGHT)
+        return TargetSize.FitWithin(largest.first, largest.second)
+    }
+
+    private const val FULL_HD_WIDTH = 1920
+    private const val FULL_HD_HEIGHT = 1080
 }
+
+/** One screen's size in logical pixels and its display scale (1.5 at 150 %). */
+data class ScreenSize(val width: Int, val height: Int, val scale: Double)
+

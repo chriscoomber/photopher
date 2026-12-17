@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import photopher.core.photo.PhotoId
@@ -27,6 +29,7 @@ import photopher.ui.kit.KitText
 import photopher.ui.kit.PhotoTile
 import photopher.ui.kit.TextKind
 import photopher.ui.kit.TileFlow
+import photopher.ui.kit.photoTileTag
 import photopher.ui.nav.NavState
 import photopher.ui.nav.ScrollSpot
 import photopher.ui.strings.Formats
@@ -43,10 +46,11 @@ import photopher.ui.theme.Theme
 /**
  * What the content area of My photos shows for [state]: an empty state, nothing (while the scan is still looking), or
  * the level on screen: its group tiles, then "Photos in this folder" and its own photos. Tiles open their group
- * through [nav], which also keeps each level's scroll position. Previews come from [cache].
+ * through [nav], which also keeps each level's scroll position; a photo tile opens the photo view. Previews come from
+ * [cache]. [bottomRoom] is extra space under the last row, so a message bar never hides it.
  */
 @Composable
-fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache) {
+fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache, bottomRoom: Dp) {
     val view by state.view.collectAsState()
     when (val current = view) {
         BrowseView.Loading, BrowseView.StillLooking -> Unit
@@ -56,7 +60,7 @@ fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache) {
         BrowseView.NothingFound -> EmptyStateBlock(
             stringResource(Res.string.empty_nothing_found_heading), stringResource(Res.string.empty_nothing_found_body),
         )
-        is BrowseView.Level -> LevelGrid(current, nav, cache)
+        is BrowseView.Level -> LevelGrid(current, nav, cache, bottomRoom)
     }
 }
 
@@ -67,7 +71,7 @@ fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache) {
  * cancels their preview loads.
  */
 @Composable
-private fun LevelGrid(view: BrowseView.Level, nav: NavState, cache: ThumbCache) {
+private fun LevelGrid(view: BrowseView.Level, nav: NavState, cache: ThumbCache, bottomRoom: Dp) {
     val level = view.level
     val levelKey = level.key
     val spacing = Theme.spacing
@@ -82,7 +86,7 @@ private fun LevelGrid(view: BrowseView.Level, nav: NavState, cache: ThumbCache) 
             state = grid,
             cellSize = Theme.sizes.photoTile,
             gap = spacing.s2,
-            padding = PaddingValues(start = spacing.s4, end = spacing.s4, top = spacing.s2, bottom = spacing.s4),
+            padding = PaddingValues(start = spacing.s4, end = spacing.s4, top = spacing.s2, bottom = spacing.s4 + bottomRoom),
         ) {
             if (level.tiles.isNotEmpty()) {
                 item(key = TILES_ITEM, span = { GridItemSpan(maxLineSpan) }) {
@@ -105,7 +109,7 @@ private fun LevelGrid(view: BrowseView.Level, nav: NavState, cache: ThumbCache) 
                     KitText(stringResource(Res.string.photos_in_this_folder), TextKind.HEADING, modifier = Modifier.padding(top = spacing.s4))
                 }
             }
-            items(level.photos, key = { it.value }) { id -> PhotoTile(rememberPreview(id, cache)) }
+            items(level.photos, key = { it.value }) { id -> PhotoTile(rememberPreview(id, cache), onOpen = { nav.openPhoto(id) }, Modifier.testTag(photoTileTag(id))) }
         }
     }
 }

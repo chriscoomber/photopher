@@ -2,6 +2,7 @@ package photopher.app
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import photopher.core.ports.TargetSize
 import java.awt.Dimension
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,4 +33,21 @@ class WindowSizingTest {
         assertEquals(Dimension(1000, 600), WindowSizing.minimum(16, 39, Dimension(1000, 600)))
         assertEquals(Dimension(1040, 600), WindowSizing.minimum(16, 39, Dimension(1500, 600)))
     }
+
+    @Test
+    fun `pictures for the photo view are decoded to fit the screen in real pixels`() {
+        assertEquals(TargetSize.FitWithin(2880, 1620), WindowSizing.pictureTarget(listOf(ScreenSize(1920, 1080, 1.5))))
+    }
+
+    @Test
+    fun `with several screens pictures are decoded for the largest`() {
+        val screens = listOf(ScreenSize(1920, 1080, 1.0), ScreenSize(1280, 720, 2.0))
+        assertEquals(TargetSize.FitWithin(2560, 1440), WindowSizing.pictureTarget(screens))
+    }
+
+    @Test
+    fun `with no screen known pictures are decoded for an ordinary full HD screen`() {
+        assertEquals(TargetSize.FitWithin(1920, 1080), WindowSizing.pictureTarget(emptyList()))
+    }
 }
+

@@ -287,7 +287,7 @@ Each component has one responsibility. Interfaces are indicative and settled in 
 | **C-Classifier** | Decide whether an image file is a photo or a non-photo image (REQ-SCAN-07). Pure, best effort. | `classify(facts: ImageFacts): Verdict` | C-Domain |
 | **C-IdentityRule** | Decide whether a changed file at a known location is **the same photo, edited** or **a different photo** (REQ-SCAN-31, ADR 0007). It compares the stored and new date taken, camera make and camera model. An unrecorded date on either side means different. Pure. | `judge(before: IdentityDetails, now: IdentityDetails): SameOrDifferent` | C-Domain |
 | **C-NameRules** | The name rules for albums (REQ-ALBUM-01, 09) and tracked folders' friendly names (REQ-SCAN-33): drop end spaces, not empty, at most 40 characters, unique ignoring case and end spaces, not the copies group's name (Stretch). Gives each name its comparison key. Pure. | `checkFolderName(text, others, self?)`, `checkAlbumName(...)`: `NameCheck` (Ok, Empty, Taken, TooLong, Reserved); `nameKey(text)` | C-Domain |
-| **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)` | C-Domain |
+| **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)`; `folderNames(snapshot, folder)` | C-Domain |
 
 C-Grouping's output for one level:
 - group tiles, each with its name, photo count (including sub-groups), collage photo IDs and full
@@ -364,8 +364,8 @@ row's ID, so the order never changes between runs.
 | **C-Welcome** | Whether Welcome has been completed, and completing it (S-01): with the chosen suggestions tracked, or with nothing tracked (**Not now**). The suggestions and the Welcome-completed flag are written in **one** catalog transaction, through C-Tracking, so closing the window part-way never leaves folders tracked with Welcome still to show. After that commit it sends FirstScan for the folders just tracked. Once C-Repair can set the started-again flag (M-33), completing Welcome also clears it; until then there is nothing to clear. | `isCompleted(): Boolean`; `complete(chosen: List<Suggestion>): SaveResult`; `skip(): SaveResult` | C-Tracking, `CatalogReader`, `CatalogWriter`, `LockJobs` |
 | **C-Albums** | Create, rename and delete albums; add photos and take them out; undo. | `create`, `rename`, `delete`, `add(photos, album): AddResult`, `takeOut`, `undo`, `checkName` | `CatalogWriter`; C-NameRules; C-Library |
 | **C-Review** | The left-out images review (S-12; REQ-SCAN-20, 25, 28; details below the table). | `leftOut(): ReviewList`, `notPhotos(): ReviewList` (Stretch), `markPhoto(id)`, `markNotPhoto(id)`, `markFolderNotPhotos(folder)`, `undo(mark)`, `show(id, maxSize)` | `CatalogReader`, `CatalogWriter`, `ThumbnailMaker`, `ImageDecoder`, C-GoneFile |
-| **C-PhotoAccess** | Load a photo for the large view, full window mode and the clipboard, the right way up, scaled to the size asked for, with plain results when it can't. It prefetches the previous and next photos. **The file is decoded as it is now**, so a file changed since the last check opens in its changed form, its orientation read from the file. A file found gone or stored only online goes to C-GoneFile, and the result is `Gone`. | `load(id, maxSize): ImageResult` (Loaded, Unreachable, Damaged, Gone); `prefetch(ids)` | `ImageDecoder`, C-Library, C-GoneFile |
-| **C-Share** | Copy a photo to the clipboard as a picture, at most 24 megapixels (larger photos are scaled down for the copy, 6.5). Stretch: a video as its file. | `copy(id): CopyResult` (Copied, Unreachable, Damaged, Gone) | C-PhotoAccess, `Clipboard` port |
+| **C-PhotoAccess** | Load a photo for the large view, full window mode and the clipboard, the right way up, scaled to the size asked for, with plain results when it can't. It prefetches the previous and next photos. **The file is decoded as it is now**, so a file changed since the last check opens in its changed form, its orientation read from the file. A file found gone or stored only online goes to C-GoneFile, and the result is `Gone`. It also reads a photo's **facts** for the details panel from the catalog (more below the table). | `load(id, target): ImageResult` (Loaded, Unreachable, Damaged, Gone); `prefetch(ids, target)`; `facts(id): PhotoFacts?` | `CatalogReader` (where the file is, its recorded details), `FileSystemPort`, `MetadataReader` (the orientation as the file is now), `ImageDecoder`, C-Library, C-GoneFile |
+| **C-Share** | Copy a photo to the clipboard as a picture, at most 24 megapixels (larger photos are scaled down for the copy, 6.5). Stretch: a video as its file. | `copy(id): CopyResult` (Copied, Unreachable, Damaged, Gone, ClipboardBusy) | C-PhotoAccess, `Clipboard` port |
 | **C-Prefs** | The user's settings and their rules (6.4). | `settings: StateFlow<Settings>`; `update(transform): SaveResult` | `SettingsFile` port |
 | **C-Appearance** | The appearance in force (high contrast, larger text, fewer animations), from the user's choices and the computer's own settings (REQ-NFR-USE-11). | `appearance: StateFlow<Appearance>` | C-Prefs, `SystemAppearance` port |
 | **C-Failures** | Turn Photopher's own failures into what the user sees (REQ-NFR-REL-01, 6.1; list below the table). It classifies exceptions and SQLite errors as disk full, damaged data or other, and keeps M-25 to one at a time. | `report(failure: AppFailure)`; `classify(throwable): AppFailure` | C-Messages and C-Dialogs (through a `UserNotices` port), C-SessionMarker |
@@ -584,6 +584,38 @@ C-Failures shows:
   the catalog started afresh: M-33 is not a notice but a box on S-01, owned by C-WelcomeUi. A
   silent settings reset shows nothing.
 
+C-PhotoAccess and C-Share (built with the photo view):
+- **Loading** a photo reads where its file is from the catalog (`CatalogReader.image`), reads the
+  file through C-Files, reads its orientation from those bytes (`MetadataReader`), and decodes it
+  through C-Decoder at the target. The view's target is a fit-within box the size of the largest
+  screen in real pixels (its logical size times its display scale; full HD when no screen is
+  known), chosen once at start by C-Root, so resizing or moving the window never decodes again:
+  the photo area only ever draws the picture smaller, with high-quality filtering.
+- **Prefetching** decodes the previous and next photos in the application scope and keeps them,
+  with the photo last loaded, in a cache of at most three pictures (6.5, memory). A new prefetch
+  cancels and drops the pictures of photos that are no longer neighbours. A cached picture is used
+  only if the file's size and modified time (C-Files' `attributes`, which opens nothing) are what
+  they were when it was read, so a file changed meanwhile is still decoded as it is now. A load
+  asked for while the same photo's prefetch is running waits for that prefetch rather than
+  decoding twice.
+- **Until the gone-file and unreachable features** (C-GoneFile, C-Reachability's states in the
+  photo view), every problem reading the file (not there, not allowed, stored only online, the
+  guard refusing, a failed read) and every problem decoding it gives `Damaged`; `Unreachable` and
+  `Gone` arrive with those features.
+- **Facts** for the details panel come from the catalog row: date taken, camera make and model,
+  the file name and the folder's place, as recorded at the last check (REQ-SCAN-09: the details
+  are brought up to date at the next check). The folder's real names from the top-level tracked
+  folder down come from C-Grouping's `folderNames`, so they never use the folder's name in
+  Photopher (REQ-SCAN-33).
+- **Copying** loads the photo at most 24 megapixels (`TargetSize.AtMostPixels`), never from the
+  view's cache, and puts it on the clipboard through the `Clipboard` port. AWT converts it to
+  every clipboard format at once when it is put on, which the development machine measured at
+  about 1.7 s for 12 megapixels and 3 s for 24 megapixels; the copy runs off the UI thread, and
+  M-01 shows when it is done. While one copy runs, another request is ignored.
+- **Unexpected exceptions** (a catalog read that throws) are not caught here; they reach the
+  caller's coroutine scope and so the app's uncaught-failure handling (6.1), until C-Failures
+  takes over user actions.
+
 #### data
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
@@ -627,7 +659,7 @@ catalog identity.
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-Metadata** | Read a photo's own recorded details from bytes given by C-Files: date taken, camera, GPS, orientation, pixel size, classifier facts (REQ-BROWSE-04). It never uses file dates for the photo's date. | `read(source): MetadataResult` | metadata-extractor |
-| **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. Its core works on bytes already read; its path form reads only through C-Files. A JPEG is decoded at a reduced scale when the target allows it and Skiko offers it (6.5). | `decode(bytes, orientation, target): DecodeResult`, where the target is a cover size (previews) or a fit-within size (views; it may arrive with the performance baseline's photo-open timing); `decode(path, target)` (reads through `FileSystemPort`, from the performance baseline) | Skia (Skiko), C-Heif, `FileSystemPort` |
+| **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. Its core works on bytes already read; its path form reads only through C-Files. A JPEG is decoded at a reduced scale when the target allows it and Skiko offers it (6.5). | `decode(bytes, orientation, target): DecodeResult`, where the target is a cover size (previews), a fit-within size (views; it may arrive with the performance baseline's photo-open timing) or a most-pixels size (the clipboard copy's 24 megapixels; never scaled up); `decode(path, target)` (reads through `FileSystemPort`, from the performance baseline) | Skia (Skiko), C-Heif, `FileSystemPort` |
 | **C-Heif** | The HEIC boundary. It decodes HEIC **from bytes** (read by C-Files; it never opens the path itself) through the bundled libheif, via the FFM API. It uses the file's embedded thumbnail when that is large enough. | `decode(bytes, maxSize)` | libheif + libde265 (native, decode only), JDK FFM |
 | **C-ThumbMaker** | Make one preview: decode at reduced size, orient, centre-crop to a 240 × 240 square, encode JPEG at the one fixed quality (6.6), and store it. It takes the bytes its caller already read, or a path when it has none (C-Review). The scanner uses only its **render** step (crop and encode a picture already decoded) and stores previews in its writer's batches (C-Scanner's pipeline), so a file is read and decoded once. | `make(id, source): ThumbResult`; `render(picture): preview JPEG or Damaged` | C-Decoder, C-ThumbStore |
 | **C-Country** (Should) | Country from a GPS position, offline: the containing country, else the closest (REQ-GROUP-08). | `countryAt(lat, lon)` | JTS, bundled Natural Earth data (ADR 0014) |
@@ -645,7 +677,7 @@ Each is a port implementation. Windows has the real one; macOS and Linux have a 
 | **C-KnownFolders** | Find the Pictures, Desktop and Downloads folders, including redirected ones, such as those inside OneDrive, which are still suggested (Windows `SHGetKnownFolderPath` via FFM, the string freed with `CoTaskMemFree`). It also names the sync roots the user's environment gives (OneDrive's three variables), so C-Tracking can drop a known folder that is a sync root itself. Whether each folder exists is C-Tracking's check. **Unproven until built:** the hand-written downcalls (the folder ID passed as a GUID struct, the returned string freed), with no COM initialisation needed, returning the redirected place. | `KnownFolders.suggested(): List<KnownFolder>` (kind and path, in Pictures, Desktop, Downloads order), `syncRoots()`, `pictures()` | JDK FFM (Windows) |
 | **C-SystemLook** | The computer's own appearance settings and their changes. On Windows: the `win.highContrast.on` desktop property, the accessibility text scale and client-area animations. | `SystemAppearance.current: StateFlow<SystemLook>` | AWT, JDK FFM (Windows) |
 | **C-FolderPicker** | The computer's own folder picker (ADR 0011). | `pickFolder(): Path?` | FileKit |
-| **C-Clipboard** | Put a picture (Stretch: a file) on the clipboard. | `putImage`, `putFile` | AWT clipboard |
+| **C-Clipboard** | Put a picture (Stretch: a file) on the clipboard. The picture goes on as an **opaque** AWT image, so AWT offers it as PNG, JPEG (JFIF) and a device-independent bitmap (Windows adds its own bitmap and metafile forms); an image with an alpha channel would lose the JPEG form. Another program holding the clipboard is retried briefly, then reported as busy. | `putImage(picture): ClipboardResult` (Put, Busy); `putFile` (Stretch) | AWT clipboard |
 | **C-Instance** | Only one Photopher at a time. A second launch brings the running window to the front, with no message (ADR 0016). | `acquireOrSignal()`, `activationRequests` | file lock and wake file |
 
 C-Files:
@@ -829,8 +861,40 @@ grids.
   again so a test without the window gets the same answer).
 - **C-Kit**: the path row (**‹ Up to …**, path parts as buttons, the current part as plain text,
   the full place in small text), group tiles that open (hover, press and focus looks, hover text
-  after about half a second, none during a lock), and photo tiles. A photo tile has no hover,
-  focus or click until opening a photo exists, as group tiles had none before browsing by folder.
+  after about half a second, none during a lock), and photo tiles (they open the photo view,
+  below).
+
+**What the photo view builds of the UI** (opened from a folder group; loose photos, albums and
+search add their own sources later).
+- **C-Nav** also holds the **open photo**: the group it was opened from (its `GroupKey`) and the
+  photo on screen. Opening a photo tile sets it; Previous, Next and the arrows move it; Back clears
+  it. The level and its scroll position are untouched meanwhile, so Back shows the same level at
+  the same place. If a new snapshot no longer has the open photo in its group's sequence, the
+  photo view closes back to the group (the messages for that case come with the lock rules).
+- **C-PhotoUi** (`PhotoViewState`): from the snapshot and the open photo it works out, on the CPU
+  context, the group's photo sequence (`photoSequence`), the position ("photo N of M"), the path
+  and the group's name for **‹ Back to …**, and the folder's real names (`folderNames`). It asks
+  C-PhotoAccess for the picture (a grey "Loading…" box until it comes) and the facts, and
+  prefetches the neighbours. A picture that comes back `Damaged` shows M-10, greys out
+  **Copy picture** and fills the reason line (M-24). **Copy picture** and Ctrl+C go through
+  C-Share; Ctrl+C on a damaged photo shows M-11 and copies nothing. Results of a photo the user
+  has already left are dropped.
+- **The two layouts** are one custom layout in C-Kit. The switch is a pure rule on the content
+  width (style guide 7.14), and the photo area's height is what is left after the button row's
+  measured height, the reason line and the message room (one bar row, or the bar's real height
+  while a taller bar shows). In the narrow layout the area under the path row scrolls, keeps its
+  position across Previous and Next, and ends above the bar while a message shows.
+- **C-Messages** (`MessagesState`), first version: one action message at a time (M-01, M-11), held
+  at the window level so moving between views never removes it; a new one replaces it, **OK**
+  removes it. The message bar is a C-Kit control in C-Shell's message area, over the bottom of
+  the main column; My photos' grid gets extra room at its bottom while it shows.
+- **C-KeyRouting**: in the photo view, Escape and the mouse's back button are Back, the left and
+  right arrows are Previous and Next (nothing at the ends), and Ctrl+C is Copy; nothing during a
+  lock.
+- **C-Kit**: photo tiles open the photo view (hover ring, focus ring, Enter or Space), the photo
+  view's path row (**‹ Back to …**, the path as plain heading text, "photo N of M"), the big and
+  narrow Previous and Next buttons, the photo with its message box, the details panel (one or two
+  columns), the reason line, and the message bar with its **OK** button.
 
 #### ai (AI edition only)
 
@@ -869,7 +933,7 @@ grids.
 | `CountryLocator` | C-Country (Should); "no country" until then | Optional feature. |
 | `CatalogReader`, `CatalogWriter` | C-CatalogDb | Storage boundary. The writer is the single source of change sets. |
 | `ThumbnailStore`, `SettingsFile`, `BackupStore`, `SessionMarker` | C-ThumbStore, C-SettingsFile, C-Backup, C-SessionMarker | Storage boundaries. Failure cases are injected in tests. |
-| `KnownFolders`, `FolderPicker`, `Clipboard`, `SystemAppearance` | platform components | OS boundaries. A fake `KnownFolders` gives any known folders and sync roots, so the suggestion rule (C-Tracking) is tested with folders redirected into OneDrive. |
+| `KnownFolders`, `FolderPicker`, `Clipboard`, `SystemAppearance` | platform components | OS boundaries. A fake `KnownFolders` gives any known folders and sync roots, so the suggestion rule (C-Tracking) is tested with folders redirected into OneDrive. A recording fake `Clipboard` lets the tests copy without touching the computer's real clipboard. |
 | `UserNotices` | C-Messages + C-Dialogs (through the UI layer) | Lets C-Failures (services) reach the UI without depending on it. |
 | `PhotoAnalyzer`, `PhotoSearch` | C-Embedder, C-SemanticSearch (AI edition only) | Edition boundary (ADR 0002). `PhotoAnalyzer` has `prepare()` and, from the performance baseline, `analyze(photo, picture)` on the processors' decoded picture. |
 | `Clock` | system clock | Timing rules tested in virtual time. |
@@ -1107,7 +1171,8 @@ The same place on a different drive can be a separate tracked folder (REQ-SCAN-0
 | Allowed places (a copy of the tracked places, for the guard) | C-Tracking | Process, loaded from the catalog at start |
 | Decoded previews | C-ThumbCache | Process, bounded by bytes |
 | Marks with Undo on S-12 | C-ReviewUi | While S-12 is open |
-| Navigation, scroll positions | C-Nav | Process (Show by also in settings) |
+| Navigation, scroll positions, the open photo and the group it was opened from | C-Nav | Process (Show by also in settings) |
+| Prefetched pictures (at most three) | C-PhotoAccess | Process |
 | Selection, messages | C-Selection, C-Messages | Process |
 | Pending edit (Stretch) | C-Edit | Edit session |
 
@@ -1602,6 +1667,9 @@ sequenceDiagram
 
 - **Copy picture, Ctrl+C, Edit, and (Stretch) Save as a copy and Change the original** use the same
   path, with the action passed to C-AfterChange for M-32's wording.
+- **Until C-GoneFile and the photo view's unreachable state exist**, the photo view shows the
+  damaged case (M-10, M-24's damaged wording) for a file that is gone, stored only online or
+  can't be reached; those features replace it.
 - **Nothing about "online" is ever shown** (REQ-SCAN-30).
 - **A file that is there but has changed** opens as it is now, with nothing said. Whether it is
   still the same photo, and its preview and details, are settled at the next check
@@ -1627,8 +1695,13 @@ sequenceDiagram
     else Gone
         Share-->>UI: nothing copied
         UI->>After: onGone(photoId, Copy), M-32 couldn't copy
+    else ClipboardBusy
+        Share-->>UI: nothing copied, M-11 without a reason
     end
 ```
+
+Another program holding the clipboard is rare and brief: C-Clipboard tries again a few times
+within about half a second before it reports `Busy`.
 
 ### 4.12 Appearance changes, search, shutdown
 
@@ -2496,6 +2569,7 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | C-Files, C-OnlineOnlyProbe, C-Drives | The entry rule from raw listing data: every reparse-tag case, the hidden and system bits, the file-time conversion; allowed-places guard; probe consulted before every read; decision from attribute bits; link versus file decided by reparse tag | Windows lister on a temp folder: each entry's size, modified time and hidden and system flags, the same as `attributes(path)` gives, and a long path (over 260 characters) listed; the portable stub on a temp folder (it runs on Windows too, without junction cases); attributes of a real file; **a reparse-point file that is not a link (made with a test reparse tag, standing in for a cloud file kept locally) is listed as a `File`, and a non-link reparse-point directory (test tag) is listed as a `Directory`, while a symbolic link and a junction are listed as `Link` and not followed**. Windows refuses to read a file with a test tag and to list a folder with one (there is no filter driver for the tag), so real tests prove the **kind** C-Files gives, and what the scanner then does with an ordinary file or directory is proven with the fake `FileSystemPort`; reading a real cloud file kept locally is the owner's check (7.5, check 4). How links are made on the development machine, or skipped with a stated reason where they can't be, is settled in the LLD; the entry rule's unit tests cover every case either way; a directory the fake probe marks as stored only online is never listed, sets the online-only flag, and is not a skipped item, including when it is the tracked folder itself; attribute reads never open the file (a recording fake); every open goes through the guard; the guard refuses a read or listing outside the fake `AllowedPlaces` before opening anything, gives `Absent` for a link or an online-only file at read time, and leaves `attributes` unguarded; the drive top and label of the system drive; the known folders of the development machine come back as real, existing places |
 | C-Library | Applying each kind of change set and reachability state, with no catalog read; missing photos never in the snapshot; left-out count; a tracked folder's online-only flag derived from its covered folders, nested folders included; publication throttling, and one more publication when a lock ends | Load from a real catalog with missing rows; a scan's change sets give the same snapshot as loading the catalog afterwards |
 | C-Welcome | Completing with chosen suggestions writes the folders and the flag in one transaction and then sends FirstScan; **Not now** writes the flag only; a full disk changes nothing and sends nothing; nothing written means Welcome shows again | With real SQLite: after a restart, Welcome is skipped and the tracked folders are there |
+| C-PhotoAccess, C-Share, C-Clipboard | Loading decodes the file as it is now with the orientation read from it; every read or decode problem gives Damaged (until the gone-file and unreachable features); prefetching keeps at most three pictures, drops pictures that are no longer neighbours, waits for a running prefetch instead of decoding twice, and decodes again when the file's size or modified time changed; facts from the catalog row; the copy asks for at most 24 megapixels, reports Damaged without touching the clipboard, and passes a busy clipboard on; the clipboard picture is opaque and upright, with a busy clipboard tried again a few times | With real decoders and temp files: every orientation fixture and the rotated HEIC load upright; a file changed after the scan loads as it is now; a truncated or deleted file gives Damaged; a copy of a large picture is scaled to at most 24 megapixels |
 | C-ThumbCache | LRU bounded by bytes; loads off the UI thread; a photo with no preview yet is asked for again when `stored` names it, and never otherwise; loads for cells that leave the view are cancelled | — |
 | C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (`SamePlaceOnOtherDrive` carries the existing folder and its drive's stored label, and the folder is added as a separate one); the drive label is stored on add and refreshed when the drive is seen; **`reached_by_outer` is set on add**: false for a folder added inside a hidden or system folder of a tracked folder, true otherwise, and set for existing inner folders when an outer folder is added; rename with no lock; **suggestions**: Pictures, Desktop and Downloads in that order, a missing one left out, one redirected into OneDrive kept with its real place, a sync root itself never suggested, names filled in and unique; **allowed places** updated after the commit and before any job is sent, and removed only after a stop commits; stop impact counts unavailable but not missing photos, and the choices box comes from the catalog, counting present images only; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
 | C-Albums, C-Review, C-Prefs | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores the waiting state; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades; settings round trip |
@@ -2511,7 +2585,7 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
-| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02) |
+| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard) |
 | Theme | Contrast ratios recomputed from tokens; all four combinations complete | — |
 | Source rules (C-SourceRules) | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement, UX or feature IDs in code or test names; file opening outside C-Files (scope below the table). "First-party" means the project's own source folders, including tests and build logic, but not jextract's generated bindings | — |
 
@@ -2657,7 +2731,12 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   - browsing by folder: into tiles and chains, path parts, Up, Escape and the mouse back button,
     the scroll position kept per level, hover text, and previews filling in while a folder of
     several thousand photos is scrolled, with the loads of cells scrolled away cancelled (a fake
-    preview store counts loads started and cancelled).
+    preview store counts loads started and cancelled);
+  - the photo view: opening a photo tile, the details, "photo N of M", Previous, Next and the
+    arrows (greyed out and doing nothing at the ends), Back, Escape and the mouse's back button to
+    the same level and scroll position, "Loading…", a damaged photo (M-10, M-24, Ctrl+C with M-11),
+    Copy and Ctrl+C with M-01, one action message at a time that survives moving between views,
+    and the narrow layout keeping its scroll position across Previous and Next.
 - **Folder naming**: D-16, D-17 and D-07 with M-30's reasons; a drive with and without a label.
   Renaming updates the Folders row, the top-level tile and the breadcrumb at once.
 - **S-12**: the count in the side bar; marks and Undo on the row; "None of these are photos" per
@@ -2675,7 +2754,9 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   text, normal and high contrast:
   - required controls are displayed and inside the window;
   - no text is clipped;
-  - the photo view's button row is in view.
+  - the photo view's button row is in view. The normal photo view layout can't appear at 1024 wide
+    (the switch rule gives the narrow one below 1280, or 1464 with larger text), so it is checked
+    at the narrowest width that shows it, 640 tall.
 - **Wording**: a pseudo-language run checks that every visible string is translated and still fits.
 - **Appearance switching**: a fake computer setting change recomposes in one frame, during a lock
   too.

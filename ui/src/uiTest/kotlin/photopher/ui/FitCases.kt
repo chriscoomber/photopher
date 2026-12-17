@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollToNode
 import photopher.core.library.LibrarySnapshot
 import photopher.core.ports.KnownFolderKind
 import photopher.ui.kit.KitSemantics
+import photopher.ui.kit.PHOTO_TILE_TAG_PREFIX
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -29,7 +30,8 @@ private const val LONG_PLACE = "C:\\Users\\someone-with-a-long-name\\Documents\\
 
 /**
  * One screen state the layout must fit: how to put the window into it, the controls that must be in view, and
- * how many clickable controls there should be. [uiTexts] are Photopher's own words (changed by the pseudo-language);
+ * how many clickable controls there should be, photo tiles not counted. [uiTexts] are Photopher's own words
+ * (changed by the pseudo-language);
  * [userTexts] are the user's own data (never changed). [enter] names the tiles to click, in turn, to reach the level
  * the case is about.
  */
@@ -234,7 +236,11 @@ fun DesktopComposeUiTest.assertRequiredControlsInView(case: FitCase, includeUiTe
     for (text in texts) {
         assertInsideWindow("'$text'", onAllNodes(hasText(text), useUnmergedTree = true)[0], hasText(text))
     }
-    val clickables = onAllNodes(hasClickAction().or(isToggleable()))
+    // Photo tiles are left out of the count: the grid makes only as many as fit, which depends on the appearance.
+    val photoTile = SemanticsMatcher("is a photo tile") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(PHOTO_TILE_TAG_PREFIX) == true
+    }
+    val clickables = onAllNodes(hasClickAction().or(isToggleable()).and(photoTile.not()))
     val nodes = clickables.fetchSemanticsNodes()
     assertEquals(case.clickables, nodes.size, "the number of clickable controls")
     for (i in nodes.indices) assertInsideWindow("clickable control ${i + 1}", clickables[i])

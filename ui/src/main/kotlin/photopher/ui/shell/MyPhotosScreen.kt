@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
@@ -20,6 +24,12 @@ import photopher.ui.browse.BrowseState
 import photopher.ui.browse.BrowseView
 import photopher.ui.browse.ThumbCache
 import photopher.ui.kit.BusySign
+import photopher.ui.kit.MessageBarHost
+import photopher.ui.kit.MessageRow
+import photopher.ui.kit.gridMessageRoom
+import photopher.ui.kit.photoViewMessageRoom
+import photopher.ui.photo.PhotoView
+import photopher.ui.photo.PhotoViewState
 import photopher.ui.kit.PathRow
 import photopher.ui.kit.PathRowPart
 import photopher.ui.kit.PathRowUp
@@ -35,7 +45,12 @@ import photopher.ui.strings.first_scan_heading
 import photopher.ui.strings.first_scan_note_after_count
 import photopher.ui.strings.first_scan_note_alone
 import photopher.ui.strings.first_scan_second_line
+import photopher.ui.strings.message_cant_copy
+import photopher.ui.strings.message_cant_copy_with_reason
+import photopher.ui.strings.message_copied
+import photopher.ui.strings.message_ok
 import photopher.ui.strings.my_photos
+import photopher.ui.strings.photo_damaged_body
 import photopher.ui.strings.path_separator
 import photopher.ui.strings.up_to
 import photopher.ui.strings.progress_count
@@ -44,13 +59,25 @@ import photopher.ui.theme.Theme
 /**
  * My photos: the side bar, the path row and the content, with the scan lock over them. While locked a veil covers
  * the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
- * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it.
+ * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. While a photo
+ * is open ([photoView]) the photo view takes the place of the path row and the grid. The message bar from
+ * [messages] sits at the bottom of the main column, over either, and they keep room for it.
  */
 @Composable
-fun MyPhotosScreen(shell: ShellState, browse: BrowseState, nav: NavState, cache: ThumbCache) {
+fun MyPhotosScreen(
+    shell: ShellState,
+    browse: BrowseState,
+    nav: NavState,
+    cache: ThumbCache,
+    photoView: PhotoViewState,
+    messages: MessagesState,
+) {
     val locked by shell.locked.collectAsState()
     val overlay by shell.overlay.collectAsState()
     val view by browse.view.collectAsState()
+    val openPhoto by nav.photo.collectAsState()
+    val action by messages.action.collectAsState()
+    var barHeight by remember { mutableStateOf<Dp?>(null) }
     val title = stringResource(Res.string.my_photos)
     PlainBackground {
         Row(Modifier.fillMaxSize()) {
@@ -59,17 +86,26 @@ fun MyPhotosScreen(shell: ShellState, browse: BrowseState, nav: NavState, cache:
                 if (locked) Veil(Modifier.matchParentSize())
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxWidth()) {
-                        MyPhotosPathRow((view as? BrowseView.Level)?.level, nav)
-                        if (locked) Veil(Modifier.matchParentSize())
-                    }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        BrowseContent(browse, nav, cache)
+                if (openPhoto != null) {
+                    Box(Modifier.fillMaxSize()) {
+                        PhotoView(photoView, photoViewMessageRoom(barHeight), barShowing = action != null)
                         if (locked) Veil(Modifier.matchParentSize())
                         if (overlay == LockOverlay.BusySign) BusySign()
                     }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxWidth()) {
+                            MyPhotosPathRow((view as? BrowseView.Level)?.level, nav)
+                            if (locked) Veil(Modifier.matchParentSize())
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            BrowseContent(browse, nav, cache, gridMessageRoom(barHeight))
+                            if (locked) Veil(Modifier.matchParentSize())
+                            if (overlay == LockOverlay.BusySign) BusySign()
+                        }
+                    }
                 }
+                MessageBarHost(action?.let { listOf(actionRow(it, messages)) }.orEmpty()) { barHeight = it }
                 (overlay as? LockOverlay.Panel)?.let { panel ->
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(Theme.spacing.s4)) { LockPanel(panel) }
                 }
@@ -102,6 +138,19 @@ private fun MyPhotosPathRow(level: GroupLevel?, nav: NavState) {
         currentIsUserData = true,
         place = level?.place,
     )
+}
+
+/** The message bar row for [message], with **OK** dismissing it. */
+@Composable
+private fun actionRow(message: ActionMessage, messages: MessagesState): MessageRow {
+    val text = when (message) {
+        ActionMessage.Copied -> stringResource(Res.string.message_copied)
+        is ActionMessage.CantCopy -> when (message.reason) {
+            null -> stringResource(Res.string.message_cant_copy)
+            CantCopyReason.DAMAGED -> stringResource(Res.string.message_cant_copy_with_reason, stringResource(Res.string.photo_damaged_body))
+        }
+    }
+    return MessageRow(text, stringResource(Res.string.message_ok), messages::ok)
 }
 
 @Composable

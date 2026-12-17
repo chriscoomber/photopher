@@ -19,9 +19,13 @@ import photopher.core.concurrency.AppDispatchers
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.CatalogIdentity
+import photopher.core.ports.Clipboard
+import photopher.core.ports.ClipboardResult
 import photopher.core.ports.KnownFolder
 import photopher.core.ports.KnownFolderKind
+import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
+import photopher.core.ports.TargetSize
 import photopher.core.work.LockState
 import photopher.data.AppDirs
 import photopher.data.StoreOpenResult
@@ -121,6 +125,8 @@ class AppRootStartupOrderTest {
             },
             drives = PlatformPorts.drives(OsFamily.WINDOWS, dispatchers.io),
             knownFolders = FixedKnownFolders(knownFolders),
+            clipboard = TakingClipboard,
+            viewTarget = TargetSize.FitWithin(1920, 1080),
         )
         Files.createDirectories(appDataDir)
         val dirs = AppDirs(appDataDir, temp.resolve("resources"))
@@ -242,5 +248,10 @@ class AppRootStartupOrderTest {
         } finally {
             opened.close()
         }
+    }
+
+    /** A clipboard that only says it took each picture: tests never touch the computer's clipboard. */
+    private object TakingClipboard : Clipboard {
+        override suspend fun putImage(picture: RgbaPicture): ClipboardResult = ClipboardResult.Put
     }
 }

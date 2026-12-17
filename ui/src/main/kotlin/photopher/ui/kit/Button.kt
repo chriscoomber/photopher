@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,10 +30,13 @@ import androidx.compose.ui.text.style.TextAlign
 import photopher.ui.theme.Theme
 
 /**
- * The kinds of button: the one main action of a screen, every other action, and an earlier part of the "where am I"
- * path (a secondary button with heading-size words and less padding).
+ * The kinds of button: the one main action of a screen, every other action, an earlier part of the "where am I"
+ * path (a secondary button with heading-size words and less padding), and the main button on the dark message bar.
  */
-enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART }
+enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, ON_INK_MAIN }
+
+/** Where a button's icon sits: before the words, after them, or above them (the photo view's big Previous and Next). */
+enum class IconPlacement { BEFORE, AFTER, ABOVE }
 
 /** The three colours of a control in one state. */
 internal data class ControlColors(val fill: Color, val edge: Color, val text: Color)
@@ -45,8 +49,9 @@ internal fun fadedTo(target: Color): State<Color> =
 /**
  * A button with a visible edge in every state: resting, hovered, pressed, focused (ring) and greyed out.
  * It reads [LocalInputLocked]: during a lock it is greyed out and ignores clicks. [tall] makes the main
- * action of a screen bigger; [onTint] uses the edge that stays visible on a tinted background. [icon] sits before
- * the words, in their colour. [userData] marks words that are the user's own (a folder name on a path part).
+ * action of a screen bigger; [onTint] uses the edge that stays visible on a tinted background. [icon] sits where
+ * [iconPlacement] says, in the words' colour. [modifier] sizes the button (for example to fill a fixed size).
+ * [userData] marks words that are the user's own (a folder name on a path part).
  * Long words wrap inside the button rather than being cut off.
  *
  * Shows the hand pointer while it can be clicked.
@@ -59,7 +64,9 @@ fun KitButton(
     tall: Boolean = false,
     onTint: Boolean = false,
     icon: KitIcon? = null,
+    iconPlacement: IconPlacement = IconPlacement.BEFORE,
     userData: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val colors = Theme.colors
@@ -72,7 +79,12 @@ fun KitButton(
     val focused by interaction.collectIsFocusedAsState()
 
     val look = when {
+        !active && kind == ButtonKind.ON_INK_MAIN -> ControlColors(Color.Transparent, colors.inkLine, colors.inkDisabledText)
         !active -> ControlColors(colors.disabledFill, colors.disabledEdge, colors.disabledText)
+        kind == ButtonKind.ON_INK_MAIN -> when {
+            pressed || hovered -> ControlColors(colors.onInkMainHoverFill, colors.inkHoverEdge, colors.onInkMainHoverText)
+            else -> ControlColors(colors.onInkMainFill, colors.onInkMainEdge, colors.onInkMainText)
+        }
         kind == ButtonKind.PRIMARY -> when {
             pressed -> ControlColors(colors.primaryPressedFill, colors.primaryPressedEdge, colors.primaryPressedText)
             hovered -> ControlColors(colors.primaryHoverFill, colors.primaryHoverEdge, colors.primaryHoverText)
@@ -96,20 +108,30 @@ fun KitButton(
     }
     val padding = if (kind == ButtonKind.PATH_PART) Theme.spacing.s3 else sizes.buttonPaddingH
 
+    val ringColor = if (kind == ButtonKind.ON_INK_MAIN) colors.focusRingOnInk else colors.focusRing
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = if (tall) sizes.primaryTallHeight else sizes.minTarget)
             .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
-            .focusRing(focused, shapes.control)
+            .focusRing(focused, shapes.control, ringColor)
             .edged(shapes.control, fill, edge, shapes.controlEdge, dashed = !active && shapes.disabledEdgeDashed)
             .hoverable(interaction, enabled = active)
             .clickable(interaction, indication = null, enabled = active, role = Role.Button, onClick = onClick)
             .padding(horizontal = padding),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Theme.spacing.s2)) {
-            icon?.let { KitIconView(it, textColor) }
-            ThemedText(AnnotatedString(text), style, textColor, TextAlign.Center, userData)
+        val words = @Composable { ThemedText(AnnotatedString(text), style, textColor, TextAlign.Center, userData) }
+        if (iconPlacement == IconPlacement.ABOVE) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Theme.spacing.s2)) {
+                icon?.let { KitIconView(it, textColor) }
+                words()
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Theme.spacing.s2)) {
+                if (iconPlacement == IconPlacement.BEFORE) icon?.let { KitIconView(it, textColor) }
+                words()
+                if (iconPlacement == IconPlacement.AFTER) icon?.let { KitIconView(it, textColor) }
+            }
         }
     }
 }
