@@ -1,5 +1,8 @@
 package photopher.ui.shell
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,13 +60,18 @@ import photopher.ui.strings.check_them
 import photopher.ui.strings.folder_added_only_left_out
 import photopher.ui.strings.left_out_entry
 import photopher.ui.strings.left_out_entry_none
+import photopher.ui.strings.delete_album
 import photopher.ui.strings.folder_added_already_inside
 import photopher.ui.strings.folder_added_found
 import photopher.ui.strings.folder_added_heading
 import photopher.ui.strings.folder_added_nothing_found
 import photopher.ui.strings.folder_added_second_line
+import photopher.ui.strings.message_album_deleted
+import photopher.ui.strings.message_album_deleted_empty
 import photopher.ui.strings.message_show_them
 import photopher.ui.strings.message_taken_out
+import photopher.ui.strings.message_taken_out_of_this_album
+import photopher.ui.strings.rename_album
 import photopher.ui.kit.MessageBarHost
 import photopher.ui.kit.MessageRow
 import photopher.ui.kit.gridMessageRoom
@@ -113,6 +121,12 @@ import photopher.ui.theme.Theme
 /** The test tag of the top bar's **+ Add a folder**. */
 const val ADD_FOLDER_TAG = "addFolder"
 
+/** The test tag of the album's **Rename album** in the top bar. */
+const val RENAME_ALBUM_TAG = "renameAlbum"
+
+/** The test tag of the album's **Delete album** in the top bar. */
+const val DELETE_ALBUM_TAG = "deleteAlbum"
+
 /** The test tag of the side bar's way to My photos. */
 const val MY_PHOTOS_TAG = "sideBarMyPhotos"
 
@@ -127,7 +141,7 @@ fun sideBarAlbumTag(id: AlbumId): String = "sideBarAlbum-${id.value}"
 
 /**
  * The window after Welcome: the side bar and the place it shows, My photos (the path row and the content), an album
- * ([albums], with only **+ Add a folder** in its top bar) or Images left out ([review]), with the scan lock over them.
+ * ([albums], with **Rename album**, **Delete album** and **+ Add a folder** in its top bar) or Images left out ([review]), with the scan lock over them.
  * While locked a veil covers the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
  * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. The top bar,
  * over the path row at every level and over the empty states, holds Show by ([showBy]) and **+ Add a folder**
@@ -135,8 +149,9 @@ fun sideBarAlbumTag(id: AlbumId): String = "sideBarAlbum-${id.value}"
  * is open ([photoView]) the photo view takes the place of the top bar, the path row and the grid. The message bar
  * from [messages] sits at the bottom of the main column, over either, and they keep room for it: its notices in
  * their order, then the action message; **Show them** and **Check them** go through [after]. The side bar's entry for
- * the left-out images counts those of the library [snapshot], also while a scan is still finding them. New albums and
- * adding the open photo to one go through [albumFlow], whose dialogs the caller draws over all this.
+ * the left-out images counts those of the library [snapshot], also while a scan is still finding them. New albums,
+ * adding the open photo to one, and renaming and deleting the one shown go through [albumFlow], whose dialogs the caller
+ * draws over all this. The second click of a double-click, as [doublePress] knows it, opens no tile the dialog had covered.
  * [onMessagePressed] is called after a message's button, which goes with its message: the caller takes the focus from it.
  */
 @Composable
@@ -154,6 +169,7 @@ fun MyPhotosScreen(
     snapshot: StateFlow<LibrarySnapshot>,
     albums: AlbumsState,
     albumFlow: AlbumFlow,
+    doublePress: DoublePressGuard,
     onMessagePressed: () -> Unit,
 ) {
     val section by nav.section.collectAsState()
@@ -192,7 +208,7 @@ fun MyPhotosScreen(
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth()) {
-                                    TopBar(leading = { if (album == null) ShowByButtons(nav, showBy) }) {
+                                    TopBar(leading = { if (album == null) ShowByButtons(nav, showBy) else AlbumButtons(album, albumFlow) }) {
                                         KitButton(
                                             stringResource(Res.string.add_a_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS,
                                             modifier = Modifier.testTag(ADD_FOLDER_TAG), onClick = addFolder::start,
@@ -202,7 +218,7 @@ fun MyPhotosScreen(
                                 }
                                 if (locked) Veil(Modifier.matchParentSize())
                             }
-                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                            Box(Modifier.weight(1f).fillMaxWidth().ignoresSecondPress(doublePress)) {
                                 if (album == null) {
                                     BrowseContent(browse, nav, cache, gridMessageRoom(barHeight), addFolder::start, nav::goToLeftOut)
                                 } else {
@@ -217,7 +233,7 @@ fun MyPhotosScreen(
                 val rows = MessageSlot.stackOf(notices, action).map { slot ->
                     when (slot) {
                         is MessageSlot.OfNotice -> noticeRow(slot.notice, messages, after)
-                        is MessageSlot.OfAction -> actionRow(slot.message, messages, photoView::undo, albumFlow::undo)
+                        is MessageSlot.OfAction -> actionRow(slot.message, messages, photoView, albumFlow)
                     }
                 }
                 MessageBarHost(rows, onMessagePressed) { barHeight = it }
@@ -279,6 +295,16 @@ private fun AlbumPlaces(section: Section, nav: NavState, albums: AlbumsState, al
     if (list.isEmpty()) KitText(stringResource(Res.string.no_albums_yet), TextKind.SMALL, TextTone.MUTED)
 }
 
+/** What can be done to the album [id] itself. Both only open a dialog, so neither is emphasised. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AlbumButtons(id: AlbumId, albumFlow: AlbumFlow) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Theme.spacing.s3), verticalArrangement = Arrangement.spacedBy(Theme.spacing.s3)) {
+        KitButton(stringResource(Res.string.rename_album), ButtonKind.SECONDARY, modifier = Modifier.testTag(RENAME_ALBUM_TAG)) { albumFlow.rename(id) }
+        KitButton(stringResource(Res.string.delete_album), ButtonKind.SECONDARY, modifier = Modifier.testTag(DELETE_ALBUM_TAG)) { albumFlow.delete(id) }
+    }
+}
+
 /** **Show by**: the choice marked is the one the level on screen belongs to, so it changes together with it. */
 @Composable
 private fun ShowByButtons(nav: NavState, showBy: ShowByChoice) {
@@ -324,34 +350,45 @@ private fun MyPhotosPathRow(level: GroupLevel?, nav: NavState) {
     )
 }
 
-/** The message bar row for [message], with **OK** dismissing it, and **Undo** ([putBack] or [takeFromAlbum]) when it can be undone. */
+/** The message bar row for [message], with **OK** dismissing it, and **Undo** when what it says can be undone, by [photoView] or [albumFlow]. */
 @Composable
-private fun actionRow(
-    message: ActionMessage,
-    messages: MessagesState,
-    putBack: (ActionMessage.TakenOut) -> Unit,
-    takeFromAlbum: (ActionMessage.AddedToAlbum) -> Unit,
-): MessageRow {
+private fun actionRow(message: ActionMessage, messages: MessagesState, photoView: PhotoViewState, albumFlow: AlbumFlow): MessageRow {
     val ok = MessageButton(stringResource(Res.string.message_ok), main = true, messages::ok)
-    val text = when (message) {
-        is ActionMessage.TakenOut -> return MessageRow(
+    val undoWords = stringResource(Res.string.undo)
+    fun undoAndOk(undo: () -> Unit) = listOf(MessageButton(undoWords, main = false, undo), ok)
+    return when (message) {
+        is ActionMessage.TakenOut -> MessageRow(
             Emphasis.fill(
                 stringResource(if (message.wasInAlbum) Res.string.message_taken_out_of_albums else Res.string.message_taken_out),
                 Emphasis.name(message.fileName),
             ),
-            listOf(MessageButton(stringResource(Res.string.undo), main = false) { putBack(message) }, ok),
+            undoAndOk { photoView.undo(message) },
         )
-        is ActionMessage.AddedToAlbum -> return MessageRow(
+        is ActionMessage.AddedToAlbum -> MessageRow(
             Emphasis.fill(stringResource(Res.string.message_added_to_album), Emphasis.name(message.album)),
-            listOf(MessageButton(stringResource(Res.string.undo), main = false) { takeFromAlbum(message) }, ok),
+            undoAndOk { albumFlow.undo(message) },
         )
-        ActionMessage.Copied -> stringResource(Res.string.message_copied)
-        is ActionMessage.CantCopy -> when (message.reason) {
-            null -> stringResource(Res.string.message_cant_copy)
-            CantCopyReason.DAMAGED -> stringResource(Res.string.message_cant_copy_with_reason, stringResource(Res.string.photo_damaged_body))
+        is ActionMessage.TakenOutOfAlbum -> MessageRow(
+            Emphasis.fill(stringResource(Res.string.message_taken_out_of_this_album), Emphasis.name(message.album)),
+            undoAndOk { photoView.undo(message) },
+        )
+        is ActionMessage.AlbumDeleted -> {
+            val words = if (message.photoCount == 0) {
+                stringResource(Res.string.message_album_deleted_empty)
+            } else {
+                pluralStringResource(Res.plurals.message_album_deleted, message.photoCount)
+            }
+            MessageRow(Emphasis.fill(words, Emphasis.name(message.album)), listOf(ok))
+        }
+        ActionMessage.Copied -> MessageRow(AnnotatedString(stringResource(Res.string.message_copied)), listOf(ok))
+        is ActionMessage.CantCopy -> {
+            val words = when (message.reason) {
+                null -> stringResource(Res.string.message_cant_copy)
+                CantCopyReason.DAMAGED -> stringResource(Res.string.message_cant_copy_with_reason, stringResource(Res.string.photo_damaged_body))
+            }
+            MessageRow(AnnotatedString(words), listOf(ok))
         }
     }
-    return MessageRow(AnnotatedString(text), listOf(ok))
 }
 
 /** The message bar row for [notice]: its words, any buttons of its own, and **OK** dismissing it. */

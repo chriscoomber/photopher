@@ -93,6 +93,26 @@
     <string name="name_album_question">What would you like to call it?</string>
     <string name="name_album_taken">You can&#39;t make two albums with the same name. You already have an album called %1$s.</string>
     <string name="make_album">Make album</string>
+    <string name="name_album_later">You can change the name later.</string>
+    <string name="rename_album">Rename album</string>
+    <string name="rename_album_label">New name:</string>
+    <string name="rename">Rename</string>
+    <string name="delete_album">Delete album</string>
+    <string name="delete_album_title">Delete the album %1$s?</string>
+    <!-- The first place is the number of photos, the second the word delete_album_not, set in bold. -->
+    <plurals name="delete_album_body">
+        <item quantity="one">The photo in it will %2$s be deleted. It stays on your computer and in My photos. Only the album goes.</item>
+        <item quantity="other">The %1$s photos in it will %2$s be deleted. They stay on your computer and in My photos. Only the album goes.</item>
+    </plurals>
+    <string name="delete_album_not">not</string>
+    <string name="delete_album_body_empty">There are no photos in it.</string>
+    <string name="take_out_of_album">Take out of this album</string>
+    <string name="message_taken_out_of_this_album">Taken out of %1$s. The photo is still on your computer and in My photos.</string>
+    <plurals name="message_album_deleted">
+        <item quantity="one">Album %1$s deleted. The photo that was in it is still on your computer and in My photos.</item>
+        <item quantity="other">Album %1$s deleted. The photos that were in it are still on your computer and in My photos.</item>
+    </plurals>
+    <string name="message_album_deleted_empty">Album %1$s deleted.</string>
 
     <string name="busy_please_wait">Please wait</string>
     <string name="first_scan_heading">Please wait: Photopher is looking for your photos.</string>

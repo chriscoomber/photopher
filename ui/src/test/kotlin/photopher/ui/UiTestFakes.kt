@@ -327,12 +327,15 @@ class FakeMarks : ImageMarks {
 
 /**
  * Album changes that record what was asked in [calls]. [answer] runs before each call and can suspend, throw, or give
- * DiskFull instead of saving. An add or its undo says it changed something only while [changesAnything].
+ * DiskFull instead of saving. Everything but making an album says it changed something only while [changesAnything].
+ * [takenOut] is what is out of its album now, and [onSaved] runs after each call that was saved.
  */
 class FakeAlbums : AlbumChanges {
     val calls = mutableListOf<String>()
     var answer: suspend () -> SaveResult<Unit> = { SaveResult.Ok(Unit) }
     var changesAnything = true
+    val takenOut = mutableSetOf<AlbumPlace>()
+    var onSaved: suspend () -> Unit = {}
 
     override suspend fun make(name: String, first: PhotoId?): SaveResult<Album> =
         save("make $name with ${first?.value}", Album(AlbumId(77), name, setOfNotNull(first.takeIf { changesAnything })))
@@ -341,8 +344,21 @@ class FakeAlbums : AlbumChanges {
 
     override suspend fun undoAdd(place: AlbumPlace): SaveResult<Boolean> = save("undo ${place.photo.value} in ${place.album.value}", changesAnything)
 
-    private suspend fun <T> save(call: String, value: T): SaveResult<T> {
+    override suspend fun takeOut(place: AlbumPlace): SaveResult<Boolean> =
+        save("take ${place.photo.value} from ${place.album.value}", changesAnything) { takenOut += place }
+
+    override suspend fun undoTakeOut(place: AlbumPlace): SaveResult<Boolean> =
+        save("put back ${place.photo.value} in ${place.album.value}", changesAnything) { takenOut -= place }
+
+    override suspend fun rename(id: AlbumId, name: String): SaveResult<Boolean> = save("rename ${id.value} to $name", changesAnything)
+
+    override suspend fun delete(id: AlbumId): SaveResult<Boolean> = save("delete ${id.value}", changesAnything)
+
+    private suspend fun <T> save(call: String, value: T, change: () -> Unit = {}): SaveResult<T> {
         calls += call
-        return if (answer() == SaveResult.DiskFull) SaveResult.DiskFull else SaveResult.Ok(value)
+        if (answer() == SaveResult.DiskFull) return SaveResult.DiskFull
+        if (changesAnything) change()
+        onSaved()
+        return SaveResult.Ok(value)
     }
 }

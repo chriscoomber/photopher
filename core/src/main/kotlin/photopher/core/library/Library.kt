@@ -53,7 +53,7 @@ data class LibraryContents(
  * [photosReplaced] and the new row in [photosAdded].
  *
  * An image that becomes a photo again is listed without its albums: whoever follows the change sets keeps every album
- * place until it is in [albumPlacesRemoved] or its row is deleted ([photosReplaced], [photosRemoved]).
+ * place until it is in [albumPlacesRemoved], its row is deleted ([photosReplaced], [photosRemoved]) or its album is ([albumsDeleted]).
  */
 data class ChangeSet(
     /** New rows, and images that have just become photos by the user's choice or its undo. */
@@ -80,6 +80,10 @@ data class ChangeSet(
     val albumsAdded: List<Album> = emptyList(),
     val albumPlacesAdded: List<AlbumPlace> = emptyList(),
     val albumPlacesRemoved: List<AlbumPlace> = emptyList(),
+    /** Albums with another name, each with the name it has now. */
+    val albumsRenamed: Map<AlbumId, String> = emptyMap(),
+    /** Albums that are gone, and every place in them. The photos stay. */
+    val albumsDeleted: List<AlbumId> = emptyList(),
     val skippedItemsReplaced: Boolean = false,
     /** Set when the transaction changed it. */
     val appState: AppState? = null,

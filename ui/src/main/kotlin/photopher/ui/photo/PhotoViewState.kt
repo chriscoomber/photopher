@@ -17,6 +17,7 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import photopher.core.album.AlbumPlace
 import photopher.core.grouping.Grouping
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.Camera
@@ -24,6 +25,7 @@ import photopher.core.photo.PhotoId
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
 import photopher.core.ports.TargetSize
+import photopher.services.album.AlbumChanges
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoFactsSource
@@ -118,6 +120,7 @@ class SkiaPictureConverter(private val cpu: CoroutineDispatcher) : PictureConver
  * next photo of the group, else the one before, else closes; the message with its Undo shows once it is saved. Undo
  * goes back to the photo while the view is still where that took it. When
  * it can't be saved (a full disk, or any other failure) nothing changes and [reportProblem] is told.
+ * **Take out of this album** does the same through [albums] for a photo opened from an album, which stays in My photos.
  *
  * Main thread only: its methods are called from the UI and [scope] runs on the main thread. Unexpected failures to
  * read (a catalog read that throws) are not caught: they reach [scope]'s handling of uncaught failures.
@@ -131,6 +134,7 @@ class PhotoViewState(
     private val facts: PhotoFactsSource,
     private val sharing: PhotoSharing,
     private val marks: ImageMarks,
+    private val albums: AlbumChanges,
     private val converter: PictureConverter,
     private val messages: MessagesState,
     private val doublePress: DoublePressGuard,
@@ -151,7 +155,10 @@ class PhotoViewState(
     /** The picture and facts read for one photo. */
     private data class Loaded(val photo: PhotoId, val picture: PictureView, val details: PhotoDetailsView?)
 
-    /** A photo being taken out. [putBack] once its Undo is saved: the snapshot without it may still be on its way. */
+    /**
+     * A photo being taken out, of My photos or of the album it was opened from. [putBack] once its Undo is saved: the
+     * snapshot without it may still be on its way.
+     */
     private data class Leaving(val open: OpenPhoto, val putBack: Boolean = false)
 
     /** The view's own move from a photo taken out ([from]) to the one beside it ([to]). */
@@ -161,7 +168,7 @@ class PhotoViewState(
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val screenState = MutableStateFlow<PhotoScreen?>(null)
     private var copying = false
-    private var savingMark = false
+    private var saving = false
 
     /** The open photo while it is being taken out, until the snapshot without it has moved the view on. */
     private var leaving: Leaving? = null
@@ -234,13 +241,10 @@ class PhotoViewState(
      */
     fun notAPhoto() {
         val open = placed.value?.open ?: return
-        if (open.from is PhotoSource.Album) return
-        if (open != nav.photo.value || savingMark || leaving?.putBack == false || !doublePress.accepts()) return
+        if (open.from is PhotoSource.Album || !startsLeaving(open)) return
         val nameShown = screenState.value?.takeIf { it.photo == open.photo }?.details?.fileName
         val wasInAlbum = snapshot.value.albums.values.any { open.photo in it.photos }
-        leaving = Leaving(open)
-        goingBack = null
-        saveMark {
+        save {
             val taken = savedOrReport("take a photo out", reportProblem) {
                 // The name first: were it to fail after the mark, there would be no message to undo it from.
                 val fileName = nameShown ?: facts.facts(open.photo)?.fileName.orEmpty()
@@ -254,31 +258,72 @@ class PhotoViewState(
     }
 
     /**
-     * **Undo** on [message]: the photo is put back and the message goes. If the view is still where it went when the photo
-     * was taken out, it goes back to the photo; otherwise it stays where it is, also after the group's only photo. When it
-     * can't be saved the message stays, so it can be tried again. Ignored while a mark or undo is being saved, and for the second
-     * press of a double-click.
+     * Takes the photo on screen out of the album it was opened from, without asking. It works and is ignored as [notAPhoto]
+     * is. A photo opened from My photos has no such button, and nothing happens.
      */
-    fun undo(message: ActionMessage.TakenOut) {
-        if (savingMark || !doublePress.accepts()) return
-        saveMark {
-            val putBack = savedOrReport("undo taking a photo out", reportProblem) { marks.undo(message.mark) } ?: return@saveMark
-            messages.dismissAction(message)
-            if (!putBack) return@saveMark
-            leaving = leaving?.let { if (it.open.photo in message.mark.images) it.copy(putBack = true) else it }
-            goingBack = moved?.takeIf { it.from.photo in message.mark.images }
-            // The snapshot with the photo may have come before the save returned.
-            goBack()
+    fun takeOutOfAlbum() {
+        val here = placed.value ?: return
+        val album = (here.open.from as? PhotoSource.Album)?.id ?: return
+        if (!startsLeaving(here.open)) return
+        val place = AlbumPlace(album, here.open.photo)
+        save {
+            val taken = savedOrReport("take a photo out of an album", reportProblem) { albums.takeOut(place) }
+            if (taken == true) messages.showAction(ActionMessage.TakenOutOfAlbum(here.path.last(), place)) else leaving = null
         }
     }
 
-    private fun saveMark(save: suspend () -> Unit) {
-        savingMark = true
+    /** Whether a press that takes out [open] counts now. If so it is leaving from here on. */
+    private fun startsLeaving(open: OpenPhoto): Boolean {
+        if (open != nav.photo.value || saving || leaving?.putBack == false || !doublePress.accepts()) return false
+        leaving = Leaving(open)
+        goingBack = null
+        return true
+    }
+
+    /**
+     * **Undo** on [message]: the photo is put back and the message goes. If the view is still where it went when the photo
+     * was taken out, it goes back to the photo; otherwise it stays where it is, also after the group's only photo. When it
+     * can't be saved the message stays, so it can be tried again. Ignored while a photo is being taken out or put back, and for
+     * the second press of a double-click.
+     */
+    fun undo(message: ActionMessage.TakenOut) {
+        if (saving || !doublePress.accepts()) return
+        save {
+            val putBack = savedOrReport("undo taking a photo out", reportProblem) { marks.undo(message.mark) } ?: return@save
+            messages.dismissAction(message)
+            if (putBack) wasPutBack { it.from is PhotoSource.Level && it.photo in message.mark.images }
+        }
+    }
+
+    /**
+     * **Undo** on [message]: the photo is put back in that album, and the rest is as for a photo taken out of My photos. One
+     * whose file has gone since gets its place back too, but the view then stays where it is, also if the file returns.
+     */
+    fun undo(message: ActionMessage.TakenOutOfAlbum) {
+        if (saving || !doublePress.accepts()) return
+        save {
+            val putBack = savedOrReport("undo taking a photo out of an album", reportProblem) { albums.undoTakeOut(message.place) } ?: return@save
+            messages.dismissAction(message)
+            val photo = message.place.photo
+            if (putBack && photo in snapshot.value.photos) wasPutBack { it == OpenPhoto(PhotoSource.Album(message.place.album), photo) }
+        }
+    }
+
+    /** The photo for which [isIt] is true has been put back: the view goes back to it if it is still where that photo's leaving took it. */
+    private fun wasPutBack(isIt: (OpenPhoto) -> Boolean) {
+        leaving = leaving?.let { if (isIt(it.open)) it.copy(putBack = true) else it }
+        goingBack = moved?.takeIf { isIt(it.from) }
+        // The snapshot with the photo may have come before the save returned.
+        goBack()
+    }
+
+    private fun save(change: suspend () -> Unit) {
+        saving = true
         scope.launch {
             try {
-                save()
+                change()
             } finally {
-                savingMark = false
+                saving = false
             }
         }
     }
@@ -311,12 +356,9 @@ class PhotoViewState(
             // Taken out by the user: on to the photo beside it. Otherwise the photo, or its group, is no longer there:
             // back to the group (or the nearest level that still exists).
             val beside = if (takenOut) besideOpen() else null
-            if (beside != null) {
-                nav.stepTo(beside)
-                moved = Moved(open, open.copy(photo = beside))
-            } else {
-                nav.closePhoto()
-            }
+            if (beside != null) nav.stepTo(beside) else nav.closePhoto()
+            // An older move must not stay behind: the undo of this photo could go back on it.
+            if (takenOut) moved = beside?.let { Moved(open, open.copy(photo = it)) }
             return
         }
         // Only the result for the photo open now counts; one for a photo just left is stale.

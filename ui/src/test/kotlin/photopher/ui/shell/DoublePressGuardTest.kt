@@ -20,4 +20,14 @@ class DoublePressGuardTest {
         advanceTimeBy(1); runCurrent()
         assertTrue(guard.accepts())
     }
+
+    @Test
+    fun `asking whether it is holding starts nothing`() = runTest {
+        val guard = DoublePressGuard(backgroundScope)
+        assertFalse(guard.isHolding)
+        assertTrue(guard.accepts())
+        assertTrue(guard.isHolding)
+        advanceTimeBy(500); runCurrent()
+        assertFalse(guard.isHolding)
+    }
 }

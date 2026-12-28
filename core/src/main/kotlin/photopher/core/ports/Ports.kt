@@ -1,6 +1,7 @@
 package photopher.core.ports
 
 import photopher.core.album.Album
+import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.IdentityDetails
@@ -210,6 +211,22 @@ interface AlbumWriter {
 
     /** Takes a photo out of an album, whether or not it is shown now. False when it was not in it. */
     suspend fun takeFromAlbum(place: AlbumPlace): SaveResult<Boolean>
+
+    /**
+     * Takes back a [takeFromAlbum]. Unlike [putInAlbum] it also puts back an image that is missing or no photo by now, which
+     * then has its place again as if it had never been taken out. False when nothing changed: it is in the album already, or
+     * the image or the album has been deleted.
+     */
+    suspend fun putBackInAlbum(place: AlbumPlace, atMillis: Long): SaveResult<Boolean>
+
+    /**
+     * Gives an album another name; [nameKey] is as for [makeAlbum], and may be the album's own. Its photos stay in it. False
+     * when there is no such album.
+     */
+    suspend fun renameAlbum(id: AlbumId, name: String, nameKey: String): SaveResult<Boolean>
+
+    /** Deletes an album and every place in it, shown now or not; no image row is touched. False when there is no such album. */
+    suspend fun deleteAlbum(id: AlbumId): SaveResult<Boolean>
 }
 
 /** The catalog's read side. Reads run on the IO context, on their own connections. */

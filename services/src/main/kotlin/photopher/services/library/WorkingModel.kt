@@ -66,6 +66,11 @@ internal class WorkingModel(contents: LibraryContents) {
         var changed = change.albumsAdded.isNotEmpty()
         change.albumPlacesAdded.forEach { if (albumPhotos[it.album]?.add(it.photo) == true) changed = true }
         change.albumPlacesRemoved.forEach { if (albumPhotos[it.album]?.remove(it.photo) == true) changed = true }
+        change.albumsRenamed.forEach { (id, name) -> if (albumNames.replace(id, name) != null) changed = true }
+        change.albumsDeleted.forEach {
+            albumPhotos.remove(it)
+            if (albumNames.remove(it) != null) changed = true
+        }
         return changed
     }
 

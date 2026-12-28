@@ -271,3 +271,15 @@ INSERT INTO album_photo(album_id, image_id, added_at) VALUES (?, ?, ?);
 
 deleteAlbumPhoto:
 DELETE FROM album_photo WHERE album_id = ? AND image_id = ?;
+
+deleteAlbumPhotosOf:
+DELETE FROM album_photo WHERE album_id = ?;
+
+renameAlbum:
+UPDATE album SET name = ?, name_key = ? WHERE id = ?;
+
+deleteAlbum:
+DELETE FROM album WHERE id = ?;
+
+imageExists:
+SELECT COUNT(*) FROM image_file WHERE id = ?;

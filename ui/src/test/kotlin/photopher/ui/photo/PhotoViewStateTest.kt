@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import photopher.core.album.AlbumId
+import photopher.core.album.AlbumPlace
 import photopher.core.grouping.GroupKey
 import photopher.core.grouping.Grouping
 import photopher.core.grouping.ShowBy
@@ -27,6 +28,7 @@ import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
 import photopher.ui.folderNode
+import photopher.ui.FakeAlbums
 import photopher.ui.FakeMarks
 import photopher.ui.nav.NavState
 import photopher.ui.nav.Section
@@ -109,6 +111,7 @@ class PhotoViewStateTest {
         val pictures: FakePictures,
         val sharing: FakeSharing,
         val marks: FakeMarks,
+        val albums: FakeAlbums,
         val problems: List<String>,
         val messages: MessagesState,
         val state: PhotoViewState,
@@ -126,9 +129,10 @@ class PhotoViewStateTest {
         val sharing = FakeSharing()
         val messages = MessagesState()
         val marks = FakeMarks()
+        val albums = FakeAlbums()
         val problems = mutableListOf<String>()
         val state = PhotoViewState(
-            nav, snapshot, grouping, pictures, FakeFacts(), sharing, marks, { previewBitmap(1) }, messages, DoublePressGuard(backgroundScope), viewTarget, dispatcher, backgroundScope,
+            nav, snapshot, grouping, pictures, FakeFacts(), sharing, marks, albums, { previewBitmap(1) }, messages, DoublePressGuard(backgroundScope), viewTarget, dispatcher, backgroundScope,
         ) { problems += it }
         runCurrent()
         nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
@@ -137,7 +141,7 @@ class PhotoViewStateTest {
             nav.openPhoto(PhotoId(open))
             runCurrent()
         }
-        return Rig(snapshot, nav, pictures, sharing, marks, problems, messages, state)
+        return Rig(snapshot, nav, pictures, sharing, marks, albums, problems, messages, state)
     }
 
     // ---- What the view shows ----
@@ -694,6 +698,176 @@ class PhotoViewStateTest {
         val r = albumRig(open = 5)
         r.state.notAPhoto(); runCurrent()
         assertEquals(emptyList(), r.marks.calls)
+    }
+
+    // ---- Taking a photo out of the album it was opened from ----
+
+    private val holidayPlace = { photo: Long -> AlbumPlace(AlbumId(1), PhotoId(photo)) }
+
+    /** The library without what was taken out of the albums, photos 1, 9 and 5 in Holiday and 1 alone in Pets, as the change sets make it. */
+    private fun Rig.albumsCatchUp() {
+        val all = listOf(album(1, "Holiday", 1, 9, 5), album(2, "Pets", 1))
+        snapshot.value = library(snapshot.value.version + 1).copy(
+            albums = all.associate { a -> a.id to a.copy(photos = a.photos.filterTo(HashSet()) { AlbumPlace(a.id, it) !in albums.takenOut }) },
+        )
+    }
+
+    /** Photo [open] of album [album], with the library following each save at once. */
+    private fun TestScope.followingRig(open: Long, album: Long = 1): Rig = rig(open = null).also { r ->
+        r.albums.onSaved = { r.albumsCatchUp() }
+        r.albumsCatchUp(); runCurrent()
+        r.nav.goToAlbum(AlbumId(album))
+        r.nav.openAlbumPhoto(PhotoId(open)); runCurrent()
+    }
+
+    private fun Rig.outOfAlbum(): ActionMessage.TakenOutOfAlbum = assertIs<ActionMessage.TakenOutOfAlbum>(messages.action.value)
+
+    @Test
+    fun `taking out the first, a middle and the last photo shows the next, or the one before after the last, and says so`() = runTest {
+        for ((photo, next) in listOf(1L to 9L, 9L to 5L, 5L to 9L)) {
+            val r = followingRig(photo)
+            r.state.takeOutOfAlbum(); runCurrent()
+            assertEquals(listOf("take $photo from 1"), r.albums.calls)
+            assertEquals(PhotoId(next), r.screen.photo)
+            assertEquals(2, r.screen.count)
+            assertTrue(r.screen.inAlbum)
+            assertEquals(ActionMessage.TakenOutOfAlbum("Holiday", holidayPlace(photo)), r.messages.action.value)
+        }
+    }
+
+    @Test
+    fun `after the album's only photo the album shows, and undo leaves her there`() = runTest {
+        val r = followingRig(1, album = 2)
+        r.state.takeOutOfAlbum(); laterOn()
+        assertNull(r.nav.photo.value)
+        assertEquals(Section.Album(AlbumId(2)), r.nav.section.value)
+        r.state.undo(r.outOfAlbum()); laterOn()
+        assertNull(r.nav.photo.value)
+        assertEquals(setOf(PhotoId(1)), r.snapshot.value.albums.getValue(AlbumId(2)).photos)
+    }
+
+    @Test
+    fun `nothing can be taken out of an album while the photo was opened from My photos`() = runTest {
+        val r = rig(open = 1)
+        r.state.takeOutOfAlbum(); runCurrent()
+        assertEquals(emptyList(), r.albums.calls)
+    }
+
+    @Test
+    fun `a double-click takes one photo out of the album, however long the save takes`() = runTest {
+        val r = followingRig(1)
+        r.state.takeOutOfAlbum(); runCurrent()
+        r.state.takeOutOfAlbum(); runCurrent()
+        assertEquals(listOf("take 1 from 1"), r.albums.calls)
+        laterOn()
+        val gate = CompletableDeferred<Unit>()
+        r.albums.answer = { gate.await(); SaveResult.Ok(Unit) }
+        r.state.takeOutOfAlbum(); laterOn()
+        r.state.takeOutOfAlbum(); laterOn()
+        assertEquals(2, r.albums.calls.size)
+        gate.complete(Unit); runCurrent()
+        assertEquals(PhotoId(5), r.screen.photo)
+    }
+
+    @Test
+    fun `undo in the album goes back to the photo put back, in its old place, and pressed twice counts once`() = runTest {
+        for (photo in listOf(1L, 9L, 5L)) {
+            val r = followingRig(photo)
+            val place = r.screen.position
+            r.state.takeOutOfAlbum(); laterOn()
+            val message = r.outOfAlbum()
+            r.state.undo(message); r.state.undo(message); runCurrent()
+            assertEquals(listOf("take $photo from 1", "put back $photo in 1"), r.albums.calls)
+            assertNull(r.messages.action.value)
+            assertEquals(PhotoId(photo), r.screen.photo)
+            assertEquals(place to 3, r.screen.position to r.screen.count)
+        }
+    }
+
+    @Test
+    fun `undo in the album leaves her where she is once she has gone anywhere else`() = runTest {
+        val moves = listOf<(Rig) -> Unit>(
+            { it.state.next() }, { it.state.back() }, { it.nav.goToMyPhotos() }, { it.nav.goToLeftOut() }, { it.nav.goToAlbum(AlbumId(2)) },
+        )
+        for (move in moves) {
+            val r = followingRig(1)
+            r.state.takeOutOfAlbum(); laterOn()
+            move(r); runCurrent()
+            val (section, photo) = r.nav.section.value to r.nav.photo.value
+            r.state.undo(r.outOfAlbum()); laterOn()
+            assertEquals(section to photo, r.nav.section.value to r.nav.photo.value)
+            assertEquals(emptySet(), r.albums.takenOut)
+        }
+    }
+
+    @Test
+    fun `a second photo taken out replaces the message, and undo puts back only that one`() = runTest {
+        val r = followingRig(1)
+        r.state.takeOutOfAlbum(); laterOn()
+        r.state.takeOutOfAlbum(); laterOn()
+        r.state.undo(r.outOfAlbum()); laterOn()
+        assertEquals(setOf(holidayPlace(1)), r.albums.takenOut)
+        assertEquals(PhotoId(9), r.screen.photo)
+    }
+
+    @Test
+    fun `a move made for an earlier photo is never gone back on by a later undo`() = runTest {
+        val r = followingRig(1)
+        r.state.takeOutOfAlbum(); laterOn()
+        assertEquals(PhotoId(9), r.screen.photo)
+        // The same photo is then taken out of the album where it is the only one, so the view closes.
+        r.nav.goToAlbum(AlbumId(2)); r.nav.openAlbumPhoto(PhotoId(1)); runCurrent()
+        r.state.takeOutOfAlbum(); laterOn()
+        r.nav.goToAlbum(AlbumId(1)); r.nav.openAlbumPhoto(PhotoId(9)); runCurrent()
+        r.state.undo(r.outOfAlbum()); laterOn()
+        assertEquals(PhotoId(9), r.screen.photo)
+    }
+
+    @Test
+    fun `undoing for a photo that has gone missing since moves nothing, also when it comes back later`() = runTest {
+        val r = followingRig(1)
+        r.state.takeOutOfAlbum(); laterOn()
+        r.albums.onSaved = {}
+        r.snapshot.value = r.snapshot.value.let { it.copy(version = it.version + 1, photos = it.photos - PhotoId(1)) }; runCurrent()
+        r.state.undo(r.outOfAlbum()); laterOn()
+        assertNull(r.messages.action.value)
+        assertEquals(emptySet(), r.albums.takenOut)
+        r.albumsCatchUp(); runCurrent()
+        assertEquals(PhotoId(9), r.screen.photo)
+        assertEquals(3, r.screen.count)
+    }
+
+    @Test
+    fun `taking out or its undo that can't be saved changes nothing on screen, is reported, and can be tried again`() = runTest {
+        for (failure in listOf<suspend () -> SaveResult<Unit>>({ SaveResult.DiskFull }, { error("broken") })) {
+            val r = followingRig(9)
+            r.albums.answer = failure
+            r.state.takeOutOfAlbum(); laterOn()
+            assertEquals(PhotoId(9), r.screen.photo)
+            assertNull(r.messages.action.value)
+            assertEquals(1, r.problems.size)
+            r.albums.answer = { SaveResult.Ok(Unit) }
+            r.state.takeOutOfAlbum(); laterOn()
+            val message = r.outOfAlbum()
+            r.albums.answer = failure
+            r.state.undo(message); laterOn()
+            assertEquals(message, r.messages.action.value)
+            assertEquals(PhotoId(5), r.screen.photo)
+            assertEquals(2, r.problems.size)
+            r.albums.answer = { SaveResult.Ok(Unit) }
+            r.state.undo(message); laterOn()
+            assertEquals(PhotoId(9), r.screen.photo)
+        }
+    }
+
+    @Test
+    fun `a photo that is in the album no more by the time of the press raises no message`() = runTest {
+        val r = followingRig(9)
+        r.albums.changesAnything = false
+        r.albums.onSaved = {}
+        r.state.takeOutOfAlbum(); laterOn()
+        assertNull(r.messages.action.value)
+        assertEquals(PhotoId(9), r.screen.photo)
     }
 
     @Test

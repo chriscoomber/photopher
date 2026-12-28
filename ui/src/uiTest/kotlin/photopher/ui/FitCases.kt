@@ -400,13 +400,14 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(*longAlbums(30)).copy(leftOutCount = 2))) },
     FitCase(
         "an album with a long name and photos", false,
-        uiTexts = listOf("Add a folder", "40 photos", "Album: $LONGEST_ALBUM_NAME"), userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 5,
+        uiTexts = listOf("Add a folder", "Rename album", "Delete album", "40 photos", "Album: $LONGEST_ALBUM_NAME"),
+        userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 7,
         act = { openAlbum(1) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, *(1L..40L).toList().toLongArray())))) },
     FitCase(
         "an empty album with a long name", false,
         uiTexts = listOf("0 photos", "This album is empty.", "To add photos: go to My photos, click a photo, then press Add to album…"),
-        userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 5, act = { openAlbum(1) },
+        userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 7, act = { openAlbum(1) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME)))) },
     FitCase(
         "adding a photo with thirty albums with long names, one holding it", false,
@@ -421,7 +422,7 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "the new-album dialog with an empty box", false,
-        uiTexts = listOf("New album", "What would you like to call it?", "Cancel", "Make album"), userTexts = emptyList(), clickables = 11,
+        uiTexts = listOf("New album", "What would you like to call it?", "You can change the name later.", "Cancel", "Make album"), userTexts = emptyList(), clickables = 11,
         act = { openNewAlbum() },
     ) { Rig() },
     FitCase(
@@ -431,9 +432,56 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1).with(album(1, LONGEST_ALBUM_NAME)))) },
     FitCase(
         "the new-album dialog at forty letters", false,
-        uiTexts = listOf("A name can't be longer than 40 letters.", "Cancel", "Make album"), userTexts = emptyList(), clickables = 11,
+        uiTexts = listOf("A name can't be longer than 40 letters.", "You can change the name later.", "Cancel", "Make album"),
+        userTexts = emptyList(), clickables = 11,
         act = { openNewAlbum("$LONG_NAME and more") },
     ) { Rig() },
+    FitCase(
+        "the rename dialog with the longest name", false,
+        uiTexts = listOf("Rename album", "New name:", "A name can't be longer than 40 letters.", "Cancel", "Rename"),
+        userTexts = emptyList(), clickables = 10, act = { openAlbum(1); openRenameAlbum() },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, *(1L..40L).toList().toLongArray())))) },
+    FitCase(
+        "the rename dialog with another album's name", false,
+        uiTexts = listOf("You can't make two albums with the same name. You already have an album called $LONGEST_ALBUM_NAME.", "Cancel", "Rename"),
+        userTexts = emptyList(), clickables = 11, act = { openAlbum(1); openRenameAlbum(LONGEST_ALBUM_NAME) },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, "Holiday", 1, 2), album(2, LONGEST_ALBUM_NAME)))) },
+    FitCase(
+        "the delete dialog for an album with many photos and the longest name", false,
+        uiTexts = listOf(
+            "Delete the album $LONGEST_ALBUM_NAME?", "Cancel", "Delete album",
+            "The 40 photos in it will not be deleted. They stay on your computer and in My photos. Only the album goes.",
+        ),
+        userTexts = emptyList(), clickables = 9, act = { openAlbum(1); openDeleteAlbum() },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, *(1L..40L).toList().toLongArray())))) },
+    FitCase(
+        "the delete dialog for an empty album", false,
+        uiTexts = listOf("Delete the album Holiday?", "There are no photos in it.", "Cancel", "Delete album"),
+        userTexts = emptyList(), clickables = 9, act = { openAlbum(1); openDeleteAlbum() },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, "Holiday")))) },
+    FitCase(
+        "a photo of an album after another was taken out of it", false,
+        uiTexts = listOf("Copy picture", "Add to album…", "Take out of this album", "Undo", "OK"),
+        userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 12,
+        act = {
+            openAlbum(1)
+            openPhotoOfAlbum(2)
+            onNode(hasTestTag(photopher.ui.photo.TAKE_OUT_OF_ALBUM_TAG)).performClick()
+            awaitUntil("the message") { onAllNodes(hasTestTag(photopher.ui.kit.MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+        },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, *(1L..40L).toList().toLongArray())))) },
+    FitCase(
+        "My photos after an album with the longest name was deleted", false,
+        uiTexts = listOf("OK", "Photos in this folder", "No albums yet."), userTexts = listOf(PICTURES), clickables = 13, enter = listOf("Pictures"),
+        act = {
+            openAlbum(1)
+            openDeleteAlbum()
+            onNode(hasTestTag(photopher.ui.kit.DIALOG_MAIN_TAG)).performClick()
+            awaitUntil("the message") { onAllNodes(hasTestTag(photopher.ui.kit.MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+        },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, *(1L..40L).toList().toLongArray())))) },
 )
 
 /** Clicks the tiles [FitCase.enter] names, in turn, waiting for each to show first. */
@@ -592,6 +640,37 @@ fun DesktopComposeUiTest.openAddToAlbum(id: Long) {
     onNode(button).performClick()
     awaitDialog()
     // Long enough that the next press is one of its own.
+    mainClock.advanceTimeBy(600)
+    waitForIdle()
+}
+
+/** Opens photo [id] of the album shown. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.openPhotoOfAlbum(id: Long) {
+    val tile = hasTestTag(photopher.ui.kit.photoTileTag(photopher.core.photo.PhotoId(id)))
+    onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(tile)
+    onNode(tile).performClick()
+    awaitUntil("the photo view") { onAllNodes(hasTestTag(photopher.ui.photo.TAKE_OUT_OF_ALBUM_TAG)).fetchSemanticsNodes().isNotEmpty() }
+    // Long enough that the next press is one of its own.
+    mainClock.advanceTimeBy(600)
+    waitForIdle()
+}
+
+/** Opens the rename dialog of the album shown, and types [name] over the old one when given. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.openRenameAlbum(name: String? = null) {
+    onNode(hasTestTag(photopher.ui.shell.RENAME_ALBUM_TAG)).performClick()
+    awaitDialog()
+    if (name != null) onNode(hasTestTag(NAME_BOX_TAG)).performTextInput(name)
+    mainClock.advanceTimeBy(600)
+    waitForIdle()
+}
+
+/** Opens the question whether to delete the album shown. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.openDeleteAlbum() {
+    onNode(hasTestTag(photopher.ui.shell.DELETE_ALBUM_TAG)).performClick()
+    awaitDialog()
     mainClock.advanceTimeBy(600)
     waitForIdle()
 }

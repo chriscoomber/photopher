@@ -47,17 +47,21 @@ import photopher.ui.strings.photo_loading
 import photopher.ui.strings.photo_position
 import photopher.ui.strings.previous
 import photopher.ui.strings.reason_damaged
+import photopher.ui.strings.take_out_of_album
 import photopher.ui.theme.Theme
 
 /** The test tag of the photo view's **Add to album…**. */
 const val ADD_TO_ALBUM_TAG = "addToAlbum"
+
+/** The test tag of the photo view's **Take out of this album**. */
+const val TAKE_OUT_OF_ALBUM_TAG = "takeOutOfAlbum"
 
 /**
  * The photo view in My photos' main column: its path row, then the photo with Previous, Next, the details panel and
  * the button row, in the normal or narrow layout by the content width. [messageRoom] is the room kept under the
  * buttons for the message bar; [barShowing] says whether a message shows now. Shows nothing while [state] has no
  * photo. **Add to album…** calls [onAddToAlbum] with the photo on screen; it needs no picture, so it works while one
- * is loading or can't be shown.
+ * is loading or can't be shown. Neither does **Take out of this album**, there for a photo opened from an album.
  */
 @Composable
 fun PhotoView(state: PhotoViewState, messageRoom: Dp, barShowing: Boolean, onAddToAlbum: (PhotoId) -> Unit) {
@@ -93,8 +97,15 @@ fun PhotoView(state: PhotoViewState, messageRoom: Dp, barShowing: Boolean, onAdd
                                 stringResource(Res.string.add_to_album), ButtonKind.SECONDARY,
                                 modifier = Modifier.testTag(ADD_TO_ALBUM_TAG), onClick = { onAddToAlbum(shown.photo) },
                             )
-                            // Not from an album: "take it out" would look like taking it out of the album.
-                            if (!shown.inAlbum) KitButton(stringResource(Res.string.not_a_photo), ButtonKind.SECONDARY, onClick = state::notAPhoto)
+                            // One or the other: beside "Take out of this album", "Not a photo" would look like a second way to do that.
+                            if (shown.inAlbum) {
+                                KitButton(
+                                    stringResource(Res.string.take_out_of_album), ButtonKind.SECONDARY,
+                                    modifier = Modifier.testTag(TAKE_OUT_OF_ALBUM_TAG), onClick = state::takeOutOfAlbum,
+                                )
+                            } else {
+                                KitButton(stringResource(Res.string.not_a_photo), ButtonKind.SECONDARY, onClick = state::notAPhoto)
+                            }
                         }
                     },
                 )
