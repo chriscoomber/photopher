@@ -22,17 +22,21 @@ import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.core.ports.RgbaPicture
+import photopher.core.ports.SaveResult
 import photopher.core.ports.TargetSize
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
+import photopher.services.review.ImageMarks
 import photopher.ui.nav.NavState
 import photopher.ui.nav.OpenPhoto
 import photopher.ui.shell.ActionMessage
 import photopher.ui.shell.CantCopyReason
+import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.MessagesState
+import photopher.ui.shell.savedOrReport
 import java.time.LocalDateTime
 
 /** What the photo area shows. */
@@ -107,8 +111,13 @@ class SkiaPictureConverter(private val cpu: CoroutineDispatcher) : PictureConver
  * Copying goes through [sharing] and says how it went in [messages]: copied, or can't be copied (with the reason for
  * a damaged photo). While one copy runs, another is ignored.
  *
- * Main thread only: its methods are called from the UI and [scope] runs on the main thread. Unexpected failures
- * (a catalog read that throws) are not caught: they reach [scope]'s handling of uncaught failures.
+ * **Not a photo** takes the photo out through [marks]. Once the new snapshot no longer has it, the view goes on to the
+ * next photo of the group, else the one before, else closes; the message with its Undo shows once it is saved. Undo
+ * goes back to the photo while the view is still where that took it. When
+ * it can't be saved (a full disk, or any other failure) nothing changes and [reportProblem] is told.
+ *
+ * Main thread only: its methods are called from the UI and [scope] runs on the main thread. Unexpected failures to
+ * read (a catalog read that throws) are not caught: they reach [scope]'s handling of uncaught failures.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhotoViewState(
@@ -118,11 +127,14 @@ class PhotoViewState(
     private val pictures: PhotoPictures,
     private val facts: PhotoFactsSource,
     private val sharing: PhotoSharing,
+    private val marks: ImageMarks,
     private val converter: PictureConverter,
     private val messages: MessagesState,
+    private val doublePress: DoublePressGuard,
     private val viewTarget: TargetSize,
     private val cpu: CoroutineDispatcher,
     private val scope: CoroutineScope,
+    private val reportProblem: (String) -> Unit = { System.err.println(it) },
 ) {
     /** Where the open photo sits in its group, worked out from one snapshot. */
     private data class Placed(
@@ -136,10 +148,26 @@ class PhotoViewState(
     /** The picture and facts read for one photo. */
     private data class Loaded(val photo: PhotoId, val picture: PictureView, val details: PhotoDetailsView?)
 
+    /** A photo being taken out. [putBack] once its Undo is saved: the snapshot without it may still be on its way. */
+    private data class Leaving(val open: OpenPhoto, val putBack: Boolean = false)
+
+    /** The view's own move from a photo taken out ([from]) to the one beside it ([to]). */
+    private data class Moved(val from: OpenPhoto, val to: OpenPhoto)
+
     private val placed = MutableStateFlow<Placed?>(null)
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val screenState = MutableStateFlow<PhotoScreen?>(null)
     private var copying = false
+    private var savingMark = false
+
+    /** The open photo while it is being taken out, until the snapshot without it has moved the view on. */
+    private var leaving: Leaving? = null
+
+    /** The last such move, for an Undo to go back on. */
+    private var moved: Moved? = null
+
+    /** The move to go back on as soon as the snapshot has the photo again, unless the user goes elsewhere first. */
+    private var goingBack: Moved? = null
     private var prefetched: List<PhotoId>? = null
 
     /** What the photo view shows, or null while no photo is open. */
@@ -195,6 +223,61 @@ class PhotoViewState(
         }
     }
 
+    /**
+     * Takes the photo on screen out of My photos, without asking. Works whether or not its picture could be shown.
+     * Ignored while an earlier one is being saved, while the photo is already out and only waits to leave the screen, for
+     * the second press of a double-click (which would take out the next photo too), and in the moment after a step while
+     * the photo before is still on screen.
+     */
+    fun notAPhoto() {
+        val open = placed.value?.open ?: return
+        if (open != nav.photo.value || savingMark || leaving?.putBack == false || !doublePress.accepts()) return
+        val nameShown = screenState.value?.takeIf { it.photo == open.photo }?.details?.fileName
+        leaving = Leaving(open)
+        goingBack = null
+        saveMark {
+            val taken = savedOrReport("take a photo out", reportProblem) {
+                // The name first: were it to fail after the mark, there would be no message to undo it from.
+                val fileName = nameShown ?: facts.facts(open.photo)?.fileName.orEmpty()
+                when (val saved = marks.takeOut(open.photo)) {
+                    is SaveResult.Ok -> SaveResult.Ok(ActionMessage.TakenOut(fileName, saved.value))
+                    SaveResult.DiskFull -> SaveResult.DiskFull
+                }
+            }
+            if (taken == null || taken.mark.images.isEmpty()) leaving = null else messages.showAction(taken)
+        }
+    }
+
+    /**
+     * **Undo** on [message]: the photo is put back and the message goes. If the view is still where it went when the photo
+     * was taken out, it goes back to the photo; otherwise it stays where it is, also after the group's only photo. When it
+     * can't be saved the message stays, so it can be tried again. Ignored while a mark or undo is being saved, and for the second
+     * press of a double-click.
+     */
+    fun undo(message: ActionMessage.TakenOut) {
+        if (savingMark || !doublePress.accepts()) return
+        saveMark {
+            val putBack = savedOrReport("undo taking a photo out", reportProblem) { marks.undo(message.mark) } ?: return@saveMark
+            messages.dismissAction(message)
+            if (!putBack) return@saveMark
+            leaving = leaving?.let { if (it.open.photo in message.mark.images) it.copy(putBack = true) else it }
+            goingBack = moved?.takeIf { it.from.photo in message.mark.images }
+            // The snapshot with the photo may have come before the save returned.
+            goBack()
+        }
+    }
+
+    private fun saveMark(save: suspend () -> Unit) {
+        savingMark = true
+        scope.launch {
+            try {
+                save()
+            } finally {
+                savingMark = false
+            }
+        }
+    }
+
     private fun stepBy(offset: Int) {
         val place = placed.value ?: return
         val index = place.sequence.indexOf(place.open.photo)
@@ -213,15 +296,44 @@ class PhotoViewState(
     }
 
     private fun onPlaced(place: Placed?, open: OpenPhoto?) {
+        val takenOut = open != null && open == leaving?.open
+        // Put back before the snapshot without it came: the one with it follows, so the photo just stays on screen.
+        if (takenOut && place == null && leaving?.putBack == true) return
+        // Moved on, about to, or put back and still here: nothing is leaving any more.
+        if (!takenOut || place == null || leaving?.putBack == true) leaving = null
         if (open != null && place == null) {
-            // The photo, or its group, is no longer there: back to the group (or the nearest level that still exists).
-            nav.closePhoto()
+            // Taken out by the user: on to the photo beside it. Otherwise the photo, or its group, is no longer there:
+            // back to the group (or the nearest level that still exists).
+            val beside = if (takenOut) besideOpen() else null
+            if (beside != null) {
+                nav.stepTo(beside)
+                moved = Moved(open, open.copy(photo = beside))
+            } else {
+                nav.closePhoto()
+            }
             return
         }
         // Only the result for the photo open now counts; one for a photo just left is stale.
         placed.value = place?.takeIf { it.open == nav.photo.value }
+        goBack()
         place?.let { prefetchAround(it) }
         publish()
+    }
+
+    /** Goes back on the move [goingBack] once the photo is in the group again; forgets it when the user has gone elsewhere. */
+    private fun goBack() {
+        val move = goingBack ?: return
+        val here = nav.photo.value == move.to
+        if (here && placed.value?.takeIf { it.open == move.to }?.sequence?.contains(move.from.photo) != true) return
+        goingBack = null
+        if (here) nav.stepTo(move.from.photo)
+    }
+
+    /** The photo after the open one as last placed, else the one before it. */
+    private fun besideOpen(): PhotoId? {
+        val place = placed.value ?: return null
+        val index = place.sequence.indexOf(place.open.photo)
+        return place.sequence.getOrNull(index + 1) ?: place.sequence.getOrNull(index - 1)
     }
 
     private fun prefetchAround(place: Placed) {

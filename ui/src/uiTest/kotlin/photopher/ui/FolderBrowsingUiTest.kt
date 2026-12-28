@@ -372,6 +372,7 @@ class FolderBrowsingUiTest {
         override suspend fun get(id: PhotoId): StoredPreview? = previews[id].also { asked += id }
         override suspend fun put(preview: StoredPreview): SaveResult<Unit> = error("the screens never write previews")
         override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = error("the screens never write previews")
+        override suspend fun remove(ids: Collection<PhotoId>): SaveResult<Unit> = error("unused")
         override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> = emptyMap()
     }
 }

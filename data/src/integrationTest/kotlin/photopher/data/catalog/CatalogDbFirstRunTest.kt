@@ -746,8 +746,8 @@ class CatalogDbFirstRunTest {
     // ---- Generation ----
 
     @Test
-    fun `the catalog's development generation is three`() {
-        assertEquals(3L, CatalogDb.GENERATION)
+    fun `the catalog's development generation is four`() {
+        assertEquals(4L, CatalogDb.GENERATION)
     }
 
     @Test
@@ -756,7 +756,7 @@ class CatalogDbFirstRunTest {
         okIds(first.addTrackedFolders(listOf(folder("Pictures", "C:\\Pictures")), completingWelcome = true))
         val oldIdentity = first.identity
         first.close()
-        update("UPDATE store_meta SET generation = 2")
+        update("UPDATE store_meta SET generation = 3")
 
         val result = CatalogDb.open(file, UpperCaseUtf16PathKeys, realDispatchers)
 

@@ -192,6 +192,14 @@ private fun DetailsFieldView(field: DetailsField) {
 /** A step button's words, whether it can be used now, and what it does. */
 class StepButton(val text: String, val enabled: Boolean, val onClick: () -> Unit)
 
+/** The photo view's row of [buttons], 12 apart; the row wraps when they don't fit beside each other. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PhotoButtons(buttons: @Composable () -> Unit) {
+    val gap = Arrangement.spacedBy(Theme.spacing.s3)
+    FlowRow(horizontalArrangement = gap, verticalArrangement = gap) { buttons() }
+}
+
 /**
  * The photo view below the path row, in its normal or narrow layout ([narrow]; the caller decides it with
  * [PhotoViewLayoutRule.isNarrow]). The same parts in both: the [photoArea], [previous] and [next], the [details]

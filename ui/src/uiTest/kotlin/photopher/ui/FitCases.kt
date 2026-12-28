@@ -45,7 +45,8 @@ private const val LONG_PLACE = "C:\\Users\\someone-with-a-long-name\\Documents\\
 
 /**
  * One screen state the layout must fit: how to put the window into it, the controls that must be in view, and
- * how many clickable controls there should be, photo tiles not counted. [uiTexts] are Photopher's own words
+ * how many clickable controls there should be, photo tiles and the left-out list's buttons not counted: only those in
+ * view are made. [leftOutParts] says how many buttons each heading and row of that list has, by its test tag. [uiTexts] are Photopher's own words
  * (changed by the pseudo-language);
  * [userTexts] are the user's own data (never changed). [enter] names the tiles to click, in turn, to reach the level
  * the case is about; [act] then does anything else the state needs (opening a dialog, raising a message).
@@ -58,6 +59,7 @@ class FitCase(
     val userTexts: List<String>,
     val clickables: Int,
     val toggleables: Int = 0,
+    val leftOutParts: Map<String, Int> = emptyMap(),
     val enter: List<String> = emptyList(),
     val act: DesktopComposeUiTest.(Rig) -> Unit = {},
     val build: DesktopComposeUiTest.() -> Rig,
@@ -143,6 +145,11 @@ internal fun leftOutRig(): Rig = Rig(
     leftOut = listOf(
         leftOutFolder(10, "$LONGEST_FRIENDLY_NAME › $LONG_NAME › Sent", "$LONG_PLACE\\$LONG_NAME\\Sent", 1L to LONG_FILE, 2L to "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.png"),
     ),
+)
+
+/** How many buttons the heading and the two rows of [leftOutRig] have. */
+private fun leftOutButtons(heading: Int, first: Int, second: Int) = mapOf(
+    photopher.ui.kit.reviewHeadingTag(10) to heading, photopher.ui.kit.reviewRowTag(1) to first, photopher.ui.kit.reviewRowTag(2) to second,
 )
 
 @OptIn(ExperimentalTestApi::class)
@@ -339,18 +346,30 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "the left-out images before one is shown", false,
-        uiTexts = listOf("Images left out", "2 images, in 1 folder", "Press Show next to an image to see it here.", "2 images left out"),
-        userTexts = listOf(LONG_FILE), clickables = 4, act = { openLeftOut() },
+        uiTexts = listOf("Images left out", "2 images, in 1 folder", "Press Show next to an image to see it here.", "2 images left out", "None of these are photos", "It's a photo", "Not a photo"),
+        userTexts = listOf(LONG_FILE), clickables = 2, leftOutParts = leftOutButtons(1, 3, 3), act = { openLeftOut() },
     ) { leftOutRig() },
     FitCase(
         "the left-out images with one shown", false,
-        uiTexts = listOf("Show"), userTexts = listOf(LONG_FILE), clickables = 4, act = { openLeftOut(); pressShow(1) },
+        uiTexts = listOf("Show"), userTexts = listOf(LONG_FILE), clickables = 2, leftOutParts = leftOutButtons(1, 3, 3), act = { openLeftOut(); pressShow(1) },
     ) { leftOutRig() },
     FitCase(
         "the left-out images with one that can't be shown", false,
-        uiTexts = listOf("This image can't be shown.", "The file may be damaged."), userTexts = listOf(LONG_FILE), clickables = 4,
+        uiTexts = listOf("This image can't be shown.", "The file may be damaged."), userTexts = listOf(LONG_FILE), clickables = 2, leftOutParts = leftOutButtons(1, 3, 3),
         act = { openLeftOut(); pressShow(1) },
     ) { leftOutRig().also { it.pictures.damaged += photopher.core.photo.PhotoId(1) } },
+    FitCase(
+        "the left-out images with one marked as a photo", false,
+        uiTexts = listOf("1 image, in 1 folder", "Marked as a photo. It is now in My photos.", "Undo", "None of these are photos"),
+        userTexts = listOf(LONG_FILE), clickables = 2, leftOutParts = leftOutButtons(1, 1, 3),
+        act = { openLeftOut(); pressLeftOut(photopher.ui.kit.reviewRowTag(1), 1) },
+    ) { leftOutRig() },
+    FitCase(
+        "the left-out images with a whole folder marked", false,
+        uiTexts = listOf("No images left to check", "2 images marked as not photos.", "Marked as not a photo.", "Undo"),
+        userTexts = listOf(LONG_FILE), clickables = 2, leftOutParts = leftOutButtons(1, 0, 0),
+        act = { openLeftOut(); pressLeftOut(photopher.ui.kit.reviewHeadingTag(10), 0) },
+    ) { leftOutRig() },
     FitCase(
         "the left-out images when there are none", false,
         uiTexts = listOf("Images left out", "No images left out"), userTexts = emptyList(), clickables = 2, act = { openLeftOut() },
@@ -445,10 +464,21 @@ fun DesktopComposeUiTest.assertRequiredControlsInView(case: FitCase, includeUiTe
     val photoTile = SemanticsMatcher("is a photo tile") {
         it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(PHOTO_TILE_TAG_PREFIX) == true
     }
-    val clickables = onAllNodes(hasClickAction().or(isToggleable()).and(photoTile.not()))
+    val inLeftOutList = androidx.compose.ui.test.hasAnyAncestor(
+        SemanticsMatcher("is a heading or row of the left-out list") { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag).let { it != null && (it.startsWith("reviewRow-") || it.startsWith("reviewHeading-")) }
+        },
+    )
+    val clickables = onAllNodes(hasClickAction().or(isToggleable()).and(photoTile.not()).and(inLeftOutList.not()))
     val nodes = clickables.fetchSemanticsNodes()
     assertEquals(case.clickables, nodes.size, "the number of clickable controls")
     for (i in nodes.indices) assertInsideWindow("clickable control ${i + 1}", clickables[i])
+    for ((tag, count) in case.leftOutParts) {
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+        val buttons = onAllNodes(hasClickAction().and(androidx.compose.ui.test.hasAnyAncestor(hasTestTag(tag))))
+        assertEquals(count, buttons.fetchSemanticsNodes().size, "the buttons of $tag")
+        for (i in 0 until count) assertInsideWindow("button ${i + 1} of $tag", buttons[i])
+    }
 }
 
 /** Presses **+ Add a folder** in the top bar and waits for the dialog the picked folder leads to. */
@@ -492,8 +522,27 @@ fun DesktopComposeUiTest.openLeftOut() {
 fun DesktopComposeUiTest.pressShow(id: Long) {
     val row = hasTestTag(photopher.ui.kit.reviewRowTag(id))
     onNode(hasScrollToIndexAction()).performScrollToNode(row)
-    onNode(hasClickAction().and(androidx.compose.ui.test.hasAnyAncestor(row))).performClick()
+    // Show is the first of the row's buttons.
+    onAllNodes(hasClickAction().and(androidx.compose.ui.test.hasAnyAncestor(row)))[0].performClick()
     awaitUntil("the picture area") { onAllNodes(hasTestTag(photopher.ui.kit.REVIEW_PICTURE_TAG), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    waitForIdle()
+}
+
+/** The [index]th button of the left-out row or heading with [tag], brought into view. Found by place, so in every language. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.leftOutButton(tag: String, index: Int): androidx.compose.ui.test.SemanticsNodeInteraction {
+    onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+    return onAllNodes(hasClickAction().and(androidx.compose.ui.test.hasAnyAncestor(hasTestTag(tag))))[index]
+}
+
+/** Presses that button and waits until its row or heading has changed; then long enough that the next press is one of its own. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.pressLeftOut(tag: String, index: Int) {
+    val buttons = hasClickAction().and(androidx.compose.ui.test.hasAnyAncestor(hasTestTag(tag)))
+    val before = onAllNodes(buttons).fetchSemanticsNodes().size
+    leftOutButton(tag, index).performClick()
+    awaitUntil("the change of $tag") { onAllNodes(buttons).fetchSemanticsNodes().size != before || tag.startsWith("reviewHeading") }
+    mainClock.advanceTimeBy(600)
     waitForIdle()
 }
 

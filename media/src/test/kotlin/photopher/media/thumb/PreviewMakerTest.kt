@@ -49,6 +49,8 @@ class PreviewMakerTest {
 
         override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> = SaveResult.Ok(Unit).also { saved += previews }
 
+        override suspend fun remove(ids: Collection<PhotoId>): SaveResult<Unit> = error("unused")
+
         override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
             saved.filter { it.photoId in ids }.associate { it.photoId to it.fingerprint }
     }

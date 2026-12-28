@@ -36,6 +36,7 @@ import photopher.core.ports.CatalogIdentity
 import photopher.core.ports.CatalogImage
 import photopher.core.ports.CatalogReader
 import photopher.core.ports.CatalogWriter
+import photopher.core.ports.ChoiceMade
 import photopher.core.ports.ImageAtLocation
 import photopher.core.ports.ImageRecord
 import photopher.core.ports.ImageCounts
@@ -219,6 +220,50 @@ class CatalogDb private constructor(
             }
     }
 
+    override suspend fun chooseImages(ids: List<PhotoId>, from: Verdict, choice: Verdict): SaveResult<List<ChoiceMade>> = write {
+        val made = mutableListOf<ChoiceMade>()
+        val change = changeChoices(ids) { id, before, verdict ->
+            if (verdict != from) return@changeChoices null
+            made += ChoiceMade(id, before, choice)
+            NewChoice(choice)
+        }
+        Written(made, change)
+    }
+
+    override suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Boolean> = write {
+        val made = choices.associateBy { it.id }
+        val change = changeChoices(choices.map { it.id }) { id, now, _ -> made.getValue(id).takeIf { it.now == now }?.let { NewChoice(it.before) } }
+        Written(change != null, change)
+    }
+
+    /** The choice an image is given; null is none. */
+    private class NewChoice(val choice: Verdict?)
+
+    /**
+     * Inside the caller's transaction: asks [decide] about each present image of [ids], from its present choice and
+     * what it counts as, and stores the choice it gives (null: leave the image alone). Gives the change set saying
+     * what the images changed now are; null when none was.
+     */
+    private fun changeChoices(ids: List<PhotoId>, decide: (id: PhotoId, choice: Verdict?, verdict: Verdict) -> NewChoice?): ChangeSet? {
+        val photos = mutableListOf<PhotoSummary>()
+        val leftOut = mutableListOf<PhotoId>()
+        val notPhotos = mutableListOf<PhotoId>()
+        for (id in ids) {
+            val row = queries.presentImageForChoice(id.value).executeAsOneOrNull() ?: continue
+            val new = decide(id, row.user_verdict, effectiveVerdict(row.user_verdict, row.auto_verdict)) ?: continue
+            queries.setUserVerdict(new.choice, id.value)
+            when (effectiveVerdict(new.choice, row.auto_verdict)) {
+                Verdict.PHOTO -> photos += PhotoSummary(
+                    id, FolderId(row.folder_id), PathKey(row.name_key), row.taken_at?.let(::parseTakenAt), Camera(row.camera_make, row.camera_model),
+                )
+                Verdict.LEFT_OUT -> leftOut += id
+                Verdict.NOT_PHOTO -> notPhotos += id
+            }
+        }
+        if (photos.isEmpty() && leftOut.isEmpty() && notPhotos.isEmpty()) return null
+        return ChangeSet(photosAdded = photos, imagesLeftOut = leftOut, imagesNotPhotos = notPhotos)
+    }
+
     override suspend fun completeWelcome(): SaveResult<Unit> = write {
         queries.completeWelcome()
         Written(Unit, ChangeSet(appState = AppState(welcomeCompleted = true, startedAgain = false)))
@@ -320,10 +365,13 @@ class CatalogDb private constructor(
         )
     }
 
-    override suspend fun leftOutImages(): List<LeftOutImage> = withContext(dispatchers.io) {
-        queries.leftOutImages().executeAsList().map {
-            LeftOutImage(PhotoId(it.id), FolderId(it.folder_id), ImageLocation(DriveIdentity(it.drive_identity), it.folder_path, it.name))
-        }
+    override suspend fun leftOutImages(also: Set<PhotoId>): List<LeftOutImage> = withContext(dispatchers.io) {
+        fun listed(id: Long, folder: Long, name: String, folderPath: String, drive: String) =
+            LeftOutImage(PhotoId(id), FolderId(folder), ImageLocation(DriveIdentity(drive), folderPath, name))
+        val waiting = queries.leftOutImages(::listed).executeAsList()
+        val rest = also - waiting.mapTo(HashSet()) { it.id }
+        // Chunks keep each query under SQLite's limit on the number of variables.
+        waiting + rest.chunked(ID_CHUNK).flatMap { ids -> queries.listedImagesById(ids.map { it.value }, ::listed).executeAsList() }
     }
 
     /** What an image counts as: the user's choice, or the app's verdict when there is none. */
@@ -363,7 +411,7 @@ class CatalogDb private constructor(
                 StoredFile(
                     PhotoId(it.id), PathKey(it.name_key), Fingerprint(it.size_bytes, it.modified_at), it.presence,
                     IdentityDetails(it.taken_at?.let(::parseTakenAt), it.camera_make, it.camera_model),
-                    effectiveVerdict(it.user_verdict, it.auto_verdict),
+                    effectiveVerdict(it.user_verdict, it.auto_verdict), it.user_verdict,
                 )
             }
         }
@@ -423,6 +471,7 @@ class CatalogDb private constructor(
                     detailsVersion = row.details_version.toInt(),
                     autoVerdict = row.auto_verdict,
                 ),
+                choice = row.user_verdict,
             )
         }
     }
@@ -435,13 +484,14 @@ class CatalogDb private constructor(
 
     companion object {
         private const val CHANGE_BUFFER = 64
+        private const val ID_CHUNK = 500
 
         /**
          * The development generation of `catalog.db`. Before the first release, raise it whenever the schema changes, or
          * when what is stored must be judged again although no table changed (unchanged files are never opened again, so
          * their rows would keep the old verdicts).
          */
-        const val GENERATION: Long = 3
+        const val GENERATION: Long = 4
 
         /** Blocking. A new or replaced file gets a new random identity. */
         fun open(

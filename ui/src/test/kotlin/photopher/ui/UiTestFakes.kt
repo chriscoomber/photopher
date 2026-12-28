@@ -8,6 +8,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import photopher.core.photo.Verdict
+import photopher.core.ports.ChoiceMade
+import photopher.services.review.ImageMarks
+import photopher.services.review.Mark
 import photopher.core.place.FolderId
 import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
@@ -163,6 +167,11 @@ class FakeThumbnailStore(private val readDispatcher: RecordingDispatcher? = null
         return SaveResult.Ok(Unit)
     }
 
+    override suspend fun remove(ids: Collection<PhotoId>): SaveResult<Unit> {
+        ids.forEach(previews::remove)
+        return SaveResult.Ok(Unit)
+    }
+
     override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
         ids.mapNotNull { id -> previews[id]?.let { id to it.fingerprint } }.toMap()
 }
@@ -269,5 +278,41 @@ class FakeSettingsFile(var content: Settings = Settings()) : SettingsFile {
             content = settings
             saved += settings
         }
+    }
+}
+
+/**
+ * Marks that are saved in memory: [saved] is every image's present choice, [calls] what was asked. [answer] runs before
+ * each call and can suspend, throw, or give DiskFull instead of saving. [onSaved] runs after each one that was saved.
+ */
+class FakeMarks : ImageMarks {
+    val saved = mutableMapOf<PhotoId, Verdict?>()
+    val calls = mutableListOf<String>()
+    var answer: suspend () -> SaveResult<Unit> = { SaveResult.Ok(Unit) }
+    var onSaved: suspend () -> Unit = {}
+
+    /** Images that can't be marked, as they are no longer what the mark is for. */
+    val unchangeable = mutableSetOf<PhotoId>()
+
+    override suspend fun markPhoto(id: PhotoId) = mark("photo", listOf(id), Verdict.PHOTO)
+    override suspend fun markNotPhotos(ids: List<PhotoId>) = mark("not photos", ids, Verdict.NOT_PHOTO)
+    override suspend fun takeOut(id: PhotoId) = mark("take out", listOf(id), Verdict.LEFT_OUT)
+
+    override suspend fun undo(mark: Mark): SaveResult<Boolean> {
+        calls += "undo ${mark.images.map { it.value }}"
+        if (answer() == SaveResult.DiskFull) return SaveResult.DiskFull
+        val undone = mark.choices.filter { it.id !in unchangeable }
+        undone.forEach { saved[it.id] = it.before }
+        onSaved()
+        return SaveResult.Ok(undone.isNotEmpty())
+    }
+
+    private suspend fun mark(what: String, ids: List<PhotoId>, choice: Verdict): SaveResult<Mark> {
+        calls += "$what ${ids.map { it.value }}"
+        if (answer() == SaveResult.DiskFull) return SaveResult.DiskFull
+        val choices = (ids - unchangeable).map { ChoiceMade(it, saved[it], choice) }
+        choices.forEach { saved[it.id] = choice }
+        onSaved()
+        return SaveResult.Ok(Mark(choices))
     }
 }

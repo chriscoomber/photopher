@@ -205,6 +205,15 @@ class LibraryTest {
     }
 
     @Test
+    fun `an image said to be no photo leaves the photos or the count, and is in neither`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1), photo(2)), emptyList(), emptyList(), leftOut = setOf(PhotoId(3), PhotoId(4))))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(imagesNotPhotos = listOf(PhotoId(1), PhotoId(3))))
+        assertEquals(1, rig.snapshot.leftOutCount)
+        assertEquals(setOf(PhotoId(2)), rig.snapshot.photos.keys)
+    }
+
+    @Test
     fun `applies new folders and changed parent links`() = runTest {
         val rig = rig(LibraryContents(emptyList(), listOf(folder(1, "/lib/sub")), emptyList()))
         rig.library.start(backgroundScope)

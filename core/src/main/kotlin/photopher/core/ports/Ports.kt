@@ -68,8 +68,20 @@ data class ImageRecord(
     }
 }
 
-/** One image file as the catalog holds it. */
-data class CatalogImage(val id: PhotoId, val location: ImageLocation, val presence: Presence, val record: ImageRecord)
+/** One image file as the catalog holds it. [choice] is the user's own about whether it is a photo, or null. */
+data class CatalogImage(
+    val id: PhotoId,
+    val location: ImageLocation,
+    val presence: Presence,
+    val record: ImageRecord,
+    val choice: Verdict? = null,
+) {
+    /** What the image counts as: the user's choice, or the app's verdict when there is none. */
+    val verdict: Verdict get() = choice ?: record.autoVerdict
+}
+
+/** A choice the user made about image [id]: what her choice was [before] (null: none) and is [now]. Enough to undo it. */
+data class ChoiceMade(val id: PhotoId, val before: Verdict?, val now: Verdict)
 
 /**
  * A record to write at a location (one item of a batch write). [replacing] is the ID of the row a different file
@@ -79,7 +91,7 @@ data class ImageAtLocation(val location: ImageLocation, val record: ImageRecord,
 
 /**
  * What the catalog holds for one file of a folder, for the walker's comparison and the identity rule. [verdict] is
- * the effective one: the user's choice, or the app's when there is none.
+ * the effective one: the user's [choice], or the app's when there is none.
  */
 data class StoredFile(
     val id: PhotoId,
@@ -88,12 +100,13 @@ data class StoredFile(
     val presence: Presence,
     val identity: IdentityDetails,
     val verdict: Verdict,
+    val choice: Verdict? = null,
 )
 
 /** How many present images some folders hold: [photos], and [leftOut] of the photos. */
 data class ImageCounts(val photos: Int, val leftOut: Int)
 
-/** One present image left out of the photos and waiting for the user to look at, with the row of the [folder] that holds it. */
+/** One image of the left-out list, with the row of the [folder] that holds it. */
 data class LeftOutImage(val id: PhotoId, val folder: FolderId, val location: ImageLocation)
 
 /** The catalog's write side. The single writer: every call runs on the writer context. */
@@ -147,6 +160,20 @@ interface CatalogWriter {
      */
     suspend fun markMissing(drive: DriveIdentity, findings: WalkFindings): SaveResult<List<PhotoId>>
 
+    /**
+     * One transaction: stores [choice] as the user's choice for each of [ids] that is present and now counts as
+     * [from]; the others are left alone. Returns the choices made, in the order of [ids], for [undoChoices]. The
+     * change set lists the images by what they now are (none changed: no change set). DiskFull changes nothing.
+     */
+    suspend fun chooseImages(ids: List<PhotoId>, from: Verdict, choice: Verdict): SaveResult<List<ChoiceMade>>
+
+    /**
+     * One transaction: gives each image of [choices] back the choice it had before. An image that has gone, or whose
+     * choice is no longer the one that was made, is left alone. Returns whether any was changed. The change set is as
+     * for [chooseImages]. DiskFull changes nothing.
+     */
+    suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Boolean>
+
     /** Sets Welcome completed and clears started-again, alone. */
     suspend fun completeWelcome(): SaveResult<Unit>
 
@@ -187,8 +214,12 @@ interface CatalogReader {
      */
     suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts
 
-    /** Every present image the app left out and the user has made no choice about, in no particular order. */
-    suspend fun leftOutImages(): List<LeftOutImage>
+    /**
+     * Every present image that is left out and waits for the user to look at it, by her own choice or the app's
+     * verdict; and those of the images [also] that the catalog has, whatever they are now. Each once, in no
+     * particular order.
+     */
+    suspend fun leftOutImages(also: Set<PhotoId> = emptySet()): List<LeftOutImage>
 
     /** The app-wide flags. */
     suspend fun appState(): AppState
@@ -219,6 +250,9 @@ interface ThumbnailStore {
 
     /** Inserts or replaces every preview in one transaction. DiskFull writes none. */
     suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit>
+
+    /** Deletes the previews of [ids], those that have one, in one transaction. Announces nothing. DiskFull deletes none. */
+    suspend fun remove(ids: Collection<PhotoId>): SaveResult<Unit>
 
     /** The fingerprint each stored preview of [ids] was made for; IDs with no preview are absent. */
     suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint>

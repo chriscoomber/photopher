@@ -46,6 +46,7 @@ data class LibraryContents(
  * [photosReplaced] and the new row in [photosAdded].
  */
 data class ChangeSet(
+    /** New rows, and images that have just become photos by the user's choice or its undo. */
     val photosAdded: List<PhotoSummary> = emptyList(),
     val photosChanged: List<PhotoSummary> = emptyList(),
     /** Rows that were missing and are present again, with their IDs kept. */
@@ -58,6 +59,8 @@ data class ChangeSet(
     val photosRemoved: List<PhotoId> = emptyList(),
     /** Rows this transaction leaves present and left out of the photos, whether new or known, and photos before or not. */
     val imagesLeftOut: List<PhotoId> = emptyList(),
+    /** Rows the user has just said are no photos: out of the snapshot altogether, neither photos nor left out. */
+    val imagesNotPhotos: List<PhotoId> = emptyList(),
     /** New rows and rows whose parent link changed. */
     val foldersPut: List<FolderNode> = emptyList(),
     val trackedFoldersAdded: List<TrackedFolder> = emptyList(),
@@ -71,7 +74,7 @@ data class ChangeSet(
     val photosGone: List<PhotoId> get() = photosMadeMissing + photosReplaced + photosRemoved
 
     /** Every row that must have no stored preview after this change: those gone, and those that are not photos. */
-    val previewsGone: List<PhotoId> get() = photosGone + imagesLeftOut
+    val previewsGone: List<PhotoId> get() = photosGone + imagesLeftOut + imagesNotPhotos
 }
 
 /** An immutable view of the library. [version] 0 is the empty snapshot before loading; each publication adds 1. */

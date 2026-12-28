@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,11 +57,23 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import photopher.ui.theme.Theme
 
-/** One image of the review list: its [name] (the user's own), whether it is the one [shown], and its button. */
-class ReviewRow(val id: Long, val name: String, val shown: Boolean, val buttonText: String, val onShow: () -> Unit)
+/** A button of the review list: its words and what it does. */
+class ReviewAction(val text: String, val onClick: () -> Unit)
 
-/** A folder of the review list: its [heading] and [place] (the user's own) over a card of [rows]. */
-class ReviewGroup(val id: Long, val heading: String, val place: String, val rows: List<ReviewRow>)
+/** What stands at the end of a row or a folder's heading. */
+sealed interface ReviewEnd {
+    /** What can be done, left to right. */
+    class Buttons(val actions: List<ReviewAction>) : ReviewEnd
+
+    /** What was done, ticked, with the button taking it back when it has one. */
+    class Status(val text: String, val undo: ReviewAction?) : ReviewEnd
+}
+
+/** One image of the review list: its [name] (the user's own), whether it is the one [shown], and its [end]. */
+class ReviewRow(val id: Long, val name: String, val shown: Boolean, val end: ReviewEnd)
+
+/** A folder of the review list: its [heading] and [place] (the user's own), with [end] beside them, over a card of [rows]. */
+class ReviewGroup(val id: Long, val heading: String, val place: String, val end: ReviewEnd?, val rows: List<ReviewRow>)
 
 /** What the picture area's image box holds. */
 sealed interface ReviewPicture {
@@ -78,6 +95,9 @@ const val REVIEW_PICTURE_TAG = "reviewPicture"
 
 /** The test tag of the review page, which scrolls. */
 const val REVIEW_PAGE_TAG = "reviewPage"
+
+/** The test tag of the heading of folder [id]. */
+fun reviewHeadingTag(id: Long): String = "reviewHeading-$id"
 
 /** The test tag of the row of image [id]. */
 fun reviewRowTag(id: Long): String = "reviewRow-$id"
@@ -110,7 +130,7 @@ fun ReviewPageWithoutList(title: String, emptyText: String?) {
 @Composable
 fun ReviewPage(
     title: String,
-    explanation: String,
+    explanation: AnnotatedString,
     count: String,
     startLine: AnnotatedString,
     groups: List<ReviewGroup>,
@@ -195,12 +215,95 @@ private fun indexOfShown(groups: List<ReviewGroup>): Int? {
 private fun cardTop(list: LazyListState, header: Int, gap: Int): Int =
     if (list.firstVisibleItemIndex > 0) gap else maxOf(gap, header - list.firstVisibleItemScrollOffset)
 
+/** A folder's heading and place, with its end level with their last line, or under them when it doesn't fit beside. */
 @Composable
 private fun GroupHeading(group: ReviewGroup, first: Boolean, modifier: Modifier) {
     val spacing = Theme.spacing
-    Column(modifier.padding(top = if (first) 0.dp else spacing.s5, bottom = spacing.s2)) {
-        KitText(group.heading, TextKind.TILE_NAME, userData = true)
-        PlaceText(group.place)
+    BesideOrUnder(
+        words = {
+            Column {
+                KitText(group.heading, TextKind.TILE_NAME, userData = true)
+                PlaceText(group.place)
+            }
+        },
+        end = { EndParts(group.end) },
+        alignment = Alignment.Bottom,
+        modifier = modifier.testTag(reviewHeadingTag(group.id)).padding(top = if (first) 0.dp else spacing.s5, bottom = spacing.s2),
+    )
+}
+
+/**
+ * The buttons or the ticked status of a row or heading. When a press changes the one into the other, the button pressed
+ * goes: the keyboard's focus then moves to the first button in its place, or no key would reach the window any more.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EndParts(end: ReviewEnd?) {
+    val gap = Theme.spacing.s3
+    val firstButton = remember { FocusRequester() }
+    var pressed by remember { mutableStateOf(false) }
+    val kind = end?.let { it::class }
+    val actions = when (end) {
+        null -> emptyList()
+        is ReviewEnd.Buttons -> end.actions
+        is ReviewEnd.Status -> listOfNotNull(end.undo)
+    }
+    LaunchedEffect(kind) {
+        if (pressed && actions.isNotEmpty()) firstButton.requestFocus()
+        pressed = false
+    }
+    val buttons = @Composable {
+        actions.forEachIndexed { index, action ->
+            KitButton(action.text, ButtonKind.SECONDARY, modifier = if (index == 0) Modifier.focusRequester(firstButton) else Modifier) {
+                pressed = true
+                action.onClick()
+            }
+        }
+    }
+    when (end) {
+        null -> Unit
+        is ReviewEnd.Buttons -> FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) { buttons() }
+        is ReviewEnd.Status -> Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Theme.spacing.s2), verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f, fill = false),
+            ) {
+                TickIcon(Theme.colors.text)
+                KitText(end.text, TextKind.BODY_SEMIBOLD)
+            }
+            buttons()
+        }
+    }
+}
+
+/**
+ * [words] with [end] at the right of them, level by [alignment]; [end] goes under them, at the left, when both don't
+ * fit on one line. [end] may be empty.
+ */
+@Composable
+private fun BesideOrUnder(words: @Composable () -> Unit, end: @Composable () -> Unit, alignment: Alignment.Vertical, modifier: Modifier) {
+    val spacing = Theme.spacing
+    Layout(contents = listOf(words, end), modifier = modifier) { (wordsPart, endPart), constraints ->
+        val gap = spacing.s3.roundToPx()
+        val width = constraints.maxWidth
+        val endPlaced = endPart.singleOrNull()?.measure(Constraints(maxWidth = width))
+        val endWidth = endPlaced?.let { it.width + gap } ?: 0
+        val text = wordsPart.single()
+        val beside = endPlaced == null || text.maxIntrinsicWidth(Constraints.Infinity) + endWidth <= width
+        val textPlaced = text.measure(Constraints(maxWidth = if (beside) width - endWidth else width))
+        if (beside) {
+            val height = maxOf(textPlaced.height, endPlaced?.height ?: 0, constraints.minHeight)
+            layout(width, height) {
+                textPlaced.place(0, alignment.align(textPlaced.height, height))
+                endPlaced?.let { it.place(width - it.width, alignment.align(it.height, height)) }
+            }
+        } else {
+            val under = textPlaced.height + spacing.s2.roundToPx()
+            layout(width, under + endPlaced.height) {
+                textPlaced.place(0, 0)
+                endPlaced.place(0, under)
+            }
+        }
     }
 }
 
@@ -249,18 +352,16 @@ private fun ReviewRowItem(row: ReviewRow, first: Boolean, last: Boolean, shown: 
     }
 }
 
-/** The row itself: the file name and its button, the button under the name when they don't fit on one line. */
+/** The row itself: the file name and its end, the end under the name when they don't fit on one line. */
 @Composable
 private fun RowLine(row: ReviewRow) {
     val colors = Theme.colors
     val shapes = Theme.shapes
-    val spacing = Theme.spacing
     val shownRow = row.shown
-    Layout(
-        contents = listOf(
-            { KitText(row.name, TextKind.BODY, if (shownRow) TextTone.ON_CHOSEN else TextTone.NORMAL, userData = true) },
-            { KitButton(row.buttonText, ButtonKind.SECONDARY, onClick = row.onShow) },
-        ),
+    BesideOrUnder(
+        words = { KitText(row.name, TextKind.BODY, if (shownRow) TextTone.ON_CHOSEN else TextTone.NORMAL, userData = true) },
+        end = { EndParts(row.end) },
+        alignment = Alignment.CenterVertically,
         modifier = Modifier
             .drawBehind {
                 if (shownRow) {
@@ -269,28 +370,8 @@ private fun RowLine(row: ReviewRow) {
                 }
             }
             .heightIn(min = Theme.sizes.minTarget + 12.dp)
-            .padding(vertical = 6.dp, horizontal = spacing.s3 + shapes.controlEdge),
-    ) { (namePart, buttonPart), constraints ->
-        val gap = spacing.s3.roundToPx()
-        val width = constraints.maxWidth
-        val button = buttonPart.single().measure(Constraints(maxWidth = width))
-        val name = namePart.single()
-        val beside = name.maxIntrinsicWidth(Constraints.Infinity) + gap + button.width <= width
-        val words = name.measure(Constraints(maxWidth = if (beside) width - gap - button.width else width))
-        if (beside) {
-            val height = maxOf(words.height, button.height, constraints.minHeight)
-            layout(width, height) {
-                words.place(0, (height - words.height) / 2)
-                button.place(width - button.width, (height - button.height) / 2)
-            }
-        } else {
-            val under = words.height + spacing.s2.roundToPx()
-            layout(width, under + button.height) {
-                words.place(0, 0)
-                button.place(0, under)
-            }
-        }
-    }
+            .padding(vertical = 6.dp, horizontal = Theme.spacing.s3 + shapes.controlEdge),
+    )
 }
 
 /**

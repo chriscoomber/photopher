@@ -29,7 +29,7 @@ import java.sql.SQLException
 /**
  * Owns `previews.db`. Writes run on the writer context, reads on the IO
  * context, as in the catalog. Once [followCatalog] has started it, the previews of photos that leave the
- * library (made missing, replaced, removed or left out) are deleted as the catalog announces them.
+ * library (made missing, replaced, removed, left out or said to be no photo) are deleted as the catalog announces them.
  */
 class ThumbStore private constructor(
     private val driver: SqlDriver,
@@ -101,7 +101,7 @@ class ThumbStore private constructor(
                 val gone = change.previewsGone
                 if (gone.isEmpty()) return@collect
                 try {
-                    if (delete(gone) == SaveResult.DiskFull) reportProblem("previews of ${gone.size} photos not deleted: the disk is full")
+                    if (remove(gone) == SaveResult.DiskFull) reportProblem("previews of ${gone.size} photos not deleted: the disk is full")
                 } catch (e: SQLException) {
                     reportProblem("previews of ${gone.size} photos not deleted: ${e.message}")
                 }
@@ -110,8 +110,7 @@ class ThumbStore private constructor(
         subscribed.await()
     }
 
-    /** Deletes the previews of [ids] in one transaction on the writer context. Announces nothing. */
-    private suspend fun delete(ids: List<PhotoId>): SaveResult<Unit> = withContext(dispatchers.writer) {
+    override suspend fun remove(ids: Collection<PhotoId>): SaveResult<Unit> = withContext(dispatchers.writer) {
         var firstFailure: SQLException? = null
         try {
             database.transaction {

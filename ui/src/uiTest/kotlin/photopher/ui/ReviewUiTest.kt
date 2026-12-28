@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.DpRect
@@ -39,6 +40,7 @@ import photopher.services.review.LeftOutFolder
 import photopher.ui.kit.MESSAGE_BAR_TAG
 import photopher.ui.kit.REVIEW_PICTURE_TAG
 import photopher.ui.kit.WARNING_ICON_TAG
+import photopher.ui.kit.reviewHeadingTag
 import photopher.ui.kit.reviewRowTag
 import photopher.ui.shell.LEFT_OUT_TAG
 import photopher.ui.shell.MY_PHOTOS_TAG
@@ -97,7 +99,6 @@ class ReviewUiTest {
     private fun DesktopComposeUiTest.pictureBounds(): DpRect =
         onNode(hasTestTag(REVIEW_PICTURE_TAG), useUnmergedTree = true).getUnclippedBoundsInRoot()
 
-    private fun DesktopComposeUiTest.showButton(id: Long) = onNode(hasClickAction().and(hasAnyAncestor(hasTestTag(reviewRowTag(id)))))
 
     // ---- The way in ----
 
@@ -144,7 +145,8 @@ class ReviewUiTest {
         assertTrue(
             shows(
                 "Photopher left these images out of My photos because they don't look like photos, " +
-                    "for example icons, pictures saved from websites, or screenshots.",
+                    "for example icons, pictures saved from websites, or screenshots. If one of them is a photo, press It's a photo and it " +
+                    "will be shown with your photos. If not, press Not a photo and Photopher won't list it here again.",
             ),
         )
         assertTrue(shows("3 images, in 2 folders"))
@@ -238,12 +240,13 @@ class ReviewUiTest {
         val rig = rig()
         showApp(rig, startOnWelcome = false)
         openLeftOut()
-        // My photos, the entry, then the rows' buttons.
-        repeat(3) { onRoot().performKeyInput { pressKey(Key.Tab) } }
+        // My photos, the entry, the folder's button, then the rows' buttons.
+        repeat(4) { onRoot().performKeyInput { pressKey(Key.Tab) } }
         onRoot().performKeyInput { pressKey(Key.Enter) }
         awaitUntil("the first image") { rig.review.shown.size == 1 }
         waitForIdle()
-        onRoot().performKeyInput { pressKey(Key.Tab) }
+        // Past the row's other two buttons.
+        repeat(3) { onRoot().performKeyInput { pressKey(Key.Tab) } }
         onRoot().performKeyInput { pressKey(Key.Enter) }
         awaitUntil("the second image") { rig.review.shown.size == 2 }
         assertEquals(listOf(101L, 102L), rig.review.shown.map { it.value })
@@ -276,7 +279,7 @@ class ReviewUiTest {
 
     @ParameterizedTest(name = "at {0} in {1}")
     @MethodSource("wideWindowsInEveryAppearance")
-    fun `long names and headings fit in wide windows, with Show on its own row`(width: Int, name: String, appearance: Appearance) =
+    fun `long names and headings fit in wide windows, with every button and status on its own row`(width: Int, name: String, appearance: Appearance) =
         runDesktopComposeUiTest(width, 640) {
             showApp(leftOutRig(), startOnWelcome = false, appearance)
             openLeftOut()
@@ -285,17 +288,27 @@ class ReviewUiTest {
             fun check(moment: String, pictures: Int) {
                 assertNoTextClipped()
                 assertEquals(pictures, countOf(REVIEW_PICTURE_TAG), moment)
-                val row = rowBounds(1)
-                val button = showButton(1).getUnclippedBoundsInRoot()
-                assertTrue(
-                    button.left >= row.left && button.right <= row.right && button.top >= row.top && button.bottom <= row.bottom,
-                    "$moment: Show at $button is not on its row $row",
-                )
-                if (wide) assertTrue(row.right < pictureBounds().left, "$moment: the row $row runs under the picture ${pictureBounds()}")
+                for (tag in listOf(reviewHeadingTag(10), reviewRowTag(1), reviewRowTag(2))) {
+                    onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+                    val part = onNode(hasTestTag(tag)).getUnclippedBoundsInRoot()
+                    val buttons = onAllNodes(hasClickAction().and(hasAnyAncestor(hasTestTag(tag))))
+                    for (i in buttons.fetchSemanticsNodes().indices) {
+                        val button = buttons[i].getUnclippedBoundsInRoot()
+                        assertTrue(
+                            button.left >= part.left && button.right <= part.right && button.top >= part.top && button.bottom <= part.bottom,
+                            "$moment: button $i at $button is not inside $tag at $part",
+                        )
+                    }
+                    if (wide) assertTrue(part.right < pictureBounds().left, "$moment: $tag at $part runs under the picture ${pictureBounds()}")
+                }
             }
             check("before", pictures = if (wide) 1 else 0)
             pressShow(1)
             check("shown", pictures = 1)
+            pressLeftOut(reviewRowTag(1), 1)
+            check("one marked as a photo", pictures = 1)
+            pressLeftOut(reviewHeadingTag(10), 0)
+            check("the rest marked with their folder", pictures = 1)
         }
 
     @Test

@@ -69,6 +69,8 @@
     <string name="details_not_known">Not known</string>
     <string name="date_taken_value">%1$s %2$s %3$s %4$s, %5$s</string>
     <string name="message_copied">Copied. You can now paste it into an email or a document.</string>
+    <!-- The place is the photo's file name. -->
+    <string name="message_taken_out">%1$s has been taken out of My photos. It is now in Images left out, and is still on your computer.</string>
     <string name="message_cant_copy">This photo can&#39;t be copied right now.</string>
     <string name="message_cant_copy_with_reason">This photo can&#39;t be copied right now. %1$s</string>
     <string name="message_ok">OK</string>
@@ -120,7 +122,8 @@
     </plurals>
     <string name="left_out_entry_none">No images left out</string>
     <string name="left_out_title">Images left out</string>
-    <string name="left_out_explanation">Photopher left these images out of My photos because they don&#39;t look like photos, for example icons, pictures saved from websites, or screenshots.</string>
+    <!-- The words in the places are the buttons' own (its_a_photo, not_a_photo). -->
+    <string name="left_out_explanation">Photopher left these images out of My photos because they don&#39;t look like photos, for example icons, pictures saved from websites, or screenshots. If one of them is a photo, press %1$s and it will be shown with your photos. If not, press %2$s and Photopher won&#39;t list it here again.</string>
     <plurals name="left_out_images">
         <item quantity="one">%1$s image</item>
         <item quantity="other">%1$s images</item>
@@ -130,7 +133,18 @@
         <item quantity="one">%1$s, in %2$s folder</item>
         <item quantity="other">%1$s, in %2$s folders</item>
     </plurals>
+    <string name="left_out_none_to_check">No images left to check</string>
     <string name="left_out_show">Show</string>
+    <string name="its_a_photo">It&#39;s a photo</string>
+    <string name="not_a_photo">Not a photo</string>
+    <string name="none_are_photos">None of these are photos</string>
+    <string name="undo">Undo</string>
+    <string name="marked_photo">Marked as a photo. It is now in My photos.</string>
+    <string name="marked_not_photo">Marked as not a photo.</string>
+    <plurals name="marked_folder_not_photos">
+        <item quantity="one">%1$s image marked as not a photo.</item>
+        <item quantity="other">%1$s images marked as not photos.</item>
+    </plurals>
     <!-- The word in the place is the button's own (left_out_show). -->
     <string name="left_out_nothing_shown">Press %1$s next to an image to see it here.</string>
     <string name="left_out_damaged_heading">This image can&#39;t be shown.</string>

@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import photopher.ui.strings.folder_added_heading
 import photopher.ui.strings.folder_added_nothing_found
 import photopher.ui.strings.folder_added_second_line
 import photopher.ui.strings.message_show_them
+import photopher.ui.strings.message_taken_out
 import photopher.ui.kit.MessageBarHost
 import photopher.ui.kit.MessageRow
 import photopher.ui.kit.gridMessageRoom
@@ -90,6 +92,7 @@ import photopher.ui.strings.show_by_date_taken
 import photopher.ui.strings.show_by_folder
 import photopher.ui.strings.up_to
 import photopher.ui.strings.progress_count
+import photopher.ui.strings.undo
 import photopher.ui.theme.Theme
 
 /** The test tag of the top bar's **+ Add a folder**. */
@@ -179,7 +182,7 @@ fun MyPhotosScreen(
                 val rows = MessageSlot.stackOf(notices, action).map { slot ->
                     when (slot) {
                         is MessageSlot.OfNotice -> noticeRow(slot.notice, messages, after)
-                        is MessageSlot.OfAction -> actionRow(slot.message, messages)
+                        is MessageSlot.OfAction -> actionRow(slot.message, messages, photoView::undo)
                     }
                 }
                 MessageBarHost(rows) { barHeight = it }
@@ -255,17 +258,22 @@ private fun MyPhotosPathRow(level: GroupLevel?, nav: NavState) {
     )
 }
 
-/** The message bar row for [message], with **OK** dismissing it. */
+/** The message bar row for [message], with **OK** dismissing it, and **Undo** ([undo]) when it can be undone. */
 @Composable
-private fun actionRow(message: ActionMessage, messages: MessagesState): MessageRow {
+private fun actionRow(message: ActionMessage, messages: MessagesState, undo: (ActionMessage.TakenOut) -> Unit): MessageRow {
+    val ok = MessageButton(stringResource(Res.string.message_ok), main = true, messages::ok)
     val text = when (message) {
+        is ActionMessage.TakenOut -> return MessageRow(
+            Emphasis.fill(stringResource(Res.string.message_taken_out), Emphasis.name(message.fileName)),
+            listOf(MessageButton(stringResource(Res.string.undo), main = false) { undo(message) }, ok),
+        )
         ActionMessage.Copied -> stringResource(Res.string.message_copied)
         is ActionMessage.CantCopy -> when (message.reason) {
             null -> stringResource(Res.string.message_cant_copy)
             CantCopyReason.DAMAGED -> stringResource(Res.string.message_cant_copy_with_reason, stringResource(Res.string.photo_damaged_body))
         }
     }
-    return MessageRow(text, stringResource(Res.string.message_ok), messages::ok)
+    return MessageRow(AnnotatedString(text), listOf(ok))
 }
 
 /** The message bar row for [notice]: its words, any buttons of its own, and **OK** dismissing it. */

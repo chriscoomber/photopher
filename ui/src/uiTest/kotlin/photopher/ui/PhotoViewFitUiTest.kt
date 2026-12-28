@@ -40,8 +40,13 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class PhotoViewFitUiTest {
-    /** One of the photo view's states: ordinary, damaged, or ordinary with the "Copied" message showing. */
-    enum class Variant { ORDINARY, DAMAGED, WITH_MESSAGE }
+    /**
+     * One of the photo view's states: ordinary, damaged, ordinary with the "Copied" message showing, or the next photo with
+     * the message about the one just taken out, whose file name is long.
+     */
+    enum class Variant(val message: Boolean) { ORDINARY(false), DAMAGED(false), WITH_MESSAGE(true), TAKEN_OUT(true) }
+
+    private val longFile = "Screenshot of a very long conversation about the family holiday_2023-08-14-10-41-22-123_com.messaging.app.png"
 
     private val longPlace = "C:\\Users\\someone-with-a-long-name\\Documents\\Photos and Pictures\\From Many Years Ago"
     private val longName = "Holiday photos from the long summer trip with all the family"
@@ -70,7 +75,7 @@ class PhotoViewFitUiTest {
         val tile = hasTestTag(photoTileTag(PhotoId(photo)))
         awaitUntil("the photo tile") { onAllNodes(tile).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(tile)[0].performClick()
-        awaitUntil("the photo view") { onAllNodes(hasTestTag(PHOTO_AREA_TAG)).fetchSemanticsNodes().isNotEmpty() && shows("IMG_$photo.JPG") }
+        awaitUntil("the photo view") { onAllNodes(hasTestTag(PHOTO_AREA_TAG)).fetchSemanticsNodes().isNotEmpty() && (shows("IMG_$photo.JPG") || shows(longFile)) }
         repeat(5) { mainClock.advanceTimeByFrame() }
     }
 
@@ -99,11 +104,11 @@ class PhotoViewFitUiTest {
 
     private fun DesktopComposeUiTest.checkFits(narrow: Boolean, appearance: Appearance, variant: Variant, words: Words): Rect {
         val width = windowWidth(narrow, appearance)
-        val rig = Rig(snapshot = MutableStateFlow(library()))
+        val rig = Rig(snapshot = MutableStateFlow(library()), fileNames = if (variant == Variant.TAKEN_OUT) mapOf(2L to longFile) else emptyMap())
         if (variant == Variant.DAMAGED) rig.pictures.damaged += PhotoId(2)
         openPhotoView(rig, appearance, photo = 2)
-        if (variant == Variant.WITH_MESSAGE) {
-            clickText(words.copyPicture)
+        if (variant.message) {
+            clickText(if (variant == Variant.TAKEN_OUT) words.notAPhoto else words.copyPicture)
             awaitUntil("the message bar") { onAllNodes(hasTestTag(MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }
             repeat(5) { mainClock.advanceTimeByFrame() }
         }
@@ -113,10 +118,15 @@ class PhotoViewFitUiTest {
         assertInside("the photo area", photoArea, width)
         val copy = boundsOf(clickableWith(words.copyPicture))
         assertInside("Copy picture", copy, width)
-        if (variant == Variant.WITH_MESSAGE) {
+        val notAPhoto = boundsOf(clickableWith(words.notAPhoto))
+        assertInside("Not a photo", notAPhoto, width)
+        assertTrue(notAPhoto.left >= copy.right + 11f || notAPhoto.top >= copy.bottom + 11f, "Not a photo ($notAPhoto) is not 12 from Copy picture ($copy)")
+        if (variant.message) {
             val bar = boundsOf(hasTestTag(MESSAGE_BAR_TAG))
             assertInside("the message bar", bar, width)
             assertTrue(copy.bottom <= bar.top, "Copy picture ($copy) is under the message bar ($bar)")
+            assertTrue(notAPhoto.bottom <= bar.top, "Not a photo ($notAPhoto) is under the message bar ($bar)")
+            if (variant == Variant.TAKEN_OUT) assertInside("Undo", boundsOf(clickableWith(words.undo)), width)
             assertInside("OK", boundsOf(clickableWith(words.ok)), width)
         }
         // Previous and Next: beside the photo in the normal layout; in the narrow one they may need scrolling to.
@@ -125,7 +135,7 @@ class PhotoViewFitUiTest {
             if (narrow) node.performScrollTo()
             val bounds = boundsOf(clickableWith(step))
             assertInside(step, bounds, width)
-            if (narrow && variant == Variant.WITH_MESSAGE) {
+            if (narrow && variant.message) {
                 assertTrue(bounds.bottom <= boundsOf(hasTestTag(MESSAGE_BAR_TAG)).top, "$step is under the message bar")
             }
         }
@@ -154,8 +164,8 @@ class PhotoViewFitUiTest {
     fun `the photo view fits in the pseudo-language`(layout: String, appearanceName: String, appearance: Appearance) {
         val narrow = layout == "narrow"
         withDefaultLocale(Locale.forLanguageTag("en-XA")) {
-            runDesktopComposeUiTest(windowWidth(narrow, appearance), FIT_HEIGHT) {
-                checkFits(narrow, appearance, Variant.WITH_MESSAGE, Words.PSEUDO)
+            for (variant in listOf(Variant.WITH_MESSAGE, Variant.TAKEN_OUT)) runDesktopComposeUiTest(windowWidth(narrow, appearance), FIT_HEIGHT) {
+                checkFits(narrow, appearance, variant, Words.PSEUDO)
                 val own = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
                     .fetchSemanticsNodes()
                     .filter { it.config.getOrElseNullable(photopher.ui.kit.KitSemantics.UserData) { null } != true }
@@ -167,9 +177,9 @@ class PhotoViewFitUiTest {
     }
 
     /** The words the checks look for: parts of the English or of the pseudo-language's words. */
-    enum class Words(val back: String, val copyPicture: String, val ok: String, val previous: String, val next: String) {
-        ENGLISH("Back to", "Copy picture", "OK", "Previous", "Next"),
-        PSEUDO("B\u00e1\u00e7k", "\u00c7\u00f3py", "[\u00d3K", "Pr\u00e9v", "[\u00d1\u00e9xt"),
+    enum class Words(val back: String, val copyPicture: String, val ok: String, val previous: String, val next: String, val notAPhoto: String, val undo: String) {
+        ENGLISH("Back to", "Copy picture", "OK", "Previous", "Next", "Not a photo", "Undo"),
+        PSEUDO("B\u00e1\u00e7k", "\u00c7\u00f3py", "[\u00d3K", "Pr\u00e9v", "[\u00d1\u00e9xt", "[\u00d1\u00f3t \u00e1", "[\u00da\u00f1d\u00f3"),
     }
 
     companion object {

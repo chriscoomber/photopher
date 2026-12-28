@@ -1,6 +1,8 @@
 package photopher.app
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
@@ -12,6 +14,7 @@ import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
 import photopher.services.photo.ImageResult
+import photopher.services.review.Mark
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -20,6 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /** Images that aren't photos, end to end: the wired app root over temp folders. No window is opened. */
 @EnabledOnOs(OS.WINDOWS)
@@ -74,19 +78,58 @@ class LeftOutEndToEndTest {
     }
 
     @Test
+    fun `every kind of mark and undo leaves every original unchanged, and the marks hold after a restart`() {
+        mixedFolder()
+        val before = survey(pictures)
+        val kept = start { app ->
+            app.completeWelcome()
+            val marks = app.parts.marks
+            val images = runBlocking { app.parts.review.leftOut() }.flatMap { it.images }.associate { it.fileName to it.id }
+            val icon = images.getValue("icon-128.png")
+            val screenshot = images.getValue("Screenshot (12).png")
+            val sticker = images.getValue("STK-20240102-WA0003.webp")
+            val photo = app.parts.snapshot.value.photos.keys.first()
+            fun marked(mark: suspend () -> SaveResult<Mark>): Mark = runBlocking { assertIs<SaveResult.Ok<Mark>>(mark()).value }
+            fun undone(mark: Mark) = assertEquals(SaveResult.Ok(true), runBlocking { marks.undo(mark) })
+            // Each kind of mark, undone and then made for good.
+            undone(marked { marks.markPhoto(icon) })
+            undone(marked { marks.markNotPhotos(listOf(icon, screenshot)) })
+            undone(marked { marks.takeOut(photo) })
+            marked { marks.markPhoto(sticker) }
+            marked { marks.markNotPhotos(listOf(icon, screenshot)) }
+            marked { marks.takeOut(photo) }
+            runBlocking {
+                withTimeout(20.seconds) {
+                    while (app.parts.previews.get(sticker) == null || app.parts.previews.get(photo) != null) delay(20)
+                }
+            }
+            sticker to photo
+        }
+        val (sticker, photo) = kept
+        start { app ->
+            app.awaitScanEnd()
+            assertEquals(emptyList(), app.files.read.toList(), "the startup check opened a file")
+            val library = app.parts.snapshot.value
+            assertEquals(2, library.photos.size)
+            assertTrue(sticker in library.photos && photo !in library.photos)
+            assertEquals(1, library.leftOutCount)
+            assertEquals(listOf(photo), runBlocking { app.parts.review.leftOut() }.flatMap { it.images }.map { it.id })
+        }
+        assertEquals(before, survey(pictures))
+        assertEquals(2, sqlOn(appData.resolve("previews.db"), "SELECT COUNT(*) FROM preview") { it.getInt(1) }.single())
+    }
+
+    @Test
     fun `a library of the previous build is started afresh once, its images judged, and Show by kept`() {
         mixedFolder()
         start { app ->
             app.completeWelcome()
             assertIs<SaveResult.Ok<Unit>>(runBlocking { app.parts.prefs.update { it.copy(showBy = ShowBy.CAMERA) } })
         }
-        // As the previous build left it: its generation, and every image a photo.
+        // As the previous build left it: its generation, and nothing else that this build would keep.
         val catalog = appData.resolve("catalog.db")
         DriverManager.getConnection("jdbc:sqlite:$catalog").use { connection ->
-            connection.createStatement().use {
-                it.executeUpdate("UPDATE image_file SET auto_verdict = 'PHOTO'")
-                it.executeUpdate("UPDATE store_meta SET generation = 2")
-            }
+            connection.createStatement().use { it.executeUpdate("UPDATE store_meta SET generation = 3") }
         }
         start { app ->
             assertTrue(app.parts.startOnWelcome, "Welcome shows again")

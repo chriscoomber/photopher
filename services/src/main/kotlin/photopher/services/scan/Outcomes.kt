@@ -44,7 +44,7 @@ internal sealed interface FileOutcome {
         val format: ImageFormat get() = record.format
     }
 
-    /** Not a photo: it gets a row and nothing else, so its picture was never decoded. */
+    /** Not a photo, by the user's choice or the classifier's: it gets a row and nothing else, so its picture was never decoded. */
     class LeftOut(override val file: PendingFile, override val record: ImageRecord, override val replacing: PhotoId?) : WithRow
 
     /** The bytes could not be read, for [why]. */

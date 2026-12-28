@@ -7,25 +7,38 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
+import photopher.core.photo.Verdict
 import photopher.core.place.FolderId
+import photopher.core.ports.ChoiceMade
 import photopher.core.ports.RgbaPicture
+import photopher.core.ports.SaveResult
 import photopher.core.ports.TargetSize
 import photopher.services.photo.ImageResult
 import photopher.services.review.LeftOutFolder
 import photopher.services.review.LeftOutItem
 import photopher.services.review.LeftOutReview
+import photopher.services.review.Mark
+import photopher.ui.FakeMarks
 import photopher.ui.nav.Section
 import photopher.ui.photo.PictureView
 import photopher.ui.previewBitmap
+import photopher.ui.shell.ActionMessage
+import photopher.ui.shell.DoublePressGuard
+import photopher.ui.shell.MessagesState
+import photopher.ui.snapshotOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReviewStateTest {
@@ -43,10 +56,19 @@ class ReviewStateTest {
         var beforeList: suspend () -> Unit = {}
         var beforeShow: suspend () -> Unit = {}
 
-        override suspend fun leftOut(): List<LeftOutFolder> {
+        /** Images that no longer wait: listed only when asked to be kept. */
+        var notWaiting: () -> Set<PhotoId> = { emptySet() }
+
+        /** Runs after the list was read and before it is given back. */
+        var afterList: suspend () -> Unit = {}
+
+        override suspend fun leftOut(keep: Set<PhotoId>): List<LeftOutFolder> {
             lists++
             beforeList()
-            return folders
+            val out = notWaiting() - keep
+            val list = folders.map { it.copy(images = it.images.filter { image -> image.id !in out }) }.filter { it.images.isNotEmpty() }
+            afterList()
+            return list
         }
 
         override suspend fun show(id: PhotoId, target: TargetSize): ImageResult {
@@ -62,15 +84,42 @@ class ReviewStateTest {
         }
     }
 
-    private class Rig(val section: MutableStateFlow<Section>, val review: FakeReview, val state: ReviewState)
+    private class Rig(
+        val section: MutableStateFlow<Section>,
+        val snapshot: MutableStateFlow<LibrarySnapshot>,
+        val review: FakeReview,
+        val marks: FakeMarks,
+        val messages: MessagesState,
+        val problems: List<String>,
+        val state: ReviewState,
+    ) {
+        val loaded get() = assertIs<LeftOutList.Loaded>(state.list.value)
+
+        /** Each row's mark by image number, in the order shown. */
+        val rows get() = loaded.groups.flatMap { it.rows }.associate { it.item.id.value to it.mark }
+
+        /** The library announces a change, as after any write. */
+        fun libraryChanged() { snapshot.update { it.copy(version = it.version + 1) } }
+    }
 
     private fun TestScope.rig(open: Boolean = true, folders: List<LeftOutFolder> = listOf(downloads), scope: CoroutineScope = backgroundScope): Rig {
         val section = MutableStateFlow(if (open) Section.LEFT_OUT else Section.MY_PHOTOS)
         val review = FakeReview(folders)
-        val state = ReviewState(section, review, { previewBitmap(1) }, target, scope)
+        val snapshot = MutableStateFlow(snapshotOf(1, emptyList(), emptyList(), emptyList()))
+        val marks = FakeMarks()
+        review.notWaiting = { marks.saved.filterValues { it == Verdict.PHOTO || it == Verdict.NOT_PHOTO }.keys }
+        val messages = MessagesState()
+        val problems = mutableListOf<String>()
+        val state = ReviewState(section, snapshot, review, marks, messages, DoublePressGuard(backgroundScope), { previewBitmap(1) }, target, scope) { problems += it }
         runCurrent()
-        return Rig(section, review, state)
+        return Rig(section, snapshot, review, marks, messages, problems, state).also { rig -> marks.onSaved = { rig.libraryChanged() } }
     }
+
+    /** Past the time in which a second press is taken for a double-click. */
+    private fun TestScope.laterOn() { advanceTimeBy(501); runCurrent() }
+
+    private fun unmarked(vararg folders: LeftOutFolder) =
+        LeftOutList.Loaded(folders.map { LeftOutGroup(it, it.images.map { image -> LeftOutRow(image, RowMark.None) }, marked = null) })
 
     // ---- The list ----
 
@@ -80,7 +129,7 @@ class ReviewStateTest {
         assertEquals(0, r.review.lists)
         r.section.value = Section.LEFT_OUT; runCurrent()
         assertEquals(1, r.review.lists)
-        assertEquals(LeftOutList.Loaded(listOf(downloads)), r.state.list.value)
+        assertEquals(unmarked(downloads), r.state.list.value)
     }
 
     @Test
@@ -98,7 +147,7 @@ class ReviewStateTest {
     fun `counts the images and the folders`() = runTest {
         val sent = LeftOutFolder(FolderId(11), "Pictures", "C:\\Pictures", listOf(LeftOutItem(PhotoId(3), "a.png")))
         val list = assertIs<LeftOutList.Loaded>(rig(folders = listOf(downloads, sent)).state.list.value)
-        assertEquals(3, list.images)
+        assertEquals(3 to 2, list.waiting to list.waitingFolders)
     }
 
     @Test
@@ -109,7 +158,7 @@ class ReviewStateTest {
         r.review.folders = emptyList()
         r.section.value = Section.LEFT_OUT; runCurrent()
         assertEquals(2, r.review.lists)
-        assertEquals(LeftOutList.Loaded(emptyList()), r.state.list.value)
+        assertEquals(unmarked(), r.state.list.value)
     }
 
     // ---- Showing an image ----
@@ -162,7 +211,7 @@ class ReviewStateTest {
         r.review.damaged += icon.id
         r.state.show(icon); runCurrent()
         assertEquals(PictureView.Damaged, r.state.shown.value!!.picture)
-        assertEquals(LeftOutList.Loaded(listOf(downloads)), r.state.list.value)
+        assertEquals(unmarked(downloads), r.state.list.value)
     }
 
     @Test
@@ -176,7 +225,194 @@ class ReviewStateTest {
         assertNull(r.state.shown.value)
     }
 
+    // ---- Marking one image ----
+
+    private val sent = LeftOutFolder(FolderId(11), "Pictures", "C:\\Pictures", listOf(LeftOutItem(PhotoId(3), "a.png")))
+
+    @Test
+    fun `a marked image keeps its row, which says what it is now, and is no longer counted`() = runTest {
+        val r = rig(folders = listOf(downloads, sent))
+        r.state.markPhoto(icon.id); laterOn()
+        r.state.markNotPhoto(PhotoId(3)); laterOn()
+        assertEquals(listOf("photo [1]", "not photos [3]"), r.marks.calls)
+        assertEquals(mapOf(1L to RowMark.Photo, 2L to RowMark.None, 3L to RowMark.NotPhoto), r.rows)
+        assertEquals(1 to 1, r.loaded.waiting to r.loaded.waitingFolders)
+        assertEquals(listOf(true, false), r.loaded.groups.map { it.canMarkAll }, "nothing waits in the second folder")
+    }
+
+    @Test
+    fun `undo gives a row its buttons back, and the image counts again`() = runTest {
+        val r = rig()
+        r.state.markPhoto(icon.id); laterOn()
+        r.state.undo(icon.id); laterOn()
+        assertEquals(listOf("photo [1]", "undo [1]"), r.marks.calls)
+        assertEquals(unmarked(downloads), r.state.list.value)
+    }
+
+    @Test
+    fun `marked rows are gone when the screen is opened again, and nothing waiting is said when all were marked`() = runTest {
+        val r = rig()
+        r.state.markPhoto(icon.id); laterOn(); r.state.markNotPhoto(logo.id); laterOn()
+        assertEquals(0, r.loaded.waiting)
+        assertEquals(2, r.rows.size)
+        r.section.value = Section.MY_PHOTOS; runCurrent()
+        r.section.value = Section.LEFT_OUT; runCurrent()
+        assertEquals(unmarked(), r.state.list.value)
+    }
+
+    @Test
+    fun `a double-click never marks and undoes, nor marks twice`() = runTest {
+        val r = rig()
+        r.state.markPhoto(icon.id); runCurrent()
+        // The second click lands on Undo, which has taken the button's place.
+        r.state.undo(icon.id); runCurrent()
+        // Or on another row, when the rows have moved.
+        r.state.markPhoto(logo.id); runCurrent()
+        assertEquals(listOf("photo [1]"), r.marks.calls)
+    }
+
+    @Test
+    fun `a press on a row whose mark is still being saved is ignored`() = runTest {
+        val r = rig()
+        val gate = CompletableDeferred<Unit>()
+        r.marks.answer = { gate.await(); SaveResult.Ok(Unit) }
+        r.state.markPhoto(icon.id); laterOn()
+        r.state.markNotPhoto(icon.id); laterOn()
+        assertEquals(RowMark.None, r.rows[1])
+        gate.complete(Unit); runCurrent()
+        assertEquals(listOf("photo [1]"), r.marks.calls)
+        assertEquals(RowMark.Photo, r.rows[1])
+    }
+
+    @Test
+    fun `an image that no longer waits when it is marked loses its row`() = runTest {
+        val r = rig()
+        r.marks.unchangeable += icon.id
+        r.review.folders = listOf(downloads.copy(images = listOf(logo)))
+        r.state.markPhoto(icon.id); laterOn()
+        assertEquals(mapOf<Long, RowMark>(2L to RowMark.None), r.rows)
+    }
+
+    // ---- Marking a whole folder ----
+
+    @Test
+    fun `none of these are photos marks the folder's waiting images at once, with one undo on the heading`() = runTest {
+        val more = downloads.copy(images = downloads.images + LeftOutItem(PhotoId(5), "z.png"))
+        val r = rig(folders = listOf(more, sent))
+        r.state.markPhoto(icon.id); laterOn()
+        r.state.markFolder(downloads.id); laterOn()
+        assertEquals(listOf("photo [1]", "not photos [2, 5]"), r.marks.calls)
+        assertEquals(listOf(2, null), r.loaded.groups.map { it.marked })
+        val withFolder = RowMark.WithFolder
+        assertEquals(mapOf(1L to RowMark.Photo, 2L to withFolder, 5L to withFolder, 3L to RowMark.None), r.rows)
+        assertEquals(1 to 1, r.loaded.waiting to r.loaded.waitingFolders)
+        r.state.undoFolder(downloads.id); laterOn()
+        assertEquals("undo [2, 5]", r.marks.calls.last())
+        assertEquals(mapOf(1L to RowMark.Photo, 2L to RowMark.None, 5L to RowMark.None, 3L to RowMark.None), r.rows)
+        assertTrue(r.loaded.groups.first().canMarkAll)
+    }
+
+    @Test
+    fun `a row undone after its folder was marked waits again, and the heading keeps its own undo`() = runTest {
+        val r = rig()
+        r.state.markPhoto(icon.id); laterOn()
+        r.state.markFolder(downloads.id); laterOn()
+        r.state.undo(icon.id); laterOn()
+        assertEquals(mapOf(1L to RowMark.None, 2L to RowMark.WithFolder), r.rows)
+        assertEquals(1, r.loaded.groups.single().marked)
+    }
+
+    @Test
+    fun `a double-click on the folder's button marks it and leaves it marked`() = runTest {
+        val r = rig()
+        r.state.markFolder(downloads.id); runCurrent()
+        r.state.undoFolder(downloads.id); r.state.markFolder(downloads.id); runCurrent()
+        assertEquals(listOf("not photos [1, 2]"), r.marks.calls)
+    }
+
+    // ---- The list changing while it is open ----
+
+    @Test
+    fun `a change to the library brings in new images and drops those gone, while marked rows and the old list stay`() = runTest {
+        val r = rig()
+        r.state.markNotPhoto(icon.id); laterOn()
+        val gate = CompletableDeferred<Unit>()
+        r.review.beforeList = { gate.await() }
+        r.review.folders = listOf(downloads.copy(images = listOf(icon)), sent)
+        r.libraryChanged(); runCurrent()
+        assertEquals(setOf(1L, 2L), r.rows.keys, "the old list shows until the new one is read")
+        gate.complete(Unit); runCurrent()
+        assertEquals(mapOf(1L to RowMark.NotPhoto, 3L to RowMark.None), r.rows)
+    }
+
+    @Test
+    fun `an image marked while the list is being read keeps its row`() = runTest {
+        val r = rig()
+        val gate = CompletableDeferred<Unit>()
+        r.review.beforeList = { gate.await() }
+        r.libraryChanged(); runCurrent()
+        r.state.markPhoto(icon.id); laterOn()
+        gate.complete(Unit); runCurrent()
+        assertEquals(mapOf(1L to RowMark.Photo, 2L to RowMark.None), r.rows)
+    }
+
+    @Test
+    fun `the image shown goes with its row, and stays while its row does`() = runTest {
+        val r = rig()
+        r.state.show(icon); runCurrent()
+        r.state.markPhoto(icon.id); laterOn()
+        assertEquals(icon, r.state.shown.value?.item)
+        r.state.show(logo); runCurrent()
+        r.review.folders = listOf(downloads.copy(images = listOf(icon)))
+        r.libraryChanged(); runCurrent()
+        assertNull(r.state.shown.value)
+        assertEquals(setOf(1L), r.rows.keys)
+    }
+
+    @Test
+    fun `a mark still being saved when the screen is left is saved, and does not show at the next visit`() = runTest {
+        val r = rig()
+        val gate = CompletableDeferred<Unit>()
+        r.marks.answer = { gate.await(); SaveResult.Ok(Unit) }
+        r.state.markPhoto(icon.id); laterOn()
+        r.section.value = Section.MY_PHOTOS; runCurrent()
+        r.section.value = Section.LEFT_OUT; runCurrent()
+        gate.complete(Unit); runCurrent()
+        assertEquals(Verdict.PHOTO, r.marks.saved[icon.id])
+        assertEquals(mapOf<Long, RowMark>(2L to RowMark.None), r.rows)
+    }
+
+    // ---- The message about a photo taken out ----
+
+    @Test
+    fun `marking the image a taken-out message is about removes the message`() = runTest {
+        val r = rig()
+        fun message(id: PhotoId) = ActionMessage.TakenOut("x.png", Mark(listOf(ChoiceMade(id, null, Verdict.LEFT_OUT))))
+        r.messages.showAction(message(logo.id))
+        r.state.markPhoto(icon.id); laterOn()
+        assertEquals(message(logo.id), r.messages.action.value)
+        r.state.markFolder(downloads.id); laterOn()
+        assertNull(r.messages.action.value)
+    }
+
     // ---- Something going wrong unexpectedly ----
+
+    @Test
+    fun `a mark or an undo that can't be saved leaves the list as it was, and is reported`() = runTest {
+        for (failure in listOf<suspend () -> SaveResult<Unit>>({ SaveResult.DiskFull }, { error("broken") })) {
+            val r = rig(folders = listOf(downloads, sent))
+            r.state.markPhoto(icon.id); laterOn(); r.state.markFolder(sent.id); laterOn()
+            val before = r.state.list.value
+            r.marks.answer = failure
+            r.state.markNotPhoto(logo.id); laterOn(); r.state.undo(icon.id); laterOn(); r.state.undoFolder(sent.id); laterOn()
+            laterOn(); r.state.markFolder(downloads.id); laterOn()
+            assertEquals(before, r.state.list.value)
+            assertEquals(4, r.problems.size)
+            r.marks.answer = { SaveResult.Ok(Unit) }
+            laterOn(); r.state.markNotPhoto(logo.id); laterOn()
+            assertEquals(RowMark.NotPhoto, r.rows[2], "it can be tried again")
+        }
+    }
 
     @Test
     fun `an unexpected failure reading the list or an image is not hidden`() = runTest {
