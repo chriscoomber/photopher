@@ -246,4 +246,31 @@ class CatalogDbAlbumsTest {
             assertEquals(before, catalog.albums())
         }
     }
+
+    @Test
+    fun `an album whose deletion fails after its places have gone keeps them all, and nothing is announced`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val photos = catalog.put(photo("a.jpg"), photo("b.jpg"))
+            val album = catalog.make("Holiday", photos[0]).id
+            catalog.putInAlbum(AlbumPlace(album, photos[1]), 1)
+        }
+        // Fires only with the places already deleted, so the failure is truly part-way.
+        DriverManager.getConnection("jdbc:sqlite:$file").use { connection ->
+            connection.createStatement().use {
+                it.execute(
+                    """
+                    CREATE TRIGGER refuse_deletion BEFORE DELETE ON album
+                    WHEN NOT EXISTS (SELECT 1 FROM album_photo WHERE album_id = OLD.id)
+                    BEGIN SELECT RAISE(ABORT, 'part-way'); END
+                    """,
+                )
+            }
+        }
+        open().use { catalog ->
+            val before = catalog.loadLibrary().albums
+            assertEquals(2, before.single().photos.size)
+            assertEquals(emptyList(), catalog.changesOf { assertThrows<SQLException> { runBlocking { catalog.deleteAlbum(before.single().id) } } })
+            assertEquals(before, catalog.loadLibrary().albums)
+        }
+    }
 }

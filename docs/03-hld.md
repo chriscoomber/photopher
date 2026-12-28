@@ -1313,7 +1313,8 @@ search add their own sources later).
 - **C-Kit**: the Caution button. A risky dialog has a Primary safe button, first and with the focus as it opens, and a
   Caution one for the action (later D-08, D-11 and D-12 too).
 - **The double-press guard** also covers opening D-03 and D-04 and the deletion itself. While it holds, a mouse press on
-  the content under the top bar is ignored, so the second click of a double-click opens no tile that a dialog covered.
+  the photos under the top bar (My photos and albums) is ignored, so the second click of a double-click opens no tile
+  that a dialog covered. S-12 is left out, as this would swallow quick marking of one image after another.
 
 ### 2.4 Ports
 

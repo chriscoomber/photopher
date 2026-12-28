@@ -37,7 +37,9 @@ import photopher.ui.shell.savedOrReport
  *
  * Opening the list and leaving a dialog put something else under the pointer, so [doublePress] is held after each: the
  * second click of a double-click neither chooses an album nor presses a button the dialog had covered. The same goes for
- * asking whether to delete an album, so a double-click can't answer it.
+ * asking whether to delete an album, so a double-click can't answer it. One gap is left on purpose: among the images left
+ * out, the second click could press a **Show** the dialog had covered. That only shows the image larger, and closing the gap
+ * would swallow presses of someone marking one image after another quickly.
  *
  * Errors: a full disk or any other failure to save changes nothing on screen and is told to [reportProblem] once; an Undo's
  * message then stays, so it can be tried again.
