@@ -81,7 +81,7 @@ fun DialogHost(key: Any, focus: DialogFocus, dialog: @Composable () -> Unit) {
     ) {
         val focusManager = LocalFocusManager.current
         Layout(
-            content = { CompositionLocalProvider(LocalDialogFocus provides null, content = dialog) },
+            content = { CompositionLocalProvider(LocalDialogFocus provides null, LocalOpenDialogFocus provides focus, content = dialog) },
             modifier = Modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->

@@ -32,11 +32,7 @@ class LayoutFitUiTest {
     @MethodSource("everyCaseInEveryAppearance")
     fun `the layout fits at 1024 x 640`(case: FitCase, appearanceName: String, appearance: Appearance) =
         runDesktopComposeUiTest(FIT_WIDTH, FIT_HEIGHT) {
-            val rig = case.build(this)
-            showApp(rig, case.startOnWelcome, appearance)
-            enterLevels(case)
-            case.act(this, rig)
-            awaitDrawn(case)
+            putOnScreen(case, appearance)
             assertRequiredControlsInView(case, includeUiTexts = true)
             assertNoTextClipped()
         }

@@ -66,8 +66,8 @@ object KeyRouting {
     }
 
     /**
-     * The action for [key] while a dialog is open: Escape is its safe button; Enter its main button, only while that
-     * is not greyed out ([mainEnabled]). During a lock neither does anything.
+     * The action for [key] while a dialog is open: Escape is its safe button; Enter, in its name box, its main button,
+     * only while that is not greyed out ([mainEnabled]). During a lock neither does anything.
      */
     fun routeInDialog(key: DialogKey, mainEnabled: Boolean, locked: Boolean): RoutedAction? = when {
         locked -> null

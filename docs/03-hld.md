@@ -1264,8 +1264,9 @@ search add their own sources later).
   body that scrolls leaves room for its scroll bar.
 - **The keyboard in a dialog** (every dialog, in C-Kit and the window root). The focus is on a control of the
   dialog from the start, and Tab, Shift+Tab and the arrow keys never take it out, so no key acts on the window
-  behind. D-01 has no main button: Enter presses the control with the focus. When a dialog closes, the focus goes
-  back to the button that opened it, or to the window when that has gone.
+  behind. Enter presses the button or row with the focus; in a name box it presses the main button, and does
+  nothing while that is greyed out. Held down, Enter does one thing only, also when that closes the dialog.
+  When a dialog closes, the focus goes back to the button that opened it, or to the window when that has gone.
 
 #### ai (AI edition only)
 
@@ -3072,6 +3073,7 @@ from the same prepared files.
 | End to end | The wired app on a temp library: first run to browsing in both editions; the startup check after files change while closed; Look for new photos after files change; repair after a damaged catalog | `app-standard`, `app-ai` | Gradle `check` |
 | Build checks | Licences, exact native file set, edition contents | Gradle tasks | Gradle `check` |
 | Installers | Both editions' `.msi` build | Compose packaging tasks | When an installer is wanted |
+| Look of the screens | **Not checked by a test.** `:ui:screenSheets` draws the layout-fit states by name, each as one picture of the four appearance combinations at 1024 × 640, for a person or agent to look at. Nothing is compared | `src/uiTest` of `ui` | On demand |
 | Performance | **Not automated** (requirements section 3.1). `perfReport` prints timings on the generated library for the owner (6.5). The generator and the harness have ordinary unit tests, which run in `check` | `tools:perf-dataset` (generator), `tools:perf-report` (harness), run through each edition's `perfReport` entry | On demand |
 | Manual | Owner's release checks (7.5) | Checklist | Before each release |
 

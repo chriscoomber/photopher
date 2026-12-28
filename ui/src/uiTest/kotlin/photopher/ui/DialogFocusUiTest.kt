@@ -218,18 +218,87 @@ class DialogFocusUiTest {
         assertTrue(shows("photo 1 of 3"))
     }
 
-    @Test
-    fun `holding Enter down on a dialog's main button doesn't press the button that opened it`() = runDesktopComposeUiTest(1024, 640) {
-        val rig = rig()
-        rig.adding.checks[holidays] = AddCheck.AlreadyTracked(trackedFolder(3, holidays.toString(), "Holiday snaps"))
-        openFolderDialog(rig)
-        onRoot().performKeyInput {
-            keyDown(Key.Enter)
-            advanceEventTime(3_000)
+    /** Opens each dialog that has a name box in a window of its own, with a name that can be used in it, then runs [body]. */
+    private fun inEachNamingDialog(body: DesktopComposeUiTest.(rig: Rig, dialog: String, nothingDone: () -> Boolean) -> Unit) {
+        runDesktopComposeUiTest(1024, 640) {
+            val rig = rig()
+            showApp(rig, startOnWelcome = false)
+            openNewAlbum("Pets")
+            body(rig, "new album") { rig.albums.calls.isEmpty() }
         }
+        runDesktopComposeUiTest(1024, 640) {
+            val rig = rig()
+            openFolderDialog(rig)
+            body(rig, "folder over My photos") { rig.adding.added.isEmpty() }
+        }
+        runDesktopComposeUiTest(1024, 640) {
+            val rig = rig()
+            showApp(rig, startOnWelcome = true)
+            awaitUntil("the choose button") { onAllNodes(hasTestTag(CHOOSE_FOLDER_TAG)).fetchSemanticsNodes().isNotEmpty() }
+            onNode(hasTestTag(CHOOSE_FOLDER_TAG)).performClick()
+            awaitDialog()
+            body(rig, "folder over Welcome") { !shows("Holidays") }
+        }
+    }
+
+    @Test
+    fun `Enter on Cancel cancels in every naming dialog`(): Unit = inEachNamingDialog { _, dialog, nothingDone ->
+        press(Key.Tab)
+        assertEquals("Cancel", focusedControl())
+        press(Key.Enter)
+        assertFalse(dialogOpen(), dialog)
+        assertTrue(nothingDone(), dialog)
+    }
+
+    @Test
+    fun `Enter on the main button and Enter in the name box do what the dialog is for`() {
+        for (tabs in listOf(0, 2)) inEachNamingDialog { _, dialog, nothingDone ->
+            repeat(tabs) { press(Key.Tab) }
+            press(Key.Enter)
+            awaitUntil("$dialog after $tabs tabs") { !dialogOpen() && !nothingDone() }
+        }
+    }
+
+    @Test
+    fun `Enter in the name box does nothing while the main button is greyed out, and still cancels on Cancel`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = rig()
+        showApp(rig, startOnWelcome = false)
+        openNewAlbum()
+        press(Key.Enter)
+        assertEquals(NAME_BOX_TAG, focusedControl())
+        press(Key.Tab)
+        press(Key.Enter)
+        assertFalse(dialogOpen())
+        assertEquals(emptyList(), rig.albums.calls.toList())
+    }
+
+    /** Holds Enter for three seconds, long enough to repeat many times, then lets it go. */
+    private fun DesktopComposeUiTest.holdEnter() {
+        onRoot().performKeyInput { keyDown(Key.Enter); advanceEventTime(3_000) }
         waitForIdle()
         onRoot().performKeyInput { keyUp(Key.Enter) }
         waitForIdle()
+    }
+
+    @Test
+    fun `holding Enter closes a naming dialog once, from the box, Cancel or the main button, and presses nothing after it`() {
+        for (tabs in 0..2) inEachNamingDialog { rig, dialog, _ ->
+            repeat(tabs) { press(Key.Tab) }
+            holdEnter()
+            awaitUntil("$dialog after $tabs tabs") { !dialogOpen() }
+            mainClock.advanceTimeBy(600)
+            waitForIdle()
+            assertFalse(dialogOpen(), "$dialog after $tabs tabs opened again")
+            assertTrue(rig.albums.calls.size <= 1 && rig.adding.added.size <= 1, dialog)
+        }
+    }
+
+    @Test
+    fun `holding Enter on OK in Already in Photopher doesn't press the button that opened it`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = rig()
+        rig.adding.checks[holidays] = AddCheck.AlreadyTracked(trackedFolder(3, holidays.toString(), "Holiday snaps"))
+        openFolderDialog(rig)
+        holdEnter()
         assertFalse(dialogOpen())
         onNode(hasTestTag(ADD_FOLDER_TAG)).assertIsFocused()
     }

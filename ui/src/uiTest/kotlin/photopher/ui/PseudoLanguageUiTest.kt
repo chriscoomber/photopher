@@ -36,11 +36,7 @@ class PseudoLanguageUiTest {
     fun `every word of the screen is in the pseudo-language and the layout still fits`(case: FitCase, appearanceName: String, appearance: Appearance) =
         withDefaultLocale(pseudo) {
             runDesktopComposeUiTest(FIT_WIDTH, FIT_HEIGHT) {
-                val rig = case.build(this)
-                showApp(rig, case.startOnWelcome, appearance)
-                enterLevels(case)
-                case.act(this, rig)
-                awaitDrawn(case)
+                putOnScreen(case, appearance)
 
                 val texts = visibleTexts()
                 val own = texts.filter { !it.second }.map { it.first }

@@ -26,6 +26,10 @@ class DialogFocus {
     var isInDialog: Boolean = false
         internal set
 
+    /** True while the open dialog's name box has the focus, where Enter means the dialog's main button. */
+    var isInNameBox: Boolean = false
+        internal set
+
     /** Puts the focus on the open dialog's first control: for when the one that had it was greyed out, as a lock does. */
     fun enterDialog() {
         controls.requestFocus()
@@ -37,6 +41,9 @@ class DialogFocus {
 
 /** The window's [DialogFocus], for its buttons to report to; null inside a dialog, whose buttons open nothing to return from. */
 val LocalDialogFocus: ProvidableCompositionLocal<DialogFocus?> = staticCompositionLocalOf { null }
+
+/** The window's [DialogFocus] for the name box of the open dialog to report to; null outside a dialog. */
+internal val LocalOpenDialogFocus: ProvidableCompositionLocal<DialogFocus?> = staticCompositionLocalOf { null }
 
 /** Makes a control one the focus can go back to when the dialog it opened closes. Put it before what makes it focusable. */
 @Composable

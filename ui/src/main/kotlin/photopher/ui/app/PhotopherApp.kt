@@ -8,8 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +73,7 @@ import photopher.ui.kit.LocalDialogFocus
 import photopher.ui.kit.LocalFocusVisible
 import photopher.ui.kit.LocalInputLocked
 import photopher.ui.nav.BackInput
+import photopher.ui.nav.EnterInDialog
 import photopher.ui.nav.KeyRouting
 import photopher.ui.nav.NavState
 import photopher.ui.nav.PhotoKey
@@ -129,9 +128,10 @@ data class UiParts(
  * focus-ring rule from key and pointer events, keeps input out while the app is locked, and sends Escape, the mouse's
  * back button, and in the photo view the arrows and Ctrl+C, to where the user is.
  *
- * While a dialog is open, Escape is its **Cancel** and Enter its main button; in a dialog with none, Enter presses the
- * control with the focus, as Space always does. The focus stays inside it, so no key or back button acts behind it. When
- * it closes, the focus goes back to the control that opened it, or, when that has gone, to the window.
+ * While a dialog is open, Escape is its **Cancel**. Enter presses the button or row with the focus, as Space does; in the
+ * name box it presses the main button, and does nothing while that is greyed out. Held down, Enter does one thing only
+ * ([EnterInDialog]). The focus stays inside the dialog, so no key or back button acts behind it. When it closes, the
+ * focus goes back to the control that opened it, or, when that has gone, to the window.
  */
 @Composable
 fun PhotopherApp(parts: UiParts, appearance: Appearance) {
@@ -195,8 +195,7 @@ private fun AppContent(parts: UiParts) {
     LaunchedEffect(Unit) { focusWindow() }
     // Back to the control that opened the dialog; to the root when that has gone, so keys still arrive.
     LaunchedEffect(dialogOpen) { if (!dialogOpen && !dialogFocus.returnToOpener()) rootFocus.requestFocus() }
-    // Enter closes a dialog as it goes down; held down it must not go on to press the control that has the focus then.
-    var dialogTookEnter by remember { mutableStateOf(false) }
+    val enterInDialog = remember { EnterInDialog() }
     // Going to another level removes the tile or button that had focus, which would leave nothing focused, and
     // then no key (Escape included) would reach the window's handlers: focus goes back to the root instead.
     LaunchedEffect(nav) {
@@ -217,12 +216,9 @@ private fun AppContent(parts: UiParts) {
                     val open = dialog
                     val isEnter = event.key == Key.Enter || event.key == Key.NumPadEnter
                     when {
-                        isEnter && dialogTookEnter -> {
-                            if (event.type == KeyEventType.KeyUp) dialogTookEnter = false
-                            true
-                        }
+                        isEnter && enterInDialog.isUsedUp(open?.shown, goingDown = event.type == KeyEventType.KeyDown) -> true
                         event.type != KeyEventType.KeyDown -> false
-                        open != null && routeDialogKey(event, open, locked) -> true.also { dialogTookEnter = isEnter }
+                        open != null && routeDialogKey(event, open, dialogFocus.isInNameBox, locked) -> true.also { enterInDialog.taken() }
                         // The focus was lost with a control that was greyed out: no key may start from the window behind.
                         open != null && !dialogFocus.isInDialog -> true.also { dialogFocus.enterDialog() }
                         open != null -> false
@@ -277,7 +273,7 @@ private fun AppContent(parts: UiParts) {
             val folderDialog = if (screen == WindowScreen.Welcome) welcomeDialog else addFolderDialog
             val openAlbumDialog = albumDialog
             if (dialog != null && folderDialog != null) {
-                DialogHost(folderDialog, dialogFocus) { FolderDialogView(folderDialog, onMain = { dialog.main?.invoke() }, onSafe = dialog.safe) }
+                DialogHost(folderDialog, dialogFocus) { FolderDialogView(folderDialog, onMain = dialog.main, onSafe = dialog.safe) }
             } else if (dialog != null && openAlbumDialog != null) {
                 DialogHost(openAlbumDialog, dialogFocus) { AlbumDialogView(openAlbumDialog, albumFlow) }
             }
@@ -285,29 +281,29 @@ private fun AppContent(parts: UiParts) {
     }
 }
 
-/** The open dialog as keys see it: its [main] button (null when it has none), whether that works now, and its [safe] one. */
-private class OpenDialog(val main: (() -> Unit)?, val mainEnabled: () -> Boolean, val safe: () -> Unit) {
-    constructor(dialog: FolderDialog, main: () -> Unit, safe: () -> Unit) : this(main, dialog::mainEnabled, safe)
+/** The open dialog as keys see it: which one is [shown], its [main] button and whether that works now, and its [safe] one. */
+private class OpenDialog(val shown: Any, val main: () -> Unit, val mainEnabled: () -> Boolean, val safe: () -> Unit) {
+    constructor(dialog: FolderDialog, main: () -> Unit, safe: () -> Unit) : this(dialog, main, dialog::mainEnabled, safe)
 
-    // The list of albums has no main button: every album is as good a choice.
+    // The list of albums has no main button, and no name box to press one from: every album is as good a choice.
     constructor(dialog: AlbumDialog, flow: AlbumFlow) :
-        this(if (dialog is AlbumDialog.NameIt) flow::confirm else null, { (dialog as? AlbumDialog.NameIt)?.mainEnabled == true }, flow::dismiss)
+        this(dialog, flow::confirm, { (dialog as? AlbumDialog.NameIt)?.mainEnabled == true }, flow::dismiss)
 }
 
 /**
- * Routes a key press while [dialog] is open: Escape and Enter only; true when the key is used up. In a dialog with no
- * main button Enter presses the button that has the focus, as elsewhere.
+ * Routes a key press while [dialog] is open: Escape, and Enter in its name box; true when the key is used up. Anywhere
+ * else in the dialog Enter is left to the control with the focus.
  */
-private fun routeDialogKey(event: KeyEvent, dialog: OpenDialog, locked: Boolean): Boolean {
+private fun routeDialogKey(event: KeyEvent, dialog: OpenDialog, inNameBox: Boolean, locked: Boolean): Boolean {
     val key = when (event.key) {
         Key.Escape -> DialogKey.ESCAPE
-        Key.Enter, Key.NumPadEnter -> if (dialog.main == null) return false else DialogKey.ENTER
+        Key.Enter, Key.NumPadEnter -> if (inNameBox) DialogKey.ENTER else return false
         else -> return false
     }
     when (KeyRouting.routeInDialog(key, dialog.mainEnabled(), locked)) {
-        RoutedAction.DialogMain -> dialog.main?.invoke()
+        RoutedAction.DialogMain -> dialog.main()
         RoutedAction.DialogSafe -> dialog.safe()
-        // Enter on a greyed-out main button is still the dialog's key: nothing behind the dialog gets it.
+        // Enter for a greyed-out main button is still used up.
         else -> Unit
     }
     return true

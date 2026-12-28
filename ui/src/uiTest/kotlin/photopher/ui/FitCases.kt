@@ -23,6 +23,7 @@ import photopher.core.ports.KnownFolderKind
 import photopher.core.work.LockKind
 import photopher.ui.kit.KitSemantics
 import photopher.ui.kit.PHOTO_TILE_TAG_PREFIX
+import photopher.core.appearance.Appearance
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -67,6 +68,16 @@ class FitCase(
     val build: DesktopComposeUiTest.() -> Rig,
 ) {
     override fun toString() = name
+}
+
+/** Opens the window in [appearance] and puts it into the state of [case], drawn and settled. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.putOnScreen(case: FitCase, appearance: Appearance) {
+    val rig = case.build(this)
+    showApp(rig, case.startOnWelcome, appearance)
+    enterLevels(case)
+    case.act(this, rig)
+    awaitDrawn(case)
 }
 
 private fun longSuggestions() = listOf(
