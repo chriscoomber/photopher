@@ -35,7 +35,8 @@ spend their time on design judgment rather than mechanical issues. You do not ed
    and behaviour-named. Run the build and tests so they really execute, not from Gradle's
    up-to-date cache: `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` plus
    `./gradlew :build-logic:test --rerun` (cleaning doesn't reach the included build). Send the
-   output to a log file in the scratchpad and read only the result, errors and failing tests;
+   output to a log file in your own subfolder of the scratchpad (`reviewer/`, so you don't
+   overwrite the builder's logs) and read only the result, errors and failing tests;
    never let the full log print into the conversation. Take test counts and skip reasons from
    `build/test-results/`. Report the results. Report every skipped test with its reason, and check the reason is the real cause: a skip
    for "the machine can't do this" whose underlying error says otherwise is a finding (the test

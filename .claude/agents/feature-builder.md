@@ -55,12 +55,16 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
 5. **Green build.** Run the build and tests so they really execute:
    `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` and
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
-6. **Run the app on the previous feature's data, safely.** Start the app once against a **temp
-   copy** of the app-data folder the previous build left (point the app-data location at the
-   copy). The app finds its data folder as `Photopher` under the `LOCALAPPDATA` environment
-   variable, so copy `%LOCALAPPDATA%\Photopher` into a scratch folder, set `LOCALAPPDATA` to that
-   folder for the run only, and start `./gradlew :app-standard:run` with a timeout.
-   Never run it against the real app-data folder (e.g. `%LOCALAPPDATA%\Photopher`). You
+6. **Run the app on a small library, safely.** Start the app once against a **temp copy** of the
+   throwaway library that the last feature's owner check left: the newest folder in
+   `build/owner-check/` that holds `appdata` and `pictures`. The app finds its data folder as
+   `Photopher` under the `LOCALAPPDATA` environment variable, so copy that `appdata` folder into
+   the scratchpad, set `LOCALAPPDATA` to the copy for the run only, and start
+   `./gradlew :app-standard:run` with a timeout. The catalog holds absolute paths, so the pictures
+   stay where they are; the app only reads them. If there is no such library, or the catalog
+   generation has changed since (the app would open it empty), seed a new one in the scratchpad
+   with a few made pictures and an album. Say in your report which you used.
+   Never run it against the real app-data folder (`%LOCALAPPDATA%\Photopher`), and never copy that. You
    can't see the window, so this checks only that the app starts and runs on the copy without
    errors; say so in your report. The owner looks at the screens at the gate.
    Bringing an already-open window to the front can't be judged from a Gradle run: Windows
@@ -94,7 +98,8 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
 - No new libraries without an ADR. No IDs from the `CLAUDE.md` register in code, comments or
   test names.
 - **Keep build output out of your context.** Never let a full Gradle or test log print into
-  the conversation. Send each run's output to a log file in the scratchpad and read only what
+  the conversation. Send each run's output to a log file in your own subfolder of the scratchpad
+  (`builder/`, as other agents share the scratchpad) and read only what
   you need from it: the result line, compile errors, and the failing tests with their messages
   (`--quiet` helps). Take test counts and skip reasons from the test result files under
   `build/test-results/`, not from the console. Re-run only the failing tests while fixing, then
