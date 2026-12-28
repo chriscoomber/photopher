@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -32,13 +34,15 @@ const val REASON_LINE_TAG = "reasonLine"
  * A one-line name box, the full width it is given: Surface fill, Border edge, Body text. Focused, the edge is
  * Accent with the focus ring; with a [problem] (a name that can't be used) the edge is Error. During a lock it takes
  * the greyed-out look and ignores typing, and what was typed stays visible. [focusRequester] lets the dialog put the
- * cursor in it when it opens.
+ * cursor in it when it opens, and the dialog's [DialogFocus] is told while the cursor is in it.
  */
 @Composable
 fun NameBox(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, problem: Boolean, focusRequester: FocusRequester) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val locked = LocalInputLocked.current
+    val dialogFocus = LocalOpenDialogFocus.current
+    DisposableEffect(dialogFocus) { onDispose { dialogFocus?.isInNameBox = false } }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val edge = when {
@@ -55,7 +59,11 @@ fun NameBox(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, prob
         textStyle = Theme.type.body.copy(color = if (locked) colors.disabledText else colors.text),
         cursorBrush = SolidColor(colors.text),
         interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag(NAME_BOX_TAG),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .onFocusChanged { dialogFocus?.isInNameBox = it.isFocused }
+            .testTag(NAME_BOX_TAG),
         decorationBox = { inner ->
             Box(
                 contentAlignment = Alignment.CenterStart,

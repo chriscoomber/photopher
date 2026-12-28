@@ -104,10 +104,18 @@ const val WARNING_ICON_TAG = "warningIcon"
  * An item of the side bar: [text] with its edge, filled in the Current look when [current]. Hovered and pressed
  * looks apply only to an item that is not current; a locked item is greyed out and its words go regular.
  * Clicking the current item does nothing (the caller's [onClick] decides). [warning] puts the warning triangle before the
- * words. Numbers in the words have equal-width digits, so a count that goes up doesn't make them jump.
+ * words, and [icon] another icon, in the words' colour. [userData] marks words that are the user's own (an album's name). Numbers in the words have equal-width digits, so a count that goes up doesn't make them jump.
  */
 @Composable
-fun PlaceItem(text: String, current: Boolean, modifier: Modifier = Modifier, warning: Boolean = false, onClick: () -> Unit) {
+fun PlaceItem(
+    text: String,
+    current: Boolean,
+    modifier: Modifier = Modifier,
+    warning: Boolean = false,
+    icon: KitIcon? = null,
+    userData: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val sizes = Theme.sizes
@@ -140,6 +148,7 @@ fun PlaceItem(text: String, current: Boolean, modifier: Modifier = Modifier, war
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.s2),
         modifier = modifier
+            .canOpenDialog()
             .fillMaxWidth()
             .heightIn(min = sizes.minTarget)
             .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
@@ -157,6 +166,7 @@ fun PlaceItem(text: String, current: Boolean, modifier: Modifier = Modifier, war
     ) {
         val style = if (active) Theme.type.bodySemibold else Theme.type.body
         if (warning) Box(Modifier.testTag(WARNING_ICON_TAG)) { WarningIcon(warningColor) }
-        ThemedText(AnnotatedString(text), tabular(style), textColor)
+        icon?.let { KitIconView(it, textColor) }
+        ThemedText(AnnotatedString(text), tabular(style), textColor, userData = userData)
     }
 }

@@ -8,6 +8,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import photopher.core.album.Album
+import photopher.core.album.AlbumId
+import photopher.core.album.AlbumPlace
+import photopher.services.album.AlbumChanges
 import photopher.core.photo.Verdict
 import photopher.core.ports.ChoiceMade
 import photopher.services.review.ImageMarks
@@ -225,7 +229,11 @@ fun snapshotOf(
     tracked: List<TrackedFolder> = emptyList(),
     folders: List<FolderNode> = emptyList(),
     photos: List<PhotoSummary> = emptyList(),
-) = LibrarySnapshot(version, photos.associateBy { it.id }, folders.associateBy { it.id }, tracked)
+    albums: List<Album> = emptyList(),
+) = LibrarySnapshot(version, photos.associateBy { it.id }, folders.associateBy { it.id }, tracked, albums = albums.associateBy { it.id })
+
+/** An album holding the photos with these ids. */
+fun album(id: Long, name: String, vararg photos: Long) = Album(AlbumId(id), name, photos.map(::PhotoId).toSet())
 
 
 /** A folder picker that gives the next answer from [answers] (null: the user cancelled) and counts the opens. */
@@ -314,5 +322,27 @@ class FakeMarks : ImageMarks {
         choices.forEach { saved[it.id] = choice }
         onSaved()
         return SaveResult.Ok(Mark(choices))
+    }
+}
+
+/**
+ * Album changes that record what was asked in [calls]. [answer] runs before each call and can suspend, throw, or give
+ * DiskFull instead of saving. An add or its undo says it changed something only while [changesAnything].
+ */
+class FakeAlbums : AlbumChanges {
+    val calls = mutableListOf<String>()
+    var answer: suspend () -> SaveResult<Unit> = { SaveResult.Ok(Unit) }
+    var changesAnything = true
+
+    override suspend fun make(name: String, first: PhotoId?): SaveResult<Album> =
+        save("make $name with ${first?.value}", Album(AlbumId(77), name, setOfNotNull(first.takeIf { changesAnything })))
+
+    override suspend fun add(place: AlbumPlace): SaveResult<Boolean> = save("add ${place.photo.value} to ${place.album.value}", changesAnything)
+
+    override suspend fun undoAdd(place: AlbumPlace): SaveResult<Boolean> = save("undo ${place.photo.value} in ${place.album.value}", changesAnything)
+
+    private suspend fun <T> save(call: String, value: T): SaveResult<T> {
+        calls += call
+        return if (answer() == SaveResult.DiskFull) SaveResult.DiskFull else SaveResult.Ok(value)
     }
 }

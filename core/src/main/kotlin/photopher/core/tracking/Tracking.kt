@@ -54,7 +54,7 @@ data class NewTrackedFolder(
     val addedAtMillis: Long,
 )
 
-/** Whether a tracked folder's name can be used, as the user types it. */
+/** Whether a name for a tracked folder or an album can be used, as the user types it. */
 sealed interface NameCheck {
     /**
      * The name can be used. [name] is the text with its end spaces dropped; [atLimit] is true when the box holds
@@ -65,11 +65,11 @@ sealed interface NameCheck {
     /** Nothing but spaces: the main button stays greyed out. */
     data object Empty : NameCheck
 
-    /** Another folder already has this name; [existing] is that folder's name as it is written. */
+    /** Another folder, or another album, already has this name; [existing] is that one's name as it is written. */
     data class Taken(val existing: String) : NameCheck
 }
 
-/** The rules for a tracked folder's name. Pure. */
+/** The rules for the names of tracked folders and of albums. Pure. */
 object NameRules {
     /** The longest a name may be, in code points. */
     const val MAX_LENGTH = 40
@@ -84,7 +84,12 @@ object NameRules {
      * Checks the text in a name box against the rules: not empty once its end spaces are dropped, and not the
      * name of any of [others] (compared by [nameKey]). [text] is what the box holds, already cut by [cutToLimit].
      */
-    fun checkFolderName(text: String, others: Collection<String>): NameCheck {
+    fun checkFolderName(text: String, others: Collection<String>): NameCheck = check(text, others)
+
+    /** As [checkFolderName], for an album's name: [others] are the other albums'. An album may share a folder's name. */
+    fun checkAlbumName(text: String, others: Collection<String>): NameCheck = check(text, others)
+
+    private fun check(text: String, others: Collection<String>): NameCheck {
         val name = text.trim()
         if (name.isEmpty()) return NameCheck.Empty
         val key = nameKey(name)

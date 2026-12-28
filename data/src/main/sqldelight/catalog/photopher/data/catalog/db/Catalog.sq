@@ -70,6 +70,24 @@ CREATE TABLE image_file (
   UNIQUE (folder_id, name_key)
 );
 
+CREATE TABLE album (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL                -- epoch milliseconds
+);
+
+-- An image keeps its places while it is missing or no photo; they go only with its row.
+CREATE TABLE album_photo (
+  album_id INTEGER NOT NULL REFERENCES album(id),
+  image_id INTEGER NOT NULL REFERENCES image_file(id) ON DELETE CASCADE,
+  added_at INTEGER NOT NULL,                 -- epoch milliseconds
+  PRIMARY KEY (album_id, image_id)
+);
+
+-- Deleting an image looks its places up by the image.
+CREATE INDEX album_photo_by_image ON album_photo(image_id);
+
 CREATE TABLE skipped_item (
   id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
   drive_id INTEGER NOT NULL REFERENCES drive(id),
@@ -229,3 +247,27 @@ WHERE id = ? AND presence = 'PRESENT';
 
 setUserVerdict:
 UPDATE image_file SET user_verdict = ? WHERE id = ?;
+
+insertAlbum:
+INSERT INTO album(name, name_key, created_at) VALUES (?, ?, ?);
+
+albumIdByKey:
+SELECT id FROM album WHERE name_key = ?;
+
+allAlbums:
+SELECT id, name FROM album;
+
+albumExists:
+SELECT COUNT(*) FROM album WHERE id = ?;
+
+allAlbumPhotos:
+SELECT album_id, image_id FROM album_photo;
+
+albumHolds:
+SELECT COUNT(*) FROM album_photo WHERE album_id = ? AND image_id = ?;
+
+insertAlbumPhoto:
+INSERT INTO album_photo(album_id, image_id, added_at) VALUES (?, ?, ?);
+
+deleteAlbumPhoto:
+DELETE FROM album_photo WHERE album_id = ? AND image_id = ?;

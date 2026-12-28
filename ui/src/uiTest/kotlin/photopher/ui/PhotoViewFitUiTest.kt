@@ -16,9 +16,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import photopher.core.album.AlbumId
 import photopher.core.appearance.Appearance
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
+import photopher.ui.albums.albumChoiceTag
 import photopher.ui.kit.MESSAGE_BAR_TAG
 import photopher.ui.kit.PHOTO_AREA_TAG
 import photopher.ui.kit.photoTileTag
@@ -120,11 +122,16 @@ class PhotoViewFitUiTest {
         assertInside("Copy picture", copy, width)
         val notAPhoto = boundsOf(clickableWith(words.notAPhoto))
         assertInside("Not a photo", notAPhoto, width)
-        assertTrue(notAPhoto.left >= copy.right + 11f || notAPhoto.top >= copy.bottom + 11f, "Not a photo ($notAPhoto) is not 12 from Copy picture ($copy)")
+        val add = boundsOf(clickableWith(words.addToAlbum))
+        assertInside("Add to album", add, width)
+        for ((before, after) in listOf(copy to add, add to notAPhoto)) {
+            assertTrue(after.left >= before.right + 11f || after.top >= before.bottom + 11f, "the buttons at $before and $after are not 12 apart")
+        }
         if (variant.message) {
             val bar = boundsOf(hasTestTag(MESSAGE_BAR_TAG))
             assertInside("the message bar", bar, width)
             assertTrue(copy.bottom <= bar.top, "Copy picture ($copy) is under the message bar ($bar)")
+            assertTrue(add.bottom <= bar.top, "Add to album ($add) is under the message bar ($bar)")
             assertTrue(notAPhoto.bottom <= bar.top, "Not a photo ($notAPhoto) is under the message bar ($bar)")
             if (variant == Variant.TAKEN_OUT) assertInside("Undo", boundsOf(clickableWith(words.undo)), width)
             assertInside("OK", boundsOf(clickableWith(words.ok)), width)
@@ -176,10 +183,37 @@ class PhotoViewFitUiTest {
         }
     }
 
+    @ParameterizedTest(name = "{0} layout in {1}")
+    @MethodSource("bothLayoutsInEveryAppearance")
+    fun `a photo opened from an album with a long name fits, with the message about adding it`(layout: String, appearanceName: String, appearance: Appearance) {
+        val width = windowWidth(layout == "narrow", appearance)
+        for ((locale, words) in listOf(Locale.UK to Words.ENGLISH, Locale.forLanguageTag("en-XA") to Words.PSEUDO)) withDefaultLocale(locale) {
+            runDesktopComposeUiTest(width, FIT_HEIGHT) {
+                showApp(Rig(snapshot = MutableStateFlow(library().with(album(1, LONGEST_ALBUM_NAME, 2, 3), album(2, longName.take(40))))), startOnWelcome = false, appearance)
+                openAlbum(1)
+                openAddToAlbum(2)
+                onNode(hasTestTag(albumChoiceTag(AlbumId(2)))).performClick()
+                awaitUntil("the message bar") { onAllNodes(hasTestTag(MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }
+                repeat(5) { mainClock.advanceTimeByFrame() }
+                val bar = boundsOf(hasTestTag(MESSAGE_BAR_TAG))
+                assertInside("the message bar", bar, width)
+                assertInside("Back", boundsOf(clickableWith(words.back)), width)
+                for (button in listOf(words.copyPicture, words.addToAlbum)) {
+                    val bounds = boundsOf(clickableWith(button))
+                    assertInside(button, bounds, width)
+                    assertTrue(bounds.bottom <= bar.top, "$button ($bounds) is under the message bar ($bar)")
+                }
+                assertEquals(0, onAllNodes(clickableWith(words.notAPhoto)).fetchSemanticsNodes().size)
+                for (button in listOf(words.undo, words.ok)) assertInside(button, boundsOf(clickableWith(button)), width)
+                assertNoTextClipped()
+            }
+        }
+    }
+
     /** The words the checks look for: parts of the English or of the pseudo-language's words. */
-    enum class Words(val back: String, val copyPicture: String, val ok: String, val previous: String, val next: String, val notAPhoto: String, val undo: String) {
-        ENGLISH("Back to", "Copy picture", "OK", "Previous", "Next", "Not a photo", "Undo"),
-        PSEUDO("B\u00e1\u00e7k", "\u00c7\u00f3py", "[\u00d3K", "Pr\u00e9v", "[\u00d1\u00e9xt", "[\u00d1\u00f3t \u00e1", "[\u00da\u00f1d\u00f3"),
+    enum class Words(val back: String, val copyPicture: String, val addToAlbum: String, val ok: String, val previous: String, val next: String, val notAPhoto: String, val undo: String) {
+        ENGLISH("Back to", "Copy picture", "Add to album", "OK", "Previous", "Next", "Not a photo", "Undo"),
+        PSEUDO("B\u00e1\u00e7k", "\u00c7\u00f3py", "[\u00c1dd t\u00f3", "[\u00d3K", "Pr\u00e9v", "[\u00d1\u00e9xt", "[\u00d1\u00f3t \u00e1", "[\u00da\u00f1d\u00f3"),
     }
 
     companion object {

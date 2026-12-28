@@ -19,7 +19,7 @@ data class PhotopherSizes(
     val fullWindowStripWidth: Dp, val fullWindowStripTop: Dp, val fullWindowStepWidth: Dp, val fullWindowStepHeight: Dp,
     val leftOutSwitchContentWidth: Dp, val leftOutListWidth: Dp, val leftOutPictureMinWidth: Dp,
     val settingsCardMinWidth: Dp, val settingsCardMaxWidth: Dp, val settingsCardMinHeight: Dp,
-    val progressPanelMaxWidthFullWindow: Dp,
+    val progressPanelMaxWidthFullWindow: Dp, val albumRowMinHeight: Dp,
 )
 
 internal fun photopherSizes(larger: Boolean): PhotopherSizes {
@@ -40,7 +40,7 @@ internal fun photopherSizes(larger: Boolean): PhotopherSizes {
         fullWindowStripTop = size(76, 84), fullWindowStepWidth = size(88, 104), fullWindowStepHeight = size(160, 184),
         leftOutSwitchContentWidth = size(1028, 1186), leftOutListWidth = size(624, 740),
         leftOutPictureMinWidth = size(320, 360), settingsCardMinWidth = size(200), settingsCardMaxWidth = size(280),
-        settingsCardMinHeight = size(64), progressPanelMaxWidthFullWindow = size(720),
+        settingsCardMinHeight = size(64), progressPanelMaxWidthFullWindow = size(720), albumRowMinHeight = size(56),
     )
 }
 

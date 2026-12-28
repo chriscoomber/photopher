@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
+import photopher.core.album.AlbumId
 import photopher.core.grouping.GroupKey
 import photopher.core.grouping.GroupLevel
 import photopher.core.grouping.Grouping
@@ -20,7 +21,25 @@ import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 
 /** The places of the side bar: what the main part of the window shows. */
-enum class Section { MY_PHOTOS, LEFT_OUT }
+sealed interface Section {
+    /** My photos, in its groups. */
+    data object MyPhotos : Section
+
+    /** Images left out. */
+    data object LeftOut : Section
+
+    /** The album [id]. */
+    data class Album(val id: AlbumId) : Section
+}
+
+/** What a photo was opened from: whose photos the photo view steps through, and where Back goes. */
+sealed interface PhotoSource {
+    /** A level of My photos: the group's own photos, or loose ones. */
+    data class Level(val key: GroupKey) : PhotoSource
+
+    /** The album [id]. */
+    data class Album(val id: AlbumId) : PhotoSource
+}
 
 /** Where a level's grid was scrolled to: its first visible item and how far past that item's top, in pixels. */
 data class ScrollSpot(val index: Int, val offset: Int) {
@@ -30,8 +49,8 @@ data class ScrollSpot(val index: Int, val offset: Int) {
     }
 }
 
-/** The photo open in the photo view: the level it was opened from, whose photos it steps through, and the photo on screen now. */
-data class OpenPhoto(val from: GroupKey, val photo: PhotoId)
+/** The photo open in the photo view: what it was opened from, and the photo on screen now. */
+data class OpenPhoto(val from: PhotoSource, val photo: PhotoId)
 
 /**
  * Where the user is: which side bar place is showing ([section]), and in My photos how the photos are shown ([ShowBy]), the place in it (the keys of the path parts
@@ -42,7 +61,8 @@ data class OpenPhoto(val from: GroupKey, val photo: PhotoId)
  * and a path that changed shape (a chain that split or formed) is taken from the level worked out.
  *
  * Images left out keeps nothing here: going there closes an open photo and leaves the place in My photos and its
- * scroll positions alone, so coming back shows the same group where it was.
+ * scroll positions alone, so coming back shows the same group where it was. An album does the same, and has a scroll
+ * position of its own ([albumScroll]): it opens at its top, and keeps the position while one of its photos is open.
  *
  * It also holds the open photo, if any ([photo]): opening one leaves the place and the scroll positions alone, so
  * closing it shows the same level at the same position.
@@ -80,10 +100,14 @@ class NavState(
     private class Worked(val asked: Place, val shown: Shown)
 
     private val place = MutableStateFlow(Place(startShowBy, emptyList()))
-    private val sectionState = MutableStateFlow(Section.MY_PHOTOS)
+    private val sectionState = MutableStateFlow<Section>(Section.MyPhotos)
     private val shownState = MutableStateFlow<Shown?>(null)
     private val spots = HashMap<GroupKey, ScrollSpot>()
     private val photoState = MutableStateFlow<OpenPhoto?>(null)
+
+    /** Where the grid of the album on screen is scrolled to, and so where it starts again after its photo closes. */
+    var albumScroll: ScrollSpot = ScrollSpot.TOP
+        private set
 
     /** The side bar place showing now. */
     val section: StateFlow<Section> get() = sectionState
@@ -117,15 +141,23 @@ class NavState(
             .launchIn(scope)
     }
 
-    /** Shows My photos, at the group and scroll position it was left at. */
+    /** Shows My photos, at the group and scroll position it was left at. An open photo of an album closes. */
     fun goToMyPhotos() {
-        sectionState.value = Section.MY_PHOTOS
+        if (photoState.value?.from is PhotoSource.Album) closePhoto()
+        sectionState.value = Section.MyPhotos
+    }
+
+    /** Shows album [id], from its top. An open photo closes, so My photos comes back to its group. */
+    fun goToAlbum(id: AlbumId) {
+        closePhoto()
+        albumScroll = ScrollSpot.TOP
+        sectionState.value = Section.Album(id)
     }
 
     /** Shows Images left out. An open photo closes, so My photos comes back to its group. */
     fun goToLeftOut() {
         closePhoto()
-        sectionState.value = Section.LEFT_OUT
+        sectionState.value = Section.LeftOut
     }
 
     /** Goes into the group of a tile on the shown level. The new level starts at the top. */
@@ -152,18 +184,18 @@ class NavState(
 
     /**
      * Goes to the top level of [showBy], scrolled to the top, from wherever the user is in My photos. Nothing leads back
-     * to the place she left. If she has gone to Images left out meanwhile she stays there.
+     * to the place she left. If she has gone to Images left out or an album meanwhile she stays there, also on a photo.
      */
     fun changeShowBy(showBy: ShowBy) {
-        closePhoto()
+        if (photoState.value?.from is PhotoSource.Level) closePhoto()
         spots.clear()
         moveTo(Place(showBy, emptyList()))
     }
 
     /**
-     * Leaves the photo view or Images left out, and shows the top-level group [key] by folder, from its top; null shows the top
-     * level by folder. Used to go straight to a folder from a message, from wherever the user is and however the
-     * photos are shown.
+     * Leaves the photo view, Images left out or an album, and shows the top-level group [key] by folder, from its
+     * top; null shows the top level by folder. Used to go straight to a folder from a message, from wherever the user
+     * is and however the photos are shown.
      */
     fun showTopLevelFolder(key: GroupKey?) {
         closePhoto()
@@ -175,16 +207,22 @@ class NavState(
     /** Opens photo [id] of the shown level in the photo view: one of the group's own photos, or a loose one. */
     fun openPhoto(id: PhotoId) {
         val here = shownPlace() ?: return
-        photoState.value = OpenPhoto(here.key, id)
+        photoState.value = OpenPhoto(PhotoSource.Level(here.key), id)
     }
 
-    /** Shows photo [id] instead of the open one, from the same level. Does nothing while no photo is open. */
+    /** Opens photo [id] of the album on screen. Does nothing when no album is. */
+    fun openAlbumPhoto(id: PhotoId) {
+        val album = sectionState.value as? Section.Album ?: return
+        photoState.value = OpenPhoto(PhotoSource.Album(album.id), id)
+    }
+
+    /** Shows photo [id] instead of the open one, from the same level or album. Does nothing while no photo is open. */
     fun stepTo(id: PhotoId) {
         val open = photoState.value ?: return
         photoState.value = open.copy(photo = id)
     }
 
-    /** Leaves the photo view for the level it was opened from. */
+    /** Leaves the photo view for the level or album it was opened from. */
     fun closePhoto() {
         photoState.value = null
     }
@@ -194,6 +232,11 @@ class NavState(
         // Only the level being shown: a level just left (for one above or inside it) may still report for a frame,
         // moved by the layout changing round it, and that is not where the user left it.
         if (key == place.value.key) spots[key] = spot
+    }
+
+    /** Records where the grid of album [id] is scrolled to. Ignored for any album but the one on screen. */
+    fun albumScrolled(id: AlbumId, spot: ScrollSpot) {
+        if (sectionState.value == Section.Album(id)) albumScroll = spot
     }
 
     /** Where the grid of level [key] should start: its remembered position, or the top. */

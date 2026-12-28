@@ -1,5 +1,7 @@
 package photopher.core.grouping
 
+import photopher.core.album.Album
+import photopher.core.album.AlbumId
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
@@ -39,8 +41,8 @@ data class GroupLevel(
 )
 
 /**
- * Turns a library snapshot into what each level of My photos shows, by folder, by date taken or by camera. Pure and
- * free of I/O.
+ * Turns a library snapshot into what each level of My photos shows, by folder, by date taken or by camera, and puts
+ * the albums and their photos in order. Pure and free of I/O.
  *
  * The work that grows with the library is done once per snapshot and way of showing (the first call that needs it for
  * a new snapshot object) and kept for the last snapshot only; reading one level after that costs only as much as the
@@ -58,6 +60,11 @@ class Grouping(private val locale: Locale) {
     /** The groups of one [snapshot], each way of showing worked out when it is first asked for. */
     private inner class Indexes(val snapshot: LibrarySnapshot) {
         private val photosInOrder by lazy { snapshot.photosInOrder() }
+
+        /** Each photo's place in the one photo order, so a set of photos is put in it without sorting the library again. */
+        val placeInOrder by lazy {
+            HashMap<PhotoId, Int>(photosInOrder.size * 2).apply { photosInOrder.forEachIndexed { place, photo -> put(photo.summary.id, place) } }
+        }
         val folders by lazy { FolderIndex(snapshot, photosInOrder, nameOrder) }
         val dates by lazy { DateIndex(photosInOrder) { it.getDisplayName(TextStyle.FULL_STANDALONE, locale) } }
         val cameras by lazy { CameraIndex(photosInOrder, nameOrder) }
@@ -130,6 +137,18 @@ class Grouping(private val locale: Locale) {
      * tracked folder.
      */
     fun folderHeading(snapshot: LibrarySnapshot, folder: FolderId): List<String>? = indexesOf(snapshot).folders.headingOf(folder)
+
+    /** Every album, A to Z. Names that compare equal are in the order of their exact text. */
+    fun albums(snapshot: LibrarySnapshot): List<Album> =
+        snapshot.albums.values.sortedWith(compareBy(nameOrder, Album::name).thenBy(Album::name))
+
+    /** The photos of album [id], in the same order as everywhere, or null when there is no such album. */
+    fun albumPhotos(snapshot: LibrarySnapshot, id: AlbumId): List<PhotoId>? {
+        val album = snapshot.albums[id] ?: return null
+        val places = indexesOf(snapshot).placeInOrder
+        // A photo with no place in the order has no folder row (a bug): left out here as it is everywhere.
+        return album.photos.filter(places::containsKey).sortedBy(places::getValue)
+    }
 
     private fun indexesOf(snapshot: LibrarySnapshot): Indexes {
         last.get()?.let { if (it.snapshot === snapshot) return it }

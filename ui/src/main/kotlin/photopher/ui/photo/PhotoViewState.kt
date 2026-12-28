@@ -32,6 +32,7 @@ import photopher.services.photo.PhotoSharing
 import photopher.services.review.ImageMarks
 import photopher.ui.nav.NavState
 import photopher.ui.nav.OpenPhoto
+import photopher.ui.nav.PhotoSource
 import photopher.ui.shell.ActionMessage
 import photopher.ui.shell.CantCopyReason
 import photopher.ui.shell.DoublePressGuard
@@ -65,8 +66,9 @@ data class PhotoDetailsView(
 
 /**
  * Everything the photo view shows for one photo. [path] is the names of the path parts after "My photos" of the level
- * it was opened from, and [groupName] the last of them (for **‹ Back to …**; null at the top level, which is "My
- * photos"); [position] counts from 1 among that level's own or loose [count] photos. [details] is null until read.
+ * it was opened from, or after "Albums" when it was opened from an album ([inAlbum]), and [groupName] the last of them (for
+ * **‹ Back to …**; null at the top level, which is "My photos"); [position] counts from 1 among that level's own or
+ * loose photos, or the album's, [count] in all. [details] is null until read.
  */
 data class PhotoScreen(
     val photo: PhotoId,
@@ -76,6 +78,7 @@ data class PhotoScreen(
     val count: Int,
     val picture: PictureView,
     val details: PhotoDetailsView?,
+    val inAlbum: Boolean = false,
 ) {
     /** Previous is greyed out at the first photo. */
     val canGoPrevious: Boolean get() = position > 1
@@ -103,10 +106,10 @@ class SkiaPictureConverter(private val cpu: CoroutineDispatcher) : PictureConver
 
 /**
  * The photo view's state holder. From the library [snapshot] and the open photo in [nav] it works out, on [cpu], the
- * group's sequence (its own or its loose photos, in the order shown), the photo's position and the folder's real names; it asks
- * [pictures] for the picture at [viewTarget] and prefetches the neighbours, and [facts] for the details. A load or
- * read for a photo the user has already left is cancelled, so its result never shows. When a new snapshot no longer
- * has the open photo in its group, the view closes back to the group.
+ * group's sequence (its own or its loose photos, or an album's, in the order shown), the photo's position and the
+ * folder's real names; it asks [pictures] for the picture at [viewTarget] and prefetches the neighbours, and [facts]
+ * for the details. A load or read for a photo the user has already left is cancelled, so its result never shows. When
+ * a new snapshot no longer has the open photo in its group, the view closes back to the group.
  *
  * Copying goes through [sharing] and says how it went in [messages]: copied, or can't be copied (with the reason for
  * a damaged photo). While one copy runs, another is ignored.
@@ -122,7 +125,7 @@ class SkiaPictureConverter(private val cpu: CoroutineDispatcher) : PictureConver
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhotoViewState(
     private val nav: NavState,
-    snapshot: StateFlow<LibrarySnapshot>,
+    private val snapshot: StateFlow<LibrarySnapshot>,
     private val grouping: Grouping,
     private val pictures: PhotoPictures,
     private val facts: PhotoFactsSource,
@@ -227,12 +230,14 @@ class PhotoViewState(
      * Takes the photo on screen out of My photos, without asking. Works whether or not its picture could be shown.
      * Ignored while an earlier one is being saved, while the photo is already out and only waits to leave the screen, for
      * the second press of a double-click (which would take out the next photo too), and in the moment after a step while
-     * the photo before is still on screen.
+     * the photo before is still on screen. A photo opened from an album has no such button, and nothing happens.
      */
     fun notAPhoto() {
         val open = placed.value?.open ?: return
+        if (open.from is PhotoSource.Album) return
         if (open != nav.photo.value || savingMark || leaving?.putBack == false || !doublePress.accepts()) return
         val nameShown = screenState.value?.takeIf { it.photo == open.photo }?.details?.fileName
+        val wasInAlbum = snapshot.value.albums.values.any { open.photo in it.photos }
         leaving = Leaving(open)
         goingBack = null
         saveMark {
@@ -240,7 +245,7 @@ class PhotoViewState(
                 // The name first: were it to fail after the mark, there would be no message to undo it from.
                 val fileName = nameShown ?: facts.facts(open.photo)?.fileName.orEmpty()
                 when (val saved = marks.takeOut(open.photo)) {
-                    is SaveResult.Ok -> SaveResult.Ok(ActionMessage.TakenOut(fileName, saved.value))
+                    is SaveResult.Ok -> SaveResult.Ok(ActionMessage.TakenOut(fileName, saved.value, wasInAlbum))
                     SaveResult.DiskFull -> SaveResult.DiskFull
                 }
             }
@@ -286,12 +291,13 @@ class PhotoViewState(
     }
 
     private fun place(snapshot: LibrarySnapshot, open: OpenPhoto): Placed? {
-        val level = grouping.level(snapshot, open.from) ?: return null
-        val sequence = level.photos
+        val (sequence, path) = when (val from = open.from) {
+            is PhotoSource.Level -> grouping.level(snapshot, from.key)?.let { level -> level.photos to level.path.map { it.name } }
+            is PhotoSource.Album -> grouping.albumPhotos(snapshot, from.id)?.let { it to listOf(snapshot.albums.getValue(from.id).name) }
+        } ?: return null
         if (open.photo !in sequence) return null
         val folder = snapshot.photos[open.photo]?.folder
         val names = folder?.let { grouping.folderNames(snapshot, it) }.orEmpty()
-        val path = level.path.map { it.name }
         return Placed(open, sequence, path.lastOrNull(), path, names)
     }
 
@@ -376,6 +382,7 @@ class PhotoViewState(
             count = place.sequence.size,
             picture = read?.picture ?: PictureView.Loading,
             details = read?.details?.copy(folderNames = place.folderNames),
+            inAlbum = open.from is PhotoSource.Album,
         )
     }
 }

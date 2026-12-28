@@ -73,7 +73,26 @@
     <string name="message_taken_out">%1$s has been taken out of My photos. It is now in Images left out, and is still on your computer.</string>
     <string name="message_cant_copy">This photo can&#39;t be copied right now.</string>
     <string name="message_cant_copy_with_reason">This photo can&#39;t be copied right now. %1$s</string>
+    <!-- message_taken_out for a photo that is in at least one album. -->
+    <string name="message_taken_out_of_albums">%1$s has been taken out of My photos. It is now in Images left out, and is still on your computer. It is no longer shown in your albums either.</string>
     <string name="message_ok">OK</string>
+
+    <string name="albums">Albums</string>
+    <string name="new_album">New album</string>
+    <string name="no_albums_yet">No albums yet.</string>
+    <string name="album_title">Album: %1$s</string>
+    <string name="album_empty_heading">This album is empty.</string>
+    <!-- The words in the places are the buttons' own (my_photos, add_to_album). No full stop: it would run on from the dots. -->
+    <string name="album_empty_body">To add photos: go to %1$s, click a photo, then press %2$s</string>
+    <string name="add_to_album">Add to album…</string>
+    <string name="add_photo_title">Add this photo to which album?</string>
+    <string name="add_photo_no_albums">You don&#39;t have any albums yet.</string>
+    <string name="add_photo_new_album">New album…</string>
+    <string name="already_in_album">Already in this album</string>
+    <string name="message_added_to_album">Added to %1$s.</string>
+    <string name="name_album_question">What would you like to call it?</string>
+    <string name="name_album_taken">You can&#39;t make two albums with the same name. You already have an album called %1$s.</string>
+    <string name="make_album">Make album</string>
 
     <string name="busy_please_wait">Please wait</string>
     <string name="first_scan_heading">Please wait: Photopher is looking for your photos.</string>

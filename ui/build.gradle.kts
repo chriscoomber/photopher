@@ -45,7 +45,12 @@ testing {
                 // Skia's Windows library, which the offscreen scene draws with.
                 implementation(libs.skiko.awt.runtime.windows.x64)
             }
-            targets.all { testTask.configure { shouldRunAfter(tasks.named("test")) } }
+            targets.all {
+                testTask.configure {
+                    shouldRunAfter(tasks.named("test"))
+                    useJUnitPlatform { excludeTags("screen-sheets") }
+                }
+            }
         }
     }
 }
@@ -54,5 +59,20 @@ configurations.named("uiTestImplementation") { extendsFrom(configurations.getByN
 configurations.named("uiTestRuntimeOnly") { extendsFrom(configurations.getByName("testRuntimeOnly")) }
 extensions.getByType<KotlinJvmProjectExtension>().target.compilations.named("uiTest") {
     associateWith(extensions.getByType<KotlinJvmProjectExtension>().target.compilations.getByName("main"))
+}
+
+// Pictures of screen states to look at, on demand and never part of `check`: see ScreenSheets.
+tasks.register<Test>("screenSheets") {
+    group = "verification"
+    description = "Draws screen states in the four appearances into build/screen-sheets. Choose with -Pstates=\"part of a name,another\"."
+    val uiTest = sourceSets["uiTest"]
+    testClassesDirs = uiTest.output.classesDirs
+    classpath = uiTest.runtimeClasspath
+    useJUnitPlatform { includeTags("screen-sheets") }
+    systemProperty("photopher.sheets", layout.buildDirectory.dir("screen-sheets").get().asFile.path)
+    systemProperty("photopher.states", providers.gradleProperty("states").getOrElse(""))
+    outputs.upToDateWhen { false }
+    // A name no state has fails with the list of names.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 tasks.named("check") { dependsOn(testing.suites.named("uiTest")) }

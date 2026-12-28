@@ -76,4 +76,10 @@ class DialogKeyRoutingTest {
         assertEquals(null, KeyRouting.routeInDialog(DialogKey.ESCAPE, mainEnabled = true, locked = true))
         assertEquals(null, KeyRouting.routeInDialog(DialogKey.ENTER, mainEnabled = true, locked = true))
     }
+
+    @Test
+    fun `in an album nothing leads up or back, and the photo view's keys do nothing`() {
+        for (input in BackInput.entries) assertNull(KeyRouting.route(input, Where.ALBUM, locked = false), "$input")
+        for (key in PhotoKey.entries) assertNull(KeyRouting.route(key, Where.ALBUM, locked = false), "$key")
+    }
 }

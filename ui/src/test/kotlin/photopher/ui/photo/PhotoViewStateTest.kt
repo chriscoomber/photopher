@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import photopher.core.album.AlbumId
 import photopher.core.grouping.GroupKey
 import photopher.core.grouping.Grouping
 import photopher.core.grouping.ShowBy
@@ -28,6 +29,8 @@ import photopher.services.photo.PhotoSharing
 import photopher.ui.folderNode
 import photopher.ui.FakeMarks
 import photopher.ui.nav.NavState
+import photopher.ui.nav.Section
+import photopher.ui.album
 import photopher.ui.photoSummary
 import photopher.ui.previewBitmap
 import photopher.ui.shell.ActionMessage
@@ -648,5 +651,58 @@ class PhotoViewStateTest {
     private companion object {
         const val PICTURES = "C:\\Pictures"
         const val CHRISTMAS = "C:\\Pictures\\Christmas 2019"
+    }
+
+    // ---- Opened from an album ----
+
+    /** The library with Holiday holding photos 1, 5 and 9, and [open] opened from it. */
+    private fun TestScope.albumRig(open: Long): Rig = rig(open = null).also { r ->
+        r.snapshot.value = library(2).copy(albums = mapOf(AlbumId(1) to album(1, "Holiday", 1, 5, 9))); runCurrent()
+        r.nav.goToAlbum(AlbumId(1))
+        r.nav.openAlbumPhoto(PhotoId(open)); runCurrent()
+    }
+
+    @Test
+    fun `a photo opened from an album shows the album's name and steps through the album alone, across folders`() = runTest {
+        val r = albumRig(open = 1)
+        assertTrue(r.screen.inAlbum)
+        assertEquals("Holiday", r.screen.groupName)
+        assertEquals(listOf("Holiday"), r.screen.path)
+        // Photo 1 is dated; 9 and 5 are not, and follow by where they are.
+        val seen = mutableListOf(r.screen.photo.value to r.screen.position)
+        while (r.screen.canGoNext) { r.state.next(); runCurrent(); seen += r.screen.photo.value to r.screen.position }
+        assertEquals(listOf(1L to 1, 9L to 2, 5L to 3), seen)
+        assertEquals(3, r.screen.count)
+        assertEquals(listOf("Pictures"), r.screen.details?.folderNames, "the details name its folder")
+    }
+
+    @Test
+    fun `a photo opened from My photos is not in an album's view`() = runTest {
+        assertFalse(rig(open = 1).screen.inAlbum)
+    }
+
+    @Test
+    fun `a photo that leaves the album it was opened from closes the view to the album`() = runTest {
+        val r = albumRig(open = 5)
+        r.snapshot.value = library(3).copy(albums = mapOf(AlbumId(1) to album(1, "Holiday", 1, 9))); runCurrent()
+        assertNull(r.state.screen.value)
+        assertEquals(Section.Album(AlbumId(1)), r.nav.section.value)
+    }
+
+    @Test
+    fun `a photo opened from an album can't be taken out of My photos there`() = runTest {
+        val r = albumRig(open = 5)
+        r.state.notAPhoto(); runCurrent()
+        assertEquals(emptyList(), r.marks.calls)
+    }
+
+    @Test
+    fun `the message about a photo taken out knows whether it was in an album`() = runTest {
+        for (inAlbum in listOf(true, false)) {
+            val r = rig(open = 1)
+            r.snapshot.value = library(2).copy(albums = mapOf(AlbumId(1) to album(1, "Holiday", if (inAlbum) 1 else 2))); runCurrent()
+            r.state.notAPhoto(); runCurrent()
+            assertEquals(inAlbum, r.takenOut().wasInAlbum)
+        }
     }
 }

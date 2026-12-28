@@ -1,5 +1,8 @@
 package photopher.core.library
 
+import photopher.core.album.Album
+import photopher.core.album.AlbumId
+import photopher.core.album.AlbumPlace
 import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
@@ -30,12 +33,16 @@ data class TrackedFolder(
 /** The app-wide flags the catalog keeps. */
 data class AppState(val welcomeCompleted: Boolean, val startedAgain: Boolean)
 
-/** What the catalog holds for the snapshot: present photos whose effective verdict is photo, and which present images are left out. */
+/**
+ * What the catalog holds for the snapshot: present photos whose effective verdict is photo, which present images are
+ * left out, and the albums with every photo ever put in them that still has a row, shown now or not.
+ */
 data class LibraryContents(
     val photos: List<PhotoSummary>,
     val folders: List<FolderNode>,
     val trackedFolders: List<TrackedFolder>,
     val leftOut: Set<PhotoId> = emptySet(),
+    val albums: List<Album> = emptyList(),
 )
 
 /**
@@ -44,6 +51,9 @@ data class LibraryContents(
  *
  * Kinds the snapshot only drops carry IDs. A different file found at a known place gives the old row's ID in
  * [photosReplaced] and the new row in [photosAdded].
+ *
+ * An image that becomes a photo again is listed without its albums: whoever follows the change sets keeps every album
+ * place until it is in [albumPlacesRemoved] or its row is deleted ([photosReplaced], [photosRemoved]).
  */
 data class ChangeSet(
     /** New rows, and images that have just become photos by the user's choice or its undo. */
@@ -66,6 +76,10 @@ data class ChangeSet(
     val trackedFoldersAdded: List<TrackedFolder> = emptyList(),
     /** Tracked folders whose row changed (for now, only their reached-by-outer flag), as they are now. */
     val trackedFoldersChanged: List<TrackedFolder> = emptyList(),
+    /** New albums, each with the photo put in as it was made, if there was one. */
+    val albumsAdded: List<Album> = emptyList(),
+    val albumPlacesAdded: List<AlbumPlace> = emptyList(),
+    val albumPlacesRemoved: List<AlbumPlace> = emptyList(),
     val skippedItemsReplaced: Boolean = false,
     /** Set when the transaction changed it. */
     val appState: AppState? = null,
@@ -86,6 +100,8 @@ data class LibrarySnapshot(
     val trackedFolders: List<TrackedFolder>,
     /** How many present images are left out of the photos, each once. They are nowhere else in the snapshot. */
     val leftOutCount: Int = 0,
+    /** Every album, with those of its photos that are in [photos]. */
+    val albums: Map<AlbumId, Album> = emptyMap(),
 ) {
     companion object {
         /** The snapshot before anything is loaded. */

@@ -17,6 +17,7 @@ import photopher.ui.kit.KitText
 import photopher.ui.kit.NameBox
 import photopher.ui.kit.PlaceText
 import photopher.ui.kit.ReasonLine
+import photopher.ui.kit.focusOnOpen
 import photopher.ui.kit.TextKind
 import photopher.ui.kit.TextTone
 import photopher.ui.strings.Emphasis
@@ -37,7 +38,7 @@ import photopher.ui.theme.Theme
 
 /**
  * Draws [dialog]: "Name this folder" or "Already in Photopher". [onMain] is its main button (**Add folder**, **Add to
- * the list** or **OK**), [onSafe] its **Cancel**. It holds no logic: the name rules are [NameFolderState]'s.
+ * the list** or **OK**), [onSafe] its **Cancel**. It holds no logic: the name rules are [NameBoxState]'s.
  */
 @Composable
 fun FolderDialogView(dialog: FolderDialog, onMain: () -> Unit, onSafe: () -> Unit) {
@@ -69,7 +70,7 @@ private fun NameFolderDialog(dialog: FolderDialog.NameIt, onMain: () -> Unit, on
         androidx.compose.foundation.layout.Box(Modifier.padding(top = spacing.s3)) {
             NameBox(state.field, state::edit, problem = state.reason is NameReason.Taken, focusRequester = focus)
         }
-        PlaceText(state.place, Modifier.padding(top = spacing.s1))
+        PlaceText(dialog.place, Modifier.padding(top = spacing.s1))
         when (val reason = state.reason) {
             null -> Unit
             NameReason.Empty -> ReasonLine(AnnotatedString(stringResource(Res.string.name_folder_empty)), problem = false, Modifier.padding(top = spacing.s2))
@@ -88,7 +89,7 @@ private fun NameFolderDialog(dialog: FolderDialog.NameIt, onMain: () -> Unit, on
 private fun AlreadyInDialog(dialog: FolderDialog.AlreadyIn, onOk: () -> Unit) {
     DialogFrame(
         title = stringResource(Res.string.already_in_title),
-        buttons = { KitButton(stringResource(Res.string.dialog_ok), ButtonKind.PRIMARY, modifier = Modifier.testTag(DIALOG_MAIN_TAG), onClick = onOk) },
+        buttons = { KitButton(stringResource(Res.string.dialog_ok), ButtonKind.PRIMARY, modifier = Modifier.focusOnOpen(dialog).testTag(DIALOG_MAIN_TAG), onClick = onOk) },
     ) {
         KitText(Emphasis.fill(stringResource(Res.string.already_in_body), Emphasis.name(dialog.name)), TextKind.BODY)
         PlaceText(dialog.place, Modifier.padding(top = Theme.spacing.s1))

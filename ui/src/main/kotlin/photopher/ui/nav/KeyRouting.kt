@@ -10,14 +10,14 @@ enum class PhotoKey { LEFT_ARROW, RIGHT_ARROW, CTRL_C }
 enum class DialogKey { ESCAPE, ENTER }
 
 /** Where the user is, as far as keys and the mouse's back button are concerned. */
-enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW, LEFT_OUT_IMAGES }
+enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW, LEFT_OUT_IMAGES, ALBUM }
 
 /** What a routed input does. Later screens (dialogs, selecting, full window mode) add their own actions. */
 sealed interface RoutedAction {
     /** Go up one level in My photos. */
     data object Up : RoutedAction
 
-    /** Leave the photo view for the group it was opened from. */
+    /** Leave the photo view for the group or album it was opened from. */
     data object Back : RoutedAction
 
     /** Step to the previous photo (nothing happens at the first). */
@@ -39,16 +39,17 @@ sealed interface RoutedAction {
 /**
  * What Escape, the mouse's back button, the arrows and Ctrl+C mean where the user is. In My photos Escape and the
  * back button go up one level, and do nothing at the top level. In the photo view they go back, the arrows step and
- * Ctrl+C copies. In the left-out images none of them does anything: there is nothing to go up or back to. During a lock nothing does anything. An open dialog comes first, before all of these: the caller
- * routes keys with [routeInDialog] while one is open and no other key acts behind it. Later features put selecting
- * and full window mode after the dialog, in the order the design gives for Escape. Pure.
+ * Ctrl+C copies. In the left-out images and in an album none of them does anything: there is nothing to go up or back
+ * to. During a lock nothing does anything. An open dialog comes first, before all of these: the caller routes keys
+ * with [routeInDialog] while one is open and no other key acts behind it. Later features put selecting and full
+ * window mode after the dialog, in the order the design gives for Escape. Pure.
  */
 object KeyRouting {
     /** The action for [input] at [where], or null when it does nothing. */
     fun route(input: BackInput, where: Where, locked: Boolean): RoutedAction? = when {
         locked -> null
         else -> when (where) {
-            Where.TOP_LEVEL, Where.LEFT_OUT_IMAGES -> null
+            Where.TOP_LEVEL, Where.LEFT_OUT_IMAGES, Where.ALBUM -> null
             Where.INSIDE_A_GROUP -> RoutedAction.Up
             Where.PHOTO_VIEW -> RoutedAction.Back
         }
@@ -65,8 +66,8 @@ object KeyRouting {
     }
 
     /**
-     * The action for [key] while a dialog is open: Escape is its safe button; Enter its main button, only while that
-     * is not greyed out ([mainEnabled]). During a lock neither does anything.
+     * The action for [key] while a dialog is open: Escape is its safe button; Enter, in its name box, its main button,
+     * only while that is not greyed out ([mainEnabled]). During a lock neither does anything.
      */
     fun routeInDialog(key: DialogKey, mainEnabled: Boolean, locked: Boolean): RoutedAction? = when {
         locked -> null

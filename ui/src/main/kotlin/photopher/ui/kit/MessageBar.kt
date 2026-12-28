@@ -41,17 +41,18 @@ const val MESSAGE_BAR_TAG = "messageBar"
 /**
  * Shows [rows] in the [MessageBar] at the bottom of the content area, 16 from its left, right and bottom edges (so it
  * never covers the side bar), and reports the bar's height through [onBarHeight] (null while no message shows), so
- * the content can keep room for it. Put it in a box over the content area.
+ * the content can keep room for it. [onPressed] is called after any of its buttons: that button, which has the focus,
+ * usually goes with its row, so the caller moves the focus to where keys still arrive. Put it in a box over the content area.
  */
 @Composable
-fun BoxScope.MessageBarHost(rows: List<MessageRow>, onBarHeight: (Dp?) -> Unit) {
+fun BoxScope.MessageBarHost(rows: List<MessageRow>, onPressed: () -> Unit, onBarHeight: (Dp?) -> Unit) {
     val density = LocalDensity.current
     if (rows.isEmpty()) {
         LaunchedEffect(Unit) { onBarHeight(null) }
         return
     }
     MessageBar(
-        rows,
+        rows.map { row -> MessageRow(row.text, row.buttons.map { MessageButton(it.text, it.main) { it.onClick(); onPressed() } }) },
         Modifier
             .align(Alignment.BottomCenter)
             .padding(Theme.spacing.s4)

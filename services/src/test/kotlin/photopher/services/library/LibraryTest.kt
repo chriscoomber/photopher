@@ -17,6 +17,9 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import photopher.core.album.Album
+import photopher.core.album.AlbumId
+import photopher.core.album.AlbumPlace
 import photopher.core.library.ChangeSet
 import photopher.core.library.FolderNode
 import photopher.core.library.LibraryContents
@@ -211,6 +214,77 @@ class LibraryTest {
         send(rig, ChangeSet(imagesNotPhotos = listOf(PhotoId(1), PhotoId(3))))
         assertEquals(1, rig.snapshot.leftOutCount)
         assertEquals(setOf(PhotoId(2)), rig.snapshot.photos.keys)
+    }
+
+    private fun album(id: Long, name: String, vararg photos: Long) = Album(AlbumId(id), name, photos.map(::PhotoId).toSet())
+
+    private fun place(album: Long, photo: Long) = AlbumPlace(AlbumId(album), PhotoId(photo))
+
+    private val Rig.albums get() = snapshot.albums.values.associate { it.name to it.photos.map { photo -> photo.value }.toSet() }
+
+    /** Photos 1 and 2 shown; image 3 is in the album too but is no photo now, or is missing. */
+    private val withAlbums = LibraryContents(
+        listOf(photo(1), photo(2)), emptyList(), emptyList(), albums = listOf(album(1, "Holiday", 1, 3), album(2, "Pets", 1, 2, 3), album(3, "New")),
+    )
+
+    @Test
+    fun `an album holds only the photos the snapshot shows`() = runTest {
+        val rig = rig(withAlbums)
+        rig.library.start(backgroundScope)
+        assertEquals(mapOf("Holiday" to setOf(1L), "Pets" to setOf(1L, 2L), "New" to emptySet()), rig.albums)
+    }
+
+    @Test
+    fun `an image that becomes a photo is in its albums again, however its change set lists it`() = runTest {
+        val ways = listOf(
+            ChangeSet(photosAdded = listOf(photo(3))), ChangeSet(photosChanged = listOf(photo(3))), ChangeSet(photosReturned = listOf(photo(3))),
+        )
+        for (change in ways) {
+            val rig = rig(withAlbums)
+            rig.library.start(backgroundScope)
+            send(rig, change)
+            assertEquals(mapOf("Holiday" to setOf(1L, 3L), "Pets" to setOf(1L, 2L, 3L), "New" to emptySet()), rig.albums)
+        }
+    }
+
+    @Test
+    fun `a photo that stops being one, or goes missing, leaves every album and is back in them when it is a photo again`() = runTest {
+        val leaving = listOf(
+            ChangeSet(imagesLeftOut = listOf(PhotoId(1))), ChangeSet(imagesNotPhotos = listOf(PhotoId(1))), ChangeSet(photosMadeMissing = listOf(PhotoId(1))),
+        )
+        for (change in leaving) {
+            val rig = rig(withAlbums)
+            rig.library.start(backgroundScope)
+            send(rig, change)
+            assertEquals(mapOf("Holiday" to emptySet(), "Pets" to setOf(2L), "New" to emptySet()), rig.albums)
+            send(rig, added(1))
+            assertEquals(mapOf("Holiday" to setOf(1L), "Pets" to setOf(1L, 2L), "New" to emptySet()), rig.albums)
+        }
+    }
+
+    @Test
+    fun `a photo replaced or removed loses its album places for good`() = runTest {
+        for (change in listOf(ChangeSet(photosReplaced = listOf(PhotoId(1))), ChangeSet(photosRemoved = listOf(PhotoId(1))))) {
+            val rig = rig(withAlbums)
+            rig.library.start(backgroundScope)
+            send(rig, change)
+            // No row gets a deleted row's ID again; this only shows that nothing of it was kept.
+            send(rig, added(1))
+            assertEquals(mapOf("Holiday" to emptySet(), "Pets" to setOf(2L), "New" to emptySet()), rig.albums)
+        }
+    }
+
+    @Test
+    fun `applies a new album with its first photo, and photos put in and taken back`() = runTest {
+        val rig = rig(withAlbums)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(albumsAdded = listOf(album(4, "Garden", 2))))
+        assertEquals(setOf(2L), rig.albums["Garden"])
+        send(rig, ChangeSet(albumPlacesAdded = listOf(place(4, 1))))
+        assertEquals(setOf(1L, 2L), rig.albums["Garden"])
+        send(rig, ChangeSet(albumPlacesRemoved = listOf(place(4, 1))))
+        assertEquals(setOf(2L), rig.albums["Garden"])
+        assertEquals(setOf(1L), rig.albums["Holiday"], "its other albums keep it")
     }
 
     @Test

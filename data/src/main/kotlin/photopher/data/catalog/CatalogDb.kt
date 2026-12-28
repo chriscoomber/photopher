@@ -4,6 +4,9 @@ import app.cash.sqldelight.EnumColumnAdapter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.withContext
+import photopher.core.album.Album
+import photopher.core.album.AlbumId
+import photopher.core.album.AlbumPlace
 import photopher.core.concurrency.AppDispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,6 +35,7 @@ import photopher.core.tracking.NewTrackedFolder
 import photopher.core.place.ImageLocation
 import photopher.core.place.PathKey
 import photopher.core.place.PathKeyPolicy
+import photopher.core.ports.AlbumWriter
 import photopher.core.ports.CatalogIdentity
 import photopher.core.ports.CatalogImage
 import photopher.core.ports.CatalogReader
@@ -77,7 +81,7 @@ class CatalogDb private constructor(
     private val dispatchers: AppDispatchers,
     /** This file's catalog identity, recorded when it was created. */
     val identity: CatalogIdentity,
-) : CatalogReader, CatalogWriter, AutoCloseable {
+) : CatalogReader, CatalogWriter, AlbumWriter, AutoCloseable {
 
     private val queries = database.catalogQueries
 
@@ -264,6 +268,40 @@ class CatalogDb private constructor(
         return ChangeSet(photosAdded = photos, imagesLeftOut = leftOut, imagesNotPhotos = notPhotos)
     }
 
+    override suspend fun makeAlbum(name: String, nameKey: String, first: PhotoId?, atMillis: Long): SaveResult<Album> = write {
+        queries.insertAlbum(name, nameKey, atMillis)
+        val id = AlbumId(queries.albumIdByKey(nameKey).executeAsOne())
+        val inIt = first?.takeIf { insertPlace(AlbumPlace(id, it), atMillis) }
+        val album = Album(id, name, setOfNotNull(inIt))
+        Written(album, ChangeSet(albumsAdded = listOf(album)))
+    }
+
+    override suspend fun putInAlbum(place: AlbumPlace, atMillis: Long): SaveResult<Boolean> = write {
+        val added = queries.albumExists(place.album.value).executeAsOne() > 0 && insertPlace(place, atMillis)
+        Written(added, if (added) ChangeSet(albumPlacesAdded = listOf(place)) else null)
+    }
+
+    override suspend fun takeFromAlbum(place: AlbumPlace): SaveResult<Boolean> = write {
+        val held = holds(place)
+        if (held) queries.deleteAlbumPhoto(place.album.value, place.photo.value)
+        Written(held, if (held) ChangeSet(albumPlacesRemoved = listOf(place)) else null)
+    }
+
+    /** Inside the caller's transaction: puts [place]'s photo in its album; false when it is no present photo, or is in it already. */
+    private fun insertPlace(place: AlbumPlace, atMillis: Long): Boolean {
+        val image = queries.presentImageForChoice(place.photo.value).executeAsOneOrNull() ?: return false
+        if (effectiveVerdict(image.user_verdict, image.auto_verdict) != Verdict.PHOTO || holds(place)) return false
+        queries.insertAlbumPhoto(place.album.value, place.photo.value, atMillis)
+        return true
+    }
+
+    private fun holds(place: AlbumPlace): Boolean = queries.albumHolds(place.album.value, place.photo.value).executeAsOne() > 0
+
+    private fun readAlbums(): List<Album> {
+        val photos = queries.allAlbumPhotos().executeAsList().groupBy({ it.album_id }, { PhotoId(it.image_id) })
+        return queries.allAlbums().executeAsList().map { Album(AlbumId(it.id), it.name, photos[it.id].orEmpty().toSet()) }
+    }
+
     override suspend fun completeWelcome(): SaveResult<Unit> = write {
         queries.completeWelcome()
         Written(Unit, ChangeSet(appState = AppState(welcomeCompleted = true, startedAgain = false)))
@@ -362,6 +400,7 @@ class CatalogDb private constructor(
             },
             trackedFolders = readTrackedFolders(),
             leftOut = queries.leftOutIds().executeAsList().mapTo(HashSet()) { PhotoId(it) },
+            albums = readAlbums(),
         )
     }
 
@@ -491,7 +530,7 @@ class CatalogDb private constructor(
          * when what is stored must be judged again although no table changed (unchanged files are never opened again, so
          * their rows would keep the old verdicts).
          */
-        const val GENERATION: Long = 4
+        const val GENERATION: Long = 5
 
         /** Blocking. A new or replaced file gets a new random identity. */
         fun open(

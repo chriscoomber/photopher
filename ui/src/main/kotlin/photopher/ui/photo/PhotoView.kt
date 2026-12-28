@@ -8,8 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.stringResource
+import photopher.core.photo.PhotoId
 import photopher.ui.kit.ButtonKind
 import photopher.ui.kit.DetailsField
 import photopher.ui.kit.DetailsPanel
@@ -25,6 +27,8 @@ import photopher.ui.kit.PhotoViewLayoutRule
 import photopher.ui.kit.StepButton
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
+import photopher.ui.strings.add_to_album
+import photopher.ui.strings.albums
 import photopher.ui.strings.back_to
 import photopher.ui.strings.copy_picture
 import photopher.ui.strings.date_taken_value
@@ -45,14 +49,18 @@ import photopher.ui.strings.previous
 import photopher.ui.strings.reason_damaged
 import photopher.ui.theme.Theme
 
+/** The test tag of the photo view's **Add to album…**. */
+const val ADD_TO_ALBUM_TAG = "addToAlbum"
+
 /**
  * The photo view in My photos' main column: its path row, then the photo with Previous, Next, the details panel and
  * the button row, in the normal or narrow layout by the content width. [messageRoom] is the room kept under the
  * buttons for the message bar; [barShowing] says whether a message shows now. Shows nothing while [state] has no
- * photo.
+ * photo. **Add to album…** calls [onAddToAlbum] with the photo on screen; it needs no picture, so it works while one
+ * is loading or can't be shown.
  */
 @Composable
-fun PhotoView(state: PhotoViewState, messageRoom: Dp, barShowing: Boolean) {
+fun PhotoView(state: PhotoViewState, messageRoom: Dp, barShowing: Boolean, onAddToAlbum: (PhotoId) -> Unit) {
     val screen by state.screen.collectAsState()
     val shown = screen ?: return
     val myPhotos = stringResource(Res.string.my_photos)
@@ -61,7 +69,7 @@ fun PhotoView(state: PhotoViewState, messageRoom: Dp, barShowing: Boolean) {
         Column(Modifier.fillMaxSize()) {
             PhotoPathRow(
                 back = PathRowUp(stringResource(Res.string.back_to, shown.groupName ?: myPhotos), state::back),
-                parts = listOf(PhotoPathPart(myPhotos, userData = false)) +
+                parts = listOf(PhotoPathPart(if (shown.inAlbum) stringResource(Res.string.albums) else myPhotos, userData = false)) +
                     shown.path.map { PhotoPathPart(it, userData = true) },
                 separator = stringResource(Res.string.path_separator),
                 position = stringResource(Res.string.photo_position, Formats.count(shown.position), Formats.count(shown.count)),
@@ -81,7 +89,12 @@ fun PhotoView(state: PhotoViewState, messageRoom: Dp, barShowing: Boolean) {
                     buttons = {
                         PhotoButtons {
                             KitButton(stringResource(Res.string.copy_picture), ButtonKind.PRIMARY, enabled = shown.canCopy, onClick = state::copy)
-                            KitButton(stringResource(Res.string.not_a_photo), ButtonKind.SECONDARY, onClick = state::notAPhoto)
+                            KitButton(
+                                stringResource(Res.string.add_to_album), ButtonKind.SECONDARY,
+                                modifier = Modifier.testTag(ADD_TO_ALBUM_TAG), onClick = { onAddToAlbum(shown.photo) },
+                            )
+                            // Not from an album: "take it out" would look like taking it out of the album.
+                            if (!shown.inAlbum) KitButton(stringResource(Res.string.not_a_photo), ButtonKind.SECONDARY, onClick = state::notAPhoto)
                         }
                     },
                 )

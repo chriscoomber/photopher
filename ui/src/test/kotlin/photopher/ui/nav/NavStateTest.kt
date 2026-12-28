@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import photopher.core.album.AlbumId
 import photopher.core.grouping.GroupKey
 import photopher.core.grouping.Grouping
 import photopher.core.grouping.ShowBy
@@ -360,7 +361,7 @@ class NavStateTest {
         r.nav.scrolled(key(10), ScrollSpot(5, 9))
         r.nav.openPhoto(PhotoId(1))
         runCurrent()
-        assertEquals(OpenPhoto(key(10), PhotoId(1)), r.nav.photo.value)
+        assertEquals(OpenPhoto(PhotoSource.Level(key(10)), PhotoId(1)), r.nav.photo.value)
         assertEquals(listOf("Pictures"), r.pathNames)
         assertEquals(ScrollSpot(5, 9), r.nav.scrollFor(key(10)))
     }
@@ -371,7 +372,7 @@ class NavStateTest {
         r.nav.open(key(10)); runCurrent()
         r.nav.openPhoto(PhotoId(1))
         r.nav.stepTo(PhotoId(7))
-        assertEquals(OpenPhoto(key(10), PhotoId(7)), r.nav.photo.value)
+        assertEquals(OpenPhoto(PhotoSource.Level(key(10)), PhotoId(7)), r.nav.photo.value)
     }
 
     @Test
@@ -485,7 +486,7 @@ class NavStateTest {
         val r = rig(datedLibrary(), ShowBy.DATE_TAKEN)
         r.nav.scrolled(byDate, ScrollSpot(3, 3))
         r.nav.openPhoto(PhotoId(9))
-        assertEquals(OpenPhoto(byDate, PhotoId(9)), r.nav.photo.value)
+        assertEquals(OpenPhoto(PhotoSource.Level(byDate), PhotoId(9)), r.nav.photo.value)
         r.nav.closePhoto(); runCurrent()
         assertEquals(ScrollSpot(3, 3), r.nav.scrollFor(byDate))
     }
@@ -505,7 +506,7 @@ class NavStateTest {
 
     @Test
     fun `starts in My photos`() = runTest {
-        assertEquals(Section.MY_PHOTOS, rig().nav.section.value)
+        assertEquals(Section.MyPhotos, rig().nav.section.value)
     }
 
     @Test
@@ -516,9 +517,9 @@ class NavStateTest {
             if (group !is GroupKey.Top) { r.nav.open(group); runCurrent() }
             r.nav.scrolled(group, ScrollSpot(3, 12))
             r.nav.goToLeftOut(); runCurrent()
-            assertEquals(Section.LEFT_OUT, r.nav.section.value)
+            assertEquals(Section.LeftOut, r.nav.section.value)
             r.nav.goToMyPhotos(); runCurrent()
-            assertEquals(Section.MY_PHOTOS, r.nav.section.value)
+            assertEquals(Section.MyPhotos, r.nav.section.value)
             assertEquals(group, r.nav.shown.value!!.level.key, "$showBy")
             assertEquals(ScrollSpot(3, 12), r.nav.scrollFor(group), "$showBy")
         }
@@ -540,7 +541,7 @@ class NavStateTest {
         val r = rig()
         r.nav.goToLeftOut()
         r.nav.showTopLevelFolder(key(10)); runCurrent()
-        assertEquals(Section.MY_PHOTOS, r.nav.section.value)
+        assertEquals(Section.MyPhotos, r.nav.section.value)
         assertEquals(key(10), r.nav.shown.value!!.level.key)
     }
 
@@ -549,7 +550,7 @@ class NavStateTest {
         val r = rig(datedLibrary())
         r.nav.goToLeftOut()
         r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
-        assertEquals(Section.LEFT_OUT, r.nav.section.value)
+        assertEquals(Section.LeftOut, r.nav.section.value)
         assertEquals(byDate, r.nav.shown.value!!.level.key)
     }
 
@@ -557,5 +558,81 @@ class NavStateTest {
     fun `says how many images were left out`() = runTest {
         val r = rig(library(1).copy(leftOutCount = 4))
         assertEquals(4, assertNotNull(r.nav.shown.value).leftOut)
+    }
+
+    // ---- Albums ----
+
+    private val holiday = AlbumId(1)
+    private val pets = AlbumId(2)
+
+    @Test
+    fun `going to an album from the photo view closes the photo, and My photos comes back to its group and scroll position`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.scrolled(key(10), ScrollSpot(3, 12))
+        r.nav.openPhoto(PhotoId(1))
+        r.nav.goToAlbum(holiday)
+        assertEquals(Section.Album(holiday), r.nav.section.value)
+        assertNull(r.nav.photo.value)
+        r.nav.goToMyPhotos(); runCurrent()
+        assertEquals(key(10), r.nav.shown.value!!.level.key)
+        assertEquals(ScrollSpot(3, 12), r.nav.scrollFor(key(10)))
+    }
+
+    @Test
+    fun `a photo opened from an album goes back to the album at the same scroll position`() = runTest {
+        val r = rig()
+        r.nav.goToAlbum(holiday)
+        r.nav.albumScrolled(holiday, ScrollSpot(9, 4))
+        r.nav.openAlbumPhoto(PhotoId(2))
+        assertEquals(OpenPhoto(PhotoSource.Album(holiday), PhotoId(2)), r.nav.photo.value)
+        r.nav.stepTo(PhotoId(3))
+        assertEquals(OpenPhoto(PhotoSource.Album(holiday), PhotoId(3)), r.nav.photo.value)
+        r.nav.closePhoto()
+        assertEquals(Section.Album(holiday), r.nav.section.value)
+        assertEquals(ScrollSpot(9, 4), r.nav.albumScroll)
+    }
+
+    @Test
+    fun `an album opens at its top, whatever was scrolled before`() = runTest {
+        val r = rig()
+        r.nav.goToAlbum(holiday)
+        r.nav.albumScrolled(holiday, ScrollSpot(9, 4))
+        r.nav.goToAlbum(pets)
+        assertEquals(ScrollSpot.TOP, r.nav.albumScroll)
+        r.nav.albumScrolled(holiday, ScrollSpot(9, 4))
+        assertEquals(ScrollSpot.TOP, r.nav.albumScroll, "a late report of the album just left is ignored")
+        r.nav.albumScrolled(pets, ScrollSpot(2, 0))
+        r.nav.goToMyPhotos()
+        r.nav.goToAlbum(pets)
+        assertEquals(ScrollSpot.TOP, r.nav.albumScroll)
+    }
+
+    @Test
+    fun `leaving an album's photo for My photos or the left-out images closes it`() = runTest {
+        for (leave in listOf<NavState.() -> Unit>({ goToMyPhotos() }, { goToLeftOut() }, { showTopLevelFolder(null) })) {
+            val r = rig()
+            r.nav.goToAlbum(holiday)
+            r.nav.openAlbumPhoto(PhotoId(2))
+            r.nav.leave()
+            assertNull(r.nav.photo.value)
+        }
+    }
+
+    @Test
+    fun `a Show by that is saved only after she opened a photo of an album leaves the photo open`() = runTest {
+        val r = rig(datedLibrary())
+        r.nav.goToAlbum(holiday)
+        r.nav.openAlbumPhoto(PhotoId(2))
+        r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
+        assertEquals(OpenPhoto(PhotoSource.Album(holiday), PhotoId(2)), r.nav.photo.value)
+        assertEquals(byDate, r.nav.shown.value!!.level.key)
+    }
+
+    @Test
+    fun `an album's photo opens only from an album`() = runTest {
+        val r = rig()
+        r.nav.openAlbumPhoto(PhotoId(1))
+        assertNull(r.nav.photo.value)
     }
 }

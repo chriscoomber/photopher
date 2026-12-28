@@ -8,8 +8,8 @@ sealed interface FolderDialog {
     /** True while the main button works, so Enter presses it. */
     val mainEnabled: Boolean
 
-    /** "Name this folder", with its name box. */
-    data class NameIt(val name: NameFolderState, val purpose: NamePurpose) : FolderDialog {
+    /** "Name this folder", with its name box; [place] is the folder's place, shown under the box. */
+    data class NameIt(val name: NameBoxState, val place: String, val purpose: NamePurpose) : FolderDialog {
         override val mainEnabled: Boolean get() = name.canConfirm
     }
 
