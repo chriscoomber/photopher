@@ -5,8 +5,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NoticesTest {
-    /** A notice of any kind, standing in for those later features raise. */
-    private data class SomeNotice(override val kind: NoticeKind, val about: String = "") : Notice
+    /** A notice of any kind, standing in for those later features raise, for the stacking rule alone. */
+    private data class SomeNotice(val kind: NoticeKind, val about: String = "")
+
+    private fun stack(vararg notices: SomeNotice): List<SomeNotice> =
+        notices.fold(emptyList()) { shown, notice -> NoticeStack.with(shown, notice, SomeNotice::kind) }
 
     private val added = FolderAddedNotice(TrackedFolderId(1), "Holidays", FolderAddedNotice.Found(340))
 
@@ -18,13 +21,14 @@ class NoticesTest {
     @Test
     fun `a notice stays until its OK, whatever else happens`() {
         val messages = MessagesState()
+        val other = added.copy(folder = TrackedFolderId(2), name = "Scans")
         messages.addNotice(added)
         messages.showAction(ActionMessage.Copied)
         messages.ok()
-        messages.addNotice(SomeNotice(NoticeKind.ITEMS_SKIPPED))
-        assertEquals(listOf<Notice>(added, SomeNotice(NoticeKind.ITEMS_SKIPPED)), messages.notices.value)
+        messages.addNotice(other)
+        assertEquals(listOf<Notice>(added, other), messages.notices.value)
         messages.dismiss(added)
-        assertEquals(listOf<Notice>(SomeNotice(NoticeKind.ITEMS_SKIPPED)), messages.notices.value)
+        assertEquals(listOf<Notice>(other), messages.notices.value)
     }
 
     @Test
@@ -55,9 +59,8 @@ class NoticesTest {
 
     @Test
     fun `notices stack in the fixed order, whatever order they come in`() {
-        val messages = MessagesState()
-        NoticeKind.entries.reversed().forEach { messages.addNotice(SomeNotice(it)) }
-        assertEquals(NoticeKind.entries.toList(), messages.notices.value.map { it.kind })
+        val shown = stack(*NoticeKind.entries.reversed().map(::SomeNotice).toTypedArray())
+        assertEquals(NoticeKind.entries.toList(), shown.map { it.kind })
     }
 
     @Test
@@ -72,6 +75,21 @@ class NoticesTest {
             ),
             NoticeKind.entries.toList(),
         )
+    }
+
+    @Test
+    fun `a notice goes after those of its own kind and before those of later kinds`() {
+        val first = SomeNotice(NoticeKind.FOLDER_ADDED, "first")
+        val second = SomeNotice(NoticeKind.FOLDER_ADDED, "second")
+        val skipped = SomeNotice(NoticeKind.ITEMS_SKIPPED)
+        val diskFull = SomeNotice(NoticeKind.DISK_FULL)
+        assertEquals(listOf(diskFull, first, second, skipped), stack(skipped, first, second, diskFull))
+    }
+
+    @Test
+    fun `the stacking rule leaves the stack alone for a notice already in it`() {
+        val skipped = SomeNotice(NoticeKind.ITEMS_SKIPPED)
+        assertEquals(listOf(skipped), stack(skipped, skipped.copy()))
     }
 
     @Test

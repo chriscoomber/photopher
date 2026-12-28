@@ -1066,8 +1066,9 @@ search add their own sources later).
   action message. A notice stays until its **OK**; the same notice is never added twice at once; the
   stack is always in the fixed order of 3.5, whatever order notices arrive in, with the action
   message below it. The order is one rule over every kind of notice, including those later features
-  raise. Other buttons on a notice (**Show them**) leave it in place. Holding notices back in full
-  window mode comes with that mode.
+  raise. The set of notices is closed (sealed), so each feature that adds one must give it its row in
+  the message bar or the build fails. Other buttons on a notice (**Show them**) leave it in place.
+  Holding notices back in full window mode comes with that mode.
 - **C-AfterChange, its first part**: it follows the work queue's outcomes and turns a finished
   FolderAdded into M-19 from the scanner's summary: photos found (with **Show them**), nothing
   found, or already in Photopher inside the named folder. **Show them** closes any open photo and

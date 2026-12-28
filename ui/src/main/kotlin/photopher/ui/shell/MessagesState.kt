@@ -48,11 +48,7 @@ class MessagesState {
 
     /** Shows [notice] in its place in the stack, unless the same notice is already showing. */
     fun addNotice(notice: Notice) {
-        noticeState.update { shown ->
-            if (notice in shown) shown
-            // A stable sort: notices of one kind keep the order they came in.
-            else (shown + notice).sortedBy { it.kind.ordinal }
-        }
+        noticeState.update { shown -> NoticeStack.with(shown, notice, Notice::kind) }
     }
 
     /** The user pressed [notice]'s **OK**: it goes. */

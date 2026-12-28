@@ -27,8 +27,11 @@ enum class NoticeKind {
 /**
  * A notice: news the user didn't cause, or the end of work that took a while. It stays until its **OK**. Two equal
  * notices are the same notice, which is never shown twice at once, so implementations are data classes.
+ *
+ * Sealed, so the message bar's `when` over notices must give each one a row: a new notice without one fails to
+ * compile instead of failing in the window.
  */
-interface Notice {
+sealed interface Notice {
     /** Where it goes in the stack. */
     val kind: NoticeKind
 }
@@ -48,6 +51,18 @@ data class FolderAddedNotice(val folder: TrackedFolderId, val name: String, val 
 
     /** The folder lies inside the tracked folder [outer] (its name), whose walk already reaches it. */
     data class AlreadyInside(val outer: String) : Outcome
+}
+
+/** The rule notices stack by, kept apart from [Notice] so it can be checked for every kind before each has a notice. */
+object NoticeStack {
+    /**
+     * [shown] with [added] put in its place: after every notice whose kind ([kindOf]) comes before or with its own,
+     * so notices of one kind keep the order they came in. Unchanged when an equal notice is already shown.
+     */
+    fun <T> with(shown: List<T>, added: T, kindOf: (T) -> NoticeKind): List<T> =
+        if (added in shown) shown
+        // A stable sort: notices of one kind keep the order they came in.
+        else (shown + added).sortedBy { kindOf(it).ordinal }
 }
 
 /** One row of the message bar, in stacking order: a notice, or the action message, which always comes last. */

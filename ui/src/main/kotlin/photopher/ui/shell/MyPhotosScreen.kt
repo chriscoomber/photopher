@@ -198,9 +198,8 @@ private fun actionRow(message: ActionMessage, messages: MessagesState): MessageR
 private fun noticeRow(notice: Notice, messages: MessagesState, after: AfterChange): MessageRow {
     val ok = MessageButton(stringResource(Res.string.message_ok), main = true) { messages.dismiss(notice) }
     return when (notice) {
+        // Exhaustive over the sealed notices: a new notice must add its row here.
         is FolderAddedNotice -> folderAddedRow(notice, ok, after)
-        // Every other kind of notice comes with a later screen, which draws its own row.
-        else -> error("No row for $notice")
     }
 }
 
