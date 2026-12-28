@@ -48,6 +48,10 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    make them pass without weakening them.
 4. **Other automated tests**: integration, UI and performance tests as the HLD's test strategy
    prescribes for this feature.
+   - **Look at the screens you changed.** When the feature adds or changes a screen or dialog, draw
+     only those states with `./gradlew :ui:screenSheets -Pstates="part of a name,another"` and look
+     at the pictures in `ui/build/screen-sheets`, once near the end. The fit tests miss faults that
+     are plain to see. Draw a state again only if you fixed something in it.
 5. **Green build.** Run the build and tests so they really execute:
    `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` and
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
