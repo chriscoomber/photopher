@@ -2828,6 +2828,11 @@ from the same prepared files.
 
 Everything runs on the development machine, on Windows 11 only (7.6).
 
+**Hardest end-to-end case first.** A feature that changes which folders are tracked, or how
+tracked folders sit inside one another, writes its hardest end-to-end case before the code it
+tests: for adding a folder, a folder added *around* tracked folders, with the hash survey. Design
+gaps in walking and grouping show up there, and they are cheaper to fix before the rest is built.
+
 ### 7.2 Unit and integration tests by area
 
 | Area | Unit (fakes, virtual time) | Integration (real parts) |
@@ -3049,6 +3054,10 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   too.
 
 ### 7.4 Fixtures and test data
+
+Fixtures hold only data the app can produce. For example, a folder's name in Photopher is at most
+40 letters (C-NameRules), so layout-fit fixtures test long names at that limit, and the long
+place is the folder path, which has no limit.
 
 | Set | Contents | Where |
 |---|---|---|
