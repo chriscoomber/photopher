@@ -58,3 +58,26 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   holds images the user took out of My photos) and REQ-SCAN-25 (which also puts those back); S-03 and
   UX-08 (the button); UX-10 and S-12 (where the image goes).
 - **Approved.** Owner, F08 review (2026-12-28).
+
+### CHG-04: The message after Not a photo in the photo view
+
+- **Date.** 2026-12-28
+- **Change.** Pressing **Not a photo** in the photo view (CHG-03) shows a new action message, **M-35**,
+  in the message bar: "*IMG_1234.PNG* has been taken out of My photos. It is now in Images left out, and
+  is still on your computer.", with **Undo** and **OK**. When the photo is in any album, it adds: "It is no
+  longer shown in your albums either."
+
+  Marking several selected photos at once, which CHG-03 left open, is not added for now.
+- **Changes.** Adds M-35 to the messages of `ux.md` (3.5, and S-03 and UX-08 where it is shown).
+  Completes CHG-03.
+- **Approved.** Owner, Step 4 batch 4 review (2026-12-28).
+
+### CHG-05: The Folders row of a folder inside another
+
+- **Date.** 2026-12-28
+- **Change.** On the Folders screen, the row of a chosen folder that is inside another chosen folder shows
+  its photo count, as `ux.md` says, and then the wireframe's sentence: "Inside *Pictures*, so its photos
+  are already shown there." The sentence is not shown for a folder inside a hidden or system folder of
+  the other, because that one has its own tile in My photos.
+- **Changes.** S-06 (both the text in `ux.md` and the `11-folders.html` wireframe).
+- **Approved.** Owner, Step 4 batch 4 review (2026-12-28).

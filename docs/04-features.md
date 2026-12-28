@@ -4,7 +4,8 @@
 > slice gives the user (or, for F00 and F01, the owner) something they can see or use, and cuts
 > through UI, services and storage. It is built from `docs/01-requirements.md`, `docs/02-ux/`
 > (with `visual/`), `docs/changes.md` (CHG-01: no CI; CHG-02: performance checked on the owner's
-> development machine limited to 2 cores; CHG-03: **Not a photo** in the photo view) and
+> development machine limited to 2 cores; CHG-03 and CHG-04: **Not a photo** in the
+> photo view and its message; CHG-05: the row of a folder inside another) and
 > `docs/03-hld.md`, with the ADRs it cites.
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
@@ -81,7 +82,7 @@ lists only direct dependencies.
 | F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. From the photo view, she takes out an image that isn't a photo (CHG-03). | REQ-SCAN-07 (p), 20 (p), 25, 31 (p), 32 (p); REQ-GROUP-04 (p); REQ-NFR-PERF-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F08 | Must |
 | F10 | Make albums and add a photo | She makes an album, adds the photo she is looking at, and looks inside her albums. | REQ-ALBUM-01, 02, 03, 05, 06 (p); REQ-SCAN-03 (p), 32 (p); REQ-BROWSE-06 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F09 | Must |
 | F11 | Take photos out of albums, rename and delete albums | She tidies her albums without any risk to her photos. | REQ-ALBUM-04, 09, 10; REQ-NFR-SAFE-01 (p), 02 (p) | F10 | Must |
-| F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. (**Not a photo** for several at once, CHG-03, is left out, subject to the owner.) | REQ-ALBUM-07 (p), 08, 11 (p); REQ-SCAN-03 (p), 26 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07, F11 | Must |
+| F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. (**Not a photo** for several at once, CHG-03, is left out for now: CHG-04.) | REQ-ALBUM-07 (p), 08, 11 (p); REQ-SCAN-03 (p), 26 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07, F11 | Must |
 | F13 | Full window mode | She looks at photos filling the window, steps with the arrow keys, and is told how it works. | REQ-BROWSE-10 (p), 11, 12, 13; REQ-SETTINGS-02 (p), 04 | F04, F07, F12 | Must |
 | F14 | The Folders screen and changing a folder's name | She sees the folders Photopher looks in, with their photo counts, and can change how Photopher names them. | REQ-SCAN-01 (p), 03 (p), 33 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F06, F12 | Must |
 | F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. | REQ-SCAN-12 (p), 21, 27 (p); REQ-ALBUM-06 (p) | F09, F10, F14 | Must |
@@ -1938,8 +1939,8 @@ isn't a photo. Every mark can be undone.
     or the previous one if it was the last. If it was the only one, she goes back to the group or, if
     that has gone too, to the nearest level that still exists. M-18 is not shown, because it blames
     another program;
-  - an action message (ux.md 3.5) says where the image went, with **Undo** and **OK** (deferred
-    question 1). It is the first message with an **Undo**, so C-Messages and the message bar gain it;
+  - an action message (ux.md 3.5) says where the image went: M-35 (CHG-04), with **Undo** and **OK**.
+    It is the first message with an **Undo**, so C-Messages and the message bar gain it;
   - **a double-click marks one image, not two.** The view moves on under the pointer, so the second
     click would take out the next photo. The builder chooses how to prevent it.
 - **Undo** puts each image back **exactly as it was before that mark, her earlier choice included**. The
@@ -2020,7 +2021,7 @@ isn't a photo. Every mark can be undone.
 - **UX-08** (p: the **Not a photo** button, both layouts, CHG-03).
 - **UX-15** step 3, only as the pattern for what is shown next (the step itself is F11).
 - **S-12** (p: marking and Undo; the Stretch part is F26). **S-03** (p: the new button).
-- **M-04** (all). The photo view's message has no `M-` number yet (deferred question 1).
+- **M-04** (all). **M-35** (p: CHG-04; the sentence about albums is F10).
 - **ux.md 3.5** (p: action messages with **Undo**).
 - **Visual items**: style guide 7.16 (heading button and status, marked rows, the count line at none),
   7.2 (Secondary), 7.10 (message bar with two buttons; M-04), 7.14 (button row, both layouts), section 9
@@ -2097,10 +2098,7 @@ No `perfReport` run is needed: a scan does no new work for images without a choi
 **Priority.** Must.
 
 **Deferred questions** (for the feature builder).
-1. **The photo view's message.** CHG-03 asks for an **Undo** but gives no words. Suggested:
-   "*IMG_1234.PNG* has been taken out of My photos. It is now in Images left out, and is still on your
-   computer." with **Undo** and **OK**. Once the owner agrees the words, they go in `changes.md` with a
-   message number (M-35 is suggested).
+1. **The photo view's message.** Settled by the owner: M-35 (CHG-04).
 2. **Where the photo view's Undo leaves her.** The inputs don't say. Suggested: where she is. The photo
    returns to its place in the set, but the view doesn't jump to it, because she may be in another group
    or in S-12 by then. This is also the simplest to build.
@@ -2145,7 +2143,8 @@ of her albums.
 - **Photos opened from an album** (UX-15 step 2): the path reads "Albums › Holiday", **‹ Back to Holiday**
   returns to the same scroll position, and **Previous**, **Next** and the arrow keys stay within the album.
   If the open photo leaves the album some other way (M-02's **Undo**), the view closes to the album.
-- **CHG-03 in albums:**
+- **CHG-03 and CHG-04 in albums:**
+  - when the photo is in any album, M-35 adds "It is no longer shown in your albums either.";
   - **Not a photo** is not shown when the photo view was opened from an album;
   - **a photo that is in albums and stops being a photo** (marked from My photos, or judged again by the
     filter) keeps its places in them but is not shown or counted there. If it becomes a photo again
@@ -2175,7 +2174,7 @@ REQ-NFR-SAFE-01 (p), 02 (p).
   F12, or **Rename album** and **Delete album**, F11) and 2, and variations "Empty album", "Photos deleted from
   the computer", "A photo replaced by a different file" (not "Unavailable photos", F19).
 - **UX-08** step 4 (p: **Add to album…**), step 5 for an album. **UX-28** rows "Side bar", "Album" and "Add to
-  album dialog". **CHG-03**'s album rule.
+  album dialog". **CHG-03**'s album rule; **M-35** (p: the sentence about albums, CHG-04).
 - **S-05**; **S-04** (p); **S-03** (p: the button, album sets); **D-01** (p: one photo); **D-02**; **M-02** (p: one
   photo); **M-21** (p: D-02).
 - **ux.md 3.1** row "Album" (p: **+ Add a folder**); **4.1** and **4.2** rules 1, 2, 6 and 9 for albums; **T-01**.
@@ -2202,7 +2201,8 @@ C-Kit (p), C-Strings, C-Domain (p), C-Root.
    visiting an album, **My photos** returns to the same group and scroll position.
 5. **Not a photo** shows for a photo opened from My photos and not for one opened from an album.
 6. A photo in two albums that is marked **Not a photo** from My photos leaves both and their counts; **Undo**
-   and **It's a photo** each bring it back to both, also after a restart.
+   and **It's a photo** each bring it back to both, also after a restart. M-35 has the sentence about albums
+   then, and not for a photo in no album.
 7. After a restart, albums and photos are as left. After startup checks: a deleted photo has gone from its
    album and is back when restored unchanged; one edited with the same date and camera stays; one replaced
    by a different file, or moved, is in none.
@@ -2229,10 +2229,7 @@ Check when F09 is built: how a message's Undo and the photo view's button row we
    for folder names. Suggested: the box stops at 40, with M-30's words "A name can't be longer than 40 letters."
 2. **Cancel in D-02 when it was opened from D-01.** The UX doesn't say. Suggested: it closes both, and nothing is
    added; it is the simplest, and **Add to album…** is one press away.
-3. **Telling her a photo also leaves her albums** when she marks it **Not a photo** from My photos. F09's message
-   doesn't mention albums, and a photo vanishing from one could surprise her. Suggested: when it is in any
-   album, the message adds "It is no longer shown in your albums either.", as M-06 and M-32 do for one album.
-   The owner approves the words with F09's.
+3. **Telling her a photo also leaves her albums.** Settled by the owner: M-35's extra sentence (CHG-04).
 
 ---
 
@@ -2338,8 +2335,8 @@ an album at once.
   C-Selection, the selection bar and the input rules.
 
 **Scope: out.**
-- **Not a photo for several photos at once** (CHG-03 left it to be considered here). **Left out, subject to the owner**
-  (deferred question 1).
+- **Not a photo for several photos at once** (CHG-03 left it to be considered here). **Left out for now**
+  (owner decision, CHG-04).
 - M-07 and the other after-lock messages, and **Look for new photos** while selecting (F16). "It is no longer
   selected." in M-32 (F17). Selecting faded photos (F19). Search results (F32).
 - "Select all" and selecting a range: nothing asks for them.
@@ -2389,10 +2386,8 @@ C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialo
 **Priority.** Must.
 
 **Deferred questions.**
-1. **Not a photo for several at once (for the owner).** The filter lets whole runs of phone screenshots through, so
-   taking them out one by one could be slow. Against it: REQ-ALBUM-08 says "Adding to an album is the only action
-   offered for a selection", and a second button makes the selection bar harder. Suggested: leave it out, and
-   decide after using F09 on real photos. Adding it needs a `CHG-…`; it would be a small feature of its own.
+1. **Not a photo for several at once.** Settled by the owner: not for now (CHG-04). If taking out runs of
+   screenshots one by one proves slow on real photos, it would be a small feature of its own, with a `CHG-…`.
 2. **An old Undo and a new selection.** M-02 or M-17 may still be showing when she starts selecting again, and its
    **Undo** would then replace the new selection. Suggested: starting to select removes either message, a second
    small departure from ux.md 3.5.
@@ -2501,7 +2496,8 @@ them.
 - **One row per chosen folder**, A to Z by its name in Photopher: the name, its full place, and "6,920 photos", "1 photo"
   or "0 photos". The count is what the folder covers in the snapshot: photos only, with its sub-folders, and without
   those of a chosen folder inside a hidden folder of it, which has its own row. A folder inside another has a row
-  too (deferred question 1). Rows never mention left-out images (ux.md S-06).
+  too: its count, then "Inside *Pictures*, so its photos are already shown there." (CHG-05), but
+  only the count when it is inside a hidden folder of the other. Rows never mention left-out images (ux.md S-06).
 - **The two lines at the top.** **Interim until F16:** the second is only "Photopher checks these folders each time it
   starts." The rest names **Look for new photos**, which F16 adds.
 - **+ Add a folder** on the screen, and in its empty state: "Photopher isn't looking in any folders yet." F06 passed both
@@ -2537,6 +2533,7 @@ C-Shell (p), C-BrowseUi (p: the add-a-folder flow used from here), C-Dialogs (p)
 1. **Folders** lists every chosen folder A to Z by its name in Photopher, with its place and count. The count equals its
    tile's for a top-level folder. A folder with no photos, or only left-out images, says "0 photos".
 2. A folder inside another, and one inside a hidden folder of another, each have a row with their own count.
+   Only the first also says "Inside *Pictures*, so its photos are already shown there."
 3. With no folders, the empty state shows. **+ Add a folder** there and on the screen works as in My photos; its row
    appears during the lock, its count goes up, and the screen stays. M-19's **Show them** goes to My photos.
 4. D-17 opens with the current name selected and the place under it, and follows M-30 for an empty name, one used by
@@ -2560,6 +2557,4 @@ leave alone).
 **Priority.** Must.
 
 **Deferred questions.**
-1. **The row of a folder inside another.** ux.md S-06 gives every row its photo count; the wireframe shows "Inside
-   *Pictures*, so its photos are already shown there." instead. Suggested: both, the count first: it follows ux.md, and
-   the sentence explains why the folder has no tile of its own. Not for one inside a hidden folder, which has a tile.
+1. **The row of a folder inside another.** Settled by the owner: the count, then the sentence (CHG-05).
