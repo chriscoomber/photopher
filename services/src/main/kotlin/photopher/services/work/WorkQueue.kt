@@ -48,13 +48,13 @@ class WorkQueue(
     val outcomes: SharedFlow<LockOutcome> get() = outcomeFlow
 
     /**
-     * Accepts [job]. When the lock is Idle it becomes `Locked(job.kind, 0, 0, now)` before this returns.
+     * Accepts [job]. When the lock is Idle it becomes `Locked(job.kind, 0, 0, now, job.folderName)` before this returns.
      * Never suspends for long: the channel is unlimited.
      */
     override suspend fun send(job: LockJob) {
         synchronized(lock) {
             pending++
-            if (state.value is LockState.Idle) state.value = LockState.Locked(job.kind, 0, 0, clock.now())
+            if (state.value is LockState.Idle) state.value = LockState.Locked(job.kind, 0, 0, clock.now(), job.folderName)
             channel.trySend(job)
         }
     }
@@ -73,7 +73,7 @@ class WorkQueue(
         val outcome = runCatchingJob(job)
         synchronized(lock) {
             pending--
-            state.value = if (pending == 0) LockState.Idle else LockState.Locked(job.kind, 0, 0, clock.now())
+            state.value = if (pending == 0) LockState.Idle else LockState.Locked(job.kind, 0, 0, clock.now(), job.folderName)
         }
         outcomeFlow.emit(outcome)
     }
@@ -87,7 +87,7 @@ class WorkQueue(
         // The lock keeps the time it was accepted, whether that was this job or the one before it.
         synchronized(lock) {
             val startedAt = (state.value as? LockState.Locked)?.startedAt ?: clock.now()
-            state.value = LockState.Locked(job.kind, 0, 0, startedAt)
+            state.value = LockState.Locked(job.kind, 0, 0, startedAt, job.folderName)
         }
         return try {
             when (val result = runner.run(job, ::storeProgress)) {

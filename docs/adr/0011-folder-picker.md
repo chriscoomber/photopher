@@ -30,3 +30,24 @@ Its transitive dependencies (JNA, Apache-2.0 / LGPL-2.1) are checked by the buil
 - The picker is modal to the window. If a scan lock is on when the user picks a folder, C-Tracking
   holds the choice and adds it when the lock ends (ux.md 3.4).
 - One more dependency, isolated behind one port.
+
+## Amended (2026-12-28): how it is used, as built
+- **Versions and artefact.** `io.github.vinceglb:filekit-dialogs` 0.17.1 (MIT), the plain artefact
+  rather than the Compose one: the picker is called from the `platform` module, which has no
+  Compose. It brings JNA and JNA Platform 5.19.1 (Apache-2.0 or LGPL-2.1-or-later),
+  `filekit-core` (MIT), kotlinx-io and kotlinx-serialization-core (Apache-2.0), AndroidX
+  Annotation (Apache-2.0), JSpecify (Apache-2.0), and, for the Linux XDG portal only, dbus-java
+  (MIT) with SLF4J API (MIT). All are on ADR 0003's list and pass the licence check; the versions
+  are pinned in the version catalogue.
+- **Modal to the window, as documented.** `FileKit.openDirectoryPicker(directory = null,
+  dialogSettings = FileKitDialogSettings(parent = FileKitDialogParent.awt(window)))`. Tried before
+  building on it: the dialog is owned by the Compose window, the window is disabled while it is open,
+  it returns the folder confirmed, and cancelling returns null. FileKit runs the dialog on its own
+  thread with COM initialised there; nothing else is needed (no `FileKit.init` for this call).
+- **What it returns.** The Windows dialog returns the item's parsing name, so a place that is not a
+  folder on a drive (a library, "This PC") can come back. C-FolderPicker gives nothing for anything
+  that is not an absolute path, and C-Tracking's check refuses anything that is not a folder.
+- **Native part.** JNA's only native file on Windows is `jnidispatch.dll`, taken from the pinned JNA
+  jar into `natives\` like sqlite-jdbc's. Tried before building on it: with `jna.boot.library.path`
+  set to that folder and `jna.nounpack=true`, JNA loads it from there and writes nothing to the
+  temporary folder. The exact native file set check lists it.

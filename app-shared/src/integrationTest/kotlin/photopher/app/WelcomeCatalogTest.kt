@@ -53,11 +53,11 @@ class WelcomeCatalogTest {
     private fun <T> run(body: suspend (Run) -> T): T {
         ScanRig(temp.resolve("appdata"), listOf(temp.resolve("known"))).use { rig ->
             val known = FixedKnownFolders(listOf(KnownFolder(KnownFolderKind.PICTURES, pictures), KnownFolder(KnownFolderKind.DESKTOP, desktop)))
+            val jobs = RecordingJobs()
             val tracking = Tracking(
                 known, rig.files, rig.drives, rig.catalog, rig.catalog, AllowedPlaceSet(UpperCaseUtf16PathKeys),
-                UpperCaseUtf16PathKeys, SystemClock, rig.dispatchers.io,
+                UpperCaseUtf16PathKeys, SystemClock, rig.dispatchers.io, jobs,
             )
-            val jobs = RecordingJobs()
             return runBlocking { body(Run(Welcome(tracking, rig.catalog, rig.catalog, jobs), tracking, jobs) { rig.catalog.trackedFolders() }) }
         }
     }

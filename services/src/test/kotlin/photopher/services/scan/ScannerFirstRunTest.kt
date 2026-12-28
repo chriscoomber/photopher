@@ -1,5 +1,6 @@
 package photopher.services.scan
 
+import photopher.services.tracking.ReachedByOuter
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,7 +63,7 @@ class ScannerFirstRunTest {
             tree, FakeMetadata(), FakeDecoder(), FakeThumbnails(), catalog, catalog, previews, emptyList(),
             UpperCaseUtf16PathKeys, dispatchersOf(dispatcher), settings,
         )
-        val scanner = Scanner(pipeline, Reachability(tree, drives), catalog, catalog, clockAt(nowMillis)) { problems += it }
+        val scanner = Scanner(pipeline, Reachability(tree, drives), catalog, catalog, clockAt(nowMillis), ReachedByOuter(tree)) { problems += it }
 
         fun scopeOf(vararg roots: Pair<Path, TrackedFolderId>) =
             ScanScope(roots.map { (path, id) -> ScanRoot(path, drive, id) })
@@ -317,8 +318,8 @@ class ScannerFirstRunTest {
     fun `the skipped items written leave out the places of tracked folders inside it that its walk does not reach`() = runTest {
         val rig = rig()
         rig.track(one, root)
-        rig.track(two, root.resolve("alone"), reachedByOuter = false)
-        rig.track(TrackedFolderId(3), root.resolve("reached"), reachedByOuter = true)
+        rig.track(two, rig.tree.hidden(rig.tree.dir(root.resolve("alone"))), reachedByOuter = false)
+        rig.track(TrackedFolderId(3), rig.tree.dir(root.resolve("reached")), reachedByOuter = true)
         rig.track(TrackedFolderId(4), root.resolve("otherdrive"), reachedByOuter = false, on = DriveIdentity("other-drive"))
         rig.track(TrackedFolderId(5), base.resolve("elsewhere"), reachedByOuter = false)
         finished(rig.scanner.reconcile(rig.scope, LockProgress { _, _ -> }))
@@ -483,7 +484,7 @@ class ScannerFirstRunTest {
             sink.update(PipelineProgress(found = 8, unchanged = 3, processed = 0, written = 0))
             PipelineResult.Finished(emptySummary())
         }
-        val scanner = Scanner(pipeline, Reachability(rig.tree, rig.drives), rig.catalog, rig.catalog, clockAt(nowMillis))
+        val scanner = Scanner(pipeline, Reachability(rig.tree, rig.drives), rig.catalog, rig.catalog, clockAt(nowMillis), ReachedByOuter(rig.tree))
         val seen = Seen()
         finished(scanner.reconcile(rig.scope, seen.progress))
         assertEquals(5 to 10, seen.values.last())
@@ -563,8 +564,11 @@ class ScannerFirstRunTest {
     }
 
     @Test
-    fun `a scanner takes first scan and startup check jobs`() = runTest {
-        assertEquals(setOf(photopher.core.work.LockKind.FIRST_SCAN, photopher.core.work.LockKind.STARTUP_CHECK), rig().scanner.kinds)
+    fun `a scanner takes first scan, startup check and folder added jobs`() = runTest {
+        assertEquals(
+            setOf(photopher.core.work.LockKind.FIRST_SCAN, photopher.core.work.LockKind.STARTUP_CHECK, photopher.core.work.LockKind.FOLDER_ADDED),
+            rig().scanner.kinds,
+        )
     }
 
     // --- the result ----------------------------------------------------------------------------

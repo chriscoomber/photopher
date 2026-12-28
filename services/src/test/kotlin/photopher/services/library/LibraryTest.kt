@@ -183,6 +183,15 @@ class LibraryTest {
     }
 
     @Test
+    fun `applies a tracked folder's changed reached flag`() = runTest {
+        val rig = rig()
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(trackedFoldersAdded = listOf(tracked(1, "/a", "Alpha"))))
+        send(rig, ChangeSet(trackedFoldersChanged = listOf(tracked(1, "/a", "Alpha", reachedByOuter = true))))
+        assertEquals(listOf(true), rig.snapshot.trackedFolders.map { it.reachedByOuter })
+    }
+
+    @Test
     fun `publishes at once when no lock is on`() = runTest {
         val rig = rig()
         rig.library.start(backgroundScope)

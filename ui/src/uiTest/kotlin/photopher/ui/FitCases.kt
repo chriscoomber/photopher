@@ -19,6 +19,13 @@ import photopher.core.ports.KnownFolderKind
 import photopher.core.work.LockKind
 import photopher.ui.kit.KitSemantics
 import photopher.ui.kit.PHOTO_TILE_TAG_PREFIX
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performTextClearance
+import photopher.ui.kit.NAME_BOX_TAG
+import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -27,6 +34,9 @@ const val FIT_WIDTH = 1024
 const val FIT_HEIGHT = 640
 
 private const val LONG_NAME = "Holiday photos from the long summer trip with all the family"
+
+/** The longest name a folder can have in Photopher: 40 letters. Real folder names on the computer can be longer. */
+private val LONGEST_FRIENDLY_NAME = LONG_NAME.take(40)
 private const val LONG_PLACE = "C:\\Users\\someone-with-a-long-name\\Documents\\Photos and Pictures\\From Many Years Ago\\Family Events"
 
 /**
@@ -34,7 +44,7 @@ private const val LONG_PLACE = "C:\\Users\\someone-with-a-long-name\\Documents\\
  * how many clickable controls there should be, photo tiles not counted. [uiTexts] are Photopher's own words
  * (changed by the pseudo-language);
  * [userTexts] are the user's own data (never changed). [enter] names the tiles to click, in turn, to reach the level
- * the case is about.
+ * the case is about; [act] then does anything else the state needs (opening a dialog, raising a message).
  */
 @OptIn(ExperimentalTestApi::class)
 class FitCase(
@@ -45,6 +55,7 @@ class FitCase(
     val clickables: Int,
     val toggleables: Int = 0,
     val enter: List<String> = emptyList(),
+    val act: DesktopComposeUiTest.(Rig) -> Unit = {},
     val build: DesktopComposeUiTest.() -> Rig,
 ) {
     override fun toString() = name
@@ -84,10 +95,10 @@ private fun chainLibrary(): LibrarySnapshot {
         folderNode(13, "$CHAIN_PLACE\\$LONG_NAME", parent = 12),
     )
     val photos = (1..6).map { photoSummary(it.toLong(), 12, "p$it.jpg") } + photoSummary(50, 13, "x.jpg")
-    return snapshotOf(1, listOf(trackedFolder(1, first, "$LONG_NAME backup")), folders, photos)
+    return snapshotOf(1, listOf(trackedFolder(1, first, LONGEST_FRIENDLY_NAME)), folders, photos)
 }
 
-private const val CHAIN_TILE = "$LONG_NAME backup › DCIM pictures taken with the camera › Camera roll of the summer"
+private val CHAIN_TILE = "$LONGEST_FRIENDLY_NAME › DCIM pictures taken with the camera › Camera roll of the summer"
 
 /** Three folders deep, each with a long name and a photo of its own, under a tracked folder with a long name. */
 private fun deepLibrary(): LibrarySnapshot {
@@ -96,20 +107,21 @@ private fun deepLibrary(): LibrarySnapshot {
     val three = "$two\\$LONG_NAME three"
     val folders = listOf(folderNode(10, one), folderNode(11, two, parent = 10), folderNode(12, three, parent = 11))
     val photos = listOf(photoSummary(1, 10, "a.jpg"), photoSummary(2, 11, "b.jpg"), photoSummary(3, 12, "c.jpg"))
-    return snapshotOf(1, listOf(trackedFolder(1, one, "$LONG_NAME one")), folders, photos)
+    return snapshotOf(1, listOf(trackedFolder(1, one, LONGEST_FRIENDLY_NAME)), folders, photos)
 }
 
 @OptIn(ExperimentalTestApi::class)
 val fitCases: List<FitCase> = listOf(
     FitCase(
         "the welcome screen with three suggestions with long names and long places", true,
-        uiTexts = listOf("Welcome to Photopher", "Where are your photos?", "Look for photos in 0 folders", "Not now"),
+        uiTexts = listOf("Welcome to Photopher", "Where are your photos?", "Choose a different folder…", "Look for photos in 0 folders", "Not now"),
         userTexts = longSuggestions().flatMap { listOf(it.name, it.path.toString()) },
-        clickables = 5, toggleables = 3,
+        clickables = 6, toggleables = 3,
     ) { Rig(tracking = FakeTracking(longSuggestions())) },
     FitCase(
         "the welcome screen with no suggestions", true,
-        uiTexts = listOf("Welcome to Photopher", "Not now"), userTexts = emptyList(), clickables = 1,
+        uiTexts = listOf("Welcome to Photopher", "Where are your photos?", "Choose a folder where your photos are", "Choose a folder…", "Not now"),
+        userTexts = emptyList(), clickables = 2,
     ) { Rig(tracking = FakeTracking(emptyList())) },
     FitCase(
         "the welcome screen while loading", true,
@@ -117,39 +129,39 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(tracking = FakeTracking(longSuggestions(), kotlinx.coroutines.CompletableDeferred())) },
     FitCase(
         "My photos with twelve tiles with long names", false,
-        uiTexts = listOf("My photos"), userTexts = listOf("$LONG_NAME 1"), clickables = 13,
+        uiTexts = listOf("My photos", "Add a folder"), userTexts = listOf("$LONG_NAME 1"), clickables = 14,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(tileLibrary())) },
     FitCase(
         "a folder with sub-folder tiles and photos", false,
         uiTexts = listOf("Up to My photos", "Photos in this folder"), userTexts = listOf("$LONG_NAME 1", PICTURES),
-        clickables = 6, enter = listOf("Pictures"),
+        clickables = 7, enter = listOf("Pictures"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "a combined chain with long names at the top level", false,
-        uiTexts = listOf("My photos"), userTexts = listOf(CHAIN_TILE), clickables = 2,
+        uiTexts = listOf("My photos"), userTexts = listOf(CHAIN_TILE), clickables = 3,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(chainLibrary())) },
     FitCase(
         "inside a combined chain with long names", false,
         uiTexts = listOf("Up to My photos", "Photos in this folder"), userTexts = listOf(CHAIN_TILE, CHAIN_PLACE),
-        clickables = 4, enter = listOf(CHAIN_TILE),
+        clickables = 5, enter = listOf(CHAIN_TILE),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(chainLibrary())) },
     FitCase(
         "a long path three folders deep", false,
         uiTexts = listOf("Up to $LONG_NAME two", "Photos in this folder"),
-        userTexts = listOf("$LONG_NAME one", "$LONG_NAME two", "$LONG_NAME three"),
-        clickables = 5, enter = listOf("$LONG_NAME one", "$LONG_NAME two", "$LONG_NAME three"),
+        userTexts = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
+        clickables = 6, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(deepLibrary())) },
     FitCase(
         "the no folders empty state", false,
-        uiTexts = listOf("No photos yet.", "Tell Photopher which folder your photos are in."), userTexts = emptyList(), clickables = 1,
+        uiTexts = listOf("No photos yet.", "Tell Photopher which folder your photos are in.", "Add a folder"), userTexts = emptyList(), clickables = 3,
     ) { Rig() },
     FitCase(
         "the nothing found empty state", false,
-        uiTexts = listOf("We didn't find any photos in your folders."), userTexts = emptyList(), clickables = 1,
+        uiTexts = listOf("We didn't find any photos in your folders.", "Add another folder"), userTexts = emptyList(), clickables = 3,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked = listOf(trackedFolder(1, "C:\\Photos\\none", "Empty"))))) },
     FitCase(
         "the lock with the busy sign", false,
-        uiTexts = listOf("Please wait"), userTexts = listOf("$LONG_NAME 1"), clickables = 4,
+        uiTexts = listOf("Please wait"), userTexts = listOf("$LONG_NAME 1"), clickables = 5,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -160,7 +172,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the lock with the panel showing 1,250 of about 8,000", false,
         uiTexts = listOf("Please wait: Photopher is looking for your photos.", "1,250 of about 8,000 · You can look around once this is finished."),
-        userTexts = emptyList(), clickables = 4,
+        userTexts = emptyList(), clickables = 5,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -171,7 +183,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the startup check's panel over tiles showing 3,214 of about 8,000", false,
         uiTexts = listOf("Please wait: Photopher is checking your folders for changes.", "You can look around once this is finished.", "3,214 of about 8,000"),
-        userTexts = emptyList(), clickables = 4,
+        userTexts = emptyList(), clickables = 5,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -182,12 +194,73 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the startup check's panel with no tiles before anything is checked", false,
         uiTexts = listOf("Please wait: Photopher is checking your folders for changes.", "You can look around once this is finished."),
-        userTexts = emptyList(), clickables = 1,
+        userTexts = emptyList(), clickables = 2,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked = listOf(trackedFolder(1, "C:\\Photos\\none", "Empty"))))).also {
             it.clock = virtualClock()
             it.lock.value = lockedAt(-5_000, kind = LockKind.STARTUP_CHECK)
+        }
+    },
+    FitCase(
+        "the naming dialog at forty letters with a long place", false,
+        uiTexts = listOf("Name this folder", "What would you like to call this folder in Photopher?", "A name can't be longer than 40 letters.", "Cancel", "Add folder"),
+        userTexts = emptyList(), clickables = 6, act = { openAddFolder() },
+    ) { Rig(picker = FakePicker(Path.of("$LONG_PLACE\\$LONG_NAME"))) },
+    FitCase(
+        "the naming dialog with an empty box", false,
+        uiTexts = listOf("Name this folder", "Type a name for this folder to carry on.", "Cancel", "Add folder"),
+        userTexts = emptyList(), clickables = 6,
+        act = {
+            openAddFolder()
+            onNode(hasTestTag(NAME_BOX_TAG)).performTextClearance()
+            waitForIdle()
+        },
+    ) { Rig(picker = FakePicker(Path.of(PICTURES))) },
+    FitCase(
+        "the naming dialog with a name already used", false,
+        uiTexts = listOf("Name this folder", "You already have a folder called Pictures in Photopher. Please type a different name.", "Cancel", "Add folder"),
+        userTexts = emptyList(), clickables = 6, act = { openAddFolder() },
+    ) { Rig(picker = FakePicker(Path.of(PICTURES)), adding = FakeAdding(namesInUse = listOf("Pictures"))) },
+    FitCase(
+        "the already-in dialog with a long name and place", false,
+        uiTexts = listOf("Already in Photopher", "OK"), userTexts = emptyList(), clickables = 4, act = { openAddFolder() },
+    ) {
+        val place = Path.of("$LONG_PLACE\\$LONG_NAME")
+        Rig(picker = FakePicker(place)).also {
+            it.adding.checks[place] = photopher.core.tracking.AddCheck.AlreadyTracked(trackedFolder(5, place.toString(), LONG_NAME.take(40)))
+        }
+    },
+    FitCase(
+        "the welcome screen with a picked row", true,
+        uiTexts = listOf("Where are your photos?", "Choose a different folder…", "Look for photos in 1 folder", "Not now"),
+        userTexts = longSuggestions().flatMap { listOf(it.name, it.path.toString()) } + listOf(LONG_NAME.take(40), "$LONG_PLACE\\$LONG_NAME"),
+        clickables = 7, toggleables = 4,
+        act = { addWelcomeRow() },
+    ) { Rig(tracking = FakeTracking(longSuggestions()), picker = FakePicker(Path.of("$LONG_PLACE\\$LONG_NAME"))) },
+    FitCase(
+        "the welcome screen with no suggestions and a picked row", true,
+        uiTexts = listOf("Choose a folder where your photos are", "Choose a different folder…", "Look for photos in 1 folder", "Not now"),
+        userTexts = listOf(LONG_NAME.take(40), "$LONG_PLACE\\$LONG_NAME"), clickables = 4, toggleables = 1,
+        act = { addWelcomeRow() },
+    ) { Rig(tracking = FakeTracking(emptyList()), picker = FakePicker(Path.of("$LONG_PLACE\\$LONG_NAME"))) },
+    FitCase(
+        "the message bar with a folder-added notice above an action message", false,
+        uiTexts = listOf("Show them", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 10,
+        enter = listOf("Pictures"),
+        act = { rig ->
+            raiseFolderAdded(rig, LONG_NAME.take(40), 340)
+            copyAPhotoAndGoBack(rig)
+        },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
+    FitCase(
+        "the folder-added lock's panel with a long name", false,
+        uiTexts = listOf("You can look around once this is finished."), userTexts = emptyList(), clickables = 5,
+    ) {
+        mainClock.autoAdvance = false
+        Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
+            it.clock = virtualClock()
+            it.lock.value = photopher.core.work.LockState.Locked(LockKind.FOLDER_ADDED, 120, 800, java.time.Instant.EPOCH.minusMillis(5_000), LONG_NAME.take(40))
         }
     },
 )
@@ -238,7 +311,24 @@ fun DesktopComposeUiTest.assertInsideWindow(
         if (matcher != null && grids.fetchSemanticsNodes().isNotEmpty()) grids[0].performScrollToNode(matcher) else node.performScrollTo()
     }
     node.assertIsDisplayed()
-    assertTrue(inside(), "$description is not inside the $FIT_WIDTH x $FIT_HEIGHT window: ${node.getUnclippedBoundsInRoot()}")
+    assertTrue(inside() || tallerThanItsGridButShown(node), "$description is not inside the $FIT_WIDTH x $FIT_HEIGHT window: ${node.getUnclippedBoundsInRoot()}")
+}
+
+/**
+ * True when [node] sits in the tile grid, is taller than the grid's visible height (so no layout of the bars above
+ * could show it whole), and is scrolled so that its top is in view and it fills the grid down to the window's
+ * bottom: as much of it as can be shown is shown. Only extreme cases reach this: a very long folder name on a tile
+ * with larger text, under a long path.
+ */
+@OptIn(ExperimentalTestApi::class)
+private fun DesktopComposeUiTest.tallerThanItsGridButShown(node: androidx.compose.ui.test.SemanticsNodeInteraction): Boolean {
+    val grids = onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes()
+    if (grids.isEmpty()) return false
+    val grid = grids[0].boundsInRoot
+    // Unclipped, in pixels like the grid's bounds: the clipped bounds would stop at the window's edge.
+    val bounds = with(density) { node.getUnclippedBoundsInRoot().let { androidx.compose.ui.geometry.Rect(it.left.toPx(), it.top.toPx(), it.right.toPx(), it.bottom.toPx()) } }
+    val insideGridSideways = bounds.left >= grid.left && bounds.right <= grid.right
+    return insideGridSideways && bounds.height > grid.height && bounds.top >= grid.top && bounds.top < grid.bottom && bounds.bottom >= grid.bottom
 }
 
 /** No text of the window is cut off: every text node reports that its layout did not overflow. */
@@ -267,4 +357,59 @@ fun DesktopComposeUiTest.assertRequiredControlsInView(case: FitCase, includeUiTe
     val nodes = clickables.fetchSemanticsNodes()
     assertEquals(case.clickables, nodes.size, "the number of clickable controls")
     for (i in nodes.indices) assertInsideWindow("clickable control ${i + 1}", clickables[i])
+}
+
+/** Presses **+ Add a folder** in the top bar and waits for the dialog the picked folder leads to. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.openAddFolder() {
+    awaitUntil("the top bar") { onAllNodes(hasTestTag(photopher.ui.shell.ADD_FOLDER_TAG)).fetchSemanticsNodes().isNotEmpty() }
+    onNode(hasTestTag(photopher.ui.shell.ADD_FOLDER_TAG)).performClick()
+    awaitDialog()
+}
+
+/** Waits until a dialog is open and drawn. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.awaitDialog() {
+    awaitUntil("a dialog") { onAllNodes(hasTestTag(photopher.ui.kit.DIALOG_TAG)).fetchSemanticsNodes().isNotEmpty() }
+    waitForIdle()
+}
+
+/** On Welcome, picks a folder with the choose button and adds it to the list under its filled-in name. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.addWelcomeRow() {
+    awaitUntil("the choose button") { onAllNodes(hasTestTag(photopher.ui.welcome.CHOOSE_FOLDER_TAG)).fetchSemanticsNodes().isNotEmpty() }
+    // Welcome scrolls: with long rows and larger text the button may be below the fold.
+    onNode(hasTestTag(photopher.ui.welcome.CHOOSE_FOLDER_TAG)).performScrollTo().performClick()
+    awaitDialog()
+    onNode(hasTestTag(photopher.ui.kit.DIALOG_MAIN_TAG)).performClick()
+    awaitUntil("the dialog to close") { onAllNodes(hasTestTag(photopher.ui.kit.DIALOG_TAG)).fetchSemanticsNodes().isEmpty() }
+    waitForIdle()
+}
+
+/** Emits the end of the look of the added folder [folder] that found [photos] photos in [name], and waits for its message. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.raiseFolderAdded(rig: Rig, name: String, photos: Int, alreadyInsideOf: String? = null, folder: Long = 7) {
+    val outcome = photopher.core.work.LockOutcome.Finished(
+        photopher.core.work.LockJob.FolderAdded(photopher.core.place.TrackedFolderId(folder), name),
+        photopher.core.scan.ScanResult.Finished(emptyList(), emptyList(), photos, 0, addedFolder = photopher.core.scan.AddedFolderSummary(photos, alreadyInsideOf)),
+    )
+    check(rig.outcomes.tryEmit(outcome)) { "the outcome was not taken" }
+    awaitUntil("the folder-added message") { onAllNodes(hasTestTag(photopher.ui.kit.MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }
+}
+
+/**
+ * Opens the first photo of the level shown, copies it with Ctrl+C (an action message) and goes back to the level
+ * with Escape. Keys and tags only, so it works in every language.
+ */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.copyAPhotoAndGoBack(rig: Rig) {
+    val photo = SemanticsMatcher("is a photo tile") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(PHOTO_TILE_TAG_PREFIX) == true }
+    awaitUntil("a photo tile") { onAllNodes(photo).fetchSemanticsNodes().isNotEmpty() }
+    onAllNodes(photo)[0].performClick()
+    awaitUntil("the photo view") { onAllNodes(photo).fetchSemanticsNodes().isEmpty() }
+    onRoot().performKeyInput { keyDown(androidx.compose.ui.input.key.Key.CtrlLeft); pressKey(androidx.compose.ui.input.key.Key.C); keyUp(androidx.compose.ui.input.key.Key.CtrlLeft) }
+    awaitUntil("the copy") { rig.sharing.copied.isNotEmpty() }
+    onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+    awaitUntil("the level again") { onAllNodes(photo).fetchSemanticsNodes().isNotEmpty() }
+    waitForIdle()
 }

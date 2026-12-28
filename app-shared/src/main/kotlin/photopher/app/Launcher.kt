@@ -6,7 +6,9 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.window.Window
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -45,6 +47,7 @@ import photopher.ui.strings.Res
 import photopher.ui.strings.app_name
 import photopher.ui.theme.PhotopherTheme
 import java.awt.Dimension
+import java.util.concurrent.atomic.AtomicReference
 import java.awt.GraphicsEnvironment
 import kotlin.time.Duration.Companion.seconds
 
@@ -95,6 +98,8 @@ private fun runPhotopher(
     // Long-lived coordination (the work queue, the library) must never queue behind file reads or use Default.
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // The main window, for the folder picker to be modal to; set once the window exists.
+    val mainWindow = AtomicReference<java.awt.Window?>(null)
     var features = EditionFeatures(emptyList())
     var root: AppRoot? = null
     val started: Started = when (located) {
@@ -104,6 +109,8 @@ private fun runPhotopher(
             features = EditionFeatures(buildFeatures(EditionContext(located.dirs, dispatchers)).analyzers.map(::ReadyFirstAnalyzer))
             val pathKeys: PathKeyPolicy = if (os == OsFamily.WINDOWS) UpperCaseUtf16PathKeys else UnchangedPathKeys
             val platform = PlatformParts(
+                // The picker is owned by the window, which exists only once the application starts below.
+                picker = PlatformPorts.folderPicker { mainWindow.get() },
                 files = { allowed -> PlatformFiles.forOs(os, dispatchers.io, allowed) },
                 drives = PlatformPorts.drives(os, dispatchers.io),
                 knownFolders = PlatformPorts.knownFolders(os, dispatchers.io, System::getenv, userHome),
@@ -160,6 +167,7 @@ private fun runPhotopher(
                     }
                 }
             }
+            SideEffect { mainWindow.set(window) }
             // The frame's size is known only once the window is showing, so the minimum is set then.
             LaunchedEffect(window) {
                 while (!window.isShowing) delay(WINDOW_SHOWING_POLL_MILLIS)

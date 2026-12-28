@@ -63,6 +63,7 @@ class FakePhotoCatalog : CatalogReader {
     override suspend fun loadLibrary(): LibraryContents = error("unused")
     override suspend fun trackedFolders(): List<TrackedFolder> = error("unused")
     override suspend fun appState(): AppState = error("unused")
+    override suspend fun photoCountUnder(drive: DriveIdentity, root: String, except: List<String>): Int = error("unused")
 }
 
 /** Files held in memory: each path's bytes and fingerprint, or a read problem. Counts reads per path. */

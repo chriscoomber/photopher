@@ -12,6 +12,9 @@
         <item quantity="other">Look for photos in %1$s folders</item>
     </plurals>
     <string name="welcome_not_now">Not now</string>
+    <string name="welcome_choose_different_folder">Choose a different folder…</string>
+    <string name="welcome_choose_a_folder_prompt">Choose a folder where your photos are</string>
+    <string name="welcome_choose_a_folder">Choose a folder…</string>
 
     <string name="my_photos">My photos</string>
     <string name="up_to">Up to %1$s</string>
@@ -58,6 +61,32 @@
     <string name="first_scan_note_alone">You can look around once this is finished.</string>
     <string name="startup_check_heading">Please wait: Photopher is checking your folders for changes.</string>
     <string name="startup_check_second_line">You can look around once this is finished.</string>
+    <string name="folder_added_heading">Please wait: Photopher is looking for photos in %1$s.</string>
+    <string name="folder_added_second_line">You can look around once this is finished.</string>
+
+    <string name="add_a_folder">Add a folder</string>
+    <string name="add_another_folder">Add another folder</string>
+
+    <string name="name_folder_title">Name this folder</string>
+    <string name="name_folder_question">What would you like to call this folder in Photopher?</string>
+    <string name="name_folder_explanation">This is only the name Photopher shows. The folder on your computer keeps its own name. You can change it later.</string>
+    <string name="name_folder_empty">Type a name for this folder to carry on.</string>
+    <string name="name_folder_taken">You already have a folder called %1$s in Photopher. Please type a different name.</string>
+    <string name="name_folder_at_limit">A name can&#39;t be longer than 40 letters.</string>
+    <string name="name_folder_add">Add folder</string>
+    <string name="name_folder_add_to_list">Add to the list</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="already_in_title">Already in Photopher</string>
+    <string name="already_in_body">This folder is already one of the folders Photopher looks in, as %1$s. There is nothing more to do.</string>
+    <string name="dialog_ok">OK</string>
+
+    <plurals name="folder_added_found">
+        <item quantity="one">Finished looking in %1$s. %2$s photo found.</item>
+        <item quantity="other">Finished looking in %1$s. %2$s photos found.</item>
+    </plurals>
+    <string name="folder_added_nothing_found">Finished looking in %1$s. No photos or images were found in it.</string>
+    <string name="folder_added_already_inside">%1$s has been added. Its photos were already in Photopher, inside %2$s.</string>
+    <string name="message_show_them">Show them</string>
 
     <string name="start_failed">Photopher couldn&#39;t start, because %1$s</string>
     <string name="start_app_data">it couldn&#39;t find the folder where it keeps its own information.</string>

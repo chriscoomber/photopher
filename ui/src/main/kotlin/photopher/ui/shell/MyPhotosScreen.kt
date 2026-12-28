@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import photopher.core.work.LockKind
 import photopher.ui.browse.BrowseContent
@@ -23,7 +24,22 @@ import photopher.core.grouping.GroupLevel
 import photopher.ui.browse.BrowseState
 import photopher.ui.browse.BrowseView
 import photopher.ui.browse.ThumbCache
+import org.jetbrains.compose.resources.pluralStringResource
+import photopher.ui.dialogs.AddFolderFlow
 import photopher.ui.kit.BusySign
+import photopher.ui.kit.ButtonKind
+import photopher.ui.kit.KitButton
+import photopher.ui.kit.KitIcon
+import photopher.ui.kit.MessageButton
+import photopher.ui.kit.TopBar
+import photopher.ui.strings.Emphasis
+import photopher.ui.strings.add_a_folder
+import photopher.ui.strings.folder_added_already_inside
+import photopher.ui.strings.folder_added_found
+import photopher.ui.strings.folder_added_heading
+import photopher.ui.strings.folder_added_nothing_found
+import photopher.ui.strings.folder_added_second_line
+import photopher.ui.strings.message_show_them
 import photopher.ui.kit.MessageBarHost
 import photopher.ui.kit.MessageRow
 import photopher.ui.kit.gridMessageRoom
@@ -58,12 +74,17 @@ import photopher.ui.strings.up_to
 import photopher.ui.strings.progress_count
 import photopher.ui.theme.Theme
 
+/** The test tag of the top bar's **+ Add a folder**. */
+const val ADD_FOLDER_TAG = "addFolder"
+
 /**
  * My photos: the side bar, the path row and the content, with the scan lock over them. While locked a veil covers
  * the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
- * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. While a photo
- * is open ([photoView]) the photo view takes the place of the path row and the grid. The message bar from
- * [messages] sits at the bottom of the main column, over either, and they keep room for it.
+ * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. The top bar,
+ * over the path row at every level, holds **+ Add a folder** ([addFolder], as do the empty states). While a photo
+ * is open ([photoView]) the photo view takes the place of the top bar, the path row and the grid. The message bar
+ * from [messages] sits at the bottom of the main column, over either, and they keep room for it: its notices in
+ * their order, then the action message; **Show them** goes through [after].
  */
 @Composable
 fun MyPhotosScreen(
@@ -73,12 +94,15 @@ fun MyPhotosScreen(
     cache: ThumbCache,
     photoView: PhotoViewState,
     messages: MessagesState,
+    addFolder: AddFolderFlow,
+    after: AfterChange,
 ) {
     val locked by shell.locked.collectAsState()
     val overlay by shell.overlay.collectAsState()
     val view by browse.view.collectAsState()
     val openPhoto by nav.photo.collectAsState()
     val action by messages.action.collectAsState()
+    val notices by messages.notices.collectAsState()
     var barHeight by remember { mutableStateOf<Dp?>(null) }
     val title = stringResource(Res.string.my_photos)
     PlainBackground {
@@ -90,24 +114,38 @@ fun MyPhotosScreen(
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 if (openPhoto != null) {
                     Box(Modifier.fillMaxSize()) {
-                        PhotoView(photoView, photoViewMessageRoom(barHeight), barShowing = action != null)
+                        PhotoView(photoView, photoViewMessageRoom(barHeight), barShowing = action != null || notices.isNotEmpty())
                         if (locked) Veil(Modifier.matchParentSize())
                         if (overlay == LockOverlay.BusySign) BusySign()
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxWidth()) {
-                            MyPhotosPathRow((view as? BrowseView.Level)?.level, nav)
+                            Column(Modifier.fillMaxWidth()) {
+                                TopBar {
+                                    KitButton(
+                                        stringResource(Res.string.add_a_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS,
+                                        modifier = Modifier.testTag(ADD_FOLDER_TAG), onClick = addFolder::start,
+                                    )
+                                }
+                                MyPhotosPathRow((view as? BrowseView.Level)?.level, nav)
+                            }
                             if (locked) Veil(Modifier.matchParentSize())
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            BrowseContent(browse, nav, cache, gridMessageRoom(barHeight))
+                            BrowseContent(browse, nav, cache, gridMessageRoom(barHeight), addFolder::start)
                             if (locked) Veil(Modifier.matchParentSize())
                             if (overlay == LockOverlay.BusySign) BusySign()
                         }
                     }
                 }
-                MessageBarHost(action?.let { listOf(actionRow(it, messages)) }.orEmpty()) { barHeight = it }
+                val rows = MessageSlot.stackOf(notices, action).map { slot ->
+                    when (slot) {
+                        is MessageSlot.OfNotice -> noticeRow(slot.notice, messages, after)
+                        is MessageSlot.OfAction -> actionRow(slot.message, messages)
+                    }
+                }
+                MessageBarHost(rows) { barHeight = it }
                 (overlay as? LockOverlay.Panel)?.let { panel ->
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(Theme.spacing.s4)) { LockPanel(panel) }
                 }
@@ -155,6 +193,37 @@ private fun actionRow(message: ActionMessage, messages: MessagesState): MessageR
     return MessageRow(text, stringResource(Res.string.message_ok), messages::ok)
 }
 
+/** The message bar row for [notice]: its words, any buttons of its own, and **OK** dismissing it. */
+@Composable
+private fun noticeRow(notice: Notice, messages: MessagesState, after: AfterChange): MessageRow {
+    val ok = MessageButton(stringResource(Res.string.message_ok), main = true) { messages.dismiss(notice) }
+    return when (notice) {
+        // Exhaustive over the sealed notices: a new notice must add its row here.
+        is FolderAddedNotice -> folderAddedRow(notice, ok, after)
+    }
+}
+
+@Composable
+private fun folderAddedRow(notice: FolderAddedNotice, ok: MessageButton, after: AfterChange): MessageRow =
+    when (val outcome = notice.outcome) {
+        is FolderAddedNotice.Found -> MessageRow(
+            Emphasis.fill(
+                pluralStringResource(Res.plurals.folder_added_found, outcome.photos),
+                Emphasis.name(notice.name),
+                Emphasis.plain(Formats.count(outcome.photos)),
+            ),
+            listOf(MessageButton(stringResource(Res.string.message_show_them), main = false) { after.showThem(notice) }, ok),
+        )
+        FolderAddedNotice.NothingFound -> MessageRow(
+            Emphasis.fill(stringResource(Res.string.folder_added_nothing_found), Emphasis.name(notice.name)),
+            listOf(ok),
+        )
+        is FolderAddedNotice.AlreadyInside -> MessageRow(
+            Emphasis.fill(stringResource(Res.string.folder_added_already_inside), Emphasis.name(notice.name), Emphasis.name(outcome.outer)),
+            listOf(ok),
+        )
+    }
+
 @Composable
 private fun LockPanel(panel: LockOverlay.Panel) {
     when (panel.kind) {
@@ -172,6 +241,12 @@ private fun LockPanel(panel: LockOverlay.Panel) {
         LockKind.STARTUP_CHECK -> ProgressPanel(
             heading = stringResource(Res.string.startup_check_heading),
             secondLine = stringResource(Res.string.startup_check_second_line),
+            fraction = panel.fraction,
+            countText = panel.count?.let { stringResource(Res.string.progress_count, Formats.count(it.done), Formats.count(it.aboutTotal)) },
+        )
+        LockKind.FOLDER_ADDED -> ProgressPanel(
+            heading = stringResource(Res.string.folder_added_heading, panel.folderName.orEmpty()),
+            secondLine = stringResource(Res.string.folder_added_second_line),
             fraction = panel.fraction,
             countText = panel.count?.let { stringResource(Res.string.progress_count, Formats.count(it.done), Formats.count(it.aboutTotal)) },
         )

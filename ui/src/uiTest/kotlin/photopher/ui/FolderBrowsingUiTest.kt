@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.pressKey
@@ -123,9 +124,13 @@ class FolderBrowsingUiTest {
         assertTrue(shows("Photos in this folder"))
         assertTrue(showsPlain("Pictures"), "the current part of the path is plain text")
         assertTrue(onAllNodes(hasText("My photos").and(hasClickAction())).fetchSemanticsNodes().size == 2, "My photos is a path button too")
-        val tileY = onAllNodes(hasText("Holidays"), useUnmergedTree = true)[0].fetchSemanticsNode().positionInRoot.y
+        // The heading may be below the fold (the top bar takes room): bring it into view. The tiles, if still drawn
+        // after that, are above it; if they are not drawn any more, they scrolled away above it.
+        onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Photos in this folder"))
+        waitForIdle()
         val headingY = onAllNodes(hasText("Photos in this folder"), useUnmergedTree = true)[0].fetchSemanticsNode().positionInRoot.y
-        assertTrue(tileY < headingY, "the tiles come before the photos")
+        val tileYs = onAllNodes(hasText("Holidays"), useUnmergedTree = true).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }.map { it.positionInRoot.y }
+        assertTrue(tileYs.all { it < headingY }, "the tiles come before the photos")
     }
 
     @Test
@@ -309,13 +314,15 @@ class FolderBrowsingUiTest {
             waitForIdle()
         }
         assertTrue(firstBefore - y(names.first()) >= 300f, "the wheel did not scroll the tiles")
-        // A tile well inside the window after scrolling, below the path row.
-        val target = names.first { y(it) in 200f..500f }
+        // A tile wholly inside the grid after scrolling (its name low enough that its collage is below the top bar and
+        // the path row): clicking a tile that sticks out above the grid scrolls it into view, which moves the grid.
+        val target = names.first { y(it) in 330f..560f }
         val before = y(target)
         open(target)
         awaitUntil("inside the folder") { shows("Up to My photos") }
         open("Up to My photos")
         awaitUntil("the top level") { !shows("Up to", substring = true) && shows(target) }
+        waitForIdle()
         assertEquals(before, y(target), "the tiles are not where they were")
     }
 

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -21,8 +23,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import photopher.ui.theme.Theme
 
-/** One row of the message bar: its finished words and its **OK** button's words and action. */
-class MessageRow(val text: String, val okText: String, val onOk: () -> Unit)
+/** A button on a message bar row: its words, whether it is the row's main button (**OK**), and what it does. */
+class MessageButton(val text: String, val main: Boolean, val onClick: () -> Unit)
+
+/**
+ * One row of the message bar: its finished words (names already in Semibold) and its buttons, left to right, the
+ * main one (**OK**) last.
+ */
+class MessageRow(val text: AnnotatedString, val buttons: List<MessageButton>) {
+    /** A row with plain words and one **OK** button. */
+    constructor(text: String, okText: String, onOk: () -> Unit) : this(AnnotatedString(text), listOf(MessageButton(okText, main = true, onOk)))
+}
 
 /** The test tag of the message bar. */
 const val MESSAGE_BAR_TAG = "messageBar"
@@ -58,9 +69,10 @@ fun photoViewMessageRoom(barHeight: Dp?): Dp = maxOf(Theme.sizes.messageRoom, ba
 fun gridMessageRoom(barHeight: Dp?): Dp = barHeight?.let { it + Theme.spacing.s4 } ?: 0.dp
 
 /**
- * The message bar: the Ink bar with one row per message (text in white Body, **OK** as the On Ink main button on the
- * right), each row at least one bar row tall. In high contrast it is white with black words, a 3 px white edge and a
- * 3 px black outline round it. Where it sits, and the room kept for it, is the caller's.
+ * The message bar: the Ink bar with one row per message, in the order given (text in white Body, the buttons on the
+ * right: **OK** On Ink main, the others On Ink), each row at least one bar row tall, rows divided by a line in Ink
+ * line. In high contrast it is white with black words and dividers, a 3 px white edge and a 3 px black outline round
+ * it. Where it sits, and the room kept for it, is the caller's.
  */
 @Composable
 fun MessageBar(rows: List<MessageRow>, modifier: Modifier = Modifier) {
@@ -77,7 +89,8 @@ fun MessageBar(rows: List<MessageRow>, modifier: Modifier = Modifier) {
             .elevated(Theme.elevation.level2, radius)
             .edged(radius, colors.ink, if (outlined) colors.messageBarOutline else colors.messageBarEdge, if (outlined) 3.dp else 0.dp),
     ) {
-        for (row in rows) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) Box(Modifier.fillMaxWidth().height(Theme.shapes.dividerWidth).background(colors.inkLine))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.s3),
@@ -86,8 +99,10 @@ fun MessageBar(rows: List<MessageRow>, modifier: Modifier = Modifier) {
                     .heightIn(min = Theme.sizes.messageRoom)
                     .padding(vertical = spacing.s3, horizontal = spacing.s4),
             ) {
-                Box(Modifier.weight(1f)) { ThemedText(AnnotatedString(row.text), Theme.type.body, colors.onInk) }
-                KitButton(row.okText, ButtonKind.ON_INK_MAIN, onClick = row.onOk)
+                Box(Modifier.weight(1f)) { ThemedText(row.text, Theme.type.body, colors.onInk) }
+                for (button in row.buttons) {
+                    KitButton(button.text, if (button.main) ButtonKind.ON_INK_MAIN else ButtonKind.ON_INK, onClick = button.onClick)
+                }
             }
         }
     }

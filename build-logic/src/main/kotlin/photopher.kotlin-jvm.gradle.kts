@@ -52,4 +52,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("org.sqlite.lib.path", nativeDir)
     systemProperty("org.sqlite.lib.name", "sqlitejdbc.dll")
     systemProperty("photopher.nativeDir", nativeDir)
+    systemProperty("jna.boot.library.path", nativeDir)
+    systemProperty("jna.nounpack", "true")
 }

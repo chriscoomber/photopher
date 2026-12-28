@@ -15,6 +15,7 @@ import photopher.services.scan.PipelineSettings
 import photopher.services.scan.Reachability
 import photopher.services.scan.ScanPipeline
 import photopher.services.scan.Scanner
+import photopher.services.tracking.ReachedByOuter
 
 /** The parts the scan wiring built (the timing harness uses each one). */
 data class ScanAssembly(
@@ -63,7 +64,7 @@ object ScanWiring {
             dispatchers = dispatchers,
             settings = PipelineSettings(processors = workers.cpu, previewEdgePx = PreviewSpec.EDGE_PX),
         )
-        val scanner = Scanner(pipeline, Reachability(files, drives), parts.catalog, parts.catalog, clock)
+        val scanner = Scanner(pipeline, Reachability(files, drives), parts.catalog, parts.catalog, clock, ReachedByOuter(files))
         return ScanAssembly(pipeline, scanner, files, metadata, decoder, previewMaker)
     }
 }

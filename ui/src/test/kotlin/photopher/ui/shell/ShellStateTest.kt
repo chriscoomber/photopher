@@ -63,6 +63,16 @@ class ShellStateTest {
     }
 
     @Test
+    fun `an added folder's panel carries the folder's name`() = runTest {
+        val r = rig()
+        r.lock.value = LockState.Locked(LockKind.FOLDER_ADDED, 0, 0, r.clock.now(), "Holidays")
+        runCurrent()
+        advanceTimeBy(1000)
+        runCurrent()
+        assertEquals(LockOverlay.Panel(LockKind.FOLDER_ADDED, 0f, null, "Holidays"), r.shell.overlay.value)
+    }
+
+    @Test
     fun `a lock that ends within a second never shows the panel`() = runTest {
         val r = rig()
         val seen = mutableListOf<LockOverlay>()

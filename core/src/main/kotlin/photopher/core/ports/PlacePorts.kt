@@ -29,6 +29,22 @@ data class DriveDetails(val identity: DriveIdentity, val label: String?)
 interface DriveInfo {
     /** The drive holding [path], or null when it can't be read (no such drive, call failed). Switches to IO. */
     suspend fun driveAt(path: Path): DriveDetails?
+
+    /**
+     * True when [path] (absolute, normalised) is the top of a drive: the whole of a volume, wherever it is mounted.
+     * False when that can't be told. Opens nothing. Switches to IO.
+     */
+    suspend fun isDriveTop(path: Path): Boolean
+}
+
+/** Port for the computer's own folder picker. */
+fun interface FolderPicker {
+    /**
+     * Opens the picker, modal to the window, and waits for the user. Gives the chosen folder (absolute, normalised),
+     * or null when the user cancelled or the picker gave no folder on a drive. Never throws for the user's choice;
+     * a failure of the picker itself is reported by the implementation and gives null.
+     */
+    suspend fun pickFolder(): Path?
 }
 
 /** The folders the system suggests on Welcome. */

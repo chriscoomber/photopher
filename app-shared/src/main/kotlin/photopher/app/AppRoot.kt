@@ -9,6 +9,7 @@ import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.Clipboard
 import photopher.core.ports.Clock
 import photopher.core.ports.DriveInfo
+import photopher.core.ports.FolderPicker
 import photopher.core.ports.FileSystemPort
 import photopher.core.ports.KnownFolders
 import photopher.core.ports.SystemClock
@@ -45,6 +46,7 @@ data class PlatformParts(
     val knownFolders: KnownFolders,
     val clipboard: Clipboard,
     val viewTarget: TargetSize,
+    val picker: FolderPicker,
 )
 
 /**
@@ -91,11 +93,13 @@ class AppRoot(
 
         val allowed = AllowedPlaceSet(pathKeys)
         val files = platform.files(allowed)
-        val tracking = Tracking(
-            platform.knownFolders, files, platform.drives, opened.catalog, opened.catalog, allowed, pathKeys, clock, dispatchers.io,
-        )
         val scan = ScanWiring.build(opened, files, platform.drives, features, pathKeys, dispatchers, workers, clock)
         val workQueue = WorkQueue(listOf(scan.scanner), clock)
+        // After the work queue: adding a folder sends its first look there.
+        val tracking = Tracking(
+            platform.knownFolders, files, platform.drives, opened.catalog, opened.catalog, allowed, pathKeys, clock, dispatchers.io,
+            workQueue,
+        )
         val library = Library(opened.catalog, opened.catalog.changes, workQueue.lockState, dispatchers.library)
         val welcome = Welcome(tracking, opened.catalog, opened.catalog, workQueue)
 
@@ -123,8 +127,12 @@ class AppRoot(
         return RootOpenResult.Opened(
             UiParts(
                 tracking = tracking,
+                adding = tracking,
+                picker = platform.picker,
+                pathKeys = pathKeys,
                 welcome = welcome,
                 lockState = workQueue.lockState,
+                outcomes = workQueue.outcomes,
                 snapshot = library.snapshot,
                 previews = opened.previews,
                 dispatchers = dispatchers,

@@ -6,6 +6,9 @@ enum class BackInput { ESCAPE, MOUSE_BACK }
 /** The keys the photo view uses besides Escape. */
 enum class PhotoKey { LEFT_ARROW, RIGHT_ARROW, CTRL_C }
 
+/** The keys an open dialog answers. */
+enum class DialogKey { ESCAPE, ENTER }
+
 /** Where the user is, as far as keys and the mouse's back button are concerned. */
 enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW }
 
@@ -25,13 +28,20 @@ sealed interface RoutedAction {
 
     /** Copy the photo on screen. */
     data object Copy : RoutedAction
+
+    /** Press the open dialog's safe button (Cancel, or OK in a dialog with one button). */
+    data object DialogSafe : RoutedAction
+
+    /** Press the open dialog's main button. */
+    data object DialogMain : RoutedAction
 }
 
 /**
  * What Escape, the mouse's back button, the arrows and Ctrl+C mean where the user is. In My photos Escape and the
  * back button go up one level, and do nothing at the top level. In the photo view they go back, the arrows step and
- * Ctrl+C copies. During a lock nothing does anything. Later features put dialogs, selecting and full window mode in
- * front of this, in the order the design gives for Escape. Pure.
+ * Ctrl+C copies. During a lock nothing does anything. An open dialog comes first, before all of these: the caller
+ * routes keys with [routeInDialog] while one is open and no other key acts behind it. Later features put selecting
+ * and full window mode after the dialog, in the order the design gives for Escape. Pure.
  */
 object KeyRouting {
     /** The action for [input] at [where], or null when it does nothing. */
@@ -52,5 +62,16 @@ object KeyRouting {
             PhotoKey.RIGHT_ARROW -> RoutedAction.Next
             PhotoKey.CTRL_C -> RoutedAction.Copy
         }
+    }
+
+    /**
+     * The action for [key] while a dialog is open: Escape is its safe button; Enter its main button, only while that
+     * is not greyed out ([mainEnabled]). During a lock neither does anything.
+     */
+    fun routeInDialog(key: DialogKey, mainEnabled: Boolean, locked: Boolean): RoutedAction? = when {
+        locked -> null
+        key == DialogKey.ESCAPE -> RoutedAction.DialogSafe
+        mainEnabled -> RoutedAction.DialogMain
+        else -> null
     }
 }

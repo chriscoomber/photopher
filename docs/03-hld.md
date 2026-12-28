@@ -305,7 +305,10 @@ It owns these rules:
 - which tracked folders are top-level groups: every tracked folder not covered by another, **plus
   a tracked folder that sits inside a hidden or system folder of another tracked folder**
   (REQ-SCAN-27, 29, REQ-GROUP-04). Such a folder's photos appear only under its own top-level
-  group, because the outer folder's scan never enters the hidden or system folder;
+  group, because the outer folder's scan never enters the hidden or system folder. **A top-level
+  group's root folder is never also a sub-folder of another group**, even when a folder row still
+  links it there (a folder between them became hidden after it was walked), so each photo shows
+  once;
 - naming: top-level folder tiles and the first breadcrumb part use the tracked folder's friendly
   name; everything below uses real folder names (REQ-SCAN-33);
 - the copies-folder exception;
@@ -517,6 +520,27 @@ every job from then on, the first scan included:
 - **Counts.** `ScanResult.Finished` also counts the rows made missing and the rows replaced, and a
   replaced row counts as a new photo (4.2's M-31 summary).
 
+What the add-a-folder step adds:
+- **C-Scanner is also the `JobRunner` for FolderAdded.** Its scope is the added folder alone, even
+  when another tracked folder's walk reaches it: its files are then already rows, found unchanged,
+  so the lock is short.
+- **`reached_by_outer` kept up to date.** After each tracked folder's walk, once the probe says it
+  is still reachable and **before** missing marking, the scanner works out the flag again for every
+  tracked folder whose innermost containing tracked folder is the one just walked (the same
+  attribute reads as C-Tracking's, nothing opened) and writes any change in one transaction, with a
+  change set C-Library follows. Missing marking then keeps the rows of a folder that has just become
+  unreached, so they never flip to missing and back. A tracked folder that is no longer there keeps
+  its flag, so the walk still marks its rows missing.
+- **Inner folders linked into the outer tree.** Each tracked folder the walk reaches is then linked
+  into the walked folder's tree (`CatalogWriter.linkInnerFolders`: the folder rows between them
+  written, parent links corrected, one transaction, change set `foldersPut`). Without it, a folder
+  added around known folders finds their rows unchanged, writes nothing for them, and its group
+  would not hold their photos.
+- **M-19's figures.** For FolderAdded, `ScanResult.Finished` carries the added folder's summary: the
+  number of present photos it covers, less those of tracked folders inside it that are not reached
+  (the number its tile shows), or, when a containing tracked folder's walk reaches it, that folder's
+  friendly name ("already in Photopher").
+
 C-Scanner itself stays free of UI and of the work queue: it reports progress through the
 `ProgressSink` its runner is given, and its result through `ScanResult`.
 
@@ -572,6 +596,27 @@ More on C-Tracking:
   immutable and swapped atomically, so the guard reads it from any thread with no lock. It
   implements the `core` port `AllowedPlaces` (`allows(path): Boolean`), which C-Files' guard asks
   (2.3, C-Files; 2.4).
+- **Adding a folder** (built with the add-a-folder feature). The UI asks `FolderPicker` for a folder
+  and passes it to `checkAdd(path)`, which reads only attributes and drive details and gives an
+  `AddCheck`:
+  - `AlreadyTracked(folder)`: a tracked folder has the same drive identity and path key (D-13);
+  - `DriveTop`: `isDriveTop` says so. **Interim until the whole-drive feature (D-07):** nothing is
+    added and nothing is shown, from My photos and Welcome alike, so a drive is never tracked
+    without its warning;
+  - `CanAdd(picked)`: the folder with its drive details, its path key, its own name cut to 40
+    characters (the filled-in name) and the friendly names in use, for D-16's checks;
+  - `CantUse`: the path is not a folder (its attributes say so) or its drive can't be read; nothing
+    happens, as for a cancelled picker, and a developer line says why.
+
+  `add(picked, name)` works out the new folder's `reached_by_outer` from its innermost containing
+  tracked folder on the same drive, and for every tracked folder inside the new one whose
+  innermost containing folder is now the new one, its flag towards the new one (attributes only).
+  It writes the tracked folder, its drive's label and those flag changes in **one** catalog
+  transaction (a full disk changes nothing), adds the folder to the allowed places, then sends
+  `FolderAdded(folder, name)`. The same-place-on-another-drive check is the whole-drive feature's;
+  until then such a folder is simply added as a separate one.
+- **Welcome's picked folders** go through the same `checkAdd`. A picked folder becomes a
+  `Suggestion` with no known-folder kind, tracked by `addSuggested` with the ticked suggestions.
 
 C-Library:
 - **Loading and following.** C-Root has C-Library load the snapshot from the catalog (present photos
@@ -735,10 +780,10 @@ Each is a port implementation. Windows has the real one; macOS and Linux have a 
 |---|---|---|---|
 | **C-Files** | The **only** way the app reads the user's files (more below the table). No component opens a user file any other way. | `FileSystemPort`: `list(dir)`, `attributes(path)`, `read(path): ReadResult<Bytes>`, `openStream(path): ReadResult<Stream>`, `exists(path)` | JDK NIO, C-OnlineOnlyProbe, `AllowedPlaces` port (C-Tracking) |
 | **C-OnlineOnlyProbe** | Tell **from attributes only, never by opening** whether a file or folder is stored only online. On Windows: the attribute bits from the listing or `GetFileAttributesW` via FFM (never following a link), checking `RECALL_ON_DATA_ACCESS`, `RECALL_ON_OPEN` and `OFFLINE`; for a folder, `RECALL_ON_DATA_ACCESS`. This is the one identified place for this Windows-specific rule. On other platforms: always "on this computer". C-Files asks it for **every listed entry** and **before every open**, passing the path and the attribute bits it already holds, so the real probe makes no extra system call and a test fake can decide by path alone. | `isOnlineOnly(path, bits): Boolean` (the bits' type is the LLD's) | JDK FFM (Windows) |
-| **C-Drives** | Drive details for a place on the computer: the drive's **identity** and **label**, and whether a path is the top of a drive (ADR 0008). On Windows: `GetVolumePathNameW` and `GetVolumeInformationW` via FFM (the volume serial number and the volume label). This is the one identified place for drive details (REQ-NFR-PLAT-07). Neither call opens a user file, so neither is guarded. The first-run feature uses identity and label; the drive top check comes with the whole-drive feature. | `DriveInfo`: `driveAt(path): DriveDetails?` (identity, label?), `isDriveTop(path)` | JDK FFM (Windows) |
+| **C-Drives** | Drive details for a place on the computer: the drive's **identity** and **label**, and whether a path is the top of a drive (ADR 0008). On Windows: `GetVolumePathNameW` and `GetVolumeInformationW` via FFM (the volume serial number and the volume label). This is the one identified place for drive details (REQ-NFR-PLAT-07). Neither call opens a user file, so neither is guarded. The first-run feature uses identity and label. The drive top check came with the add-a-folder feature, for its interim (2.3, C-Tracking): on Windows a path is a drive top when it is its own volume path (`GetVolumePathNameW`), so a volume mounted in a folder counts too; the portable stub says so for a path with no name parts. | `DriveInfo`: `driveAt(path): DriveDetails?` (identity, label?), `isDriveTop(path)` | JDK FFM (Windows) |
 | **C-KnownFolders** | Find the Pictures, Desktop and Downloads folders, including redirected ones, such as those inside OneDrive, which are still suggested (Windows `SHGetKnownFolderPath` via FFM, the string freed with `CoTaskMemFree`). It also names the sync roots the user's environment gives (OneDrive's three variables), so C-Tracking can drop a known folder that is a sync root itself. Whether each folder exists is C-Tracking's check. **Unproven until built:** the hand-written downcalls (the folder ID passed as a GUID struct, the returned string freed), with no COM initialisation needed, returning the redirected place. | `KnownFolders.suggested(): List<KnownFolder>` (kind and path, in Pictures, Desktop, Downloads order), `syncRoots()`, `pictures()` | JDK FFM (Windows) |
 | **C-SystemLook** | The computer's own appearance settings and their changes. On Windows: the `win.highContrast.on` desktop property, the accessibility text scale and client-area animations. | `SystemAppearance.current: StateFlow<SystemLook>` | AWT, JDK FFM (Windows) |
-| **C-FolderPicker** | The computer's own folder picker (ADR 0011). | `pickFolder(): Path?` | FileKit |
+| **C-FolderPicker** | The computer's own folder picker (ADR 0011), modal to the window: FileKit's directory picker with the Compose window as its dialog parent (C-Root passes the window once it exists). It gives an absolute, normalised path to a folder, or nothing: cancelled, a place that is not a folder on a drive (a library, "This PC"), or the picker failing (said on the error output). A portable stub that picks nothing stands in where there is no window. | `pickFolder(): Path?` | FileKit (JNA) |
 | **C-Clipboard** | Put a picture (Stretch: a file) on the clipboard. The picture goes on as an **opaque** AWT image, so AWT offers it as PNG, JPEG (JFIF) and a device-independent bitmap (Windows adds its own bitmap and metafile forms); an image with an alpha channel would lose the JPEG form. Another program holding the clipboard is retried briefly, then reported as busy. | `putImage(picture): ClipboardResult` (Put, Busy); `putFile` (Stretch) | AWT clipboard |
 | **C-Instance** | Only one Photopher at a time. A second launch brings the running window to the front, with no message (ADR 0016). | `acquireOrSignal(appData): InstanceStart` (First, AlreadyRunning, Unavailable); `activationRequests: Flow<Unit>` (details below the table) | file lock and wake file; `ForegroundHandover` port (Windows `user32` via FFM; a stub elsewhere) |
 
@@ -990,6 +1035,49 @@ search add their own sources later).
   narrow Previous and Next buttons, the photo with its message box, the details panel (one or two
   columns), the reason line, and the message bar with its **OK** button.
 
+**What adding a folder builds of the UI.**
+- **The top bar** (C-Shell, C-Kit) above the path row at every level of My photos, with **+ Add a
+  folder** as its only item until Show by, Select and Search arrive, already in the place the style
+  guide gives it (the right-aligned second group, last), so nothing moves later.
+- **C-Dialogs** (`DialogHost`): at most one dialog at a time, drawn over the whole window on a
+  scrim that is hit by every click, so nothing behind it can be used (it does not consume the
+  events, which would cancel the dialog's own clicks). A dialog is centred when it opens and then keeps its top where it is while its
+  content grows or shrinks; a dialog taller than 90% of the window keeps its title and buttons and
+  scrolls what lies between (V-D49, V-D50). Each open dialog names its safe action and its main
+  action (with whether the main one works now).
+- **C-KeyRouting**: with a dialog open, Escape is its safe action and Enter its main action when that
+  is not greyed out; nothing else routes. During a lock neither does anything. This comes first in
+  the Escape order (ux.md 4.2 rule 9) and applies on Welcome too.
+- **The add-a-folder flow** (a state holder in C-BrowseUi, used by the top bar and the empty states):
+  picker, `checkAdd`, then D-13 or D-16 (C-NameRules checks the name as she types), then
+  C-Tracking's `add`. The picking and checking part is shared with Welcome. It ignores a press
+  during a lock and while a pick, a dialog or an add is under way. D-16 closes before `add` is
+  called, so the lock never starts under an open dialog. An unexpected exception from the picker,
+  the check or the add tracks nothing and is reported on the error output (C-Failures later); a
+  full disk does the same until M-26 exists.
+- **Welcome's other folder** (C-WelcomeUi): **Choose a different folder…** (or **Choose a
+  folder…** when nothing is suggested) runs the same picker and check, then D-16 with **Add to the
+  list**, checking the name against every row; the folder becomes a new ticked row. A folder that
+  is already a row (same drive, same path key) is ticked instead, with no dialog. When nothing was
+  suggested, the screen keeps "Choose a folder where your photos are" in place of the "We found
+  these folders" line; once a folder is picked it shows the picked rows with **Choose a different
+  folder…**, the main button and **Not now**, as on the usual Welcome.
+- **C-Messages, notices** (ux.md 3.5): the message area holds the stack of notices and the one
+  action message. A notice stays until its **OK**; the same notice is never added twice at once; the
+  stack is always in the fixed order of 3.5, whatever order notices arrive in, with the action
+  message below it. The order is one rule over every kind of notice, including those later features
+  raise. The set of notices is closed (sealed), so each feature that adds one must give it its row in
+  the message bar or the build fails. Other buttons on a notice (**Show them**) leave it in place.
+  Holding notices back in full window mode comes with that mode.
+- **C-AfterChange, its first part**: it follows the work queue's outcomes and turns a finished
+  FolderAdded into M-19 from the scanner's summary: photos found (with **Show them**), nothing
+  found, or already in Photopher inside the named folder. **Show them** closes any open photo and
+  goes to the folder's top-level group (a combined chain's group included) through C-Nav; if the
+  folder is no longer a top-level group it goes to the top level. A stopped job adds nothing until
+  M-25 and M-27 exist.
+- **The lock panel** for FolderAdded: the lock state carries the added folder's friendly name, for
+  its heading.
+
 #### ai (AI edition only)
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
@@ -1027,7 +1115,7 @@ search add their own sources later).
 | `CountryLocator` | C-Country (Should); "no country" until then | Optional feature. |
 | `CatalogReader`, `CatalogWriter` | C-CatalogDb | Storage boundary. The writer is the single source of change sets. |
 | `ThumbnailStore`, `SettingsFile`, `BackupStore`, `SessionMarker` | C-ThumbStore, C-SettingsFile, C-Backup, C-SessionMarker | Storage boundaries. Failure cases are injected in tests. |
-| `KnownFolders`, `FolderPicker`, `Clipboard`, `SystemAppearance` | platform components | OS boundaries. A fake `KnownFolders` gives any known folders and sync roots, so the suggestion rule (C-Tracking) is tested with folders redirected into OneDrive. A recording fake `Clipboard` lets the tests copy without touching the computer's real clipboard. |
+| `KnownFolders`, `FolderPicker`, `Clipboard`, `SystemAppearance` | platform components | OS boundaries. A fake `FolderPicker` gives any folder, or nothing, so the add-a-folder flow is tested without a window. A fake `KnownFolders` gives any known folders and sync roots, so the suggestion rule (C-Tracking) is tested with folders redirected into OneDrive. A recording fake `Clipboard` lets the tests copy without touching the computer's real clipboard. |
 | `UserNotices` | C-Messages + C-Dialogs (through the UI layer) | Lets C-Failures (services) reach the UI without depending on it. |
 | `PhotoAnalyzer`, `PhotoSearch` | C-Embedder, C-SemanticSearch (AI edition only) | Edition boundary (ADR 0002). `PhotoAnalyzer` has `prepare()` and, from the performance baseline, `analyze(photo, picture)` on the processors' decoded picture. |
 | `Clock` | system clock | Timing rules tested in virtual time. |
@@ -1661,6 +1749,10 @@ sequenceDiagram
   once.
 - **A folder inside a tracked folder** is stored with its own name. Its scan finds every row
   already there.
+- **Built with the add-a-folder feature:** everything above except the lock-held pick (the
+  unreachable-folders feature), D-07 and the other-drive line (the whole-drive feature) and
+  C-FoldersUi. Until D-07 exists a picked drive top adds nothing and shows nothing (2.3,
+  C-Tracking). The picker runs on FileKit's own thread; the UI only waits for it.
 
 ### 4.8 Stopping using a folder
 
@@ -2638,7 +2730,7 @@ project's equipment (REQ-NFR-PLAT-06, 08, 10 are Stretch). REQ-NFR-PLAT-07 still
 | C-KnownFolders | `SHGetKnownFolderPath` | `~/Pictures`, `~/Desktop`, `~/Downloads`; XDG user dirs on Linux. |
 | C-SystemLook | `win.highContrast.on`, text scale, animation setting | macOS `NSWorkspace` accessibility options; GNOME `org.gnome.desktop.a11y.interface` keys. |
 | Path keys | Upper-case per UTF-16 unit | Path unchanged (case-sensitive file systems). macOS's default case-insensitive volumes could use the Windows rule. |
-| Native libraries (libheif, libde265, sqlite-jdbc, ONNX Runtime) | Bundled DLLs; libheif and libde265 built on the development machine (7.6) | The same libraries exist as `.dylib` and `.so`. |
+| Native libraries (libheif, libde265, sqlite-jdbc, JNA, ONNX Runtime) | Bundled DLLs; libheif and libde265 built on the development machine (7.6) | The same libraries exist as `.dylib` and `.so`. |
 | C-FolderPicker | FileKit (IFileOpenDialog) | FileKit (NSOpenPanel, XDG portal). |
 | Fonts | Segoe UI Variable / Segoe UI | System font / desktop sans-serif (style guide). |
 
@@ -2665,13 +2757,13 @@ both in the installed app and when run from Gradle, gives their folder to the ap
 
 | Folder in the app resources | Standard | AI | Comes from |
 |---|---|---|---|
-| `natives\` | sqlite-jdbc's DLL, libheif, libde265 | the same, plus ONNX Runtime's DLLs | sqlite-jdbc's and ONNX Runtime's DLLs taken from their own jars at build time; libheif and libde265 from the local vcpkg cache (7.6) |
+| `natives\` | sqlite-jdbc's DLL, JNA's DLL, libheif, libde265 | the same, plus ONNX Runtime's DLLs | sqlite-jdbc's, JNA's and ONNX Runtime's DLLs taken from their own jars at build time; libheif and libde265 from the local vcpkg cache (7.6) |
 | `models\` | — | the CLIP encoders (ADR 0015) | a local cache outside the build folders, pinned by checksum, filled once by the one-off model export (7.6, ADR 0021) |
 | licence notice and LGPL licence texts | yes | yes | C-Licences |
 
 - `app-shared`'s build logic supplies the common part; `app-ai` adds its extras. So the standard
   edition's folders are built from a graph with no `ai` module and no ONNX Runtime dependency.
-- JNA's DLL joins `natives\` when a dependency brings JNA (6.12).
+- JNA's DLL (`jnidispatch.dll`, taken from the pinned JNA jar like sqlite-jdbc's) is in `natives\` from the add-a-folder feature, when FileKit brought JNA (6.12, ADR 0011).
 - Integration tests that need native code (for example C-Heif's) get the same `natives\` folder
   from C-Build, so tests and the app load the same files.
 - The launcher options carry only what can't be set from `main`: the heap limit and
@@ -2768,7 +2860,7 @@ Everything runs on the development machine, on Windows 11 only (7.6).
 | Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
-| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard), then startup checks after files are added, changed in place, replaced, deleted, put back and moved |
+| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard), then startup checks after files are added, changed in place, replaced, deleted, put back and moved, then adding folders inside a tracked folder, around tracked folders and inside a hidden folder of one |
 | Theme | Contrast ratios recomputed from tokens; all four combinations complete | — |
 | Source rules (C-SourceRules) | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement, UX or feature IDs in code or test names; file opening outside C-Files (scope below the table). "First-party" means the project's own source folders, including tests and build logic, but not jextract's generated bindings | — |
 

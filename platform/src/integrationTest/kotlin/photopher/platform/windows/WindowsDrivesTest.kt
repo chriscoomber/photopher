@@ -63,4 +63,14 @@ class WindowsDrivesTest {
         assumeTrue(missing != null, "every drive letter from D to Z is in use on this machine")
         assertNull(driveAt(Path.of("$missing:\\no-such-folder")))
     }
+
+    @Test
+    fun `the system drive's top is a drive top`() {
+        assertTrue(runBlocking { drives.isDriveTop(Path.of(System.getenv("SystemDrive") + "\\")) })
+    }
+
+    @Test
+    fun `a temp folder is not a drive top`() {
+        assertEquals(false, runBlocking { drives.isDriveTop(dir) })
+    }
 }

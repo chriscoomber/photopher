@@ -40,7 +40,19 @@ import photopher.core.work.LockState
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
+import kotlinx.coroutines.flow.Flow
+import photopher.core.place.PathKeyPolicy
+import photopher.core.ports.FolderPicker
+import photopher.core.work.LockOutcome
+import photopher.services.tracking.FolderAdding
 import photopher.services.tracking.FolderTracking
+import photopher.ui.dialogs.AddFolderFlow
+import photopher.ui.dialogs.FolderDialog
+import photopher.ui.dialogs.FolderDialogView
+import photopher.ui.dialogs.FolderPickStep
+import photopher.ui.kit.DialogHost
+import photopher.ui.nav.DialogKey
+import photopher.ui.shell.AfterChange
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.browse.BrowseState
 import photopher.ui.browse.SkiaPreviewDecoder
@@ -68,11 +80,16 @@ import java.util.Locale
 /**
  * Everything the window content needs, built by the composition root. [viewTarget] is the size the photo view
  * decodes pictures to: the screen's size in pixels, so a picture never needs decoding again when the window changes.
+ * [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
  */
 data class UiParts(
     val tracking: FolderTracking,
+    val adding: FolderAdding,
+    val picker: FolderPicker,
+    val pathKeys: PathKeyPolicy,
     val welcome: WelcomeActions,
     val lockState: StateFlow<LockState>,
+    val outcomes: Flow<LockOutcome>,
     val snapshot: StateFlow<LibrarySnapshot>,
     val previews: ThumbnailStore,
     val dispatchers: AppDispatchers,
@@ -85,9 +102,10 @@ data class UiParts(
 )
 
 /**
- * The window content: Welcome or My photos, in the theme for [appearance]. It makes the state holders of the
- * screens, feeds the focus-ring rule from key and pointer events, keeps input out while the app is locked, and
- * sends Escape, the mouse's back button, and in the photo view the arrows and Ctrl+C, to where the user is.
+ * The window content: Welcome or My photos, in the theme for [appearance], with the open dialog over either. It makes
+ * the state holders of the screens, feeds the focus-ring rule from key and pointer events, keeps input out while the
+ * app is locked, and sends Escape, the mouse's back button, and in the photo view the arrows and Ctrl+C, to where the
+ * user is. While a dialog is open, Escape and Enter are the dialog's and no other key or back button acts behind it.
  */
 @Composable
 fun PhotopherApp(parts: UiParts, appearance: Appearance) {
@@ -107,6 +125,13 @@ private fun AppContent(parts: UiParts) {
     // The message area and the photo view live for the whole window: a message stays when the user moves on, and
     // the photo view's keys are handled here at the root.
     val messages = remember(parts) { MessagesState() }
+    // The add-a-folder flow and the messages after a lock live for the whole window too: an outcome can arrive while
+    // the user is anywhere, and the dialog is drawn over the whole window.
+    val addFolder = remember(parts) { AddFolderFlow(parts.picker, parts.adding, parts.lockState, scope) }
+    val after = remember(parts) { AfterChange(parts.outcomes, messages, nav, parts.snapshot, grouping, scope) }
+    val welcome = remember(parts) {
+        WelcomeState(parts.tracking, parts.welcome, FolderPickStep(parts.picker, parts.adding), parts.pathKeys, screens::leaveWelcome, scope)
+    }
     val photoView = remember(parts) {
         PhotoViewState(
             nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing,
@@ -128,6 +153,16 @@ private fun AppContent(parts: UiParts) {
     val screen by screens.screen.collectAsState()
     val locked by shell.locked.collectAsState()
     val focusVisible by focus.visible.collectAsState()
+    val addFolderDialog by addFolder.dialog.collectAsState()
+    val welcomeDialog by welcome.dialog.collectAsState()
+    val dialog = if (screen == WindowScreen.Welcome) welcomeDialog else addFolderDialog
+    val dialogActions = if (screen == WindowScreen.Welcome) {
+        DialogActions(welcome::confirmDialog, welcome::dismissDialog)
+    } else {
+        DialogActions(addFolder::confirm, addFolder::dismiss)
+    }
+    // Closing a dialog removes the box or button that had focus: focus goes back to the root, so keys still arrive.
+    LaunchedEffect(dialog == null) { if (dialog == null) rootFocus.requestFocus() }
 
     CompositionLocalProvider(LocalInputLocked provides locked, LocalFocusVisible provides focusVisible) {
         Box(
@@ -135,8 +170,12 @@ private fun AppContent(parts: UiParts) {
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown) focus.onKeyDown(event.key)
-                    event.type == KeyEventType.KeyDown && screen == WindowScreen.MyPhotos &&
-                        routeKey(event, nav, photoView, locked)
+                    val open = dialog
+                    when {
+                        event.type != KeyEventType.KeyDown -> false
+                        open != null -> routeDialogKey(event, open, dialogActions, locked)
+                        else -> screen == WindowScreen.MyPhotos && routeKey(event, nav, photoView, locked)
+                    }
                 }
                 // Sees every press first, before the gate below consumes it.
                 .pointerInput(focus) {
@@ -149,12 +188,12 @@ private fun AppContent(parts: UiParts) {
                 }
                 .inputGate(locked)
                 // After the gate, so a press it consumed during a lock is seen as consumed here.
-                .pointerInput(nav, screen, locked) {
+                .pointerInput(nav, screen, locked, dialog) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
                             val isBackPress = event.type == PointerEventType.Press && event.button == PointerButton.Back
-                            if (isBackPress && event.changes.none { it.isConsumed } && screen == WindowScreen.MyPhotos &&
+                            if (isBackPress && event.changes.none { it.isConsumed } && screen == WindowScreen.MyPhotos && dialog == null &&
                                 act(KeyRouting.route(BackInput.MOUSE_BACK, whereIn(nav), locked), nav, photoView)
                             ) {
                                 event.changes.forEach { it.consume() }
@@ -167,23 +206,40 @@ private fun AppContent(parts: UiParts) {
                 .focusable(),
         ) {
             when (screen) {
-                WindowScreen.Welcome -> {
-                    val welcome = remember(parts) {
-                        WelcomeState(parts.tracking, parts.welcome, screens::leaveWelcome, scope)
-                    }
-                    WelcomeScreen(welcome)
-                }
+                WindowScreen.Welcome -> WelcomeScreen(welcome)
                 WindowScreen.MyPhotos -> {
                     val browse = remember(parts) { BrowseState(nav.shown, parts.lockState, scope) }
                     val cache = remember(parts) {
                         ThumbCache(parts.previews, SkiaPreviewDecoder(parts.dispatchers.cpu), parts.dispatchers.io)
                     }
                     LaunchedEffect(cache) { cache.followStored() }
-                    MyPhotosScreen(shell, browse, nav, cache, photoView, messages)
+                    MyPhotosScreen(shell, browse, nav, cache, photoView, messages, addFolder, after)
+                    addFolderDialog?.let { open ->
+                        DialogHost(open) { FolderDialogView(open, addFolder::confirm, addFolder::dismiss) }
+                    }
                 }
             }
         }
     }
+}
+
+/** The open dialog's two buttons. */
+private class DialogActions(val main: () -> Unit, val safe: () -> Unit)
+
+/** Routes a key press while [dialog] is open: Escape and Enter only; true when it did something. */
+private fun routeDialogKey(event: KeyEvent, dialog: FolderDialog, actions: DialogActions, locked: Boolean): Boolean {
+    val key = when (event.key) {
+        Key.Escape -> DialogKey.ESCAPE
+        Key.Enter, Key.NumPadEnter -> DialogKey.ENTER
+        else -> return false
+    }
+    when (KeyRouting.routeInDialog(key, dialog.mainEnabled, locked)) {
+        RoutedAction.DialogMain -> actions.main()
+        RoutedAction.DialogSafe -> actions.safe()
+        // Enter on a greyed-out main button is still the dialog's key: nothing behind the dialog gets it.
+        else -> Unit
+    }
+    return true
 }
 
 /** Where the user is in My photos, for routing keys. */
@@ -214,7 +270,8 @@ private fun act(action: RoutedAction?, nav: NavState, photoView: PhotoViewState)
         RoutedAction.Previous -> photoView.previous()
         RoutedAction.Next -> photoView.next()
         RoutedAction.Copy -> photoView.copy()
-        null -> return false
+        // Dialog keys are routed by routeDialogKey, never here.
+        RoutedAction.DialogMain, RoutedAction.DialogSafe, null -> return false
     }
     return true
 }

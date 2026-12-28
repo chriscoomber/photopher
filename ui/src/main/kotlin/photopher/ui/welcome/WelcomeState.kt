@@ -6,13 +6,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.SaveResult
+import photopher.core.tracking.PickedFolder
 import photopher.core.tracking.Suggestion
 import photopher.services.tracking.FolderTracking
 import photopher.services.welcome.WelcomeActions
+import photopher.ui.dialogs.FolderDialog
+import photopher.ui.dialogs.FolderPickStep
+import photopher.ui.dialogs.NameFolderState
+import photopher.ui.dialogs.NamePurpose
+import photopher.ui.dialogs.PickResult
 import java.nio.file.Path
 
-/** One suggested folder and whether the user has ticked it. */
+/** One suggested or picked folder and whether the user has ticked it. */
 data class WelcomeRow(val suggestion: Suggestion, val ticked: Boolean)
 
 /** What Welcome has to show. */
@@ -20,21 +27,30 @@ sealed interface WelcomeView {
     /** The suggestions are still being worked out. */
     data object Loading : WelcomeView
 
-    /** The suggestions have arrived, in order. */
-    data class Ready(val rows: List<WelcomeRow>) : WelcomeView {
+    /**
+     * The suggestions have arrived, in order, followed by any folders the user picked. [foundAny] is false when
+     * nothing could be suggested, so the screen asks her to choose a folder instead of offering a list.
+     */
+    data class Ready(val rows: List<WelcomeRow>, val foundAny: Boolean = rows.isNotEmpty()) : WelcomeView {
         /** How many rows are ticked. */
         val tickedCount: Int get() = rows.count { it.ticked }
 
         /** The main button works only while something is ticked. */
         val mainButtonEnabled: Boolean get() = tickedCount > 0
 
-        /** False when there is nothing to suggest. */
+        /** False while there is no row at all: nothing suggested and nothing picked yet. */
         val hasSuggestions: Boolean get() = rows.isNotEmpty()
     }
 }
 
 /**
  * The logic of the Welcome screen. Main thread only; it never blocks, because the services it calls suspend.
+ *
+ * **Choose a different folder…** ([chooseFolder]) picks a folder through [pickStep]. A folder already in the list
+ * (same drive, same place by [pathKeys]) just gets its row ticked, with no dialog. Otherwise the naming dialog opens
+ * with **Add to the list**, checking the name against every row, ticked or not; the folder then becomes a new,
+ * ticked row. Nothing is tracked until the main button. The top of a drive adds nothing until the whole-drive warning
+ * exists.
  *
  * [onFinished] is called once the choice has been saved, to move on to My photos. A full disk keeps the screen as
  * it was and says so through [reportProblem] (a developer-facing line; the user-facing message comes later).
@@ -47,6 +63,8 @@ sealed interface WelcomeView {
 class WelcomeState(
     private val tracking: FolderTracking,
     private val actions: WelcomeActions,
+    private val pickStep: FolderPickStep,
+    private val pathKeys: PathKeyPolicy,
     private val onFinished: () -> Unit,
     private val scope: CoroutineScope,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
@@ -57,8 +75,16 @@ class WelcomeState(
     // A press is ignored while its save runs (a save takes milliseconds), so a double press writes once.
     private var saving = false
 
+    // True from a press of Choose a different folder… until its dialog closes, so one press opens one picker.
+    private var picking = false
+    private var picked: PickedFolder? = null
+    private val dialogState = MutableStateFlow<FolderDialog?>(null)
+
     /** What to show now. */
     val view: StateFlow<WelcomeView> get() = state
+
+    /** The naming dialog (or "Already in Photopher") open now, or null. */
+    val dialog: StateFlow<FolderDialog?> get() = dialogState
 
     /** Asks for the suggestions, once: a second call does nothing. */
     fun load() {
@@ -75,15 +101,74 @@ class WelcomeState(
                 reportProblem("Photopher could not find the folders to suggest: $e")
                 emptyList()
             }
-            state.value = WelcomeView.Ready(rows)
+            state.value = WelcomeView.Ready(rows, foundAny = rows.isNotEmpty())
         }
+    }
+
+    /** **Choose a different folder…** (or **Choose a folder…**): picks a folder and goes on from it. */
+    fun chooseFolder() {
+        if (picking || saving || state.value !is WelcomeView.Ready) return
+        picking = true
+        scope.launch {
+            try {
+                when (val result = pickStep.pick()) {
+                    PickResult.Nothing -> Unit
+                    is PickResult.AlreadyIn -> dialogState.value = FolderDialog.AlreadyIn(result.name, result.place)
+                    is PickResult.Name -> offer(result.picked)
+                }
+            } finally {
+                if (dialogState.value == null) picking = false
+            }
+        }
+    }
+
+    private fun offer(folder: PickedFolder) {
+        val ready = state.value as? WelcomeView.Ready ?: return
+        val listed = ready.rows.firstOrNull { row ->
+            row.suggestion.drive.identity == folder.drive.identity && pathKeys.keyOf(row.suggestion.path.toString()) == folder.pathKey
+        }
+        if (listed != null) {
+            state.value = ready.copy(rows = ready.rows.map { if (it === listed) it.copy(ticked = true) else it })
+            return
+        }
+        picked = folder
+        val name = NameFolderState(folder.filledName, folder.path.toString(), ready.rows.map { it.suggestion.name })
+        dialogState.value = FolderDialog.NameIt(name, NamePurpose.ADD_TO_LIST)
+    }
+
+    /** The dialog's main button (**Add to the list**, or **OK**). Does nothing while it is greyed out. */
+    fun confirmDialog() {
+        when (val open = dialogState.value) {
+            null -> return
+            is FolderDialog.AlreadyIn -> closeDialog()
+            is FolderDialog.NameIt -> {
+                val name = open.name.confirmedName() ?: return
+                val folder = picked ?: return
+                state.update { view ->
+                    if (view !is WelcomeView.Ready) view
+                    else view.copy(rows = view.rows + WelcomeRow(Suggestion(null, folder.path, name, folder.drive), ticked = true))
+                }
+                closeDialog()
+            }
+        }
+    }
+
+    /** The dialog's safe button (**Cancel**), or Escape: no row is added. */
+    fun dismissDialog() {
+        if (dialogState.value != null) closeDialog()
+    }
+
+    private fun closeDialog() {
+        dialogState.value = null
+        picked = null
+        picking = false
     }
 
     /** Ticks the row for [path], or unticks it. */
     fun toggle(path: Path) {
         state.update { view ->
             if (view !is WelcomeView.Ready) view
-            else WelcomeView.Ready(view.rows.map { if (it.suggestion.path == path) it.copy(ticked = !it.ticked) else it })
+            else view.copy(rows = view.rows.map { if (it.suggestion.path == path) it.copy(ticked = !it.ticked) else it })
         }
     }
 

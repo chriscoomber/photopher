@@ -31,9 +31,10 @@ import photopher.ui.theme.Theme
 
 /**
  * The kinds of button: the one main action of a screen, every other action, an earlier part of the "where am I"
- * path (a secondary button with heading-size words and less padding), and the main button on the dark message bar.
+ * path (a secondary button with heading-size words and less padding), and the main and other buttons on the dark
+ * message bar.
  */
-enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, ON_INK_MAIN }
+enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, ON_INK_MAIN, ON_INK }
 
 /** Where a button's icon sits: before the words, after them, or above them (the photo view's big Previous and Next). */
 enum class IconPlacement { BEFORE, AFTER, ABOVE }
@@ -73,17 +74,22 @@ fun KitButton(
     val shapes = Theme.shapes
     val sizes = Theme.sizes
     val active = enabled && !LocalInputLocked.current
+    val onInk = kind == ButtonKind.ON_INK_MAIN || kind == ButtonKind.ON_INK
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
 
     val look = when {
-        !active && kind == ButtonKind.ON_INK_MAIN -> ControlColors(Color.Transparent, colors.inkLine, colors.inkDisabledText)
+        !active && onInk -> ControlColors(Color.Transparent, colors.inkLine, colors.inkDisabledText)
         !active -> ControlColors(colors.disabledFill, colors.disabledEdge, colors.disabledText)
         kind == ButtonKind.ON_INK_MAIN -> when {
             pressed || hovered -> ControlColors(colors.onInkMainHoverFill, colors.inkHoverEdge, colors.onInkMainHoverText)
             else -> ControlColors(colors.onInkMainFill, colors.onInkMainEdge, colors.onInkMainText)
+        }
+        kind == ButtonKind.ON_INK -> when {
+            pressed || hovered -> ControlColors(colors.inkHover, colors.onInk, colors.onInk)
+            else -> ControlColors(Color.Transparent, colors.onInk, colors.onInk)
         }
         kind == ButtonKind.PRIMARY -> when {
             pressed -> ControlColors(colors.primaryPressedFill, colors.primaryPressedEdge, colors.primaryPressedText)
@@ -108,7 +114,7 @@ fun KitButton(
     }
     val padding = if (kind == ButtonKind.PATH_PART) Theme.spacing.s3 else sizes.buttonPaddingH
 
-    val ringColor = if (kind == ButtonKind.ON_INK_MAIN) colors.focusRingOnInk else colors.focusRing
+    val ringColor = if (onInk) colors.focusRingOnInk else colors.focusRing
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier

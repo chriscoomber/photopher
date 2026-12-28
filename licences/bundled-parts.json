@@ -1,5 +1,6 @@
 [
   {"path": "natives/sqlitejdbc.dll", "editions": ["standard", "ai"], "name": "SQLite (inside sqlite-jdbc)", "version": "3.55.0.0", "licence": "LicenseRef-PublicDomain", "source": "org.xerial:sqlite-jdbc jar"},
+  {"path": "natives/jnidispatch.dll", "editions": ["standard", "ai"], "name": "JNA native dispatch (inside JNA)", "version": "5.19.1", "licence": "Apache-2.0", "source": "net.java.dev.jna:jna jar"},
   {"path": "natives/heif.dll", "editions": ["standard", "ai"], "name": "libheif (decode only)", "version": "1.23.7", "licence": "LGPL-3.0-or-later", "source": "built by vcpkg from native/vcpkg"},
   {"path": "natives/libde265.dll", "editions": ["standard", "ai"], "name": "libde265", "version": "1.1.3", "licence": "LGPL-3.0-only", "source": "built by vcpkg from native/vcpkg"},
   {"path": "natives/onnxruntime.dll", "editions": ["ai"], "name": "ONNX Runtime", "version": "1.32.0", "licence": "MIT", "source": "com.microsoft.onnxruntime:onnxruntime jar"},

@@ -44,10 +44,11 @@ fun Veil(modifier: Modifier = Modifier.fillMaxSize()) {
 
 /**
  * The empty-state block: a [heading] and a [body] in a tinted card, centred, [Theme.spacing] from the top of
- * the area it is in. In high contrast the card is black with a white edge.
+ * the area it is in, with its [action] (a button, if any) under them. In high contrast the card is black with a
+ * white edge.
  */
 @Composable
-fun EmptyStateBlock(heading: String, body: String) {
+fun EmptyStateBlock(heading: String, body: String, action: (@Composable () -> Unit)? = null) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val spacing = Theme.spacing
@@ -63,6 +64,7 @@ fun EmptyStateBlock(heading: String, body: String) {
         ) {
             KitText(heading, TextKind.TITLE, align = TextAlign.Center)
             KitText(body, TextKind.BODY, align = TextAlign.Center, modifier = Modifier.padding(top = spacing.s2))
+            if (action != null) Box(Modifier.padding(top = spacing.s5)) { action() }
         }
     }
 }

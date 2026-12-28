@@ -20,7 +20,10 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import photopher.core.photo.PhotoId
 import photopher.ui.kit.CollageCell
+import photopher.ui.kit.ButtonKind
 import photopher.ui.kit.EmptyStateBlock
+import photopher.ui.kit.KitButton
+import photopher.ui.kit.KitIcon
 import photopher.ui.kit.GroupTileView
 import photopher.ui.kit.KitScrollingGrid
 import photopher.ui.kit.KitText
@@ -32,6 +35,8 @@ import photopher.ui.nav.NavState
 import photopher.ui.nav.ScrollSpot
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
+import photopher.ui.strings.add_a_folder
+import photopher.ui.strings.add_another_folder
 import photopher.ui.strings.empty_no_folders_body
 import photopher.ui.strings.empty_no_folders_heading
 import photopher.ui.strings.empty_nothing_found_body
@@ -45,19 +50,20 @@ import photopher.ui.theme.Theme
  * What the content area of My photos shows for [state]: an empty state, nothing (while the scan is still looking), or
  * the level on screen: its group tiles, then "Photos in this folder" and its own photos. Tiles open their group
  * through [nav], which also keeps each level's scroll position; a photo tile opens the photo view. Previews come from
- * [cache]. [bottomRoom] is extra space under the last row, so a message bar never hides it.
+ * [cache]. [bottomRoom] is extra space under the last row, so a message bar never hides it. The two empty states
+ * carry **+ Add a folder** and **+ Add another folder**, which call [onAddFolder].
  */
 @Composable
-fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache, bottomRoom: Dp) {
+fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache, bottomRoom: Dp, onAddFolder: () -> Unit) {
     val view by state.view.collectAsState()
     when (val current = view) {
         BrowseView.Loading, BrowseView.StillLooking -> Unit
         BrowseView.NoFolders -> EmptyStateBlock(
             stringResource(Res.string.empty_no_folders_heading), stringResource(Res.string.empty_no_folders_body),
-        )
+        ) { KitButton(stringResource(Res.string.add_a_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS, onClick = onAddFolder) }
         BrowseView.NothingFound -> EmptyStateBlock(
             stringResource(Res.string.empty_nothing_found_heading), stringResource(Res.string.empty_nothing_found_body),
-        )
+        ) { KitButton(stringResource(Res.string.add_another_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS, onClick = onAddFolder) }
         is BrowseView.Level -> LevelGrid(current, nav, cache, bottomRoom)
     }
 }

@@ -13,6 +13,9 @@ import java.nio.file.Paths
 internal class PortableDrives : DriveInfo {
     override suspend fun driveAt(path: Path): DriveDetails? =
         path.root?.let { DriveDetails(DriveIdentity("root:$it"), null) }
+
+    /** Only the top of the file system tree counts: there is no portable way to find where a volume is mounted. */
+    override suspend fun isDriveTop(path: Path): Boolean = path.root != null && path.nameCount == 0
 }
 
 /** Where there is no Windows: `~/Pictures`, `~/Desktop` and `~/Downloads`, and no sync roots. */

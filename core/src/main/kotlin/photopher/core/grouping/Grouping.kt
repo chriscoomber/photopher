@@ -1,6 +1,7 @@
 package photopher.core.grouping
 
 import photopher.core.library.LibrarySnapshot
+import photopher.core.place.TrackedFolderId
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import java.util.concurrent.atomic.AtomicReference
@@ -58,6 +59,13 @@ class Grouping(private val nameOrder: Comparator<String>) {
 
     /** The top level: one tile per top-level tracked folder that holds photos, a combined chain as one tile. */
     fun topLevel(snapshot: LibrarySnapshot): GroupLevel = indexOf(snapshot).topLevel()
+
+    /**
+     * The key of tracked folder [tracked]'s tile at the top level (for a combined chain, the chain's last folder),
+     * or null when it has no top-level tile: it is reached by an outer tracked folder's walk, holds no photos, or
+     * is not in [snapshot].
+     */
+    fun topLevelKeyOf(snapshot: LibrarySnapshot, tracked: TrackedFolderId): GroupKey? = indexOf(snapshot).topLevelKeyOf(tracked)
 
     /**
      * The level that [key] opens, or null when it is not a level in [snapshot]: its folder is gone, holds no photos

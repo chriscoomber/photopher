@@ -191,3 +191,11 @@ libraryFolders:
 SELECT folder.id, drive.identity AS drive_identity, folder.path, folder.path_key, folder.parent_id
 FROM folder
 JOIN drive ON drive.id = folder.drive_id;
+
+setReachedByOuter:
+UPDATE tracked_folder SET reached_by_outer = ? WHERE id = ?;
+
+presentPhotoCountIn:
+SELECT COUNT(*) FROM image_file
+WHERE folder_id = ? AND presence = 'PRESENT'
+  AND (user_verdict = 'PHOTO' OR (user_verdict IS NULL AND auto_verdict = 'PHOTO'));

@@ -7,6 +7,7 @@ import photopher.core.library.TrackedFolder
 import photopher.core.place.DriveIdentity
 import photopher.core.place.FolderId
 import photopher.core.place.PathKey
+import photopher.core.place.TrackedFolderId
 import photopher.core.place.covers
 import java.time.LocalDateTime
 
@@ -28,9 +29,12 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
     private val topLevelRoots: Map<FolderId, TrackedFolder>
 
     init {
+        topLevelRoots = findTopLevelRoots()
         for (node in folders.values) {
             val parent = node.parent
-            if (parent != null && parent in folders) children.getOrPut(parent) { mutableListOf() }.add(node)
+            // A top-level tracked folder's root is never a child of another group, even when a folder row links it
+            // there (a folder between them became hidden after it was walked): each photo shows once.
+            if (parent != null && parent in folders && node.id !in topLevelRoots) children.getOrPut(parent) { mutableListOf() }.add(node)
         }
         val byFolder = HashMap<FolderId, MutableList<OrderedPhoto>>()
         for (photo in snapshot.photos.values) {
@@ -39,7 +43,6 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
         }
         for ((id, photos) in byFolder) ownPhotos[id] = photos.sortedWith(PHOTO_ORDER)
         addUpTree()
-        topLevelRoots = findTopLevelRoots()
     }
 
     /** The top level: one tile per top-level tracked folder that holds photos, named by its friendly name. */
@@ -49,6 +52,13 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
             if (countOf(root) == 0) null else tileFrom(root, tracked.name)
         }
         return GroupLevel(sortTiles(tiles), emptyList())
+    }
+
+    /** The key of [tracked]'s top-level tile, or null when it has none (see [Grouping.topLevelKeyOf]). */
+    fun topLevelKeyOf(tracked: TrackedFolderId): GroupKey? {
+        val (rootId, folder) = topLevelRoots.entries.firstOrNull { it.value.id == tracked } ?: return null
+        val root = folders.getValue(rootId)
+        return if (countOf(root) == 0) null else tileFrom(root, folder.name).tile.key
     }
 
     /** The level of [folderId], or null when it is not a level (see [Grouping.level]). */
@@ -157,7 +167,7 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
      * among the four newest of its own photos and of each sub-folder's collage, so each folder looks only at those.
      */
     private fun addUpTree() {
-        val roots = folders.values.filter { it.parent == null || it.parent !in folders }
+        val roots = folders.values.filter { it.parent == null || it.parent !in folders || it.id in topLevelRoots }
         val topDown = ArrayList<FolderNode>(folders.size)
         val seen = HashSet<FolderId>()
         val stack = ArrayDeque(roots)

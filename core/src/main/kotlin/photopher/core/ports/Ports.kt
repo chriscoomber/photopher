@@ -100,10 +100,29 @@ interface CatalogWriter {
     suspend fun putImagesAt(chainFrom: String, items: List<ImageAtLocation>): SaveResult<List<PhotoId>>
 
     /**
-     * One transaction: drive rows (insert, or refresh the label), tracked-folder rows, and when
-     * [completingWelcome] the app state's Welcome flag set and started-again cleared. IDs in order.
+     * One transaction: drive rows (insert, or refresh the label), tracked-folder rows, the reached-by-outer flags of
+     * existing tracked folders in [reachedByOuterChanges], and when [completingWelcome] the app state's Welcome flag
+     * set and started-again cleared. IDs in order. DiskFull changes nothing.
      */
-    suspend fun addTrackedFolders(folders: List<NewTrackedFolder>, completingWelcome: Boolean): SaveResult<List<TrackedFolderId>>
+    suspend fun addTrackedFolders(
+        folders: List<NewTrackedFolder>,
+        completingWelcome: Boolean,
+        reachedByOuterChanges: Map<TrackedFolderId, Boolean> = emptyMap(),
+    ): SaveResult<List<TrackedFolderId>>
+
+    /**
+     * One transaction: sets each named tracked folder's reached-by-outer flag; the change set lists the folders whose
+     * flag actually changed (none: no change set). An ID with no row is ignored. DiskFull changes nothing.
+     */
+    suspend fun setReachedByOuter(changes: Map<TrackedFolderId, Boolean>): SaveResult<Unit>
+
+    /**
+     * One transaction: links each folder in [inners] (tracked folders the walk of [outer] reaches) into the folder
+     * tree under [outer] on [drive], writing any missing folder rows between them and correcting parent links, so
+     * the outer folder's group holds the inner folders' photos. Rows already linked are left alone; the change set
+     * lists the rows put (none: no change set). DiskFull changes nothing.
+     */
+    suspend fun linkInnerFolders(drive: DriveIdentity, outer: String, inners: List<String>): SaveResult<Unit>
 
     /**
      * One transaction: marks `MISSING` every present row on [drive] covered by the findings' root that is under
@@ -145,6 +164,12 @@ interface CatalogReader {
 
     /** Every tracked folder, ordered by ID. */
     suspend fun trackedFolders(): List<TrackedFolder>
+
+    /**
+     * How many present photos (effective verdict photo) on [drive] are in folders covered by [root] and by none of
+     * [except] (raw paths; the catalog keys them with its own policy).
+     */
+    suspend fun photoCountUnder(drive: DriveIdentity, root: String, except: List<String>): Int
 
     /** The app-wide flags. */
     suspend fun appState(): AppState
