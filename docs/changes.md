@@ -88,7 +88,8 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 
 - **Date.** 2026-12-28
 - **Change.** The explanation shown on entering full window mode (D-14) follows the same keyboard rule as every
-  other dialog. It opens with the focus on **OK**, Tab moves between **Don't show this again** and **OK**, and
+  other dialog. It opens with the focus on **OK**, Tab and Shift+Tab move between **Don't show this again** and
+  **OK**, and
   Enter or Space presses the button with the focus. `ux.md` says that any other key does nothing to it; that
   still holds for all keys not named here or in UX-29 step 3. A stray Enter closes it as **OK** does, so it
   shows again the next time.

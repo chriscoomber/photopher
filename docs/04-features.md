@@ -2435,14 +2435,16 @@ there, and is told how it works.
 - **Stepping** (UX-29 steps 4 and 5): the arrow keys, and **‹ Previous** or **Next ›** sliding in when the pointer is
   near that edge, within the set the photo was opened from. Sizes and timings are in style guide 7.15.
 - **The explanation** (D-14) on every entry unless she chose **Don't show this again**, which is saved in the settings
-  file (C-Prefs). Each key and click does what UX-29 step 3 says. Three things differ from the dialogs built so
-  far: the left and right arrows step instead of moving between its buttons; **Leave full window**, **Previous** and
-  **Next** behind it can be clicked; and the mouse's back button closes it, as **OK** does. The rest is as in every
-  dialog (CHG-06): it opens with the focus on **OK**, Tab moves between its two buttons, and Enter or Space presses
+  file (C-Prefs). Each key and click does what UX-29 step 3 says. Two things differ from the other
+  dialogs: the left and right arrows step instead of moving between its buttons, and **Leave full window**,
+  **Previous** and **Next** behind it can be clicked. The rest is as in every dialog (CHG-06): it opens
+  with the focus on **OK**, Tab moves between its two buttons, and Enter or Space presses
   the one with the focus. If the choice can't be saved, D-14 closes as with
   **OK** and shows again next time.
 - **The mouse's back button in every dialog** does the same as Escape (ux.md 4.2 rule 9), so it presses the safe
-  button. The dialogs built before this one, those on Welcome included, ignore it.
+  button, D-14's **OK** included. While selecting too, it closes the dialog and the selection stays. The dialogs
+  built before F13, Welcome's included, ignore the button today; F13 changes that. (D-15, a later dialog, has no safe button and
+  ignores both.)
 - **The first and last notice** (M-23), going as UX-29 step 6 says.
 - **Leaving**: the button, Escape or the mouse's back button returns to the photo view at the photo she had reached.
 - **Messages wait** (ux.md 3.5). A message showing on entry, or raised meanwhile (a copy that finishes), shows again
@@ -2452,7 +2454,8 @@ there, and is told how it works.
   "Photopher works entirely on your computer. It never uses the internet." Text size and High contrast come with
   F22. The entry is greyed out while selecting (F12). Settings has no selecting, so F12's rule
   applies: M-02's or M-17's **Undo** pressed here goes to My photos first, then brings the selection back.
-- **HLD:** the builder records what it builds of C-FullWindowUi, C-SettingsUi, C-Nav and the waiting messages.
+- **HLD:** the builder records what it builds of C-FullWindowUi, C-SettingsUi, C-Nav and the waiting messages, and
+  corrects C-KeyRouting's rule for an open dialog: the back button now works there, on Welcome too.
 
 **Scope: out.**
 - **A lock in full window mode**, with its veil, panel and frozen D-14 (F19): only a plug-in check can start one there.
@@ -2502,6 +2505,7 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
     fit at 1024 × 640 in all four appearance combinations. **Leave full window** is never covered.
 11. The build, all automated tests and the build checks pass on the development machine.
 12. In every dialog, on Welcome too, the mouse's back button does what Escape does, and does nothing during a lock.
+    With D-01 open while selecting, it closes D-01 and keeps the selection.
 13. **Owner check** in the running app: enter full window mode from a folder and from an album, step with the keys and the
     edge controls, on light and dark photos; the taskbar stays visible. Turn the explanation off, restart, and turn
     it back on in Settings.
