@@ -35,6 +35,8 @@ For each detailed feature:
 - **Requirements covered** (`REQ-…`) and **UX items covered**: every flow (`UX-…`), screen
   (`S-…`), dialog (`D-…`) and message (`M-…`) the feature builds, all or in part (say which
   part). Later steps look these up in `docs/02-ux/`, so the list must be complete.
+  When a feature puts off part of a UX item, name the feature that will build it right beside
+  that part, so later batches can find it.
 - **Components touched** (`C-…` from the HLD).
 - **Acceptance criteria**: observable and testable. An owner check must be possible to run
   with what this feature and the features before it build (e.g. no check that needs a folder
