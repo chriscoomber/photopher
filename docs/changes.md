@@ -50,6 +50,8 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   - the choice wins over the filter, camera details included, and is remembered in the same way as
     her other choices about images (REQ-SCAN-31, REQ-SCAN-21).
 
+  The button is not shown when the photo view was opened from an album.
+
   It is for one image at a time and is built in F09. Marking several selected photos at once is not
   part of this change; it is considered when F12 (selecting) is detailed.
 - **Changes.** Adds to REQ-SCAN-07 (correcting the filter's mistakes), REQ-SCAN-20 (the list also
