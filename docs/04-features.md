@@ -10,8 +10,8 @@
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F08, all built and merged, and **this batch, F09 to
-> F14**. Batches are detailed two or three at a time, just before they are built, using what the built
+> skeleton), F01 (performance baseline) and F02 to F09, all built and merged, and **the rest of this
+> batch, F10 to F14**. Batches are detailed two or three at a time, just before they are built, using what the built
 > ones showed (`docs/process.md` §5); this one is larger at the owner's request. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
 > Fnn is built".
@@ -34,7 +34,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F08 (built); F09 to F14 (this batch)
+5. Detailed features: F00 to F09 (built); F10 to F14 (the rest of this batch)
 
 ---
 
@@ -283,7 +283,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F08 are built and merged; their sections are kept as built. F09 to F14 are this batch.
+F00 to F09 are built and merged; their sections are kept as built. F10 to F14 are the rest of this batch.
 
 ### F00 Walking skeleton
 
@@ -1991,7 +1991,9 @@ isn't a photo. Every mark can be undone.
   button (F13).
 - Forgetting choices when a folder is stopped, and D-08's box about them, which must count all three
   choices (F15).
-- S-12 while a lock runs, with its marked rows (F16): no lock can start there until then.
+- S-12 while a lock runs, with its marked rows (F16): no lock can start there until then. As built, a row
+  marked during this visit stays listed even if its file has gone. UX-10 says such a row goes, so F16 and
+  F17 must settle it.
 - **Files gone or stored only online** (F17), and **folders that can't be reached** (F19). **Interim:**
   every mark works, as it needs only the catalog. An image marked as a photo gets a grey tile that opens
   to M-10. If its file is gone or online-only, the next check makes it missing; if its folder can't be
@@ -2135,7 +2137,8 @@ of her albums.
   the catalog, so it also works while the photo is loading or can't be shown.
   - D-01, "**Add this photo to which album?**": **+ New album…** first, then every album with its photo
     count. One that already holds the photo is greyed out: "Already in this album".
-  - Choosing one closes the dialog and shows M-02, "Added to *Holiday*.", with **Undo** and **OK**.
+  - Choosing one closes the dialog and shows M-02, "Added to *Holiday*.", with **Undo** and **OK**. Its
+    **Undo** works as M-35's does: a double-click counts once, and if it can't be saved the message stays.
   - **New album…** leads to D-02. Making the album and adding the photo is one save; she stays on the
     photo and sees M-02. **Undo** takes the photo out and leaves the new album, empty.
 - **Photos opened from an album** (UX-15 step 2): the path reads "Albums › Holiday", **‹ Back to Holiday**
@@ -2146,7 +2149,10 @@ of her albums.
   - **Not a photo** is not shown when the photo view was opened from an album;
   - **a photo that is in albums and stops being a photo** (marked from My photos, or judged again by the
     filter) keeps its places in them but is not shown or counted there. If it becomes a photo again
-    (**Undo**, **It's a photo**), it is back in them. REQ-ALBUM-06 allows nothing else, quoted: "Photos
+    (**Undo**, **It's a photo**), it is back in them. The change sets carry no albums with a
+    photo: one made a photo again by a mark or an Undo is listed as added, and one a check judges a photo
+    again as changed or returned. F10 must bring its album places back in each case. REQ-ALBUM-06 allows
+    a photo to leave its albums in no other way, quoted: "Photos
     leave their albums only when: their folder stops being tracked […]; or a different file takes their
     place at the same location".
 - **Albums are kept** (REQ-ALBUM-06). Restarts change nothing. A missing photo stays in its albums, unseen,
@@ -2218,7 +2224,9 @@ C-Kit (p), C-Strings, C-Domain (p), C-Root.
     the Recycle Bin and restart: it is back in the album.
 
 **Depends on.** F09 (messages with **Undo**, **Not a photo**; through it F07's sets and F08's side bar places).
-Check when F09 is built: how a message's Undo and the photo view's button row were made.
+Checked against F09 as built: the message bar takes an **Undo**, for M-35 only so far; one double-click
+guard serves the whole window, for marks and Undos but not **OK** (owner decision); the photo view's button
+row wraps when it is too wide.
 
 **Priority.** Must.
 
@@ -2240,8 +2248,10 @@ photos.
 - **Take out of this album** (UX-15 step 3), in the photo view when it was opened from an album, after **Add to
   album…**. No "are you sure?". The view moves to the next photo, or the previous one after the last, or back
   to the album if it was the only one, by the rule F09 built. A double-click takes out one photo, not two.
-- **M-03** with **Undo** and **OK**. **Undo** puts the photo back in that album. She stays where she is, as
-  suggested for F09's Undo (check when F09 is built).
+- **M-03** with **Undo** and **OK**. **Undo** puts the photo back in that album, and follows the rule F09
+  built for M-35 (owner decision): if she is still on the photo the view moved her to, she goes back to the
+  one put back; anywhere else, and after the album's only photo, she stays where she is. As with M-35's, a
+  double-click on it counts once, and if it can't be saved the message stays.
 - **Rename album** (UX-16) in the album's top bar: D-03 with the current name filled in and selected, under
   D-02's rules (M-21 in the table's full wording), except that the album's own name is not "already used". So a
   change of capitals alone works. The new name shows at once in the side bar, in its new place, and in the heading. There is no message.
@@ -2274,7 +2284,9 @@ Caution button), C-Strings.
 1. **Take out of this album** shows only for a photo opened from an album. It takes the photo out of that album
    only, shows M-03, and moves on as described: from the first, a middle, the last and the only photo. A
    double-click takes out one.
-2. M-03's **Undo** puts the photo back in its place in the album, also after she has moved elsewhere. A second
+2. M-03's **Undo** puts the photo back in its place in the album, also after she has moved elsewhere. Pressed on
+   the photo the view moved her to, it returns her to the one put back; pressed anywhere else, or after taking
+   out the only photo, it leaves her where she is. A second
    take-out replaces the message, and its Undo affects only the second photo.
 3. D-03 refuses an empty name and another album's name (M-21), and accepts the same name in other capitals.
    After renaming, the side bar, the heading, D-01 and the photo view's Back button show the new name, and the
