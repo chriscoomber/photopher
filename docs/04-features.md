@@ -2339,7 +2339,9 @@ an album at once.
   - Escape is **Stop selecting**. The mouse's back button only moves (ux.md 4.2 rule 9).
 - **Quick ticking loses no click.** Since F11, a mouse press on the photos is ignored for half a second after any press
   the double-click guard counted. So neither ticking nor **Select** may start that half second, or ticks would be lost.
-  Double-clicks on the photos themselves: deferred question 5.
+- **A double-click on a photo or a group tile counts once while selecting** (owner decision). A second click at the same
+  spot within half a second is ignored, also when a group has opened under it, so the photo stays ticked and nothing is
+  ticked unseen. Clicks on two different spots always count.
 - **A double-click on Select or Stop selecting counts once.** The bar that appears under the pointer ignores the second
   click. It needs a way of its own to do so, not the hold that covers the photos. Otherwise a double-click on **Stop
   selecting** could press **Select** again and lose M-17, and with it the selection.
@@ -2392,6 +2394,8 @@ C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialo
    them and changing Show by. Clicking a ticked photo unticks it. No click opens the photo view.
    Clicking several photos quickly one after another ticks every one, also straight after **Select**. A double-click on
    **Select** starts selecting and presses nothing else; one on **Stop selecting** stops, and M-17 stays.
+   A double-click on a photo leaves it ticked (or unticked, if it was ticked), and one on a group tile opens the group and
+   ticks nothing.
 3. The greyed-out and hidden controls are as listed. Escape stops selecting; the mouse's back button goes up in My
    photos, does nothing in an album (ux.md 4.2 rule 9), and keeps the selection. Starting and stopping keep the
    scroll position, in My photos and in an album.
@@ -2429,11 +2433,7 @@ in My photos.
 4. **M-02 for one photo of a selection.** The UX gives only plurals for a selection. Suggested: "Added 1 photo to
    *Holiday*." and "1 was already in it.", each half singular or plural on its own ("Added 1 photo to *Holiday*. 3
    were already in it."). A selection of one that isn't in the album yet uses "Added to *Holiday*.", as in F10.
-5. **A double-click while selecting.** Users who don't know when to double-click do it everywhere. On a photo, the second
-   click would untick what the first ticked; on a group tile, it would tick a photo of the group that opens. The UX
-   says only that clicking a ticked photo unticks it. Suggested: a second click at the same spot within half a
-   second is ignored, also when a group has opened under it, so the photo stays ticked and nothing is ticked unseen.
-   Clicks on two different spots always count.
+5. **A double-click while selecting.** Settled by the owner: it counts once, on a photo and on a group tile.
 
 ---
 
