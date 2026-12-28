@@ -34,3 +34,25 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 - **Changes.** The reference computer in section 1.7 of `01-requirements.md`, wherever
   REQ-NFR-PERF-01 to 05 and REQ-NFR-DISK-01 test "on the reference computer".
 - **Approved.** Owner, Step 4 review (2026-12-15).
+
+### CHG-03: Not a photo, for an image shown among the photos
+
+- **Date.** 2026-12-28
+- **Change.** The filter lets some screenshots and icons through, and the baseline gives no way to
+  take one out of My photos. The photo view (S-03) gains a **Not a photo** button, a quiet secondary
+  one, for the photo being looked at:
+  - it takes effect at once, with no "are you sure?", no scan lock and an **Undo**. The file is not
+    touched;
+  - the image leaves every group and joins **Images left out** (S-12) as an image waiting to be
+    checked: counted, listed, and put back with **It's a photo**. So a wrong press can be put right
+    after **Undo** has gone. This differs on purpose from **Not a photo** on a row in S-12, which
+    takes the image off that list;
+  - the choice wins over the filter, camera details included, and is remembered in the same way as
+    her other choices about images (REQ-SCAN-31, REQ-SCAN-21).
+
+  It is for one image at a time and is built in F09. Marking several selected photos at once is not
+  part of this change; it is considered when F12 (selecting) is detailed.
+- **Changes.** Adds to REQ-SCAN-07 (correcting the filter's mistakes), REQ-SCAN-20 (the list also
+  holds images the user took out of My photos) and REQ-SCAN-25 (which also puts those back); S-03 and
+  UX-08 (the button); UX-10 and S-12 (where the image goes).
+- **Approved.** Owner, F08 review (2026-12-28).
