@@ -61,6 +61,31 @@ fun SideBarFrame(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/**
+ * The part of the side bar that scrolls by itself when it is too tall for the height [modifier] gives it, with the
+ * scroll bar beside its [content], which is laid out in a column with the side bar's gaps, one of them above it.
+ */
+@Composable
+fun SideBarScroll(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val spacing = Theme.spacing
+    val scroll = rememberScrollState()
+    val scrolls = scroll.canScrollForward || scroll.canScrollBackward
+    Box(modifier.padding(top = spacing.s2)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                // Room for the scroll bar only while it shows. Narrower items are never shorter, so this can't flip back and forth.
+                .padding(end = if (scrolls) Theme.sizes.scrollBarWidth + spacing.s2 else 0.dp)
+                // Room for the focus ring of the last item, which the scrolling area would cut off.
+                .padding(bottom = spacing.s2),
+            verticalArrangement = Arrangement.spacedBy(spacing.s2),
+            content = content,
+        )
+        if (scrolls) KitScrollbar(rememberScrollbarAdapter(scroll))
+    }
+}
+
 /** An earlier part of the "where am I" path: a button with [text] that goes to its level. [userData] for a folder's own name. */
 class PathRowPart(val text: String, val userData: Boolean, val onClick: () -> Unit)
 

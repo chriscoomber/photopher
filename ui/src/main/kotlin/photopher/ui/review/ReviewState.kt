@@ -87,7 +87,7 @@ class ReviewState(
         scope.launch {
             section.collectLatest { now ->
                 clear()
-                if (now == Section.LEFT_OUT) combine(snapshot, rereads) { _, _ -> }.conflate().collect { readList() }
+                if (now == Section.LeftOut) combine(snapshot, rereads) { _, _ -> }.conflate().collect { readList() }
             }
         }
     }

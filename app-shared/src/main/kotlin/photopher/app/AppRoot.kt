@@ -23,6 +23,7 @@ import photopher.services.photo.CatalogPhotoFacts
 import photopher.services.photo.PhotoAccess
 import photopher.services.photo.PictureReader
 import photopher.services.photo.Share
+import photopher.services.album.Albums
 import photopher.services.review.Marks
 import photopher.services.review.PhotoPreviews
 import photopher.services.review.Review
@@ -164,6 +165,7 @@ class AppRoot(
                 prefs = prefs,
                 review = review,
                 marks = marks,
+                albums = Albums(opened.catalog, clock),
             ),
         )
     }

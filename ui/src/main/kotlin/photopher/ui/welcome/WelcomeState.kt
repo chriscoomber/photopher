@@ -8,13 +8,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.SaveResult
+import photopher.core.tracking.NameRules
 import photopher.core.tracking.PickedFolder
 import photopher.core.tracking.Suggestion
 import photopher.services.tracking.FolderTracking
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.dialogs.FolderDialog
 import photopher.ui.dialogs.FolderPickStep
-import photopher.ui.dialogs.NameFolderState
+import photopher.ui.dialogs.NameBoxState
 import photopher.ui.dialogs.NamePurpose
 import photopher.ui.dialogs.PickResult
 import java.nio.file.Path
@@ -132,8 +133,9 @@ class WelcomeState(
             return
         }
         picked = folder
-        val name = NameFolderState(folder.filledName, folder.path.toString(), ready.rows.map { it.suggestion.name })
-        dialogState.value = FolderDialog.NameIt(name, NamePurpose.ADD_TO_LIST)
+        val namesInList = ready.rows.map { it.suggestion.name }
+        val name = NameBoxState(folder.filledName) { NameRules.checkFolderName(it, namesInList) }
+        dialogState.value = FolderDialog.NameIt(name, folder.path.toString(), NamePurpose.ADD_TO_LIST)
     }
 
     /** The dialog's main button (**Add to the list**, or **OK**). Does nothing while it is greyed out. */

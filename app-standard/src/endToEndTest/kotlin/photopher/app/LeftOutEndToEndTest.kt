@@ -129,7 +129,7 @@ class LeftOutEndToEndTest {
         // As the previous build left it: its generation, and nothing else that this build would keep.
         val catalog = appData.resolve("catalog.db")
         DriverManager.getConnection("jdbc:sqlite:$catalog").use { connection ->
-            connection.createStatement().use { it.executeUpdate("UPDATE store_meta SET generation = 3") }
+            connection.createStatement().use { it.executeUpdate("UPDATE store_meta SET generation = 4") }
         }
         start { app ->
             assertTrue(app.parts.startOnWelcome, "Welcome shows again")

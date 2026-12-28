@@ -174,8 +174,8 @@ class MarkImagesUiTest {
     fun `the keyboard goes on to undo after a mark, and back to the row's buttons after it`() = runDesktopComposeUiTest(1024, 640) {
         start()
         openLeftOut()
-        // My photos, the entry, the folder's button, Show, It's a photo.
-        repeat(5) { onRoot().performKeyInput { pressKey(Key.Tab) } }
+        // My photos, New album, the entry, the folder's button, Show, It's a photo.
+        repeat(6) { onRoot().performKeyInput { pressKey(Key.Tab) } }
         onRoot().performKeyInput { pressKey(Key.Enter) }
         awaitUntil("the mark") { wordsIn(reviewRowTag(101), "Marked as a photo. It is now in My photos.") }
         mainClock.advanceTimeBy(600); waitForIdle()

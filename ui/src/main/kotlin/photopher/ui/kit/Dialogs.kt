@@ -94,8 +94,11 @@ fun DialogFrame(title: String, buttons: @Composable RowScope.() -> Unit, body: @
         // Fill = false: the body takes only the height it needs, up to what the title and buttons leave.
         Box(Modifier.weight(1f, fill = false).padding(top = spacing.s3)) {
             val scroll = rememberScrollState()
-            Column(Modifier.fillMaxWidth().verticalScroll(scroll), content = body)
-            if (scroll.canScrollForward || scroll.canScrollBackward) {
+            val scrolls = scroll.canScrollForward || scroll.canScrollBackward
+            // Room for the scroll bar only while it shows. A narrower body is never shorter, so this can't flip back and forth.
+            val barRoom = if (scrolls) Theme.sizes.scrollBarWidth + spacing.s2 else 0.dp
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(end = barRoom), content = body)
+            if (scrolls) {
                 Box(Modifier.matchParentSize()) { KitScrollbar(rememberScrollbarAdapter(scroll)) }
             }
         }

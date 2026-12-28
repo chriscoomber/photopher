@@ -1,0 +1,174 @@
+package photopher.data.catalog
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+import photopher.core.album.Album
+import photopher.core.album.AlbumId
+import photopher.core.album.AlbumPlace
+import photopher.core.library.ChangeSet
+import photopher.core.photo.PhotoId
+import photopher.core.photo.Verdict
+import photopher.core.place.DriveIdentity
+import photopher.core.place.UpperCaseUtf16PathKeys
+import photopher.core.ports.ImageAtLocation
+import photopher.core.ports.SaveResult
+import photopher.core.scan.WalkFindings
+import photopher.data.location
+import photopher.data.opened
+import photopher.data.realDispatchers
+import photopher.data.record
+import java.nio.file.Path
+import java.sql.DriverManager
+import java.sql.SQLException
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+/** Albums in the catalog: how they are written, announced, kept and lost, against a real SQLite file. */
+class CatalogDbAlbumsTest {
+    @TempDir
+    lateinit var dir: Path
+
+    private val file get() = dir.resolve("catalog.db")
+    private val pics = "C:\\Pics"
+
+    private fun open(properties: Map<String, String> = emptyMap()) = CatalogDb.open(file, UpperCaseUtf16PathKeys, realDispatchers, properties).opened()
+
+    private fun photo(name: String) = ImageAtLocation(location(name, pics), record())
+
+    private suspend fun CatalogDb.put(vararg items: ImageAtLocation): List<PhotoId> =
+        assertIs<SaveResult.Ok<List<PhotoId>>>(putImagesAt(pics, items.toList())).value
+
+    private suspend fun CatalogDb.make(name: String, first: PhotoId? = null): Album =
+        assertIs<SaveResult.Ok<Album>>(makeAlbum(name, name.lowercase(), first, 1)).value
+
+    private suspend fun CatalogDb.albums(): Map<String, Set<PhotoId>> = loadLibrary().albums.associate { it.name to it.photos }
+
+    /** Runs [write] and gives every change set announced by it. */
+    private suspend fun CatalogDb.changesOf(write: suspend () -> Unit): List<ChangeSet> {
+        val seen = CopyOnWriteArrayList<ChangeSet>()
+        val subscribed = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(Dispatchers.IO + Job())
+        scope.launch { changes.onSubscription { subscribed.complete(Unit) }.collect { seen += it } }
+        subscribed.await()
+        write()
+        // A last write whose change set says that every one before it has arrived.
+        completeWelcome()
+        withTimeout(5_000) { while (seen.none { it.appState != null }) delay(5) }
+        scope.cancel()
+        return seen.filter { it.appState == null }
+    }
+
+    @Test
+    fun `an album is made, announced once, and there after a restart`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val change = catalog.changesOf { catalog.make("Holiday") }.single()
+            assertEquals(listOf("Holiday" to emptySet<PhotoId>()), change.albumsAdded.map { it.name to it.photos })
+        }
+        open().use { assertEquals(mapOf("Holiday" to emptySet()), it.albums()) }
+    }
+
+    @Test
+    fun `an album made with its first photo is one change set, holding both`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val a = catalog.put(photo("a.jpg")).single()
+            val change = catalog.changesOf { catalog.make("Pets", a) }.single()
+            assertEquals(listOf(Album(AlbumId(1), "Pets", setOf(a))), change.albumsAdded)
+            assertEquals(ChangeSet(albumsAdded = change.albumsAdded), change)
+            assertEquals(mapOf("Pets" to setOf(a)), catalog.albums())
+        }
+    }
+
+    @Test
+    fun `a photo is put in any number of albums, once in each, and taken from one of them alone`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val (a, b) = catalog.put(photo("a.jpg"), photo("b.jpg"))
+            val holiday = AlbumPlace(catalog.make("Holiday").id, a)
+            val pets = AlbumPlace(catalog.make("Pets", b).id, a)
+            val changes = catalog.changesOf {
+                assertEquals(SaveResult.Ok(true), catalog.putInAlbum(holiday, 2))
+                assertEquals(SaveResult.Ok(false), catalog.putInAlbum(holiday, 3), "already in it")
+                assertEquals(SaveResult.Ok(true), catalog.putInAlbum(pets, 4))
+                assertEquals(SaveResult.Ok(true), catalog.takeFromAlbum(holiday))
+                assertEquals(SaveResult.Ok(false), catalog.takeFromAlbum(holiday), "not in it any more")
+            }
+            assertEquals(
+                listOf(ChangeSet(albumPlacesAdded = listOf(holiday)), ChangeSet(albumPlacesAdded = listOf(pets)), ChangeSet(albumPlacesRemoved = listOf(holiday))),
+                changes,
+            )
+            assertEquals(mapOf("Holiday" to emptySet(), "Pets" to setOf(a, b)), catalog.albums())
+        }
+    }
+
+    @Test
+    fun `only a present photo can be put in, and only in an album that is there`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val (shown, missing, takenOut) = catalog.put(photo("a.jpg"), photo("b.jpg"), photo("c.jpg"))
+            catalog.markMissing(DriveIdentity("drive-1"), WalkFindings(pics, setOf(pics), setOf(missing), emptyList()))
+            catalog.chooseImages(listOf(takenOut), Verdict.PHOTO, Verdict.LEFT_OUT)
+            val album = catalog.make("Holiday").id
+            val places = listOf(missing, takenOut, PhotoId(999)).map { AlbumPlace(album, it) } + AlbumPlace(AlbumId(99), shown)
+            assertEquals(emptyList(), catalog.changesOf { places.forEach { assertEquals(SaveResult.Ok(false), catalog.putInAlbum(it, 1)) } })
+            assertEquals(emptySet(), catalog.make("Pets", missing).photos, "the album is made all the same")
+        }
+    }
+
+    @Test
+    fun `a photo that goes missing or stops being a photo keeps its places, and one replaced loses them`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val (missing, takenOut, replaced) = catalog.put(photo("a.jpg"), photo("b.jpg"), photo("c.jpg"))
+            val album = catalog.make("Holiday").id
+            for (id in listOf(missing, takenOut, replaced)) catalog.putInAlbum(AlbumPlace(album, id), 1)
+            catalog.markMissing(DriveIdentity("drive-1"), WalkFindings(pics, setOf(pics), setOf(missing), emptyList()))
+            catalog.chooseImages(listOf(takenOut), Verdict.PHOTO, Verdict.LEFT_OUT)
+            catalog.put(photo("c.jpg").copy(replacing = replaced))
+            assertEquals(mapOf("Holiday" to setOf(missing, takenOut)), catalog.albums())
+        }
+    }
+
+    @Test
+    fun `a second album with the same name is refused, and nothing changes`() = runBlocking<Unit> {
+        open().use { catalog ->
+            catalog.make("Holiday")
+            assertEquals(emptyList(), catalog.changesOf { assertThrows<SQLException> { runBlocking { catalog.make("HOLIDAY") } } })
+            assertEquals(setOf("Holiday"), catalog.albums().keys)
+        }
+    }
+
+    @Test
+    fun `a full disk changes nothing and announces nothing`() = runBlocking<Unit> {
+        val first = open()
+        val ids = first.put(*(1..1500).map { photo("$it.jpg") }.toTypedArray())
+        val album = first.make("Holiday").id
+        first.close()
+        val pages = DriverManager.getConnection("jdbc:sqlite:$file").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("VACUUM")
+                statement.executeQuery("PRAGMA page_count").use { it.next(); it.getLong(1) }
+            }
+        }
+        open(mapOf("max_page_count" to pages.toString())).use { catalog ->
+            // Small rows fill what is left of a page first: go on until one needs a new page.
+            var added = 0
+            while (added < ids.size && catalog.putInAlbum(AlbumPlace(album, ids[added]), 1) == SaveResult.Ok(true)) added++
+            check(added < ids.size) { "the disk never became full" }
+            val before = catalog.albums()
+            assertEquals(added, before.getValue("Holiday").size)
+            // No announcement to wait for a last write with: on a full disk that write would be refused too.
+            assertEquals(SaveResult.DiskFull, catalog.putInAlbum(AlbumPlace(album, ids[added]), 1))
+            assertEquals(SaveResult.DiskFull, catalog.makeAlbum("x".repeat(5000), "x", ids[added], 1))
+            assertEquals(before, catalog.albums())
+        }
+    }
+}

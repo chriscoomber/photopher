@@ -128,7 +128,7 @@ class AfterChangeTest {
         r.nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
         r.nav.openPhoto(PhotoId(1))
         r.after.checkThem(); runCurrent()
-        assertEquals(Section.LEFT_OUT, r.nav.section.value)
+        assertEquals(Section.LeftOut, r.nav.section.value)
         assertNull(r.nav.photo.value)
         assertEquals(notices, r.messages.notices.value)
     }

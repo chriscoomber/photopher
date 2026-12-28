@@ -3,6 +3,7 @@ package photopher.ui.shell
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import photopher.core.album.AlbumPlace
 import photopher.core.photo.PhotoId
 import photopher.services.review.Mark
 
@@ -17,14 +18,21 @@ sealed interface ActionMessage {
     /** Nothing was copied; [reason] is null when there is no reason to give (another program held the clipboard). */
     data class CantCopy(val reason: CantCopyReason?) : ActionMessage
 
-    /** The photo [fileName] was taken out of My photos by [mark], which its **Undo** takes back. */
-    data class TakenOut(val fileName: String, val mark: Mark) : ActionMessage
+    /**
+     * The photo [fileName] was taken out of My photos by [mark], which its **Undo** takes back. [wasInAlbum]: it was in at
+     * least one album, and is not shown there any more either.
+     */
+    data class TakenOut(val fileName: String, val mark: Mark, val wasInAlbum: Boolean = false) : ActionMessage
+
+    /** A photo was added to the album called [album]; its **Undo** takes it out of that [place] again. */
+    data class AddedToAlbum(val album: String, val place: AlbumPlace) : ActionMessage
 }
 
 /**
  * The message area's rules. Two kinds of message:
  * - one **action message** at a time: a new one replaces the one showing, and only its **OK** removes it, except that a
- *   photo-taken-out message also goes when it is undone or its image is marked elsewhere;
+ *   photo-taken-out message also goes when it is undone or its image is marked elsewhere, and a photo-added-to-an-album
+ *   message when it is undone;
  * - any number of **notices**, each until its own **OK**. The same notice (an equal one) is never added while it
  *   shows. They are kept in the fixed order of [NoticeKind], whatever order they came in; two of one kind keep the
  *   order they came in.

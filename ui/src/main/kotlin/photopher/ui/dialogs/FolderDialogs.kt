@@ -37,7 +37,7 @@ import photopher.ui.theme.Theme
 
 /**
  * Draws [dialog]: "Name this folder" or "Already in Photopher". [onMain] is its main button (**Add folder**, **Add to
- * the list** or **OK**), [onSafe] its **Cancel**. It holds no logic: the name rules are [NameFolderState]'s.
+ * the list** or **OK**), [onSafe] its **Cancel**. It holds no logic: the name rules are [NameBoxState]'s.
  */
 @Composable
 fun FolderDialogView(dialog: FolderDialog, onMain: () -> Unit, onSafe: () -> Unit) {
@@ -69,7 +69,7 @@ private fun NameFolderDialog(dialog: FolderDialog.NameIt, onMain: () -> Unit, on
         androidx.compose.foundation.layout.Box(Modifier.padding(top = spacing.s3)) {
             NameBox(state.field, state::edit, problem = state.reason is NameReason.Taken, focusRequester = focus)
         }
-        PlaceText(state.place, Modifier.padding(top = spacing.s1))
+        PlaceText(dialog.place, Modifier.padding(top = spacing.s1))
         when (val reason = state.reason) {
             null -> Unit
             NameReason.Empty -> ReasonLine(AnnotatedString(stringResource(Res.string.name_folder_empty)), problem = false, Modifier.padding(top = spacing.s2))

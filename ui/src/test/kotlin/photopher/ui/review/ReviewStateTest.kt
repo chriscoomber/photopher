@@ -103,7 +103,7 @@ class ReviewStateTest {
     }
 
     private fun TestScope.rig(open: Boolean = true, folders: List<LeftOutFolder> = listOf(downloads), scope: CoroutineScope = backgroundScope): Rig {
-        val section = MutableStateFlow(if (open) Section.LEFT_OUT else Section.MY_PHOTOS)
+        val section = MutableStateFlow(if (open) Section.LeftOut else Section.MyPhotos)
         val review = FakeReview(folders)
         val snapshot = MutableStateFlow(snapshotOf(1, emptyList(), emptyList(), emptyList()))
         val marks = FakeMarks()
@@ -127,7 +127,7 @@ class ReviewStateTest {
     fun `reads nothing until the screen is opened`() = runTest {
         val r = rig(open = false)
         assertEquals(0, r.review.lists)
-        r.section.value = Section.LEFT_OUT; runCurrent()
+        r.section.value = Section.LeftOut; runCurrent()
         assertEquals(1, r.review.lists)
         assertEquals(unmarked(downloads), r.state.list.value)
     }
@@ -137,7 +137,7 @@ class ReviewStateTest {
         val gate = CompletableDeferred<Unit>()
         val r = rig(open = false)
         r.review.beforeList = { gate.await() }
-        r.section.value = Section.LEFT_OUT; runCurrent()
+        r.section.value = Section.LeftOut; runCurrent()
         assertEquals(LeftOutList.Loading, r.state.list.value)
         gate.complete(Unit); runCurrent()
         assertIs<LeftOutList.Loaded>(r.state.list.value)
@@ -153,10 +153,10 @@ class ReviewStateTest {
     @Test
     fun `reads the list again each time it is opened, never showing the old one`() = runTest {
         val r = rig()
-        r.section.value = Section.MY_PHOTOS; runCurrent()
+        r.section.value = Section.MyPhotos; runCurrent()
         assertEquals(LeftOutList.Loading, r.state.list.value)
         r.review.folders = emptyList()
-        r.section.value = Section.LEFT_OUT; runCurrent()
+        r.section.value = Section.LeftOut; runCurrent()
         assertEquals(2, r.review.lists)
         assertEquals(unmarked(), r.state.list.value)
     }
@@ -219,9 +219,9 @@ class ReviewStateTest {
         val r = rig()
         r.review.gates[icon.id] = CompletableDeferred()
         r.state.show(icon); runCurrent()
-        r.section.value = Section.MY_PHOTOS; runCurrent()
+        r.section.value = Section.MyPhotos; runCurrent()
         assertEquals(listOf(icon.id), r.review.cancelled)
-        r.section.value = Section.LEFT_OUT; runCurrent()
+        r.section.value = Section.LeftOut; runCurrent()
         assertNull(r.state.shown.value)
     }
 
@@ -255,8 +255,8 @@ class ReviewStateTest {
         r.state.markPhoto(icon.id); laterOn(); r.state.markNotPhoto(logo.id); laterOn()
         assertEquals(0, r.loaded.waiting)
         assertEquals(2, r.rows.size)
-        r.section.value = Section.MY_PHOTOS; runCurrent()
-        r.section.value = Section.LEFT_OUT; runCurrent()
+        r.section.value = Section.MyPhotos; runCurrent()
+        r.section.value = Section.LeftOut; runCurrent()
         assertEquals(unmarked(), r.state.list.value)
     }
 
@@ -375,8 +375,8 @@ class ReviewStateTest {
         val gate = CompletableDeferred<Unit>()
         r.marks.answer = { gate.await(); SaveResult.Ok(Unit) }
         r.state.markPhoto(icon.id); laterOn()
-        r.section.value = Section.MY_PHOTOS; runCurrent()
-        r.section.value = Section.LEFT_OUT; runCurrent()
+        r.section.value = Section.MyPhotos; runCurrent()
+        r.section.value = Section.LeftOut; runCurrent()
         gate.complete(Unit); runCurrent()
         assertEquals(Verdict.PHOTO, r.marks.saved[icon.id])
         assertEquals(mapOf<Long, RowMark>(2L to RowMark.None), r.rows)
@@ -427,7 +427,7 @@ class ReviewStateTest {
             )
             val r = rig(open = false, scope = scope)
             failing(r.review, failure)
-            r.section.value = Section.LEFT_OUT; runCurrent()
+            r.section.value = Section.LeftOut; runCurrent()
             r.state.show(icon); runCurrent()
             assertEquals(failure.message, seen.single().message)
             scope.cancel()

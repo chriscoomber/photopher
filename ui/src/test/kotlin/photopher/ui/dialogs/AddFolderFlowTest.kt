@@ -53,7 +53,7 @@ class AddFolderFlowTest {
         val dialog = r.nameDialog()
         assertEquals(NamePurpose.ADD_FOLDER, dialog.purpose)
         assertEquals("Holidays", dialog.name.field.text)
-        assertEquals(holidays.toString(), dialog.name.place)
+        assertEquals(holidays.toString(), dialog.place)
         assertEquals(NameReason.Taken("Holidays"), dialog.name.reason)
     }
 

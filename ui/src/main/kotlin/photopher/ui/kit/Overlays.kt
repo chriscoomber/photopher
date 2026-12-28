@@ -50,7 +50,7 @@ fun Veil(modifier: Modifier = Modifier.fillMaxSize()) {
  * white edge.
  */
 @Composable
-fun EmptyStateBlock(heading: String, body: String, more: String? = null, action: (@Composable () -> Unit)? = null) {
+fun EmptyStateBlock(heading: String, body: AnnotatedString, more: String? = null, action: (@Composable () -> Unit)? = null) {
     val spacing = Theme.spacing
     KitVerticalScroll {
         Box(

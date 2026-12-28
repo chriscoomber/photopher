@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import photopher.core.ports.FolderPicker
 import photopher.core.ports.SaveResult
+import photopher.core.tracking.NameRules
 import photopher.core.tracking.PickedFolder
 import photopher.core.work.LockState
 import photopher.services.tracking.FolderAdding
@@ -51,8 +52,8 @@ class AddFolderFlow(
                     is PickResult.AlreadyIn -> dialogState.value = FolderDialog.AlreadyIn(result.name, result.place)
                     is PickResult.Name -> {
                         picked = result.picked
-                        val name = NameFolderState(result.picked.filledName, result.picked.path.toString(), result.picked.namesInUse)
-                        dialogState.value = FolderDialog.NameIt(name, NamePurpose.ADD_FOLDER)
+                        val name = NameBoxState(result.picked.filledName) { NameRules.checkFolderName(it, result.picked.namesInUse) }
+                        dialogState.value = FolderDialog.NameIt(name, result.picked.path.toString(), NamePurpose.ADD_FOLDER)
                     }
                 }
             } finally {

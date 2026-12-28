@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import photopher.core.album.Album
+import photopher.core.album.AlbumId
+import photopher.core.album.AlbumPlace
 import photopher.core.appearance.Appearance
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.grouping.ShowBy
@@ -51,6 +54,7 @@ import photopher.core.tracking.Suggestion
 import photopher.core.work.LockKind
 import photopher.core.work.LockOutcome
 import photopher.core.work.LockState
+import photopher.services.album.AlbumChanges
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoFacts
@@ -259,9 +263,10 @@ class FakeReview(@Volatile var folders: List<LeftOutFolder>, private val picture
 
 /**
  * Marks kept in memory, with [snapshot] and [review]'s list following them as the real library does. A photo taken out
- * is listed under the heading of its folder's path. While [full], nothing can be saved.
+ * is listed under the heading of its folder's path, and leaves the albums in [places] until it is a photo again. While
+ * [full], nothing can be saved.
  */
-class FakeMarks(private val snapshot: MutableStateFlow<LibrarySnapshot>, private val review: FakeReview, private val nameOf: (PhotoId) -> String) : ImageMarks {
+class FakeMarks(private val snapshot: MutableStateFlow<LibrarySnapshot>, private val review: FakeReview, private val places: FakeAlbumPlaces, private val nameOf: (PhotoId) -> String) : ImageMarks {
     val choices = ConcurrentHashMap<PhotoId, Verdict>()
     @Volatile var full = false
     private val photosAtFirst = snapshot.value.photos
@@ -293,11 +298,11 @@ class FakeMarks(private val snapshot: MutableStateFlow<LibrarySnapshot>, private
         val now = verdictOf(id)
         if (now == Verdict.LEFT_OUT && review.folders.none { folder -> folder.images.any { it.id == id } }) list(id)
         snapshot.update { old ->
-            old.copy(
+            places.shownIn(old.copy(
                 version = old.version + 1,
                 photos = if (now == Verdict.PHOTO) old.photos + (id to photoOf(id)) else old.photos - id,
                 leftOutCount = old.leftOutCount - (if (before == Verdict.LEFT_OUT) 1 else 0) + (if (now == Verdict.LEFT_OUT) 1 else 0),
-            )
+            ))
         }
     }
 
@@ -318,6 +323,54 @@ class FakeMarks(private val snapshot: MutableStateFlow<LibrarySnapshot>, private
         }
     }
 }
+
+/** Every photo put in each album, shown now or not, as the catalog keeps them. */
+class FakeAlbumPlaces(albums: Collection<Album>) {
+    private val all = ConcurrentHashMap(albums.associateBy { it.id })
+
+    fun put(album: Album) { all[album.id] = album }
+
+    fun change(id: AlbumId, change: (Set<PhotoId>) -> Set<PhotoId>) { all.computeIfPresent(id) { _, album -> album.copy(photos = change(album.photos)) } }
+
+    /** [library] with every album, each with those of its photos that are in the library. */
+    fun shownIn(library: LibrarySnapshot): LibrarySnapshot =
+        library.copy(albums = all.mapValues { (_, album) -> album.copy(photos = album.photos.filterTo(HashSet()) { it in library.photos }) })
+}
+
+/**
+ * Album changes kept in [places], with [snapshot] following them as the real library does. [calls] is what was asked; while
+ * [full], nothing can be saved. New albums get ids from 1000.
+ */
+class FakeAlbums(private val snapshot: MutableStateFlow<LibrarySnapshot>, private val places: FakeAlbumPlaces) : AlbumChanges {
+    val calls: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    @Volatile var full = false
+    private var nextId = 1000L
+
+    override suspend fun make(name: String, first: PhotoId?): SaveResult<Album> {
+        val album = Album(AlbumId(nextId++), name, setOfNotNull(first))
+        return save("make $name with ${first?.value}", album) { places.put(album) }
+    }
+
+    override suspend fun add(place: AlbumPlace): SaveResult<Boolean> =
+        save("add ${place.photo.value} to ${place.album.value}", true) { places.change(place.album) { it + place.photo } }
+
+    override suspend fun undoAdd(place: AlbumPlace): SaveResult<Boolean> =
+        save("undo ${place.photo.value} in ${place.album.value}", true) { places.change(place.album) { it - place.photo } }
+
+    private fun <T> save(call: String, value: T, change: () -> Unit): SaveResult<T> {
+        calls += call
+        if (full) return SaveResult.DiskFull
+        change()
+        snapshot.update { places.shownIn(it).copy(version = it.version + 1) }
+        return SaveResult.Ok(value)
+    }
+}
+
+/** An album holding the photos with these ids. */
+fun album(id: Long, name: String, vararg photos: Long) = Album(AlbumId(id), name, photos.map(::PhotoId).toSet())
+
+/** This library with [albums] in it. */
+fun LibrarySnapshot.with(vararg albums: Album): LibrarySnapshot = copy(albums = albums.associateBy { it.id })
 
 /** A folder of the left-out list holding images with the given ids and file names. */
 fun leftOutFolder(id: Long, heading: String, place: String, vararg images: Pair<Long, String>) =
@@ -342,13 +395,15 @@ class Rig(
 ) {
     val review = FakeReview(leftOut, pictures)
     private val facts = FakeFacts(fileNames) { snapshot.value }
-    val marks = FakeMarks(snapshot, review, facts::nameOf)
+    private val places = FakeAlbumPlaces(snapshot.value.albums.values)
+    val marks = FakeMarks(snapshot, review, places, facts::nameOf)
+    val albums = FakeAlbums(snapshot, places)
     val settingsFile = FakeSettings(showBy)
 
     fun parts(startOnWelcome: Boolean) = UiParts(
         tracking, adding, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
         Clock { clock.now() }, startOnWelcome, pictures, facts, sharing, TargetSize.FitWithin(1920, 1080),
-        runBlocking { Prefs.load(settingsFile) }, review, marks,
+        runBlocking { Prefs.load(settingsFile) }, review, marks, albums,
     )
 }
 

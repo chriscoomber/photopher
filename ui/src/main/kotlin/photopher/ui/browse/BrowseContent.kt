@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -77,7 +79,7 @@ fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache, bottomRo
     when (val current = view) {
         BrowseView.Loading, BrowseView.StillLooking -> Unit
         BrowseView.NoFolders -> EmptyStateBlock(
-            stringResource(Res.string.empty_no_folders_heading), stringResource(Res.string.empty_no_folders_body),
+            stringResource(Res.string.empty_no_folders_heading), AnnotatedString(stringResource(Res.string.empty_no_folders_body)),
         ) { KitButton(stringResource(Res.string.add_a_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS, onClick = onAddFolder) }
         is BrowseView.NothingFound -> NothingFound(current.leftOut, onAddFolder, onCheckLeftOut)
         is BrowseView.Level -> LevelGrid(current, nav, cache, bottomRoom)
@@ -90,7 +92,7 @@ fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache, bottomRo
 private fun NothingFound(leftOut: Int, onAddFolder: () -> Unit, onCheckLeftOut: () -> Unit) {
     EmptyStateBlock(
         stringResource(Res.string.empty_nothing_found_heading),
-        stringResource(Res.string.empty_nothing_found_body),
+        AnnotatedString(stringResource(Res.string.empty_nothing_found_body)),
         more = if (leftOut > 0) pluralStringResource(Res.plurals.empty_nothing_found_left_out, leftOut, Formats.count(leftOut)) else null,
     ) {
         FlowRow(
@@ -115,12 +117,7 @@ private fun LevelGrid(view: BrowseView.Level, nav: NavState, cache: ThumbCache, 
     val levelKey = level.key
     val spacing = Theme.spacing
     key(levelKey) {
-        val start = remember { nav.scrollFor(levelKey) }
-        val grid = rememberLazyGridState(start.index, start.offset)
-        LaunchedEffect(grid) {
-            snapshotFlow { ScrollSpot(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset) }
-                .collect { nav.scrolled(levelKey, it) }
-        }
+        val grid = rememberGridAt(nav.scrollFor(levelKey)) { nav.scrolled(levelKey, it) }
         KitScrollingGrid(
             state = grid,
             cellSize = Theme.sizes.photoTile,
@@ -176,12 +173,23 @@ private fun PhotosHeading(key: GroupKey) {
     }
 }
 
+/** The state of a grid that starts at [start] (read once, as the grid is made) and tells [onScrolled] where it is from then on. */
+@Composable
+internal fun rememberGridAt(start: ScrollSpot, onScrolled: (ScrollSpot) -> Unit): LazyGridState {
+    val spot = remember { start }
+    val grid = rememberLazyGridState(spot.index, spot.offset)
+    LaunchedEffect(grid) {
+        snapshotFlow { ScrollSpot(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset) }.collect { onScrolled(it) }
+    }
+    return grid
+}
+
 /**
  * The preview of [id]: at once if it is in memory, else null until it has loaded, then each remade one.
  * Leaving composition cancels the load and the wait.
  */
 @Composable
-private fun rememberPreview(id: PhotoId, cache: ThumbCache): ImageBitmap? {
+internal fun rememberPreview(id: PhotoId, cache: ThumbCache): ImageBitmap? {
     val previews = remember(id, cache) { cache.previews(id) }
     val bitmap by previews.collectAsState(initial = remember(id, cache) { cache.cached(id) })
     return bitmap

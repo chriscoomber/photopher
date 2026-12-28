@@ -2,17 +2,18 @@ package photopher.ui.dialogs
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import photopher.core.tracking.NameRules
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class NameFolderStateTest {
+class NameBoxStateTest {
     private fun state(name: String = "Holidays", others: List<String> = listOf("Pictures", "Photos")) =
-        NameFolderState(name, "C:\\Users\\Mum\\Holidays", others)
+        NameBoxState(name) { NameRules.checkFolderName(it, others) }
 
-    private fun NameFolderState.type(text: String) = edit(TextFieldValue(text, TextRange(text.length)))
+    private fun NameBoxState.type(text: String) = edit(TextFieldValue(text, TextRange(text.length)))
 
     @Test
     fun `opens with the filled-in name, all of it selected, so typing replaces it`() {
@@ -95,7 +96,12 @@ class NameFolderStateTest {
     }
 
     @Test
-    fun `the place is kept as given`() {
-        assertEquals("C:\\Users\\Mum\\Holidays", state().place)
+    fun `an album's box opens empty and refuses another album's name`() {
+        val s = NameBoxState("") { NameRules.checkAlbumName(it, listOf("Holiday")) }
+        assertFalse(s.canConfirm)
+        s.type("holiday ")
+        assertEquals(NameReason.Taken("Holiday"), s.reason)
+        s.type("Holiday 2")
+        assertEquals("Holiday 2", s.confirmedName())
     }
 }
