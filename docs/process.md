@@ -137,7 +137,8 @@ delegates steps, relays questions and keeps the process moving, and it has two s
    The main session has the step's agent fix what it finds. **For a feature, the reviewer runs
    once, on the diff** (`git diff main...HEAD`), before the first gate. It reads the diff, the
    feature's section, the UX items the feature cites, the HLD sections the diff touches and
-   `CLAUDE.md`, not every document. It doesn't run again after fix rounds.
+   `CLAUDE.md`, not every document. The main session's brief includes the builder's assumptions
+   list in full, so the reviewer can check it. It doesn't run again after fix rounds.
    **Small changes skip the agent and the reviewer.** A wording fix, a single value or a
    cross-reference that doesn't change behaviour is made by the main session directly; the
    owner sees it in the gate diff. When an upstream change only renames values whose places

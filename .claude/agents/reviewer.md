@@ -13,8 +13,9 @@ spend their time on design judgment rather than mechanical issues. You do not ed
   `git diff main...HEAD`).
 - **For a feature (step 4a):** only the diff, the feature's section of `docs/04-features.md`,
   the UX items it cites (by ID, with the `docs/changes.md` entries that touch them), the
-  `docs/03-hld.md` sections the diff touches, and the existing code they need. Don't read
-  whole documents. You run once per feature.
+  `docs/03-hld.md` sections the diff touches, the existing code they need, and the builder's
+  **assumptions** list, which the main session's brief includes (if it is missing, say so). Don't
+  read whole documents. You run once per feature.
 - `CLAUDE.md`
 
 ## Check
@@ -32,7 +33,7 @@ spend their time on design judgment rather than mechanical issues. You do not ed
    classes, data classes / sealed types, codegen over boilerplate, composition over
    inheritance, no hidden globals, unsurprising library use), no IDs in code, tests present
    and behaviour-named. Run the build and tests so they really execute, not from Gradle's
-   up-to-date cache: `./gradlew cleanTest cleanIntegrationTest cleanEndToEndTest check` plus
+   up-to-date cache: `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` plus
    `./gradlew :build-logic:test --rerun` (cleaning doesn't reach the included build). Send the
    output to a log file in the scratchpad and read only the result, errors and failing tests;
    never let the full log print into the conversation. Take test counts and skip reasons from

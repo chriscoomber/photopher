@@ -123,7 +123,7 @@ tasks.named("compileFixtureMakerJava") { dependsOn(generateHeicMakerBindings) }
 tasks.named("compileFixtureMakerKotlin") { dependsOn(generateHeicMakerBindings) }
 
 tasks.register<JavaExec>("makeFixtures") {
-    description = "Development only, run by hand: draws and writes the committed test fixtures and the two sample photos."
+    description = "Development only, run by hand: draws and writes the committed test fixtures."
     group = "fixtures"
     classpath = fixtureMaker.runtimeClasspath
     mainClass.set("photopher.media.fixtures.MakeFixturesKt")
@@ -131,10 +131,7 @@ tasks.register<JavaExec>("makeFixtures") {
     // libheif with the kvazaar encoder, from its own cache folder; nothing shipped or tested reads it.
     val makerBin = heicMakerInstalled.map { it.dir("bin").asFile.absolutePath }
     jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dphotopher.heicMakerNativeDir=${makerBin.get()}") }
-    args(
-        layout.projectDirectory.dir("src/test/resources/fixtures").asFile.absolutePath,
-        rootProject.layout.projectDirectory.dir("app-shared/src/main/resources/photopher/app/skeleton/samples").asFile.absolutePath,
-    )
+    args(layout.projectDirectory.dir("src/test/resources/fixtures").asFile.absolutePath)
 }
 
 tasks.register<JavaExec>("makeHeicTemplate") {
