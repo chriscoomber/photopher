@@ -4,6 +4,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.MouseButton
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -23,6 +25,8 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.library.PhotoSummary
@@ -172,7 +176,7 @@ class ShowByUiTest {
     }
 
     @Test
-    fun `Escape, the back button and the path go up by date as they do by folder`() = runDesktopComposeUiTest(1024, 640) {
+    fun `Escape and the back button go up by date as they do by folder`() = runDesktopComposeUiTest(1024, 640) {
         start(ShowBy.DATE_TAKEN)
         open("2019")
         open("December")
@@ -204,17 +208,20 @@ class ShowByUiTest {
         assertEquals(ShowBy.FOLDER, rig.settingsFile.content.showBy)
     }
 
-    @Test
-    fun `during a lock the choices are greyed out with the one in force still marked, and new photos fall into its groups`() = runDesktopComposeUiTest(1024, 640) {
+    @ParameterizedTest
+    @EnumSource(LockKind::class, names = ["STARTUP_CHECK", "FOLDER_ADDED"])
+    fun `during a lock the choices are greyed out with the one in force still marked, and new photos fall into its groups`(kind: LockKind) = runDesktopComposeUiTest(1024, 640) {
         val rig = start(ShowBy.DATE_TAKEN)
         mainClock.autoAdvance = false
-        rig.lock.value = lockedAt(mainClock.currentTime, kind = LockKind.STARTUP_CHECK)
+        rig.lock.value = lockedAt(mainClock.currentTime, kind = kind).copy(folderName = "Pictures".takeIf { kind == LockKind.FOLDER_ADDED })
         awaitUntil("the lock") { shows("Please wait", substring = true) }
         for (text in listOf("Folder", "Date taken", "Camera")) onNode(hasText(text).and(isSelectable())).assertIsNotEnabled()
         onNode(hasText("Date taken").and(isSelectable())).assertIsSelected()
         onNode(hasText("Camera").and(isSelectable())).performClick()
-        rig.snapshot.value = library(2, extra = listOf(photoSummary(7, 10, "new.jpg", LocalDateTime.of(2023, 1, 1, 9, 0))))
-        awaitUntil("the new year") { shows("2023") }
+        assertFalse(shows("2023") || shows("4 photos so far"))
+        val found = listOf(LocalDateTime.of(2023, 1, 1, 9, 0), LocalDateTime.of(2019, 7, 1, 9, 0))
+        rig.snapshot.value = library(2, extra = found.mapIndexed { i, taken -> photoSummary(7L + i, 10, "new$i.jpg", taken) })
+        awaitUntil("a new year, and one more in 2019") { shows("2023") && shows("4 photos so far") }
         rig.lock.value = LockState.Idle
         awaitUntil("the lock to end") { !shows("Please wait", substring = true) }
         onNode(hasText("Date taken").and(isSelectable())).assertIsSelected()
@@ -232,31 +239,151 @@ class ShowByUiTest {
         assertTrue(shows("Show them"), "the message stays until OK")
     }
 
+    /**
+     * Five sets of three photos, each with photos of other sets just before or after its own in the overall order:
+     * December 2019 (1, 4, 2), Canon EOS 450D (1, 2, 3), Canon with no model (5, 6, 7), no camera (8, 9, 10) and no
+     * date (11, 12, 13).
+     */
+    private fun fiveSets(): LibrarySnapshot {
+        val phone = Camera("Apple", "iPhone 12")
+        val canonOnly = Camera("Canon", null)
+        fun on(year: Int, month: Int, day: Int) = LocalDateTime.of(year, month, day, 9, 0)
+        val photos = listOf(
+            photoSummary(1, 10, "p1.jpg", on(2019, 12, 25), canon), photoSummary(4, 11, "p4.jpg", on(2019, 12, 24), phone),
+            photoSummary(2, 10, "p2.jpg", on(2019, 12, 23), canon), photoSummary(3, 11, "p3.jpg", on(2019, 11, 30), canon),
+            photoSummary(5, 10, "p5.jpg", on(2020, 1, 1), canonOnly), photoSummary(6, 11, "p6.jpg", on(2018, 5, 2), canonOnly),
+            photoSummary(7, 10, "p7.jpg", on(2018, 5, 1), canonOnly), photoSummary(8, 10, "p8.jpg", on(2020, 2, 1)),
+            photoSummary(9, 11, "p9.jpg", on(2018, 6, 1)), photoSummary(10, 10, "p10.jpg", on(2018, 4, 1)),
+            photoSummary(11, 10, "u1.jpg", camera = phone), photoSummary(12, 10, "u2.jpg", camera = phone),
+            photoSummary(13, 10, "u3.jpg", camera = phone),
+        )
+        return library().copy(photos = photos.associateBy { it.id })
+    }
+
+    /** One set the photo view steps through: the tiles to click to reach its level, and its photos in order. */
+    enum class PhotoSet(val showBy: ShowBy, val enter: List<String>, val photos: List<Long>) {
+        MONTH(ShowBy.DATE_TAKEN, listOf("2019", "December"), listOf(1, 4, 2)),
+        MODEL(ShowBy.CAMERA, listOf("Canon", "Canon EOS 450D"), listOf(1, 2, 3)),
+        DATE_NOT_KNOWN(ShowBy.DATE_TAKEN, emptyList(), listOf(11, 12, 13)),
+        CAMERA_NOT_KNOWN(ShowBy.CAMERA, emptyList(), listOf(8, 9, 10)),
+        MODEL_NOT_KNOWN(ShowBy.CAMERA, listOf("Canon"), listOf(5, 6, 7)),
+    }
+
+    @ParameterizedTest
+    @EnumSource(PhotoSet::class)
+    fun `the arrow keys, Next and Previous stay within the set the photo was opened from`(set: PhotoSet) = runDesktopComposeUiTest(1024, 640) {
+        start(set.showBy, fiveSets())
+        set.enter.forEach { open(it) }
+        val back = "Back to ${set.enter.lastOrNull() ?: "My photos"}"
+        fun button(text: String) = onNode(hasText(text).and(hasClickAction()))
+        fun press(key: Key) {
+            onRoot().performKeyInput { pressKey(key) }
+            waitForIdle()
+        }
+        // The photo by its file name in the details, its place in the set, and which ends are greyed out.
+        fun assertOn(position: Int) {
+            val id = set.photos[position - 1]
+            awaitUntil("photo $id of $set") { shows("IMG_$id.JPG") }
+            assertTrue(shows("photo $position of 3"), "the place of photo $id")
+            assertTrue(shows(back), back)
+            if (position == 1) button("Previous").assertIsNotEnabled() else button("Previous").assertIsEnabled()
+            if (position == 3) button("Next").assertIsNotEnabled() else button("Next").assertIsEnabled()
+        }
+
+        openPhoto(set.photos.first())
+        assertOn(1)
+        press(Key.DirectionLeft)
+        assertOn(1)
+        press(Key.DirectionRight)
+        assertOn(2)
+        button("Next").performClick()
+        assertOn(3)
+        press(Key.DirectionRight)
+        button("Next").performClick()
+        waitForIdle()
+        assertOn(3)
+        button("Previous").performClick()
+        assertOn(2)
+        press(Key.DirectionLeft)
+        assertOn(1)
+    }
+
+    // ---- Up, the path and the scroll position ----
+
+    /** Twenty years with a photo each, then sixty photos with no date: more than a window of both. */
+    private fun longLibrary(): LibrarySnapshot {
+        val dated = (2001..2020).map { photoSummary(it.toLong(), 10, "y$it.jpg", LocalDateTime.of(it, 12, 25, 9, 0)) }
+        val undated = (1..60).map { photoSummary(it.toLong(), 10, "u%02d.jpg".format(it)) }
+        return library().copy(photos = (dated + undated).associateBy { it.id })
+    }
+
+    /** Turns the wheel over the grid until one of [nodes] (its number, how to find it) is wholly in the grid's middle; gives its number. */
+    private fun DesktopComposeUiTest.wheelTo(nodes: List<Pair<Long, SemanticsMatcher>>): Pair<Long, SemanticsMatcher> {
+        val grid = onAllNodes(hasScrollToIndexAction())[0]
+        repeat(200) {
+            val room = grid.fetchSemanticsNode().boundsInRoot
+            for (node in nodes) {
+                val found = onAllNodes(node.second).fetchSemanticsNodes().singleOrNull() ?: continue
+                val y = found.positionInRoot.y
+                // Whole, so that clicking it doesn't scroll it into view.
+                if (y >= room.top && y + found.size.height <= room.bottom) return node
+            }
+            grid.performMouseInput { moveTo(center); scroll(1f) }
+            waitForIdle()
+        }
+        error("the wheel never brought any of them into view")
+    }
+
+    private fun DesktopComposeUiTest.topOf(node: SemanticsMatcher): Float = onNode(node).fetchSemanticsNode().positionInRoot.y
+
     @Test
-    fun `the arrow in the photo view stays among the photos of the month`() = runDesktopComposeUiTest(1024, 640) {
-        start(ShowBy.DATE_TAKEN)
-        open("2019")
-        open("December")
-        openPhoto(2)
-        assertTrue(shows("Back to December"))
-        assertTrue(shows("1 of 2", substring = true))
+    fun `going back from a loose photo returns to the same scroll position`() = runDesktopComposeUiTest(1024, 640) {
+        start(ShowBy.DATE_TAKEN, longLibrary())
+        val (id, tile) = wheelTo((25L..60L).map { it to hasTestTag("$PHOTO_TILE_TAG_PREFIX$it") })
+        val before = topOf(tile)
+        onNode(tile).performClick()
+        awaitUntil("the photo view") { shows("IMG_$id.JPG") }
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        awaitUntil("the level again") { !shows("Back to", substring = true) && shows("Show by:") }
+        waitForIdle()
+        assertEquals(before, topOf(tile), "the photos are not where they were")
     }
 
     @Test
-    fun `a photo from a model or a loose set of cameras steps only within that set and goes back to its level`() = runDesktopComposeUiTest(1024, 640) {
-        start(ShowBy.CAMERA)
-        openPhoto(5)
-        assertTrue(shows("Back to My photos") && shows("1 of 2", substring = true), "the photos with no camera")
-        onRoot().performKeyInput { pressKey(Key.Escape) }
-        awaitUntil("the top level again") { !shows("Back to", substring = true) }
-        open("Canon")
-        openPhoto(4)
-        assertTrue(shows("Back to Canon") && shows("1 of 1", substring = true), "the Canon photo with no model")
-        onRoot().performKeyInput { pressKey(Key.Escape) }
-        awaitUntil("Canon again") { shows("Up to My photos") }
-        open("Canon EOS 450D")
-        openPhoto(1)
-        assertTrue(shows("Back to Canon EOS 450D") && shows("1 of 2", substring = true), "the model's photos")
+    fun `going up from a year returns to the same scroll position`() = runDesktopComposeUiTest(1024, 640) {
+        start(ShowBy.DATE_TAKEN, longLibrary())
+        val (year, tile) = wheelTo((2001L..2008L).map { it to hasText("$it").and(hasClickAction()) })
+        val before = topOf(tile)
+        open("$year")
+        onNode(hasText("Up to My photos").and(hasClickAction())).performClick()
+        awaitUntil("the top level") { !shows("Up to", substring = true) }
+        waitForIdle()
+        assertEquals(before, topOf(tile), "the tiles are not where they were")
+    }
+
+    @Test
+    fun `Up goes up one level and a path part straight to its level, by date and by camera`() = runDesktopComposeUiTest(1024, 640) {
+        start(ShowBy.DATE_TAKEN)
+        fun press(text: String) {
+            // Of the two My photos buttons the path's is the one furthest right.
+            val nodes = onAllNodes(hasText(text).and(hasClickAction()))
+            nodes[nodes.fetchSemanticsNodes().withIndex().maxBy { it.value.positionInRoot.x }.index].performClick()
+            waitForIdle()
+        }
+        for ((choice, group, inner) in listOf(Triple("Date taken", "2019", "December"), Triple("Camera", "Canon", "Canon EOS 450D"))) {
+            if (choice == "Camera") choose(choice)
+            open(group)
+            open(inner)
+            press("Up to $group")
+            awaitUntil("$group by Up") { shows("Up to My photos") && shows(inner) }
+            open(inner)
+            press(group)
+            awaitUntil("$group by the path") { shows("Up to My photos") && shows(inner) }
+            open(inner)
+            press("My photos")
+            awaitUntil("the top level by the path") { !shows("Up to", substring = true) && shows(group) }
+            onNode(hasText(choice).and(isSelectable())).assertIsSelected()
+        }
     }
 
     @Test

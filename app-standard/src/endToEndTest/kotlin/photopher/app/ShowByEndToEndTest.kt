@@ -71,7 +71,7 @@ class ShowByEndToEndTest {
         val levels: MutableList<GroupLevel> = Collections.synchronizedList(mutableListOf())
         val nav = NavState(parts.snapshot, grouping, parts.dispatchers.cpu, scope, parts.prefs.settings.value.showBy)
         private val choice = ShowByChoice(parts.prefs, nav, parts.lockState, scope)
-        private val after = AfterChange(parts.outcomes, MessagesState(), nav, parts.snapshot, grouping, choice, scope)
+        private val after = AfterChange(parts.outcomes, MessagesState(), nav, parts.snapshot, grouping, choice, parts.dispatchers.cpu, scope)
 
         init {
             scope.launch { nav.shown.filterNotNull().collect { levels += it.level } }

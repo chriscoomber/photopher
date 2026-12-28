@@ -132,7 +132,7 @@ private fun AppContent(parts: UiParts) {
     // The add-a-folder flow and the messages after a lock live for the whole window too: an outcome can arrive while
     // the user is anywhere, and the dialog is drawn over the whole window.
     val addFolder = remember(parts) { AddFolderFlow(parts.picker, parts.adding, parts.lockState, scope) }
-    val after = remember(parts) { AfterChange(parts.outcomes, messages, nav, parts.snapshot, grouping, showBy, scope) }
+    val after = remember(parts) { AfterChange(parts.outcomes, messages, nav, parts.snapshot, grouping, showBy, parts.dispatchers.cpu, scope) }
     val welcome = remember(parts) {
         WelcomeState(parts.tracking, parts.welcome, FolderPickStep(parts.picker, parts.adding), parts.pathKeys, screens::leaveWelcome, scope)
     }

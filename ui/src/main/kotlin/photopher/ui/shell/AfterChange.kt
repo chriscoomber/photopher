@@ -1,12 +1,16 @@
 package photopher.ui.shell
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import photopher.core.grouping.GroupKey
 import photopher.core.grouping.Grouping
 import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
+import photopher.core.place.TrackedFolderId
 import photopher.core.work.LockJob
 import photopher.core.work.LockOutcome
 import photopher.ui.browse.ShowByChoice
@@ -19,7 +23,7 @@ import photopher.ui.nav.NavState
  * Other jobs, and a look that stopped early, raise nothing yet.
  *
  * It collects [outcomes] in [scope] from the start, for the whole window, so no outcome is missed while the user
- * moves around. Main thread only.
+ * moves around. Main thread only; the grouping work for **Show them** runs on [cpu].
  */
 class AfterChange(
     outcomes: Flow<LockOutcome>,
@@ -28,6 +32,7 @@ class AfterChange(
     private val snapshot: StateFlow<LibrarySnapshot>,
     private val grouping: Grouping,
     private val showBy: ShowByChoice,
+    private val cpu: CoroutineDispatcher,
     scope: CoroutineScope,
 ) {
     init {
@@ -50,8 +55,21 @@ class AfterChange(
      * **Show them** on [notice]: leaves the photo view and shows the folder's top-level group; the top level when it
      * has none (yet). However the photos were shown, they are by folder from then on, and that is saved first: if it
      * can't be, the user stays where she is. The notice stays: only its **OK** removes it.
+     *
+     * Finding the group takes a moment. A click elsewhere in that moment gives way to it, because Folder is saved by
+     * then and the screen must show it; only a **Show by** button pressed later wins.
      */
     fun showThem(notice: FolderAddedNotice) {
-        showBy.chooseThen(ShowBy.FOLDER) { nav.showTopLevelFolder(grouping.topLevelKeyOf(snapshot.value, notice.folder)) }
+        showBy.chooseThen(ShowBy.FOLDER) { nav.showTopLevelFolder(topLevelGroupOf(notice.folder)) }
+    }
+
+    /** The key of [folder]'s top-level group in the snapshot current when this returns; null when it has none. */
+    private suspend fun topLevelGroupOf(folder: TrackedFolderId): GroupKey? {
+        while (true) {
+            val asked = snapshot.value
+            val key = withContext(cpu) { grouping.topLevelKeyOf(asked, folder) }
+            // A change meanwhile can give the folder another group (a chain that split), so look again.
+            if (snapshot.value === asked) return key
+        }
     }
 }

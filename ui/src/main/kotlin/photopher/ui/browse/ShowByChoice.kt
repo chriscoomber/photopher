@@ -44,9 +44,10 @@ class ShowByChoice(
 
     /**
      * Makes [showBy] the choice in force, then calls [go], which takes [nav] to a place in it. When it can't be saved
-     * [go] is not called, so the user stays where she is. For going straight to a group from a message.
+     * [go] is not called, so the user stays where she is. For going straight to a group from a message. [go] may
+     * suspend to work out where to go: a **Show by** button pressed meanwhile waits for it, and so wins.
      */
-    fun chooseThen(showBy: ShowBy, go: () -> Unit) {
+    fun chooseThen(showBy: ShowBy, go: suspend () -> Unit) {
         scope.launch { changing.withLock { if (save(showBy)) go() } }
     }
 

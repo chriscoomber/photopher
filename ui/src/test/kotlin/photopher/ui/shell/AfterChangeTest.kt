@@ -1,5 +1,7 @@
 package photopher.ui.shell
 
+import io.mockk.every
+import io.mockk.spyk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,7 @@ import photopher.core.work.LockState
 import photopher.core.work.StopReason
 import photopher.services.settings.Prefs
 import photopher.ui.FakeSettingsFile
+import photopher.ui.RecordingDispatcher
 import photopher.ui.browse.ShowByChoice
 import photopher.ui.folderNode
 import photopher.ui.nav.NavState
@@ -54,19 +57,25 @@ class AfterChangeTest {
         val after: AfterChange,
         val file: FakeSettingsFile,
         val prefs: Prefs,
+        val snapshot: MutableStateFlow<LibrarySnapshot>,
+        val grouping: Grouping,
+        val cpu: RecordingDispatcher,
+        val choice: ShowByChoice,
     )
 
     private suspend fun TestScope.rig(showBy: ShowBy = ShowBy.FOLDER): Rig {
         val outcomes = MutableSharedFlow<LockOutcome>(extraBufferCapacity = 8)
         val snapshot = MutableStateFlow(library)
-        val grouping = Grouping(Locale.ROOT)
-        val nav = NavState(snapshot, grouping, StandardTestDispatcher(testScheduler), backgroundScope, showBy)
+        val grouping = spyk(Grouping(Locale.ROOT))
+        val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
+        val nav = NavState(snapshot, grouping, cpu, backgroundScope, showBy)
         val messages = MessagesState()
         val file = FakeSettingsFile(Settings(showBy))
         val prefs = Prefs.load(file)
-        val after = AfterChange(outcomes, messages, nav, snapshot, grouping, ShowByChoice(prefs, nav, MutableStateFlow(LockState.Idle), backgroundScope) {}, backgroundScope)
+        val choice = ShowByChoice(prefs, nav, MutableStateFlow(LockState.Idle), backgroundScope) {}
+        val after = AfterChange(outcomes, messages, nav, snapshot, grouping, choice, cpu, backgroundScope)
         runCurrent()
-        return Rig(outcomes, messages, nav, after, file, prefs)
+        return Rig(outcomes, messages, nav, after, file, prefs, snapshot, grouping, cpu, choice)
     }
 
     private fun finished(photos: Int, alreadyInsideOf: String? = null, newPhotos: Int = photos) =
@@ -151,5 +160,57 @@ class AfterChangeTest {
         assertEquals(PhotoId(1), r.nav.photo.value?.photo)
         assertEquals(GroupKey.Top(ShowBy.CAMERA), r.nav.shown.value!!.level.key)
         assertEquals(ShowBy.CAMERA, r.prefs.settings.value.showBy)
+    }
+
+    private val showHolidays = FolderAddedNotice(holidaysId, "Holidays", FolderAddedNotice.Found(1))
+
+    /** Runs [meanwhile] once, while the group **Show them** goes to is being worked out. */
+    private fun Rig.duringTheLookup(meanwhile: () -> Unit) {
+        var first = true
+        every { grouping.topLevelKeyOf(any(), any()) } answers {
+            if (first) { first = false; meanwhile() }
+            callOriginal()
+        }
+    }
+
+    @Test
+    fun `show them works out the group on the CPU dispatcher`() = runTest {
+        val r = rig(ShowBy.CAMERA)
+        val onCpu = mutableListOf<Boolean>()
+        every { r.grouping.topLevelKeyOf(any(), any()) } answers { onCpu += r.cpu.isRunningOnIt; callOriginal() }
+        r.after.showThem(showHolidays); runCurrent()
+        assertEquals(listOf(true), onCpu)
+    }
+
+    @Test
+    fun `show them goes to the folder's group as it is after a change that comes meanwhile`() = runTest {
+        val r = rig(ShowBy.CAMERA)
+        // A photo in Holidays itself splits the chain: its top-level group is then Holidays, not Holidays › 2020.
+        r.duringTheLookup {
+            val added = photoSummary(3, 20, "c.jpg")
+            r.snapshot.value = library.copy(version = 2, photos = library.photos + (added.id to added))
+        }
+        r.after.showThem(showHolidays); runCurrent()
+        assertEquals(listOf("Holidays"), r.nav.shown.value!!.level.path.map { it.name })
+    }
+
+    @Test
+    fun `show them still goes to the folder when she opens a group or a photo meanwhile`() = runTest {
+        for (click in listOf<(Rig) -> Unit>({ it.nav.openPhoto(PhotoId(1)) }, { it.nav.open(GroupKey.Folder(FolderId(10))) })) {
+            val r = rig()
+            r.duringTheLookup { click(r) }
+            r.after.showThem(showHolidays); runCurrent()
+            assertNull(r.nav.photo.value)
+            assertEquals(listOf("Holidays › 2020"), r.nav.shown.value!!.level.path.map { it.name })
+        }
+    }
+
+    @Test
+    fun `a Show by button pressed while show them finds the group wins, on screen and in the file`() = runTest {
+        val r = rig(ShowBy.CAMERA)
+        r.duringTheLookup { r.choice.choose(ShowBy.DATE_TAKEN) }
+        r.after.showThem(showHolidays); runCurrent()
+        assertEquals(GroupKey.Top(ShowBy.DATE_TAKEN), r.nav.shown.value!!.level.key)
+        assertEquals(Settings(ShowBy.DATE_TAKEN), r.file.content)
     }
 }

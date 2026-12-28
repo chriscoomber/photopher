@@ -44,7 +44,8 @@ object Formats {
         return when {
             make == null -> model
             model == null -> make
-            model.startsWith(make, ignoreCase = true) || startsWithWord(model, make.substringBefore(' ')) -> model
+            // A model that starts with the whole make starts with its first word too.
+            startsWithWord(model, make.substringBefore(' ')) -> model
             else -> "$make $model"
         }
     }

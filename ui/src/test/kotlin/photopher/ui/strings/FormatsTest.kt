@@ -51,6 +51,7 @@ class FormatsTest {
         assertEquals("NIKON D750", Formats.camera(Camera("NIKON CORPORATION", "NIKON D750")))
         assertEquals("Olympus E-M10", Formats.camera(Camera("OLYMPUS IMAGING CORP.", "Olympus E-M10")))
         assertEquals("LG Electronics LGM-V300", Formats.camera(Camera("LG Electronics", "LGM-V300")), "only a whole word counts")
+        assertEquals("LG LGM-V300", Formats.camera(Camera("LG", "LGM-V300")), "a one-word make counts only as a whole word too")
         assertEquals("NIKON CORPORATION COOLPIX P900", Formats.camera(Camera("NIKON CORPORATION", "COOLPIX P900")))
     }
 

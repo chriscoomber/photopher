@@ -1113,6 +1113,8 @@ search add their own sources later).
   and the content change in the same frame.
 - **C-AfterChange**: **Show them** first saves Show by as Folder through `ShowByChoice`, then goes to the
   folder's group in one move; if it can't be saved she stays where she is, an open photo included.
+  The group is found on the CPU context, and again if the library changed meanwhile. A click elsewhere
+  in that moment gives way to it, since Folder is saved by then; a later Show by press wins.
 - **C-Shell**: Show by is the top bar's first group, on the empty states too; the photo view has no
   top bar.
 - **C-Kit**: joined choices (one of a set, shared edges, a tick on the chosen one), and a section
@@ -3084,10 +3086,13 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
     Copy and Ctrl+C with M-01, one action message at a time that survives moving between views,
     and the narrow layout keeping its scroll position across Previous and Next.
 - **Show by**: each choice from the top level, inside a group and on the empty states; both new
-  groupings down to their photos, with every heading and reason; Up, Escape, the back button and the
-  scroll position; photos opened from a month, a model and each loose set; **Show them** switching
-  to Folder; a failed save changing nothing; greyed out during a lock while the level on screen
-  fills in. End to end, each choice is there at the next start, under the startup check's lock.
+  groupings down to their photos, with every heading and reason; **Up** and the path's parts by date
+  and by camera, Escape and the back button by date; by date, the same scroll position after going up
+  from a year and after going back from a loose photo; in a month, a model and each loose set, the
+  arrow keys, **Next** and **Previous** stepping to both ends and no further; **Show them** switching
+  to Folder; a failed save changing nothing; greyed out during the startup check's and an added
+  folder's lock while the years on screen fill in. End to end, each choice is there at the next
+  start, under the startup check's lock.
 - **Folder naming**: D-16, D-17 and D-07 with M-30's reasons; a drive with and without a label.
   Renaming updates the Folders row, the top-level tile and the breadcrumb at once.
 - **S-12**: the count in the side bar; marks and Undo on the row; "None of these are photos" per
