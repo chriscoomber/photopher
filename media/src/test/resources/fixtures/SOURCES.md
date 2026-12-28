@@ -45,7 +45,7 @@ programs do it. `camera/` must be photos, `clear/` must be left out, and `doubt/
 |---|---|---|
 | `filter/camera/small.jpg`, `small.png`, `small.webp` | 48 x 48 (the PNG see-through) | date 2024:01:02 10:15:30, make "Photopher", model "Fixture One" |
 | `filter/camera/aperture-only.jpg` | 48 x 48 | aperture f/2.8 only |
-| `filter/clear/favicon.png`, `toolbar-icon.png`, `icon-128.png`, `icon-512.png` | 32, 48, 128 and 512 square, see-through but for the first | none |
+| `filter/clear/favicon.png`, `toolbar-icon.png`, `icon-128.png` | 32, 48 and 128 square, see-through but for the first | none |
 | `filter/clear/icon-few-colours.png` | 192 x 192, palette | none |
 | `filter/clear/button.webp`, `divider.jpg` | 88 x 31, 900 x 4 | none |
 | `filter/clear/STK-20240102-WA0003.webp` | 512 x 512 see-through, named as a messaging app's sticker | none |
@@ -58,5 +58,7 @@ programs do it. `camera/` must be photos, `clear/` must be left out, and `doubt/
 | `filter/doubt/IMG_0043.PNG`, `Bildschirmfoto 2024-01-02 101530.png` | screenshots with no clear sign | none |
 | `filter/doubt/logo.png`, `banner.jpg` | web graphics, 800 x 600 see-through and 728 x 90 | none |
 | `filter/doubt/round-portrait.png`, `cut-out.png` | 200 and 500 square, see-through, as pictures cut out of photos | none |
+| `filter/doubt/icon-512.png` | 512 square, see-through, as an app's icon | none |
+| `filter/doubt/holiday-square.png`, `holiday-small.png`, `holiday-thumbnail.png` | 400 x 400, 250 x 180 and 200 x 200, solid, saved with a transparency channel as some programs always do | none |
 
 libheif may rewrite the Exif orientation it stores for a HEIC; the tests do not depend on it.

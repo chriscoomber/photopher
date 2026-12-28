@@ -17,6 +17,7 @@ import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.ImageFormat
 import photopher.core.photo.Orientation
+import photopher.core.photo.PixelSize
 import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
 import photopher.core.photo.IdentityDetails
@@ -57,6 +58,8 @@ import photopher.core.ports.PreviewSource
 import photopher.core.ports.RenderResult
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
+import photopher.core.ports.SeeThroughCheck
+import photopher.core.ports.SeeThroughLook
 import photopher.core.ports.StoredFile
 import photopher.core.ports.StoredPreview
 import photopher.core.ports.TargetSize
@@ -85,6 +88,12 @@ object Content {
 
     /** A part that says the image marks itself as a screenshot; it is left out when it also has no make or model. */
     const val SCREENSHOT = "SCREENSHOT"
+
+    /** A part that makes the image a 128 pixel square whose header says it may be see-through. */
+    const val MAY_BE_SEE_THROUGH = "MAY_BE_SEE_THROUGH"
+
+    /** A part that says a look at such an image finds no see-through pixel. */
+    const val SOLID = "SOLID"
 
     /** Content whose recorded details are [date] (null: none), [make] and [model], made distinct by [tag]. */
     fun withDetails(tag: String, date: String? = "2020-01-01T00:00", make: String = "M", model: String = "N"): String =
@@ -203,8 +212,25 @@ class FakeMetadata : MetadataReader {
         val parts = content.split(';').associate { part -> part.substringBefore('=') to part.substringAfter('=', "") }
         val date = if (Content.UNDATED in parts) null else parts["date"]?.let(LocalDateTime::parse) ?: LocalDateTime.of(2020, 1, 1, 0, 0)
         val camera = Camera((parts["make"] ?: "M").ifEmpty { null }, (parts["model"] ?: "N").ifEmpty { null })
-        val signs = RecordedSigns(markedAsScreenshot = Content.SCREENSHOT in parts)
-        return MetadataResult.Read(format, PhotoDetails(date, camera, Orientation.NORMAL, null), signs)
+        val mayBeSeeThrough = Content.MAY_BE_SEE_THROUGH in parts
+        val signs = RecordedSigns(markedAsScreenshot = Content.SCREENSHOT in parts, hasTransparency = mayBeSeeThrough)
+        val size = if (mayBeSeeThrough) PixelSize(128, 128) else null
+        return MetadataResult.Read(format, PhotoDetails(date, camera, Orientation.NORMAL, size), signs)
+    }
+}
+
+/** Finds an image see-through unless its content says otherwise; records what it was asked to look at. */
+class FakeSeeThroughCheck : SeeThroughCheck {
+    val looked: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    override suspend fun look(bytes: ByteArray): SeeThroughLook {
+        val content = text(bytes)
+        looked.add(content)
+        return when {
+            content.startsWith(Content.UNDECODABLE) -> SeeThroughLook.UNREADABLE
+            Content.SOLID in content.split(';') -> SeeThroughLook.SOLID
+            else -> SeeThroughLook.SEE_THROUGH
+        }
     }
 }
 

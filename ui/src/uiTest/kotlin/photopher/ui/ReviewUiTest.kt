@@ -27,6 +27,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import photopher.core.appearance.Appearance
 import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
@@ -39,6 +42,8 @@ import photopher.ui.kit.WARNING_ICON_TAG
 import photopher.ui.kit.reviewRowTag
 import photopher.ui.shell.LEFT_OUT_TAG
 import photopher.ui.shell.MY_PHOTOS_TAG
+import photopher.ui.theme.highContrastColors
+import photopher.ui.theme.normalColors
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -269,6 +274,47 @@ class ReviewUiTest {
         }
     }
 
+    @ParameterizedTest(name = "at {0} in {1}")
+    @MethodSource("wideWindowsInEveryAppearance")
+    fun `long names and headings fit in wide windows, with Show on its own row`(width: Int, name: String, appearance: Appearance) =
+        runDesktopComposeUiTest(width, 640) {
+            showApp(leftOutRig(), startOnWelcome = false, appearance)
+            openLeftOut()
+            // Larger text needs the wider window to have the picture beside the list.
+            val wide = width >= if (appearance.largerText) WIDE_LARGER else WIDE
+            fun check(moment: String, pictures: Int) {
+                assertNoTextClipped()
+                assertEquals(pictures, countOf(REVIEW_PICTURE_TAG), moment)
+                val row = rowBounds(1)
+                val button = showButton(1).getUnclippedBoundsInRoot()
+                assertTrue(
+                    button.left >= row.left && button.right <= row.right && button.top >= row.top && button.bottom <= row.bottom,
+                    "$moment: Show at $button is not on its row $row",
+                )
+                if (wide) assertTrue(row.right < pictureBounds().left, "$moment: the row $row runs under the picture ${pictureBounds()}")
+            }
+            check("before", pictures = if (wide) 1 else 0)
+            pressShow(1)
+            check("shown", pictures = 1)
+        }
+
+    @Test
+    fun `the row being shown has the chosen fill and a bar at its left, and the others don't`() {
+        for ((name, appearance) in appearanceCombinations) runDesktopComposeUiTest(WIDE_LARGER, 640) {
+            showApp(rig(), startOnWelcome = false, appearance)
+            openLeftOut()
+            pressShow(101)
+            val colors = if (appearance.highContrast) highContrastColors() else normalColors()
+            // Inside the card's 2 pixel edge: on the bar, and in the padding beside it, clear of the words.
+            fun look(id: Long) = onNode(hasTestTag(reviewRowTag(id))).captureToImage().toPixelMap().let { it[4, it.height / 2] to it[11, it.height / 2] }
+            assertEquals(colors.accent to colors.chosen, look(101), "$name: shown")
+            assertEquals(colors.surface to colors.surface, look(102), "$name: not shown")
+            pressShow(102)
+            assertEquals(colors.surface to colors.surface, look(101), "$name: no longer shown")
+            assertEquals(colors.accent to colors.chosen, look(102), "$name: shown instead")
+        }
+    }
+
     @Test
     fun `beside a long list the picture stays in view while the list scrolls, also with the wheel over it`() = runDesktopComposeUiTest(1400, 640) {
         showApp(rig(manyImages(60)), startOnWelcome = false)
@@ -394,5 +440,11 @@ class ReviewUiTest {
         rig.snapshot.value = library(leftOut = 0, photos = 0, version = 2)
         awaitUntil("the line to go") { !shows("left out because", substring = true) }
         assertFalse(shows("Check them"))
+    }
+
+    companion object {
+        @JvmStatic
+        fun wideWindowsInEveryAppearance(): List<Arguments> =
+            listOf(WIDE, WIDE_LARGER).flatMap { width -> appearanceCombinations.map { (name, appearance) -> Arguments.of(width, name, appearance) } }
     }
 }

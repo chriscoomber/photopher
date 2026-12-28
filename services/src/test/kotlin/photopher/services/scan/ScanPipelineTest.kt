@@ -51,7 +51,7 @@ class ScanPipelineTest {
         val catalog = FakeCatalog()
         val previews = FakePreviews()
         val pipeline get() = ScanPipeline(
-            tree, metadata, decoder, thumbnails, catalog, catalog, previews, analyzers, UpperCaseUtf16PathKeys, dispatchers, settings,
+            tree, metadata, FakeSeeThroughCheck(), decoder, thumbnails, catalog, catalog, previews, analyzers, UpperCaseUtf16PathKeys, dispatchers, settings,
         )
 
         fun photos(vararg names: String) = names.forEach { tree.file(root.resolve(it), "photo-$it") }

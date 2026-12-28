@@ -139,6 +139,53 @@ class LibraryCatalogTest {
     }
 
     @Test
+    fun `a photo that becomes an icon and then a photo again keeps its row, with change sets equal to a fresh load each time`() {
+        val library = temp.resolve("library")
+        val file = library.resolve("changing.jpg")
+        val taken = "2024:01:02 10:15:30"
+        writePicture(library.resolve("a.jpg"))
+        writeDatedPicture(file, taken, 320, 240)
+        ScanRig(temp.resolve("appdata"), listOf(library)).use { rig ->
+            rig.firstScan(rig.track(library))
+            val id = runBlocking { rig.catalog.loadLibrary().photos.single { it.nameKey.value == "CHANGING.JPG" }.id }
+            val lock = MutableStateFlow<LockState>(LockState.Idle)
+            val live = Library(rig.catalog, rig.catalog.changes, lock, rig.dispatchers.library)
+            val scope = CoroutineScope(Job())
+            fun check() {
+                lock.value = LockState.Locked(LockKind.STARTUP_CHECK, 0, 0, Instant.now())
+                assertEquals(0, rig.startupCheck().result.replaced, "the same date and no camera, so the same picture")
+                lock.value = LockState.Idle
+                assertSameAsCatalog(rig, live)
+            }
+            fun awaitPreview(there: Boolean) = runBlocking {
+                withTimeout(10.seconds) { while ((rig.previews.get(id) != null) != there) delay(25) }
+            }
+            try {
+                runBlocking {
+                    live.start(scope)
+                    rig.previews.followCatalog(rig.catalog.changes, scope)
+                }
+                assertTrue(id in live.snapshot.value.photos)
+
+                writeDatedPicture(file, taken, 48, 48)
+                check()
+                assertTrue(id !in live.snapshot.value.photos)
+                assertEquals(1, live.snapshot.value.leftOutCount)
+                assertEquals(listOf(id), runBlocking { rig.catalog.leftOutImages() }.map { it.id })
+                awaitPreview(there = false)
+
+                writeDatedPicture(file, taken, 400, 300)
+                check()
+                assertTrue(id in live.snapshot.value.photos)
+                assertEquals(0, live.snapshot.value.leftOutCount)
+                awaitPreview(there = true)
+            } finally {
+                scope.cancel()
+            }
+        }
+    }
+
+    @Test
     fun `a library started on a catalog that already holds photos starts with them`() {
         val library = temp.resolve("library")
         writePicture(library.resolve("a.jpg"))

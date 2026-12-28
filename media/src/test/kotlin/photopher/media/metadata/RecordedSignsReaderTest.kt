@@ -22,6 +22,7 @@ import photopher.core.photo.RecordedSigns
 import photopher.core.ports.MetadataResult
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.CRC32
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,6 +50,14 @@ class RecordedSignsReaderTest {
         val picture = ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN).put(0x2F).putInt(size).array()
         return ByteBuffer.allocate(20 + picture.size).order(ByteOrder.LITTLE_ENDIAN)
             .put("RIFF".toByteArray()).putInt(12 + picture.size).put("WEBPVP8L".toByteArray()).putInt(picture.size).put(picture).array()
+    }
+
+    /** [png] with white named as see-through: a `tRNS` chunk (three 16-bit values) right after the 33 bytes of signature and header. */
+    private fun withTransparentColour(png: ByteArray): ByteArray {
+        val named = "tRNS".toByteArray() + byteArrayOf(0, -1, 0, -1, 0, -1)
+        val checksum = CRC32().apply { update(named) }.value.toInt()
+        val chunk = ByteBuffer.allocate(8 + named.size).putInt(6).put(named).putInt(checksum).array()
+        return png.copyOf(33) + chunk + png.copyOfRange(33, png.size)
     }
 
     private fun comment(text: String) =
@@ -133,6 +142,21 @@ class RecordedSignsReaderTest {
     fun `reads from a PNG's header whether it can be see-through`() {
         assertTrue(signsIn(picture(EncodedImageFormat.PNG, ColorAlphaType.PREMUL)).hasTransparency)
         assertEquals(RecordedSigns.NONE, signsIn(picture(EncodedImageFormat.PNG, ColorAlphaType.OPAQUE)))
+    }
+
+    @Test
+    fun `a solid PNG saved with a transparency channel reads as one that may be see-through`() {
+        val solid = Surface.makeRaster(ImageInfo(100, 80, ColorType.N32, ColorAlphaType.PREMUL)).use { surface ->
+            surface.canvas.clear(Color.WHITE)
+            surface.makeImageSnapshot().use { checkNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes }
+        }
+        assertTrue(signsIn(solid).hasTransparency)
+    }
+
+    @Test
+    fun `a PNG that names one of its colours see-through, with no transparency channel, may be see-through`() {
+        val opaque = picture(EncodedImageFormat.PNG, ColorAlphaType.OPAQUE)
+        assertEquals(RecordedSigns(hasTransparency = true), signsIn(withTransparentColour(opaque)))
     }
 
     @Test

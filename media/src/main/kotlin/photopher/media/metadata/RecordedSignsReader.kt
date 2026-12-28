@@ -18,7 +18,7 @@ internal object RecordedSignsReader {
     fun read(metadata: Metadata, bytes: ByteArray): RecordedSigns = RecordedSigns(
         hasCaptureDetails = hasExposure(metadata) || hasPosition(metadata) || hasCaptureXmp(metadata),
         markedAsScreenshot = comments(metadata).any { it.trim().equals(SCREENSHOT_COMMENT, ignoreCase = true) },
-        hasTransparency = isSeeThroughPng(metadata) || isSeeThroughWebp(metadata, bytes),
+        hasTransparency = mayBeSeeThroughPng(metadata) || mayBeSeeThroughWebp(metadata, bytes),
         hasFewColours = pngs(metadata).any { it.getInteger(PngDirectory.TAG_COLOR_TYPE) == PNG_PALETTE },
     )
 
@@ -46,19 +46,20 @@ internal object RecordedSignsReader {
 
     private fun pngs(metadata: Metadata) = metadata.getDirectoriesOfType(PngDirectory::class.java)
 
-    private fun isSeeThroughPng(metadata: Metadata): Boolean = pngs(metadata).any { png ->
+    /** A transparency channel, or a colour named as see-through. Whether any pixel uses it takes decoding to know. */
+    private fun mayBeSeeThroughPng(metadata: Metadata): Boolean = pngs(metadata).any { png ->
         png.getInteger(PngDirectory.TAG_COLOR_TYPE) in PNG_WITH_ALPHA || png.containsTag(PngDirectory.TAG_PALETTE_HAS_TRANSPARENCY)
     }
 
-    private fun isSeeThroughWebp(metadata: Metadata, bytes: ByteArray): Boolean =
+    private fun mayBeSeeThroughWebp(metadata: Metadata, bytes: ByteArray): Boolean =
         metadata.getDirectoriesOfType(WebpDirectory::class.java).any { it.getBooleanObject(WebpDirectory.TAG_HAS_ALPHA) == true } ||
-            isSeeThroughLossless(bytes)
+            mayBeSeeThroughLossless(bytes)
 
     /**
      * A simple lossless WebP keeps its "alpha is used" bit in the picture's own header, which the library passes over:
      * RIFF header (12 bytes), "VP8L", chunk size, the 0x2F signature, then 14 bits of width, 14 of height and the bit.
      */
-    private fun isSeeThroughLossless(bytes: ByteArray): Boolean =
+    private fun mayBeSeeThroughLossless(bytes: ByteArray): Boolean =
         bytes.size > 24 && String(bytes, 8, 8, Charsets.ISO_8859_1) == "WEBPVP8L" &&
             bytes[20] == 0x2F.toByte() && bytes[24].toInt() and 0x10 != 0
 

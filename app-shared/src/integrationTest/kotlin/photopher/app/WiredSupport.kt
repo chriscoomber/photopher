@@ -34,6 +34,8 @@ import java.lang.foreign.MemoryLayout
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -143,6 +145,26 @@ internal fun writePicture(path: Path, width: Int = 320, height: Int = 240, forma
         surface.canvas.clear(colour)
         surface.makeImageSnapshot().use { Files.write(path, checkNotNull(it.encodeToData(format, 90)).bytes) }
     }
+}
+
+/** [jpeg] with the TIFF block [tiff] in an EXIF segment, put right after the file's two-byte start. */
+internal fun jpegWithExif(jpeg: ByteArray, tiff: ByteArray): ByteArray {
+    val header = "Exif".toByteArray() + byteArrayOf(0, 0)
+    val length = 2 + header.size + tiff.size
+    val segment = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), (length shr 8).toByte(), length.toByte()) + header + tiff
+    return jpeg.copyOfRange(0, 2) + segment + jpeg.copyOfRange(2, jpeg.size)
+}
+
+/** A solid-colour JPEG at [path] that records when it was [takenAt] ("2024:01:02 10:15:30") and no camera. */
+internal fun writeDatedPicture(path: Path, takenAt: String, width: Int, height: Int) {
+    writePicture(path, width, height)
+    // The main directory holds only the pointer (0x8769) to the Exif one at 26, which holds the date (0x9003), kept at 44.
+    val tiff = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+        .put("II".toByteArray()).putShort(42).putInt(8)
+        .putShort(1).putShort(0x8769.toShort()).putShort(4).putInt(1).putInt(26).putInt(0)
+        .putShort(1).putShort(0x9003.toShort()).putShort(2).putInt(20).putInt(44).putInt(0)
+        .put(takenAt.toByteArray()).array()
+    Files.write(path, jpegWithExif(Files.readAllBytes(path), tiff))
 }
 
 /** Runs a Windows tool and returns its exit code and output. */

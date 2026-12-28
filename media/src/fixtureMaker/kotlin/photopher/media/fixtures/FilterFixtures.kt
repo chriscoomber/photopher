@@ -42,7 +42,6 @@ internal object FilterFixtures {
         put("clear/divider.jpg", jpeg(900, 4))
         put("clear/icon-128.png", shapes(128, 128, EncodedImageFormat.PNG, seeThrough = true))
         put("clear/icon-few-colours.png", PngParts.withPalette(192, 192))
-        put("clear/icon-512.png", shapes(512, 512, EncodedImageFormat.PNG, seeThrough = true))
         put("clear/STK-20240102-WA0003.webp", shapes(512, 512, EncodedImageFormat.WEBP, seeThrough = true))
         // An iPhone dates its screenshots and marks them in the comment; the name is any photo's.
         put("clear/IMG_0042.PNG", PngParts.withExif(shapes(1170, 2532, EncodedImageFormat.PNG), ExifBlock.tiff(RecordedDetails(taken, comment = "Screenshot"))))
@@ -62,6 +61,11 @@ internal object FilterFixtures {
         put("doubt/banner.jpg", jpeg(728, 90))
         put("doubt/round-portrait.png", shapes(200, 200, EncodedImageFormat.PNG, seeThrough = true))
         put("doubt/cut-out.png", shapes(500, 500, EncodedImageFormat.PNG, seeThrough = true))
+        put("doubt/icon-512.png", shapes(512, 512, EncodedImageFormat.PNG, seeThrough = true))
+        // Solid photos saved by a program that always writes the transparency channel.
+        put("doubt/holiday-square.png", shapes(400, 400, EncodedImageFormat.PNG, solidWithAlpha = true))
+        put("doubt/holiday-small.png", shapes(250, 180, EncodedImageFormat.PNG, solidWithAlpha = true))
+        put("doubt/holiday-thumbnail.png", shapes(200, 200, EncodedImageFormat.PNG, solidWithAlpha = true))
     }
 
     private fun jpeg(width: Int, height: Int, details: RecordedDetails = RecordedDetails()): ByteArray {
@@ -69,9 +73,12 @@ internal object FilterFixtures {
         return ExifBlock.jpegSegment(details)?.let { ExifBlock.insertIntoJpeg(plain, it) } ?: plain
     }
 
-    /** A disc on a plain ground, or on nothing when [seeThrough]. */
-    private fun shapes(width: Int, height: Int, format: EncodedImageFormat, seeThrough: Boolean = false): ByteArray {
-        val alpha = if (seeThrough) ColorAlphaType.PREMUL else ColorAlphaType.OPAQUE
+    /**
+     * A disc on a plain ground, or on nothing when [seeThrough]. [solidWithAlpha] keeps the plain ground but writes the
+     * file with a transparency channel, every pixel of it solid.
+     */
+    private fun shapes(width: Int, height: Int, format: EncodedImageFormat, seeThrough: Boolean = false, solidWithAlpha: Boolean = false): ByteArray {
+        val alpha = if (seeThrough || solidWithAlpha) ColorAlphaType.PREMUL else ColorAlphaType.OPAQUE
         return Surface.makeRaster(ImageInfo(width, height, ColorType.N32, alpha)).use { surface ->
             surface.canvas.clear(if (seeThrough) Color.TRANSPARENT else Color.makeRGB(100, 160, 230))
             disc(surface.canvas, width / 2f, height / 2f, minOf(width, height) / 3f)

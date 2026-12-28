@@ -17,6 +17,7 @@ import photopher.core.ports.ImageDecoder
 import photopher.core.ports.MetadataReader
 import photopher.core.ports.PhotoAnalyzer
 import photopher.core.ports.ThumbnailMaker
+import photopher.core.ports.SeeThroughCheck
 import photopher.core.ports.ThumbnailStore
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -34,6 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class ScanPipeline(
     private val files: FileSystemPort,
     private val metadata: MetadataReader,
+    private val seeThrough: SeeThroughCheck,
     private val decoder: ImageDecoder,
     private val thumbnails: ThumbnailMaker,
     private val catalogReader: CatalogReader,
@@ -136,7 +138,7 @@ class ScanPipeline(
         val readerJobs = List(settings.readers) { launch(dispatchers.io) { readers.run(found, read, processed) } }
         launch { readerJobs.joinAll(); read.close() }
 
-        val processors = Processors(metadata, decoder, thumbnails, settings.previewEdgePx, keepPicture = hasAnalyzers)
+        val processors = Processors(metadata, seeThrough, decoder, thumbnails, settings.previewEdgePx, keepPicture = hasAnalyzers)
         val processorJobs = List(settings.processors) { launch(dispatchers.cpu) { processors.run(read, processed) } }
         launch {
             // Both the readers (problems) and the processors send into this channel.

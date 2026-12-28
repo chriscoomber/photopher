@@ -138,7 +138,7 @@ private fun onlyLeftOutLibrary(): LibrarySnapshot =
 private const val LONG_FILE = "Screenshot of a very long conversation about the family holiday_2023-08-14-10-41-22-123_com.messaging.app.png"
 
 /** Two left-out images with long names under a long heading. */
-private fun leftOutRig(): Rig = Rig(
+internal fun leftOutRig(): Rig = Rig(
     snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().copy(leftOutCount = 2)),
     leftOut = listOf(
         leftOutFolder(10, "$LONGEST_FRIENDLY_NAME › $LONG_NAME › Sent", "$LONG_PLACE\\$LONG_NAME\\Sent", 1L to LONG_FILE, 2L to "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.png"),

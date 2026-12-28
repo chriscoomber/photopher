@@ -47,12 +47,12 @@ class LeftOutImagesWiredTest {
     }
 
     /**
-     * Pictures holds a photo, an icon and Chain › Holidays (Chain itself holds only a screenshot), and Icons, which
+     * Pictures holds a photo, a sticker and Chain › Holidays (Chain itself holds only a screenshot), and Icons, which
      * holds nothing but icons.
      */
     private fun mixedFolder() {
         writePicture(pictures.resolve("photo.jpg"))
-        fixture("filter/clear/icon-512.png", pictures)
+        fixture("filter/clear/STK-20240102-WA0003.webp", pictures)
         fixture("filter/clear/Screenshot (12).png", pictures.resolve("Chain"))
         writePicture(pictures.resolve("Chain").resolve("Holidays").resolve("beach.jpg"))
         fixture("filter/clear/favicon.png", pictures.resolve("Icons"))
@@ -113,6 +113,21 @@ class LeftOutImagesWiredTest {
     }
 
     @Test
+    fun `small images that may be see-through are left out only when they are, and a cut-off one is a damaged photo`() {
+        fixture("filter/clear/icon-128.png", pictures)
+        fixture("filter/doubt/holiday-small.png", pictures)
+        val cutOff = fixture("filter/clear/icon-128.png", pictures, "cut off.png")
+        Files.write(cutOff, Files.readAllBytes(cutOff).let { it.copyOf(it.size - 30) })
+        ScanRig(temp.resolve("appdata"), listOf(pictures)).use { rig ->
+            assertEquals(1, rig.firstScan(rig.track(pictures)).result.newPhotos)
+            assertEquals(listOf("icon-128.png"), rig.leftOut().flatMap { it.images }.map { it.fileName })
+            assertEquals(listOf("HOLIDAY-SMALL.PNG"), rig.snapshot().photos.values.map { it.nameKey.value })
+            assertEquals(listOf(SkippedRow(cutOff.toString(), "FILE", "DAMAGED")), rig.skippedItems())
+            assertEquals(3, rig.files.read.size, "each file is opened once")
+        }
+    }
+
+    @Test
     fun `a second check with no changes opens no file, left-out images included`() {
         mixedFolder()
         ScanRig(temp.resolve("appdata"), listOf(pictures)).use { rig ->
@@ -140,7 +155,7 @@ class LeftOutImagesWiredTest {
             rig.firstScan(listOf(rig.track(pictures), rig.track(wedding), rig.track(icons, "My icons", reachedByOuter = true)))
             assertEquals(
                 listOf(
-                    "Pictures" to listOf("icon-512.png"),
+                    "Pictures" to listOf("STK-20240102-WA0003.webp"),
                     "Pictures › Chain" to listOf("Screenshot (12).png"),
                     "Pictures › Icons" to listOf("favicon.png"),
                     "Pictures › Icons › Buttons" to listOf("button.webp"),
@@ -161,12 +176,9 @@ class LeftOutImagesWiredTest {
             Paint().use { blue -> surface.canvas.drawRect(Rect.makeXYWH(160f, 0f, 160f, 240f), blue.apply { color = 0xFF2020E0.toInt() }) }
             surface.makeImageSnapshot().use { checkNotNull(it.encodeToData(EncodedImageFormat.JPEG, 95)).bytes }
         }
-        // An EXIF segment holding only the orientation (6), put right after the file's two-byte start.
+        // The details hold only the orientation (6).
         val tiff = byteArrayOf(0x49, 0x49, 0x2A, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0)
-        val header = "Exif".toByteArray() + byteArrayOf(0, 0)
-        val length = 2 + header.size + tiff.size
-        val segment = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), (length shr 8).toByte(), length.toByte()) + header + tiff
-        Files.write(path, jpeg.copyOfRange(0, 2) + segment + jpeg.copyOfRange(2, jpeg.size))
+        Files.write(path, jpegWithExif(jpeg, tiff))
     }
 
     @Test
@@ -193,15 +205,15 @@ class LeftOutImagesWiredTest {
 
     @Test
     fun `an image that has since become online-only is never opened, and one spoilt since can't be shown`() {
-        fixture("filter/clear/icon-512.png", pictures)
+        fixture("filter/clear/STK-20240102-WA0003.webp", pictures)
         val spoilt = fixture("filter/clear/toolbar-icon.png", pictures)
         ScanRig(temp.resolve("appdata"), listOf(pictures)).use { rig ->
             rig.firstScan(rig.track(pictures))
             val review = rig.review()
-            val id = rig.leftOutId("icon-512.png")
+            val id = rig.leftOutId("STK-20240102-WA0003.webp")
             assertIs<ImageResult.Loaded>(runBlocking { review.show(id, target) })
             // The guard answers before opening: the file itself is still there and whole, so opening it would show it.
-            rig.onlineOnly.add(pictures.resolve("icon-512.png"))
+            rig.onlineOnly.add(pictures.resolve("STK-20240102-WA0003.webp"))
             assertEquals(ImageResult.Damaged, runBlocking { review.show(id, target) })
             fixture("problems/random-bytes.jpg", pictures, spoilt.fileName.toString())
             assertEquals(ImageResult.Damaged, runBlocking { review.show(rig.leftOutId("toolbar-icon.png"), target) })

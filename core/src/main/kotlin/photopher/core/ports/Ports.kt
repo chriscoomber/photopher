@@ -307,6 +307,28 @@ sealed interface TargetSize {
 /** Which decoding path made a picture (for the timing report and the tests). */
 enum class DecodeRoute { JPEG_SCALED, JPEG_FULL, SKIA_FULL, HEIC_THUMBNAIL, HEIC_PRIMARY }
 
+/** What an image's pixels say about see-through parts. */
+enum class SeeThroughLook {
+    /** At least one pixel is more see-through than solid. */
+    SEE_THROUGH,
+
+    /** Every pixel is solid, or nearly. */
+    SOLID,
+
+    /** The bytes are damaged, cut off or not a supported picture. */
+    UNREADABLE,
+}
+
+/**
+ * Port for looking whether an image really has see-through parts, which its header can't tell. It decodes the whole
+ * picture, so it is for the small ones the classifier can't settle. Never throws for bad input; switches to its own
+ * context.
+ */
+interface SeeThroughCheck {
+    /** Decodes [bytes] at full size and looks at every pixel. For an animated picture, at its first frame. */
+    suspend fun look(bytes: ByteArray): SeeThroughLook
+}
+
 /** What decoding a photo's bytes gave. */
 sealed interface DecodeResult {
     /** The decoded, upright, scaled [picture], and the [route] that made it. */

@@ -36,10 +36,11 @@ class ScannerLeftOutTest {
         val tree = FakeTree().also { it.dir(root) }
         val catalog = FakeCatalog()
         val previews = FakePreviews()
+        val look = FakeSeeThroughCheck()
         val decoder = FakeDecoder()
         val analyzer = FakeAnalyzer()
         private val pipeline = ScanPipeline(
-            tree, FakeMetadata(), decoder, FakeThumbnails(), catalog, catalog, previews, listOf(analyzer),
+            tree, FakeMetadata(), look, decoder, FakeThumbnails(), catalog, catalog, previews, listOf(analyzer),
             UpperCaseUtf16PathKeys, dispatchersOf(dispatcher),
             PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1),
         )
@@ -67,6 +68,7 @@ class ScannerLeftOutTest {
 
     /** No camera recorded, so only the date says whether it is the same image; [tag] makes its content distinct. */
     private fun photoOf(tag: String, date: String? = "2020-01-01T00:00") = Content.withDetails(tag, date, make = "", model = "")
+    private fun mayBeSeeThrough(tag: String) = photoOf(tag) + ";" + Content.MAY_BE_SEE_THROUGH
     private fun screenshotOf(tag: String, date: String? = "2020-01-01T00:00") = photoOf(tag, date) + ";" + Content.SCREENSHOT
 
     // --- the first look ---------------------------------------------------------------------------
@@ -102,6 +104,56 @@ class ScannerLeftOutTest {
         rig.check()
         assertEquals(Verdict.LEFT_OUT, rig.verdictOf("Screenshot (3).png"))
     }
+
+    // --- small images that may be see-through -------------------------------------------------------
+
+    @Test
+    fun `a small image that may be see-through is left out only when a look finds see-through parts`() = runTest {
+        val rig = rig()
+        rig.tree.file(root.resolve("icon.png"), mayBeSeeThrough("icon"))
+        rig.tree.file(root.resolve("photo.png"), mayBeSeeThrough("photo") + ";" + Content.SOLID)
+        assertEquals(1, rig.check().newPhotos)
+        assertEquals(Verdict.LEFT_OUT, rig.verdictOf("icon.png"))
+        assertEquals(Verdict.PHOTO, rig.verdictOf("photo.png"))
+        assertEquals(setOf(rig.row("photo.png").id), rig.previews.byId.keys)
+        assertEquals(1, rig.decoder.targets.size, "only the photo is decoded for a preview")
+        assertEquals(2, rig.tree.reads.size, "each file is opened once")
+    }
+
+    @Test
+    fun `a small image that may be see-through but can't be decoded is a damaged photo, not left out`() = runTest {
+        val rig = rig()
+        val path = rig.tree.file(root.resolve("broken.png"), Content.UNDECODABLE + ";make=;model=;" + Content.MAY_BE_SEE_THROUGH)
+        val result = rig.check()
+        assertTrue(rig.catalog.allRows().isEmpty())
+        assertEquals(0, result.newPhotos)
+        assertEquals(1, rig.look.looked.size)
+        assertEquals(listOf(path.toString()), rig.catalog.skippedWrites.flatMap { it.items }.map { it.path })
+    }
+
+    @Test
+    fun `no image that is settled without it is looked at`() = runTest {
+        val rig = rig()
+        rig.photo("a.jpg"); rig.screenshot("b.png")
+        rig.tree.file(root.resolve("Screenshot (1).png"), mayBeSeeThrough("named"))
+        rig.tree.file(root.resolve("camera.png"), Content.withDetails("camera") + ";" + Content.MAY_BE_SEE_THROUGH)
+        rig.check()
+        assertEquals(emptyList(), rig.look.looked.toList())
+    }
+
+    @Test
+    fun `an unchanged small image is neither opened nor looked at again, left out or not`() = runTest {
+        val rig = rig()
+        rig.tree.file(root.resolve("icon.png"), mayBeSeeThrough("icon"))
+        rig.tree.file(root.resolve("photo.png"), mayBeSeeThrough("photo") + ";" + Content.SOLID)
+        rig.check()
+        rig.tree.reads.clear(); rig.look.looked.clear()
+        rig.check()
+        assertEquals(emptyList(), rig.tree.reads.toList())
+        assertEquals(emptyList(), rig.look.looked.toList())
+    }
+
+    // --- counts and hidden files --------------------------------------------------------------------
 
     @Test
     fun `the new photo count leaves out new left-out images`() = runTest {

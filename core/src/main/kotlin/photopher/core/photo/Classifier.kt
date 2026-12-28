@@ -2,14 +2,17 @@ package photopher.core.photo
 
 /**
  * What an image's own data says, beyond its camera and size, that helps tell a photo from other images. Read from the
- * file's header and recorded details only, never from the decoded picture.
+ * file's header and recorded details only, not from the decoded picture.
  */
 data class RecordedSigns(
     /** Something only a camera or phone records when taking a picture: exposure, aperture, focal length, lens or position. */
     val hasCaptureDetails: Boolean = false,
     /** The image's own comment says it is a screenshot, as iPhones, Macs and some Android phones write it. */
     val markedAsScreenshot: Boolean = false,
-    /** Its header says it can have see-through parts. */
+    /**
+     * Its header says it **may** have see-through parts. Many programs save every picture this way, solid photos
+     * included, so only the decoded pixels tell whether it has any.
+     */
     val hasTransparency: Boolean = false,
     /** Its header says it is drawn from a small palette of colours (at most 256). */
     val hasFewColours: Boolean = false,
@@ -29,22 +32,33 @@ data class ImageFacts(
     val signs: RecordedSigns,
 )
 
+/** What the classifier makes of an image from its [ImageFacts]. */
+enum class Judgement {
+    PHOTO,
+    LEFT_OUT,
+
+    /** An icon or a sticker if its pixels have see-through parts, and a photo if they are all solid or can't be decoded. */
+    LEFT_OUT_IF_SEE_THROUGH,
+}
+
 /**
  * Decides whether an image is a photo or is left out of My photos, in this order:
  *
  * 1. an image with camera details recorded in it is always a photo;
  * 2. otherwise it is left out only on a **clear sign** that it is a screenshot, an icon or an interface graphic;
  * 3. in doubt it is a photo. Leaving out a real photo is the worse mistake, so photos from messaging apps, scans and
- *    edited pictures, which carry no camera details, must never meet one of the signs by being what they are.
+ *    edited pictures, which carry no camera details, must not meet one of the signs just by being what they are.
  *
- * Best effort: a screenshot with no clear sign is shown as a photo. Pure; gives [Verdict.PHOTO] or [Verdict.LEFT_OUT].
+ * Best effort: a screenshot with no clear sign is shown as a photo. Pure: when only see-through pixels would settle it,
+ * it says so ([Judgement.LEFT_OUT_IF_SEE_THROUGH]) and the caller looks, so that few pictures are decoded to be judged.
  */
 object Classifier {
-    /** The verdict on the image with these [facts]. */
-    fun classify(facts: ImageFacts): Verdict = when {
-        facts.camera != Camera.NOT_RECORDED || facts.signs.hasCaptureDetails -> Verdict.PHOTO
-        isScreenshot(facts) || isTiny(facts) || isIcon(facts) -> Verdict.LEFT_OUT
-        else -> Verdict.PHOTO
+    /** The judgement on the image with these [facts]. */
+    fun classify(facts: ImageFacts): Judgement = when {
+        facts.camera != Camera.NOT_RECORDED || facts.signs.hasCaptureDetails -> Judgement.PHOTO
+        isScreenshot(facts) || isTiny(facts) || isDrawnIcon(facts) -> Judgement.LEFT_OUT
+        facts.signs.hasTransparency && (isIconSized(facts) || isStickerShaped(facts)) -> Judgement.LEFT_OUT_IF_SEE_THROUGH
+        else -> Judgement.PHOTO
     }
 
     /**
@@ -60,17 +74,19 @@ object Classifier {
         return minOf(size.width, size.height) <= TINY_SIDE_PX
     }
 
-    /**
-     * Icon-sized and drawn as icons are. The format alone is no sign, because small photos are saved as PNG too, and
-     * larger pictures only count when square and see-through (app icons, stickers): editing programs save ordinary
-     * photos with a transparency channel, and scans with few colours.
-     */
-    private fun isIcon(facts: ImageFacts): Boolean {
+    /** Icon-sized and with few colours, as icons are drawn. Larger pictures with few colours may be scans. */
+    private fun isDrawnIcon(facts: ImageFacts): Boolean = isIconSized(facts) && facts.signs.hasFewColours
+
+    /** Not over 256 pixels: larger app icons get through, as programs save photos of those sizes with a transparency channel. */
+    private fun isIconSized(facts: ImageFacts): Boolean {
         val size = facts.pixelSize ?: return false
-        val longest = maxOf(size.width, size.height)
-        val signs = facts.signs
-        return (longest <= ICON_SIDE_PX && (signs.hasTransparency || signs.hasFewColours)) ||
-            (longest <= STICKER_SIDE_PX && size.width == size.height && signs.hasTransparency)
+        return maxOf(size.width, size.height) <= ICON_SIDE_PX
+    }
+
+    /** As messaging apps' stickers are: a square WebP, which is not how photos are saved. */
+    private fun isStickerShaped(facts: ImageFacts): Boolean {
+        val size = facts.pixelSize ?: return false
+        return facts.format == ImageFormat.WEBP && size.width == size.height && size.width <= STICKER_SIDE_PX
     }
 
     private val SCREENSHOT_NAME = Regex("^screen ?shot(?!\\p{L})", RegexOption.IGNORE_CASE)
@@ -81,6 +97,6 @@ object Classifier {
     /** The largest icon size Windows draws. */
     private const val ICON_SIDE_PX = 256
 
-    /** The size of app store icons and of messaging apps' stickers. */
+    /** The size of messaging apps' stickers. */
     private const val STICKER_SIDE_PX = 512
 }

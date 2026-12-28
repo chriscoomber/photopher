@@ -8,6 +8,7 @@ import photopher.core.ports.FileSystemPort
 import photopher.core.ports.MetadataReader
 import photopher.core.ports.SystemClock
 import photopher.media.decode.PictureDecoder
+import photopher.media.decode.PixelSeeThroughCheck
 import photopher.media.metadata.ExifMetadataReader
 import photopher.media.thumb.PreviewMaker
 import photopher.media.thumb.PreviewSpec
@@ -54,6 +55,7 @@ object ScanWiring {
         val pipeline = ScanPipeline(
             files = files,
             metadata = metadata,
+            seeThrough = PixelSeeThroughCheck(dispatchers.cpu),
             decoder = decoder,
             thumbnails = previewMaker,
             catalogReader = parts.catalog,

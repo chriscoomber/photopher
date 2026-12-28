@@ -1645,7 +1645,9 @@ nothing ships before the Musts are complete, and it is a reason to build F09 str
 - **What happens to a left-out image.** It has a catalog row, and is in no group, collage or count of
   photos in any Show by. It gets no preview (REQ-BROWSE-01, quoted: "No thumbnails are made for
   filtered-out images.") and, in the AI edition, no analysis. The details are read before the picture
-  is decoded, so a left-out image is not decoded at all in a scan.
+  is decoded, so a left-out image is not decoded in a scan. The one exception (owner decision, F08
+  review): a small image that would be left out only because its header allows transparency is decoded
+  to check that it really has see-through parts. If it is solid, it is a photo.
 - **Later checks** (C-Scanner):
   - **an unchanged left-out image is not opened again.** Today the walker reads again any file with
     no preview (HLD 2.3, 4.2). A left-out image never has one, so the rule must become "unchanged,

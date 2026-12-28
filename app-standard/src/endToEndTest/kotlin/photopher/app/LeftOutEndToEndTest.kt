@@ -47,7 +47,7 @@ class LeftOutEndToEndTest {
         put("orientation/orientation-1.jpg")
         put("formats/pattern-lower.heic")
         put("filter/clear/Screenshot (12).png")
-        put("filter/clear/icon-512.png")
+        put("filter/clear/icon-128.png")
         put("filter/clear/STK-20240102-WA0003.webp", pictures.resolve("Stickers"))
     }
 
