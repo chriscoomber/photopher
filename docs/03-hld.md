@@ -1157,8 +1157,9 @@ search add their own sources later).
   content grows or shrinks; a dialog taller than 90% of the window keeps its title and buttons and
   scrolls what lies between (V-D49, V-D50). Each open dialog names its safe action and its main
   action (with whether the main one works now).
-- **C-KeyRouting**: with a dialog open, Escape is its safe action and Enter its main action when that
-  is not greyed out; nothing else routes. During a lock neither does anything. This comes first in
+- **C-KeyRouting**: with a dialog open, Escape is its safe action and, in its name box, Enter is its
+  main action when that is not greyed out (elsewhere Enter presses the control with the focus, see "The keyboard in
+  a dialog"); nothing else routes. During a lock neither does anything. This comes first in
   the Escape order (ux.md 4.2 rule 9) and applies on Welcome too.
 - **The add-a-folder flow** (a state holder in C-BrowseUi, used by the top bar and the empty states):
   picker, `checkAdd`, then D-13 or D-16 (C-NameRules checks the name as she types), then
