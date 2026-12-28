@@ -51,11 +51,12 @@ class MarksTest {
             return SaveResult.Ok(ids.mapNotNull { rows.rows[it] }.filter { it.verdict == from }.map { put(it, choice); ChoiceMade(it.id, it.choice, choice) })
         }
 
-        override suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Unit> {
+        override suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Boolean> {
             if (diskFull) return SaveResult.DiskFull
             writes++
-            choices.forEach { made -> rows.rows[made.id]?.takeIf { it.choice == made.now }?.let { put(it, made.before) } }
-            return SaveResult.Ok(Unit)
+            val undone = choices.filter { rows.rows[it.id]?.choice == it.now }
+            undone.forEach { put(rows.rows.getValue(it.id), it.before) }
+            return SaveResult.Ok(undone.isNotEmpty())
         }
 
         private fun put(row: CatalogImage, choice: Verdict?) { rows.rows[row.id] = row.copy(choice = choice) }
@@ -137,7 +138,8 @@ class MarksTest {
         runCurrent()
         assertEquals(Verdict.LEFT_OUT, catalog.choiceOf(1))
         assertEquals(0, files.reads.size)
-        assertEquals(SaveResult.Ok(Unit), marks.undo(mark)); runCurrent()
+        assertEquals(SaveResult.Ok(true), marks.undo(mark)); runCurrent()
+        assertEquals(SaveResult.Ok(false), marks.undo(mark), "nothing is left to undo")
         assertNull(catalog.choiceOf(1))
         assertNotNull(preview(1))
     }

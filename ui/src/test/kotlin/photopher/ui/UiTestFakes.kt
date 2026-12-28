@@ -298,12 +298,13 @@ class FakeMarks : ImageMarks {
     override suspend fun markNotPhotos(ids: List<PhotoId>) = mark("not photos", ids, Verdict.NOT_PHOTO)
     override suspend fun takeOut(id: PhotoId) = mark("take out", listOf(id), Verdict.LEFT_OUT)
 
-    override suspend fun undo(mark: Mark): SaveResult<Unit> {
+    override suspend fun undo(mark: Mark): SaveResult<Boolean> {
         calls += "undo ${mark.images.map { it.value }}"
         if (answer() == SaveResult.DiskFull) return SaveResult.DiskFull
-        mark.choices.forEach { saved[it.id] = it.before }
+        val undone = mark.choices.filter { it.id !in unchangeable }
+        undone.forEach { saved[it.id] = it.before }
         onSaved()
-        return SaveResult.Ok(Unit)
+        return SaveResult.Ok(undone.isNotEmpty())
     }
 
     private suspend fun mark(what: String, ids: List<PhotoId>, choice: Verdict): SaveResult<Mark> {

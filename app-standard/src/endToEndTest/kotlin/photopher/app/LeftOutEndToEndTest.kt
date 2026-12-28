@@ -90,7 +90,7 @@ class LeftOutEndToEndTest {
             val sticker = images.getValue("STK-20240102-WA0003.webp")
             val photo = app.parts.snapshot.value.photos.keys.first()
             fun marked(mark: suspend () -> SaveResult<Mark>): Mark = runBlocking { assertIs<SaveResult.Ok<Mark>>(mark()).value }
-            fun undone(mark: Mark) = assertIs<SaveResult.Ok<Unit>>(runBlocking { marks.undo(mark) })
+            fun undone(mark: Mark) = assertEquals(SaveResult.Ok(true), runBlocking { marks.undo(mark) })
             // Each kind of mark, undone and then made for good.
             undone(marked { marks.markPhoto(icon) })
             undone(marked { marks.markNotPhotos(listOf(icon, screenshot)) })

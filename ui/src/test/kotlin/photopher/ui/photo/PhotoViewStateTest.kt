@@ -453,14 +453,14 @@ class PhotoViewStateTest {
     }
 
     @Test
-    fun `undo puts the photo back and its message goes, while the user stays where she is`() = runTest {
+    fun `undo puts the photo back and shows it again, and its message goes`() = runTest {
         val r = rig(open = 2)
         r.libraryFollowsMarks()
         r.state.notAPhoto(); laterOn()
         r.state.undo(r.takenOut()); runCurrent()
         assertNull(r.messages.action.value)
-        assertEquals(PhotoId(3), r.screen.photo)
-        assertEquals(3 to 3, r.screen.position to r.screen.count, "back in its old place")
+        assertEquals(PhotoId(2), r.screen.photo)
+        assertEquals(2 to 3, r.screen.position to r.screen.count, "back in its old place")
         assertEquals(mapOf<PhotoId, Verdict?>(PhotoId(2) to null), r.marks.saved)
     }
 
@@ -510,14 +510,108 @@ class PhotoViewStateTest {
     }
 
     @Test
-    fun `the next photo shows also when the library lets go of a photo already put back`() = runTest {
+    fun `the photo stays on screen when the library lets go of it only after it was put back`() = runTest {
         val r = rig(open = 2)
         r.state.notAPhoto(); laterOn()
         val without = library(version = 2, christmas = listOf(1, 3))
         r.state.undo(r.takenOut()); runCurrent()
-        r.snapshot.value = without; runCurrent()
-        r.snapshot.value = library(version = 3); runCurrent()
+        for (snapshot in listOf(without, library(version = 3))) {
+            r.snapshot.value = snapshot; runCurrent()
+            assertEquals(PhotoId(2), r.screen.photo)
+        }
+        assertEquals(2 to 3, r.screen.position to r.screen.count)
+    }
+
+    // ---- Where undo leaves her ----
+
+    /** Not a photo on [photo], past the double-click time; the library follows at once. */
+    private fun TestScope.takenOut(photo: Long): Rig = rig(open = photo).also {
+        it.libraryFollowsMarks()
+        it.state.notAPhoto(); laterOn()
+    }
+
+    @Test
+    fun `undo shows the last photo of the group again after the view had gone to the one before`() = runTest {
+        val r = takenOut(3)
+        assertEquals(PhotoId(2), r.screen.photo)
+        r.state.undo(r.takenOut()); runCurrent()
         assertEquals(PhotoId(3), r.screen.photo)
+        assertEquals(3 to 3, r.screen.position to r.screen.count)
+    }
+
+    @Test
+    fun `undo leaves her where she is once she has gone somewhere else`() = runTest {
+        val moves = listOf<Pair<(Rig) -> Unit, Long?>>({ r: Rig -> r.state.previous() } to 1L, { r: Rig -> r.state.back() } to null, { r: Rig -> r.nav.goToLeftOut() } to null)
+        for ((move, photo) in moves) {
+            val r = takenOut(2)
+            move(r); runCurrent()
+            val section = r.nav.section.value
+            r.state.undo(r.takenOut()); laterOn()
+            assertEquals(photo?.let(::PhotoId), r.nav.photo.value?.photo)
+            assertEquals(section, r.nav.section.value)
+        }
+    }
+
+    @Test
+    fun `after the only photo undo leaves her in the group she was taken back to`() = runTest {
+        val r = rig(open = null)
+        r.libraryFollowsMarks()
+        r.nav.open(GroupKey.Folder(FolderId(12))); runCurrent()
+        r.nav.openPhoto(PhotoId(9)); runCurrent()
+        r.state.notAPhoto(); laterOn()
+        assertNull(r.nav.photo.value)
+        r.state.undo(r.takenOut()); laterOn()
+        assertNull(r.nav.photo.value)
+    }
+
+    @Test
+    fun `while the library has not got the photo back the view stays, and then shows it`() = runTest {
+        val r = takenOut(2)
+        r.marks.onSaved = {}
+        r.state.undo(r.takenOut()); laterOn()
+        assertEquals(PhotoId(3), r.screen.photo)
+        // Some other change first.
+        r.snapshot.value = r.snapshot.value.let { it.copy(version = it.version + 1) }; runCurrent()
+        assertEquals(PhotoId(3), r.screen.photo)
+        r.libraryCatchesUp(); runCurrent()
+        assertEquals(PhotoId(2), r.screen.photo)
+        assertEquals(2 to 3, r.screen.position to r.screen.count)
+    }
+
+    @Test
+    fun `where she goes while waiting for the photo to come back wins`() = runTest {
+        for ((move, photo) in listOf<Pair<(Rig) -> Unit, Long?>>({ r: Rig -> r.state.previous() } to 1L, { r: Rig -> r.state.back() } to null)) {
+            val r = takenOut(2)
+            r.marks.onSaved = {}
+            r.state.undo(r.takenOut()); runCurrent()
+            move(r); runCurrent()
+            r.libraryCatchesUp(); runCurrent()
+            assertEquals(photo?.let(::PhotoId), r.nav.photo.value?.photo)
+        }
+    }
+
+    @Test
+    fun `taking out the next photo while waiting goes on from that one`() = runTest {
+        val r = takenOut(2)
+        r.marks.onSaved = {}
+        r.state.undo(r.takenOut()); laterOn()
+        r.state.notAPhoto(); laterOn()
+        r.libraryCatchesUp(); runCurrent()
+        assertEquals(setOf(PhotoId(3)), r.takenOut().mark.images)
+        assertEquals(PhotoId(1), r.screen.photo, "the one before it on screen, as it was the last")
+        assertEquals(1 to 2, r.screen.position to r.screen.count)
+    }
+
+    @Test
+    fun `an undo that fails or changes nothing moves nothing, also when the photo comes back later`() = runTest {
+        for (prevent in listOf<(Rig) -> Unit>({ it.marks.answer = { SaveResult.DiskFull } }, { it.marks.unchangeable += PhotoId(2) })) {
+            val r = takenOut(2)
+            prevent(r)
+            r.state.undo(r.takenOut()); laterOn()
+            assertEquals(PhotoId(3), r.screen.photo)
+            r.snapshot.value = library(version = 9); runCurrent()
+            assertEquals(PhotoId(3), r.screen.photo)
+        }
     }
 
     @Test

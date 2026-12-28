@@ -463,7 +463,7 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
 
     override suspend fun chooseImages(ids: List<PhotoId>, from: Verdict, choice: Verdict): SaveResult<List<ChoiceMade>> = error("the scanner makes no choices")
 
-    override suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Unit> = error("the scanner makes no choices")
+    override suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Boolean> = error("the scanner makes no choices")
 
     override suspend fun markMissing(drive: DriveIdentity, findings: WalkFindings): SaveResult<List<PhotoId>> {
         yield()

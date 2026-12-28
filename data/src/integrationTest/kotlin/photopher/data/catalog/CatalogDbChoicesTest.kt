@@ -71,7 +71,7 @@ class CatalogDbChoicesTest {
 
     private suspend fun CatalogDb.choose(from: Verdict, choice: Verdict, id: PhotoId): List<ChoiceMade> = choose(from, choice, listOf(id))
 
-    private suspend fun CatalogDb.undo(made: List<ChoiceMade>) = assertEquals(SaveResult.Ok(Unit), undoChoices(made))
+    private suspend fun CatalogDb.undo(made: List<ChoiceMade>, changes: Boolean = true) = assertEquals(SaveResult.Ok(changes), undoChoices(made))
 
     private suspend fun CatalogDb.verdicts(): Map<PhotoId, Verdict> = storedFilesIn(drive, pics).associate { it.id to it.verdict }
 
@@ -190,7 +190,7 @@ class CatalogDbChoicesTest {
             catalog.miss(c)
             catalog.undo(made)
             assertEquals(mapOf(a to Verdict.PHOTO, b to Verdict.NOT_PHOTO, c to Verdict.LEFT_OUT), catalog.verdicts())
-            assertEquals(emptyList(), catalog.changesOf { catalog.undo(made) }, "a second undo changes nothing")
+            assertEquals(emptyList(), catalog.changesOf { catalog.undo(made, changes = false) }, "a second undo changes nothing")
         }
     }
 

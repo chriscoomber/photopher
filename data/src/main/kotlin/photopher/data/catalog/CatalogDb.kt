@@ -230,9 +230,10 @@ class CatalogDb private constructor(
         Written(made, change)
     }
 
-    override suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Unit> = write {
+    override suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Boolean> = write {
         val made = choices.associateBy { it.id }
-        Written(Unit, changeChoices(choices.map { it.id }) { id, now, _ -> made.getValue(id).takeIf { it.now == now }?.let { NewChoice(it.before) } })
+        val change = changeChoices(choices.map { it.id }) { id, now, _ -> made.getValue(id).takeIf { it.now == now }?.let { NewChoice(it.before) } }
+        Written(change != null, change)
     }
 
     /** The choice an image is given; null is none. */

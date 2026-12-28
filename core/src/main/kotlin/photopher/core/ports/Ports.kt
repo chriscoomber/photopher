@@ -169,10 +169,10 @@ interface CatalogWriter {
 
     /**
      * One transaction: gives each image of [choices] back the choice it had before. An image that has gone, or whose
-     * choice is no longer the one that was made, is left alone. The change set is as for [chooseImages]. DiskFull
-     * changes nothing.
+     * choice is no longer the one that was made, is left alone. Returns whether any was changed. The change set is as
+     * for [chooseImages]. DiskFull changes nothing.
      */
-    suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Unit>
+    suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Boolean>
 
     /** Sets Welcome completed and clears started-again, alone. */
     suspend fun completeWelcome(): SaveResult<Unit>

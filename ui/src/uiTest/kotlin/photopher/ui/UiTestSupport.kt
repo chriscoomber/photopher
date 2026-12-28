@@ -273,10 +273,11 @@ class FakeMarks(private val snapshot: MutableStateFlow<LibrarySnapshot>, private
     override suspend fun markNotPhotos(ids: List<PhotoId>) = mark(ids, Verdict.LEFT_OUT, Verdict.NOT_PHOTO)
     override suspend fun takeOut(id: PhotoId) = mark(listOf(id), Verdict.PHOTO, Verdict.LEFT_OUT)
 
-    override suspend fun undo(mark: Mark): SaveResult<Unit> {
+    override suspend fun undo(mark: Mark): SaveResult<Boolean> {
         if (full) return SaveResult.DiskFull
-        for (made in mark.choices) if (choices[made.id] == made.now) change(made.id, made.before)
-        return SaveResult.Ok(Unit)
+        val undone = mark.choices.filter { choices[it.id] == it.now }
+        undone.forEach { change(it.id, it.before) }
+        return SaveResult.Ok(undone.isNotEmpty())
     }
 
     private fun mark(ids: List<PhotoId>, from: Verdict, choice: Verdict): SaveResult<Mark> {

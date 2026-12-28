@@ -2048,7 +2048,10 @@ sequenceDiagram
   snapshot without it arrives, then steps to the next photo of the sequence it had, or the previous one if
   it was the last; with neither, the photo view closes and C-Nav shows the level, or the nearest one that
   still exists. So the new photo and its "N of M" change together. M-35 shows once the choice is saved. Its
-  **Undo** puts the photo back in its place and leaves the user where she is.
+  **Undo** puts the photo back in its place. If the user is still on the photo the view had stepped to, it returns
+  to the one put back, as soon as a snapshot has it again; the view stays as it is until then, and any move of
+  hers in between wins. Anywhere else, and after a set's only photo (the view had closed), she stays where she
+  is. So the undo write says whether it changed anything: one that didn't moves nothing.
 - **Until C-GoneFile and the photo view's unreachable state exist**, the photo view shows the
   damaged case (M-10, M-24's damaged wording) for a file that is gone, stored only online or
   can't be reached; those features replace it.

@@ -66,7 +66,7 @@ class MarkedImagesWiredTest {
 
         fun mark(mark: suspend Marks.() -> SaveResult<Mark>): Mark = runBlocking { assertIs<SaveResult.Ok<Mark>>(marks.mark()).value }
 
-        fun undo(mark: Mark) = runBlocking { assertEquals(SaveResult.Ok(Unit), marks.undo(mark)) }
+        fun undo(mark: Mark) = runBlocking { assertEquals(SaveResult.Ok(true), marks.undo(mark)) }
 
         fun awaitPreview(name: String, stored: Boolean) = runBlocking {
             withTimeout(20.seconds) { while ((rig.previews.get(id(name)) != null) != stored) delay(20) }

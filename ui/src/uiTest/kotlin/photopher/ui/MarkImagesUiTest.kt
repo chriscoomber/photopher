@@ -229,13 +229,13 @@ class MarkImagesUiTest {
     }
 
     @Test
-    fun `undo puts the photo back in its place`() = runDesktopComposeUiTest(1024, 640) {
+    fun `undo puts the photo back in its place and shows it again`() = runDesktopComposeUiTest(1024, 640) {
         val rig = start()
         openPhoto(2)
         press("Not a photo")
         awaitMessage("IMG_2.JPG")
         press("Undo")
-        awaitUntil("the photo's return") { shows("photo 3 of 3") }
+        awaitUntil("the photo's return") { shows("photo 2 of 3") && shows("IMG_2.JPG") }
         assertFalse(shows(takenOut("IMG_2.JPG")))
         assertEquals(emptyMap<PhotoId, Verdict>(), rig.marks.choices.toMap())
     }

@@ -30,8 +30,9 @@ interface ImageMarks {
     /**
      * Puts every image of [mark] back exactly as it was before it, the user's earlier choice included. An image that
      * has gone, or has been given another choice since, is left alone. A photo that is one again gets its preview remade.
+     * Gives whether anything was put back.
      */
-    suspend fun undo(mark: Mark): SaveResult<Unit>
+    suspend fun undo(mark: Mark): SaveResult<Boolean>
 }
 
 /** Marks images in the catalog, and has [previews] make the preview of each image that becomes a photo. */
@@ -45,7 +46,7 @@ class Marks(private val catalog: CatalogWriter, private val previews: PhotoPrevi
 
     override suspend fun takeOut(id: PhotoId): SaveResult<Mark> = choose(listOf(id), Verdict.PHOTO, Verdict.LEFT_OUT)
 
-    override suspend fun undo(mark: Mark): SaveResult<Unit> =
+    override suspend fun undo(mark: Mark): SaveResult<Boolean> =
         catalog.undoChoices(mark.choices).also { saved ->
             // Only an image taken out of the photos was one before its mark; the others go back to waiting.
             if (saved is SaveResult.Ok) mark.choices.filter { it.now == Verdict.LEFT_OUT }.forEach { previews.start(it.id) }

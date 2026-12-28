@@ -2099,9 +2099,7 @@ No `perfReport` run is needed: a scan does no new work for images without a choi
 
 **Deferred questions** (for the feature builder).
 1. **The photo view's message.** Settled by the owner: M-35 (CHG-04).
-2. **Where the photo view's Undo leaves her.** The inputs don't say. Suggested: where she is. The photo
-   returns to its place in the set, but the view doesn't jump to it, because she may be in another group
-   or in S-12 by then. This is also the simplest to build.
+2. **Where the photo view's Undo leaves her.** Settled by the owner: back on that photo if she hasn't moved since, else where she is.
 3. **Words that no longer fit every image.** S-12's explanation and the empty state say Photopher left
    images out "because they don't look like photos", which isn't true of one she took out herself.
    Suggested: keep the words; a second wording would make the screen harder to read for little gain.
