@@ -9,7 +9,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -27,6 +26,7 @@ import photopher.ui.kit.KitText
 import photopher.ui.kit.NameBox
 import photopher.ui.kit.ReasonLine
 import photopher.ui.kit.TextKind
+import photopher.ui.kit.focusOnOpen
 import photopher.ui.strings.Emphasis
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
@@ -60,9 +60,6 @@ fun AlbumDialogView(dialog: AlbumDialog, flow: AlbumFlow) {
 
 @Composable
 private fun AddPhotoDialog(dialog: AlbumDialog.AddPhoto, flow: AlbumFlow) {
-    val focus = remember(dialog) { FocusRequester() }
-    // Into the dialog at once, so the keyboard reaches the albums and never the button behind that opened it.
-    LaunchedEffect(dialog) { focus.requestFocus() }
     DialogFrame(
         title = stringResource(Res.string.add_photo_title),
         buttons = { KitButton(stringResource(Res.string.dialog_cancel), ButtonKind.SECONDARY, onClick = flow::dismiss) },
@@ -74,7 +71,7 @@ private fun AddPhotoDialog(dialog: AlbumDialog.AddPhoto, flow: AlbumFlow) {
         Column(Modifier.padding(vertical = Theme.spacing.s2), verticalArrangement = Arrangement.spacedBy(Theme.spacing.s2)) {
             AlbumRow(
                 stringResource(Res.string.add_photo_new_album), end = null, icon = KitIcon.PLUS,
-                modifier = Modifier.focusRequester(focus).testTag(DIALOG_NEW_ALBUM_TAG), onClick = flow::newAlbumForPhoto,
+                modifier = Modifier.focusOnOpen(dialog).testTag(DIALOG_NEW_ALBUM_TAG), onClick = flow::newAlbumForPhoto,
             )
             for (album in dialog.albums) {
                 val end = if (album.holdsIt) {

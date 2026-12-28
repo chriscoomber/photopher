@@ -8,6 +8,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -66,7 +69,9 @@ import photopher.ui.browse.BrowseState
 import photopher.ui.browse.ShowByChoice
 import photopher.ui.browse.SkiaPreviewDecoder
 import photopher.ui.browse.ThumbCache
+import photopher.ui.kit.DialogFocus
 import photopher.ui.kit.FocusVisibility
+import photopher.ui.kit.LocalDialogFocus
 import photopher.ui.kit.LocalFocusVisible
 import photopher.ui.kit.LocalInputLocked
 import photopher.ui.nav.BackInput
@@ -119,10 +124,14 @@ data class UiParts(
 )
 
 /**
- * The window content: Welcome, or My photos, the albums and Images left out with the side bar between them, in the theme for [appearance], with the open dialog over either. It makes
- * the state holders of the screens, feeds the focus-ring rule from key and pointer events, keeps input out while the
- * app is locked, and sends Escape, the mouse's back button, and in the photo view the arrows and Ctrl+C, to where the
- * user is. While a dialog is open, Escape and Enter are the dialog's and no other key or back button acts behind it.
+ * The window content: Welcome, or My photos, the albums and Images left out with the side bar between them, in the
+ * theme for [appearance], with the open dialog over either. It makes the state holders of the screens, feeds the
+ * focus-ring rule from key and pointer events, keeps input out while the app is locked, and sends Escape, the mouse's
+ * back button, and in the photo view the arrows and Ctrl+C, to where the user is.
+ *
+ * While a dialog is open, Escape is its **Cancel** and Enter its main button; in a dialog with none, Enter presses the
+ * control with the focus, as Space always does. The focus stays inside it, so no key or back button acts behind it. When
+ * it closes, the focus goes back to the control that opened it, or, when that has gone, to the window.
  */
 @Composable
 fun PhotopherApp(parts: UiParts, appearance: Appearance) {
@@ -167,18 +176,7 @@ private fun AppContent(parts: UiParts) {
     val albumFlow = remember(parts) { AlbumFlow(parts.albums, albums.list, nav, messages, doublePress, parts.lockState, scope) }
     val focus = remember { FocusVisibility() }
     val rootFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { rootFocus.requestFocus() }
-    // Going to another level removes the tile or button that had focus, which would leave nothing focused, and
-    // then no key (Escape included) would reach the window's handlers: focus goes back to the root instead.
-    LaunchedEffect(nav) {
-        nav.shown.map { it?.level?.key }.distinctUntilChanged().collect { rootFocus.requestFocus() }
-    }
-    // The same when the photo view opens or closes (the tile or the Back button goes).
-    LaunchedEffect(nav) {
-        nav.photo.map { it != null }.distinctUntilChanged().collect { rootFocus.requestFocus() }
-    }
-    // And when the side bar's other place shows.
-    LaunchedEffect(nav) { nav.section.collect { rootFocus.requestFocus() } }
+    val dialogFocus = remember { DialogFocus() }
     val screen by screens.screen.collectAsState()
     val locked by shell.locked.collectAsState()
     val focusVisible by focus.visible.collectAsState()
@@ -191,9 +189,25 @@ private fun AppContent(parts: UiParts) {
         // While either is open its scrim covers the buttons that open the other, so there is never more than one.
         addFolderDialog?.let { OpenDialog(it, addFolder::confirm, addFolder::dismiss) } ?: albumDialog?.let { OpenDialog(it, albumFlow) }
     }
-    // Closing a dialog removes the box or button that had focus: focus goes back to the root, so keys still arrive.
-    LaunchedEffect(dialog == null) { if (dialog == null) rootFocus.requestFocus() }
-
+    val dialogOpen by rememberUpdatedState(dialog != null)
+    // Never while a dialog is open: the focus is in it then, and goes to where it belongs when it closes.
+    val focusWindow = remember { { if (!dialogOpen) rootFocus.requestFocus() } }
+    LaunchedEffect(Unit) { focusWindow() }
+    // Back to the control that opened the dialog; to the root when that has gone, so keys still arrive.
+    LaunchedEffect(dialogOpen) { if (!dialogOpen && !dialogFocus.returnToOpener()) rootFocus.requestFocus() }
+    // Enter closes a dialog as it goes down; held down it must not go on to press the control that has the focus then.
+    var dialogTookEnter by remember { mutableStateOf(false) }
+    // Going to another level removes the tile or button that had focus, which would leave nothing focused, and
+    // then no key (Escape included) would reach the window's handlers: focus goes back to the root instead.
+    LaunchedEffect(nav) {
+        nav.shown.map { it?.level?.key }.distinctUntilChanged().collect { focusWindow() }
+    }
+    // The same when the photo view opens or closes (the tile or the Back button goes).
+    LaunchedEffect(nav) {
+        nav.photo.map { it != null }.distinctUntilChanged().collect { focusWindow() }
+    }
+    // And when the side bar's other place shows.
+    LaunchedEffect(nav) { nav.section.collect { focusWindow() } }
     CompositionLocalProvider(LocalInputLocked provides locked, LocalFocusVisible provides focusVisible) {
         Box(
             Modifier
@@ -201,9 +215,17 @@ private fun AppContent(parts: UiParts) {
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown) focus.onKeyDown(event.key)
                     val open = dialog
+                    val isEnter = event.key == Key.Enter || event.key == Key.NumPadEnter
                     when {
+                        isEnter && dialogTookEnter -> {
+                            if (event.type == KeyEventType.KeyUp) dialogTookEnter = false
+                            true
+                        }
                         event.type != KeyEventType.KeyDown -> false
-                        open != null -> routeDialogKey(event, open, locked)
+                        open != null && routeDialogKey(event, open, locked) -> true.also { dialogTookEnter = isEnter }
+                        // The focus was lost with a control that was greyed out: no key may start from the window behind.
+                        open != null && !dialogFocus.isInDialog -> true.also { dialogFocus.enterDialog() }
+                        open != null -> false
                         else -> screen == WindowScreen.MyPhotos && routeKey(event, nav, photoView, locked)
                     }
                 }
@@ -235,27 +257,29 @@ private fun AppContent(parts: UiParts) {
                 .focusRequester(rootFocus)
                 .focusable(),
         ) {
-            when (screen) {
-                WindowScreen.Welcome -> WelcomeScreen(welcome)
-                WindowScreen.MyPhotos -> {
-                    val browse = remember(parts) { BrowseState(nav.shown, parts.lockState, scope) }
-                    val cache = remember(parts) {
-                        ThumbCache(parts.previews, SkiaPreviewDecoder(parts.dispatchers.cpu), parts.dispatchers.io)
-                    }
-                    LaunchedEffect(cache) { cache.followStored() }
-                    MyPhotosScreen(
-                        shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow,
-                        // As when a dialog closes: the button goes, and keys must still arrive.
-                        onMessagePressed = rootFocus::requestFocus,
-                    )
-                    val folderDialog = addFolderDialog
-                    val openAlbumDialog = albumDialog
-                    if (folderDialog != null) {
-                        DialogHost(folderDialog) { FolderDialogView(folderDialog, addFolder::confirm, addFolder::dismiss) }
-                    } else if (openAlbumDialog != null) {
-                        DialogHost(openAlbumDialog) { AlbumDialogView(openAlbumDialog, albumFlow) }
+            CompositionLocalProvider(LocalDialogFocus provides dialogFocus) {
+                when (screen) {
+                    WindowScreen.Welcome -> WelcomeScreen(welcome)
+                    WindowScreen.MyPhotos -> {
+                        val browse = remember(parts) { BrowseState(nav.shown, parts.lockState, scope) }
+                        val cache = remember(parts) {
+                            ThumbCache(parts.previews, SkiaPreviewDecoder(parts.dispatchers.cpu), parts.dispatchers.io)
+                        }
+                        LaunchedEffect(cache) { cache.followStored() }
+                        MyPhotosScreen(
+                            shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow,
+                            // As when a dialog closes: the button goes, and keys must still arrive.
+                            onMessagePressed = focusWindow,
+                        )
                     }
                 }
+            }
+            val folderDialog = if (screen == WindowScreen.Welcome) welcomeDialog else addFolderDialog
+            val openAlbumDialog = albumDialog
+            if (dialog != null && folderDialog != null) {
+                DialogHost(folderDialog, dialogFocus) { FolderDialogView(folderDialog, onMain = { dialog.main?.invoke() }, onSafe = dialog.safe) }
+            } else if (dialog != null && openAlbumDialog != null) {
+                DialogHost(openAlbumDialog, dialogFocus) { AlbumDialogView(openAlbumDialog, albumFlow) }
             }
         }
     }

@@ -124,7 +124,7 @@ class AlbumsUiTest {
         onNode(hasTestTag(DIALOG_MAIN_TAG)).performClick()
         awaitUntil("the album") { shows("Album: Pets") }
         assertTrue(shows("0 photos") && shows("This album is empty."))
-        assertTrue(shows("To add photos: go to My photos, click a photo, then press Add to album…."))
+        assertTrue(shows("To add photos: go to My photos, click a photo, then press Add to album…"))
         assertFalse(shows("No albums yet."))
         assertFalse(shows("Show by:"))
         later()

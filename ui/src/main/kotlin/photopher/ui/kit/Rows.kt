@@ -148,6 +148,7 @@ fun PlaceItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.s2),
         modifier = modifier
+            .canOpenDialog()
             .fillMaxWidth()
             .heightIn(min = sizes.minTarget)
             .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)

@@ -17,6 +17,7 @@ import photopher.ui.kit.KitText
 import photopher.ui.kit.NameBox
 import photopher.ui.kit.PlaceText
 import photopher.ui.kit.ReasonLine
+import photopher.ui.kit.focusOnOpen
 import photopher.ui.kit.TextKind
 import photopher.ui.kit.TextTone
 import photopher.ui.strings.Emphasis
@@ -88,7 +89,7 @@ private fun NameFolderDialog(dialog: FolderDialog.NameIt, onMain: () -> Unit, on
 private fun AlreadyInDialog(dialog: FolderDialog.AlreadyIn, onOk: () -> Unit) {
     DialogFrame(
         title = stringResource(Res.string.already_in_title),
-        buttons = { KitButton(stringResource(Res.string.dialog_ok), ButtonKind.PRIMARY, modifier = Modifier.testTag(DIALOG_MAIN_TAG), onClick = onOk) },
+        buttons = { KitButton(stringResource(Res.string.dialog_ok), ButtonKind.PRIMARY, modifier = Modifier.focusOnOpen(dialog).testTag(DIALOG_MAIN_TAG), onClick = onOk) },
     ) {
         KitText(Emphasis.fill(stringResource(Res.string.already_in_body), Emphasis.name(dialog.name)), TextKind.BODY)
         PlaceText(dialog.place, Modifier.padding(top = Theme.spacing.s1))

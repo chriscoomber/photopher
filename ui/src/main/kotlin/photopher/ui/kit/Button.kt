@@ -118,6 +118,7 @@ fun KitButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .canOpenDialog()
             .heightIn(min = if (tall) sizes.primaryTallHeight else sizes.minTarget)
             .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
             .focusRing(focused, shapes.control, ringColor)

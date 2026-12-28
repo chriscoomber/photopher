@@ -15,9 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import photopher.ui.dialogs.FolderDialogView
 import photopher.ui.kit.ButtonKind
-import photopher.ui.kit.DialogHost
 import photopher.ui.kit.GlowBackground
 import photopher.ui.kit.KitButton
 import photopher.ui.kit.KitText
@@ -44,15 +42,14 @@ const val CHOOSE_FOLDER_TAG = "chooseFolder"
 /**
  * The first screen: what Photopher is, and the suggested folders to tick, with **Choose a different folder…** for
  * any other. With nothing to suggest it asks her to choose a folder; a folder she chose then shows as a ticked row
- * like any other. The naming dialog opens over it. Draws what [state] says and passes the user's actions to it; it
- * holds no logic of its own.
+ * like any other. Its naming dialog is drawn by the window, over all this. Draws what [state] says and passes the
+ * user's actions to it; it holds no logic of its own.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WelcomeScreen(state: WelcomeState) {
     LaunchedEffect(state) { state.load() }
     val view by state.view.collectAsState()
-    val dialog by state.dialog.collectAsState()
     val spacing = Theme.spacing
     Box(Modifier.fillMaxSize()) {
         GlowBackground {
@@ -102,9 +99,6 @@ fun WelcomeScreen(state: WelcomeState) {
                     KitButton(stringResource(Res.string.welcome_not_now), ButtonKind.SECONDARY, onTint = true) { state.notNow() }
                 }
             }
-        }
-        dialog?.let { open ->
-            DialogHost(open) { FolderDialogView(open, state::confirmDialog, state::dismissDialog) }
         }
     }
 }

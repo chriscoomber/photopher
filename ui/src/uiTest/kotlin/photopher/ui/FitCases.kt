@@ -394,7 +394,7 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, *(1L..40L).toList().toLongArray())))) },
     FitCase(
         "an empty album with a long name", false,
-        uiTexts = listOf("0 photos", "This album is empty.", "To add photos: go to My photos, click a photo, then press Add to album…."),
+        uiTexts = listOf("0 photos", "This album is empty.", "To add photos: go to My photos, click a photo, then press Add to album…"),
         userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 5, act = { openAlbum(1) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME)))) },
     FitCase(
