@@ -10,8 +10,8 @@
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F09, all built and merged, and **the rest of this
-> batch, F10 to F14**. Batches are detailed two or three at a time, just before they are built, using what the built
+> skeleton), F01 (performance baseline) and F02 to F10, all built and merged, and **the rest of this
+> batch, F11 to F14**. Batches are detailed two or three at a time, just before they are built, using what the built
 > ones showed (`docs/process.md` §5); this one is larger at the owner's request. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
 > Fnn is built".
@@ -34,7 +34,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F09 (built); F10 to F14 (the rest of this batch)
+5. Detailed features: F00 to F10 (built); F11 to F14 (the rest of this batch)
 
 ---
 
@@ -283,7 +283,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F09 are built and merged; their sections are kept as built. F10 to F14 are the rest of this batch.
+F00 to F10 are built and merged; their sections are kept as built. F11 to F14 are the rest of this batch.
 
 ### F00 Walking skeleton
 
@@ -2132,7 +2132,8 @@ of her albums.
   passed on. An album opens at its top; going to another place and back to **My photos** returns to where
   she was, as with S-12.
 - **An empty album** (UX-12 step 3). **Interim until F12**, which adds **Select**: "**This album is empty.**
-  To add photos: go to My photos, click a photo, then press **Add to album…**."
+  To add photos: go to My photos, click a photo, then press **Add to album…**" (as built, with no full stop
+  after the dots: together they read as four).
 - **Add to album…** in the photo view (UX-13), between **Copy picture** and **Not a photo**. It needs only
   the catalog, so it also works while the photo is loading or can't be shown.
   - D-01, "**Add this photo to which album?**": **+ New album…** first, then every album with its photo
@@ -2252,15 +2253,18 @@ photos.
   built for M-35 (owner decision): if she is still on the photo the view moved her to, she goes back to the
   one put back; anywhere else, and after the album's only photo, she stays where she is. As with M-35's, a
   double-click on it counts once, and if it can't be saved the message stays.
+- **"You can change the name later."** joins D-02, which F10 built without it because renaming comes here.
 - **Rename album** (UX-16) in the album's top bar: D-03 with the current name filled in and selected, under
   D-02's rules (M-21 in the table's full wording), except that the album's own name is not "already used". So a
-  change of capitals alone works. The new name shows at once in the side bar, in its new place, and in the heading. There is no message.
+  change of capitals alone works. The new name shows at once in the side bar, in its new place, and in the heading. There is no message, and
+  one already showing keeps the old name (its **Undo** still works).
 - **Delete album** (UX-17): D-04, a risky dialog (**Cancel** emphasised, **Delete album** as a caution, ux.md 2.2).
   After deleting, she is in My photos where she last was, and sees M-15. It has no **Undo**, which is why
-  D-04 asks first.
-- **Enter never presses Delete album.** The dialogs so far press their main button on Enter (C-KeyRouting);
-  in D-04 that would delete the album on a stray key press. The later risky dialogs (F15, F29, F30) follow
-  the same rule.
+  D-04 asks first. M-15 replaces any M-02 or M-03 showing, so no **Undo** is left for an album that has gone.
+- **D-04 opens with the focus on Cancel**, so a stray Enter only cancels. As in every dialog since F10 (owner
+  decision), Enter presses the button with the focus: it deletes the album only once she has moved to **Delete
+  album** herself. The later risky dialogs (F15, F29, F30) follow the same rule.
+- **Change sets** can't yet say that an album was renamed or deleted. F11 adds both, and the snapshot follows them.
 - **What deleting removes:** the album and its list of photos, including those not shown now (missing, or marked
   not a photo). The photos stay in their groups and other albums. D-04 counts only what is shown (UX-15).
 - **A save that fails** changes nothing on screen (section 4 rule 8). **The hash test** is extended to all three
@@ -2271,13 +2275,14 @@ photos.
 
 **Requirements covered.** REQ-ALBUM-04, 09 and 10; REQ-NFR-SAFE-01 (p), 02 (p).
 
-**UX items covered.** **UX-15** step 1 (**Rename album**, **Delete album**) and step 3; **UX-16**; **UX-17**; **UX-08**
+**UX items covered.** **D-02** (p: "You can change the name later.", which only its mockup has); **UX-15** step 1
+(**Rename album**, **Delete album**) and step 3; **UX-16**; **UX-17**; **UX-08**
 step 4 (p: **Take out of this album**); **S-04** (p); **S-03** (p); **D-03**; **D-04**; **M-03**; **M-15**; **M-21** (p: D-03).
 **Visual items**: style guide 7.2 (Caution), 7.4, 7.9 (risky dialogs), 7.12 (Album), 7.14 (the album's button row,
 which wraps at some widths); V-D04, V-T05.
 
 **Components touched.** C-Albums (p), C-AlbumUi (p), C-CatalogDb (p), C-Library (p), C-NameRules (p), C-Nav (p),
-C-PhotoUi (p), C-Dialogs (p), C-KeyRouting (p: Enter in D-04), C-Messages (p), C-Shell (p), C-Kit (p:
+C-PhotoUi (p), C-Dialogs (p), C-Messages (p), C-Shell (p), C-Kit (p:
 Caution button), C-Strings.
 
 **Acceptance criteria.**
@@ -2288,13 +2293,15 @@ Caution button), C-Strings.
    the photo the view moved her to, it returns her to the one put back; pressed anywhere else, or after taking
    out the only photo, it leaves her where she is. A second
    take-out replaces the message, and its Undo affects only the second photo.
-3. D-03 refuses an empty name and another album's name (M-21), and accepts the same name in other capitals.
+3. D-02 says "You can change the name later." D-03 refuses an empty name and another album's name (M-21), and accepts the same name in other capitals.
    After renaming, the side bar, the heading, D-01 and the photo view's Back button show the new name, and the
    photos are the same.
-4. D-04's emphasised button is **Cancel**; Escape cancels, and Enter never presses **Delete album**. Deleting
+4. D-04's emphasised button is **Cancel**. Escape cancels, and so does Enter as the dialog opens; Enter deletes only
+   when **Delete album** has the focus. Deleting
    removes the album from the side bar and D-01, shows My photos at the group and scroll position she left, and shows M-15. Every photo is still in its
    groups and other albums. An album made later with the same name is empty.
-5. After a restart, all three changes hold. With a full disk nothing changes.
+5. After a restart, all three changes hold. The snapshot from change sets equals one loaded from the catalog. With a
+   full disk nothing changes.
 6. The hash test passes for the three actions.
 7. S-04 with its buttons, S-03 opened from an album in both layouts, D-03 and D-04 fit at 1024 × 640 in all four
    appearance combinations, with 40-letter names and the photo view's button row in view.
@@ -2302,7 +2309,7 @@ Caution button), C-Strings.
 9. **Owner check** in the running app: take a photo out and undo it; rename an album so that it moves in the
    list; delete an album and find its photos still in their folders.
 
-**Depends on.** F10.
+**Depends on.** F10. Checked against F10 as built.
 
 **Priority.** Must.
 
@@ -2340,7 +2347,10 @@ an album at once.
 - **A lock while selecting** can only come from **+ Add a folder** for now. The bar stays, greyed out, and the
   selection is unchanged afterwards. **Interim until F16:** if the check found a selected photo gone, it drops
   out of the selection and the count without M-07.
-- **The empty album's full text** (UX-12 step 3), replacing F10's interim.
+- **The empty album's full text** (UX-12 step 3), replacing F10's interim. As there, no full stop follows the dots
+  of **Add to album…**, in either sentence.
+- **Starting and stopping never move the photos she sees.** The bars above the grid change then, and F10 found that
+  this can shift the scroll position.
 - **The hash test** is extended to adding a selection and its Undo. **HLD:** the builder records what it builds of
   C-Selection, the selection bar and the input rules.
 
@@ -2373,8 +2383,9 @@ C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialo
    on a photo starts with 1 and doesn't open it.
 2. Ticks made in a folder, a month and an album are all counted, once each, and still show after moving between
    them and changing Show by. Clicking a ticked photo unticks it. No click opens the photo view.
-3. The greyed-out and hidden controls are as listed. Escape stops selecting; the mouse's back button goes up and
-   keeps the selection.
+3. The greyed-out and hidden controls are as listed. Escape stops selecting; the mouse's back button goes up in My
+   photos, does nothing in an album (ux.md 4.2 rule 9), and keeps the selection. Starting and stopping keep the
+   scroll position, in My photos and in an album.
 4. Adding 12 photos of which 3 are already in the album says "Added 9 photos to *Holiday*. 3 were already in it.",
    in one catalog write. **Undo** takes out the 9, leaves the 3, and brings back all 12 as selected.
 5. **New album…** puts the selection straight into the new album. Cancelling D-01 keeps the selection.
@@ -2391,7 +2402,8 @@ C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialo
     folders and months, with no lag the owner can notice when ticking or moving; add them to an album, undo, and
     add them again.
 
-**Depends on.** F07, F11 (through it F10).
+**Depends on.** F07, F11 (through it F10). Checked against F10 as built: adding to an album, D-01, M-02 and its **Undo**
+handle one photo each so far.
 
 **Priority.** Must.
 
@@ -2423,7 +2435,10 @@ there, and is told how it works.
 - **Stepping** (UX-29 steps 4 and 5): the arrow keys, and **‹ Previous** or **Next ›** sliding in when the pointer is
   near that edge, within the set the photo was opened from. Sizes and timings are in style guide 7.15.
 - **The explanation** (D-14) on every entry unless she chose **Don't show this again**, which is saved in the settings
-  file (C-Prefs). Each key and click does what UX-29 step 3 says. If the choice can't be saved, D-14 closes as with
+  file (C-Prefs). Each key and click does what UX-29 step 3 says. Three things differ from the dialogs built so
+  far: the left and right arrows step instead of moving between its buttons; **Leave full window**, **Previous** and
+  **Next** behind it can be clicked; and the mouse's back button closes it, as **OK** does. Enter, Space and Tab:
+  deferred question 1. If the choice can't be saved, D-14 closes as with
   **OK** and shows again next time.
 - **The first and last notice** (M-23), going as UX-29 step 6 says.
 - **Leaving**: the button, Escape or the mouse's back button returns to the photo view at the photo she had reached.
@@ -2465,7 +2480,8 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
    window's size and frame don't change, and only the listed controls are on screen. Resizing refits the photo.
 2. D-14 appears on every entry until **Don't show this again**, and after that not at all, also after a restart. It
    doesn't come back while stepping in one visit. **OK**, Escape, the back button, the arrows (which also step),
-   **Previous** / **Next** and **Leave full window** each do as UX-29 step 3 says; other keys and clicks do nothing to it.
+   **Previous** / **Next** and **Leave full window** each do as UX-29 step 3 says; other keys and clicks do nothing to it
+   (Enter, Space and Tab as deferred question 1 is settled).
 3. The arrow keys step through the same set in the same order as the photo view, from a folder, a month, a loose set
    and an album.
 4. With the pointer in an edge strip only that side's control slides in, and it goes 300 ms after the pointer leaves
@@ -2490,7 +2506,14 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
 
 **Priority.** Must.
 
-**Deferred questions.** None.
+**Deferred questions.**
+1. **Enter, Space and Tab in D-14.** UX-29 step 3 says any other key does nothing to it, "so it is not lost before it
+   has been read". The owner's rule since F10 is that Enter presses the button with the focus in every dialog.
+   Suggested: follow the owner's rule here too, with the focus on **OK** as it opens, so the keyboard can reach
+   both buttons. A stray Enter loses little, as D-14 shows again next time. This departs from UX-29, so it needs
+   the owner's yes and a `CHG-…` entry.
+2. **The mouse's back button in the other dialogs.** ux.md 4.2 rule 9 says it does the same as Escape, which closes a
+   dialog, but the dialogs built so far ignore it. Suggested: F13 makes it work in all of them, one rule for all.
 
 ---
 
