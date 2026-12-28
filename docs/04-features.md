@@ -7,9 +7,9 @@
 > development machine limited to 2 cores) and `docs/03-hld.md`, with the ADRs it cites.
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
-> requirement to the features that deliver it. Section 5 holds the detailed sections: the first
-> batch, F00 (walking skeleton), F01 (performance baseline) and F02 to F04 (built and merged), and
-> **this batch, F05 and F06**. Later batches are detailed two or three at a time, just before they
+> requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
+> skeleton), F01 (performance baseline) and F02 to F06, all built and merged, and **this batch, F07
+> and F08**. Later batches are detailed two or three at a time, just before they
 > are built, using what the built ones showed (`docs/process.md` §5). The one-line list may be
 > re-planned then.
 >
@@ -31,7 +31,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F04 (built); F05, F06 (this batch)
+5. Detailed features: F00 to F06 (built); F07, F08 (this batch)
 
 ---
 
@@ -74,9 +74,9 @@ lists only direct dependencies.
 | **F04** | Look at a photo large and copy it | She opens a photo large, steps through its folder, sees its details, and copies it to paste into an email. | REQ-BROWSE-02 (p), 04 (p), 06 (p), 07; REQ-SHARE-01 (p); REQ-SCAN-09 (p), 11 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p), 12 (p) | F03 | Must |
 | **F05** | Startup check | Photos added, changed or deleted while Photopher was closed are taken in each time it starts, and opening it twice never gives two windows. | REQ-SCAN-08, 10 (p), 18, 26 (p), 30 (p), 31 (p), 32 (p); REQ-ALBUM-06 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-06 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F02 | Must |
 | **F06** | Add a folder at any time | She adds another folder from My photos or the Welcome screen, names it, and its photos appear. (M-19's "only left-out images" wording and **Check them** can't occur until F08 adds the filter; F08 adds them. Picking the top of a drive adds nothing until F20 adds D-07.) | REQ-SCAN-01 (p), 03, 12 (p), 26 (p), 27 (p), 29 (p), 33 (p); REQ-GROUP-04 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-02 (p), 06 (p); REQ-NFR-SAFE-01 (p), 02 (p); REQ-NFR-PLAT-05 (p), 07 (p) | F03, F05 | Must |
-| F07 | Show by date taken and camera | She switches between Folder, Date taken and Camera, and the choice is remembered. (M-19's **Show them** switching Show by to Folder comes here.) | REQ-BROWSE-03 (p), 04 (p), 05 (p); REQ-GROUP-02 (p), 03, 06, 07, 09 (p); REQ-SETTINGS-02 (p); REQ-NFR-USE-02 (p) | F04 | Must |
-| F08 | Leave out images that aren't photos | Icons and screenshots no longer clutter her photos; the side bar says how many were left out, and she can look at them. | REQ-SCAN-07, 20 (p), 31 (p); REQ-GROUP-04 (p) | F03 | Must |
-| F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. | REQ-SCAN-20 (p), 25, 31 (p) | F08 | Must |
+| **F07** | Show by date taken and camera | She switches between Folder, Date taken and Camera, and the choice is remembered. (M-19's **Show them** switching Show by to Folder comes here.) | REQ-BROWSE-03 (p), 04 (p), 05 (p), 06 (p); REQ-GROUP-01 (p), 02 (p), 03, 06, 07 (p), 09 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p) | F04, F06 | Must |
+| **F08** | Leave out images that aren't photos | Icons and screenshots no longer clutter her photos; the side bar says how many were left out, and she can look at them. (Correcting a mistake comes with F09.) | REQ-SCAN-07 (p), 20 (p), 29 (p), 30 (p), 31 (p); REQ-BROWSE-01 (p); REQ-GROUP-01 (p), 04 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07 | Must |
+| F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. | REQ-SCAN-07 (p), 20 (p), 25, 31 (p) | F08 | Must |
 | F10 | Make albums and add a photo | She makes an album, adds the photo she is looking at, and looks inside her albums. | REQ-ALBUM-01, 02, 03, 05, 06 (p); REQ-BROWSE-06 (p); REQ-NFR-USE-02 (p) | F04 | Must |
 | F11 | Take photos out of albums, rename and delete albums | She tidies her albums without any risk to her photos. | REQ-ALBUM-04, 09, 10 | F10 | Must |
 | F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. | REQ-ALBUM-07, 08, 11; REQ-SCAN-26 (p); REQ-NFR-USE-02 (p) | F07, F10 | Must |
@@ -92,11 +92,11 @@ lists only direct dependencies.
 | F22 | Larger text and high contrast | She makes the text larger or the colours stronger, and Photopher follows her computer's own settings. **Owner check carried from F03:** with Windows high contrast on, a folder tile's hover text is a white box with black words and a black outline (style guide 7.13). | REQ-NFR-USE-07 (p), 08 (p), 11; REQ-SETTINGS-02 (p) | F13 | Must |
 | F23 | When Photopher itself goes wrong | A full disk, a stopped scan or a crash is explained in plain words, and nothing of hers is affected. | REQ-NFR-REL-01; REQ-NFR-USE-03 (p) | F16 | Must |
 | F24 | Backup and automatic repair | If Photopher's own information is damaged, it repairs itself from a backup, or starts again safely. | REQ-NFR-REL-02 | F23 | Must |
-| F25 | Show by country | She groups photos by the country they were taken in. | REQ-GROUP-08; REQ-BROWSE-03 (p); REQ-NFR-OFF-02 (p) | F07 | Should |
+| F25 | Show by country | She groups photos by the country they were taken in. | REQ-GROUP-07 (p), 08, 09 (p); REQ-BROWSE-03 (p), 05 (p); REQ-NFR-OFF-02 (p) | F07 | Should |
 | F26 | See images she said are not photos | She finds an image she wrongly said is not a photo and marks it as a photo after all. | REQ-SCAN-28 | F09 | Stretch |
 | F27 | RAW camera files | Her Canon, Nikon and Sony RAW files appear as photos. | REQ-SCAN-14 | F04 | Stretch |
 | F28 | Videos | Her MP4 videos appear among her photos, marked as videos, and she can play and copy them. | REQ-SCAN-15; REQ-BROWSE-08, 09, 10 (p); REQ-SHARE-01 (p) | F13 | Stretch |
-| F29 | Edit: turn, crop and save a copy | She turns or crops a photo and saves the result as a copy, which appears in **Photopher copies** and in the original's albums. | REQ-EDIT-01, 02, 03, 04, 06; REQ-SHARE-03, 05, 06; REQ-GROUP-12; REQ-SCAN-09 (p) | F10, F16 | Stretch |
+| F29 | Edit: turn, crop and save a copy | She turns or crops a photo and saves the result as a copy, which appears in **Photopher copies** and in the original's albums. | REQ-EDIT-01, 02, 03, 04, 06; REQ-SHARE-03, 05, 06; REQ-GROUP-12; REQ-SCAN-07 (p), 09 (p) | F10, F16 | Stretch |
 | F30 | Change the original | She applies an edit to her original after confirming, safely even if interrupted. | REQ-EDIT-05; REQ-NFR-USE-05; REQ-NFR-SAFE-03 | F29 | Stretch |
 | F31 | AI edition: work out what is in each photo | In the AI edition, each photo's contents are worked out during the scan, offline. | REQ-AI-01 (p), 02, 03; REQ-NFR-OFF-02 (p) | F05 | Stretch |
 | F32 | AI edition: search by what is in photos | She types "cat" and sees her photos of cats. | REQ-AI-04, 05; REQ-BROWSE-06 (p) | F12, F31 | Stretch |
@@ -124,7 +124,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-04 | Must | F02 (no whole-drive option), F20 (user-picked drive top) |
 | REQ-SCAN-05 | Must | F02 (found at any depth), F03 (browsed) |
 | REQ-SCAN-06 | Must | F00 (decoding), F02 |
-| REQ-SCAN-07 | Must | F08 |
+| REQ-SCAN-07 | Must | F08 (the filter, reviewing), F09 (correcting mistakes), F29 (copies never left out, Stretch part) |
 | REQ-SCAN-08 | Must | F05 |
 | REQ-SCAN-09 | Must | F04 (changed file opens as it is), F16 (looking for new photos), F17 (gone file), F19 (reachable again), F29 (own changes, Stretch part) |
 | REQ-SCAN-10 | Must | F05, F16 |
@@ -137,7 +137,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-17 | Must | F02 |
 | REQ-SCAN-18 | Must | F05 |
 | REQ-SCAN-19 | Must | F18 |
-| REQ-SCAN-20 | Must | F08, F09 |
+| REQ-SCAN-20 | Must | F08 (the count, the list, looking at an image), F09 (marking, whole folder, undo) |
 | REQ-SCAN-21 | Must | F15 |
 | REQ-SCAN-23 | Must | F19, F20 |
 | REQ-SCAN-24 | Must | F20 |
@@ -145,17 +145,17 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-26 | Must | F02 (first scan lock), F05 (startup check lock), F06 (folder-added lock), F12 (selection survives), F16 (after-lock rules), F17 (without a lock), F19 (frozen dialogs, plug-in check) |
 | REQ-SCAN-27 | Must | F03, F06, F15 |
 | REQ-SCAN-28 | Stretch | F26 |
-| REQ-SCAN-29 | Must | F02, F06 |
-| REQ-SCAN-30 | Must | F02 (never opened or listed), F05 (a known photo that became stored only online goes missing and comes back), F21 |
+| REQ-SCAN-29 | Must | F02, F06, F08 (never counted or listed as left out) |
+| REQ-SCAN-30 | Must | F02 (never opened or listed), F05 (a known photo that became stored only online goes missing and comes back), F08 (never counted or listed as left out), F21 |
 | REQ-SCAN-31 | Must | F05 (the identity rule at every check), F08 (a changed image with no choice judged afresh), F09 (choices follow identity) |
 | REQ-SCAN-32 | Must | F05, F17, F21 |
 | REQ-SCAN-33 | Must | F02, F03, F06, F14, F20 |
-| REQ-BROWSE-01 | Must | F00, F02, F03 |
+| REQ-BROWSE-01 | Must | F00, F02, F03, F08 (no previews made for left-out images) |
 | REQ-BROWSE-02 | Must | F04, F16 (removed after a lock) |
 | REQ-BROWSE-03 | Must | F07, F25 (country choice) |
 | REQ-BROWSE-04 | Must | F00, F02, F04 (details in the photo view), F07 |
-| REQ-BROWSE-05 | Must | F03, F07 |
-| REQ-BROWSE-06 | Must | F04, F10 (album sets), F32 (search results, Stretch part) |
+| REQ-BROWSE-05 | Must | F03, F07, F25 (country, Should part) |
+| REQ-BROWSE-06 | Must | F04, F07 (date and camera groups, loose photos), F10 (album sets), F32 (search results, Stretch part) |
 | REQ-BROWSE-07 | Must | F04 |
 | REQ-BROWSE-08 | Stretch | F28 |
 | REQ-BROWSE-09 | Stretch | F28 |
@@ -163,15 +163,15 @@ requirement is left without a feature.** Flagged:
 | REQ-BROWSE-11 | Must | F13 |
 | REQ-BROWSE-12 | Must | F13 |
 | REQ-BROWSE-13 | Must | F13 |
-| REQ-GROUP-01 | Must | F02, F03 |
+| REQ-GROUP-01 | Must | F02, F03, F07 (date and camera tiles), F08 (tiles say nothing about left-out images) |
 | REQ-GROUP-02 | Must | F03, F07 |
 | REQ-GROUP-03 | Must | F07 |
 | REQ-GROUP-04 | Must | F02, F03, F06 (nested tracked folders), F08 (left-out images), F19 (unreachable folders) |
 | REQ-GROUP-05 | Must | F03 |
 | REQ-GROUP-06 | Must | F07 |
-| REQ-GROUP-07 | Must | F07 |
+| REQ-GROUP-07 | Must | F07, F25 (place not known, Should part) |
 | REQ-GROUP-08 | Should | F25 |
-| REQ-GROUP-09 | Must | F03, F07 |
+| REQ-GROUP-09 | Must | F03, F07, F25 (country, Should part) |
 | REQ-GROUP-11 | Must | F03 |
 | REQ-GROUP-12 | Stretch | F29 |
 | REQ-GROUP-13 | Should | F03 |
@@ -204,7 +204,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SETTINGS-02 | Must | F02 (tracked folders and names), F07 (Show by), F13 ("don't show again"), F22 (text size, high contrast) |
 | REQ-SETTINGS-04 | Must | F13 |
 | REQ-NFR-PERF-01 | Must | F01 (measured), F02 (first scan) |
-| REQ-NFR-PERF-02 | Must | F01 (measured), F03 (browsing, previews), F04 (photo open) |
+| REQ-NFR-PERF-02 | Must | F01 (measured), F03 (browsing, previews), F04 (photo open), F07 (changing Show by) |
 | REQ-NFR-PERF-03 | Must | F01 (measured), F05 (startup check, warm file cache), F06 (owner's cold-cache startup check on the generated library), F16 (look for new photos) |
 | REQ-NFR-PERF-04 | Stretch | F33 |
 | REQ-NFR-PERF-05 | Stretch | F33 |
@@ -280,7 +280,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F04 are built and merged; their sections are kept as built. F05 and F06 are this batch.
+F00 to F06 are built and merged; their sections are kept as built. F07 and F08 are this batch.
 
 ### F00 Walking skeleton
 
@@ -1413,3 +1413,451 @@ finishing an added folder's scan at the next start).
    images were found in it." Suggested: use the M-19 table's wording, since that is the message's
    own definition and a folder kept only online shows no images either; the owner may record a
    `CHG-…` if the other is wanted.
+
+---
+
+### F07 Show by date taken and camera
+
+**Goal.** She chooses to see her photos by folder, by the date they were taken or by camera, goes
+into a year and a month to find the photos she wants, and finds the same choice in force the next
+time she opens Photopher.
+
+**Scope: in.**
+- **Show by** in My photos' top bar, at every level and on My photos' empty states: "Show by:" and
+  three joined buttons, **Folder**, **Date taken**, **Camera**, with the current one in the chosen
+  look. It is the top bar's first group, at the left, so **+ Add a folder** stays where it is.
+  **Interim:** ux.md 3.1 lists four buttons; **Country** is not shown until F25.
+- **Changing Show by** goes to the top level of the new grouping (ux.md 4.2 rule 4), wherever she
+  was. There is no way "back" to the group she left: **Up**, Escape and the mouse's back button move
+  only within the grouping on screen (ux.md 4.1), and do nothing at its top level.
+- **By date taken** (C-Grouping). REQ-GROUP-03, quoted: "The top level lists one tile for each year
+  that has photos." "Going into a year lists one tile for each month in that year that has photos."
+  "Going into a month shows its photos. There are no smaller date groups." So a year with one month
+  still shows that month's tile: combining chains is a rule for folders only. The year and month are
+  those recorded in the photo, as the catalog stores them, with no time zone worked out.
+  REQ-BROWSE-04, quoted: "The date a file was created or last changed on disk is never used as a
+  photo's date."
+- **By camera** (C-Grouping). REQ-GROUP-06, quoted: "The top level shows one group per camera make
+  (for example "Canon", "Apple")." "Going into a make shows one sub-group per camera model of that
+  make." "Each group is named as recorded in the photos." "A photo with a recorded camera make but
+  no recorded model sits **loose inside its make group**, after the model sub-groups". "A photo
+  with no recorded make sits loose at the top level", even if a model is recorded.
+- **Loose photos.** REQ-GROUP-07, quoted: photos missing the detail "are **not** put in a group of
+  their own. They sit **loose at the top level**, shown **after** all the top-level group tiles".
+  Each set has its heading and one-line reason from ux.md 3.2: "Date not known", "Camera not known",
+  and inside a make "Model not known". If no photo has the detail, there are no tiles, only the
+  heading, its reason and every photo (UX-07).
+- **Order.** REQ-GROUP-09, quoted: "Dates run **newest first**: the most recent year first, and
+  within a year the most recent month first." Makes, and models within a make, are in A to Z order
+  by the name order F03 built (`NameOrder`, HLD 2.3). "**The same photo order applies everywhere**":
+  F03's photo order, loose photos included.
+- **Headings** over a group's own photos: "Photos taken in December 2019" and "Photos taken with a
+  Canon EOS 450D" (ux.md 3.2). Tiles have their collage and count as in Folder, and the same "so far"
+  count during a lock.
+- **The path row**: "My photos › 2019 › December", "My photos › Canon › Canon EOS 450D", with
+  **‹ Up to …** and every earlier part a button. The full place under the path and the hover text on
+  tiles are for Folder only (REQ-GROUP-13, quoted: "This applies only when grouping by folder
+  location.").
+- **The photo view from the new groupings.** **Previous**, **Next** and the arrow keys step only
+  through the set she opened the photo from (ux.md 4.2 rule 6): the month's photos; the model's
+  photos; the "Date not known" or "Camera not known" photos only; or one make's "Model not known"
+  photos only. "Photo N of M" counts that set. **‹ Back to …**, Escape and the mouse's back button
+  return to the same level at the same scroll position, as in F04.
+- **What is remembered between runs: the Show by choice, and nothing else.** REQ-BROWSE-03, quoted:
+  "The default grouping is **folder location**. It is used the first time the app is used." "After
+  that, the grouping the user last chose is remembered between uses". She starts at the top level
+  (UX-03 step 1), not in the group she was last in.
+- **The settings file** (C-SettingsFile, C-Prefs; HLD 6.4, ADR 0005), which arrive here with Show by
+  as their one setting; later features add theirs. C-Root reads it before the window opens, so My
+  photos never shows one grouping and then another. The choice is saved first and then shown: HLD
+  6.4 says "A setting that can't be saved (disk full) is not changed on screen"; M-26 comes with
+  F23 (section 4 rule 8). **Interim until F24 (repair):** a settings file that can't be understood
+  gives the defaults, with nothing said, and is replaced when a setting is next saved. The kotlinx
+  serialization library goes through the licence check.
+- **M-19's Show them** (UX-04 step 5) now switches Show by to Folder, whatever it was, and saves that
+  like any other choice, then goes to the folder's top-level group as F06 built it. The notice stays
+  until **OK**. If the choice can't be saved, nothing changes and she stays where she is.
+- **During a lock**, Show by looks unavailable and does nothing. Under the startup check or a folder
+  being added, new photos appear in the years, makes or loose photos on screen as they are found. If
+  the level she is on no longer exists after a change, the nearest existing level shows (F03's rule,
+  now for every grouping; M-18 is F16).
+- **HLD.** The builder records the date and camera keys and levels, the loose sets as photo view
+  sources, the settings read at start and the damaged-settings interim.
+
+**Scope: out.**
+- **Country** and "Place not known" (F25). The **Search** box (F32).
+- **Select**, keeping a selection across Show by, and Show by moving to the path row while selecting
+  (F12).
+- The other settings and the Settings screen (F13, F22). Backing up and repairing the settings file
+  (F24).
+- Left-out images (F08): until then icons and screenshots are photos here too, most of them under
+  "Date not known" and "Camera not known".
+- Faded tiles and photos, and M-08 (F19).
+- Remembering her place in each grouping: ux.md 4.2 rule 4 always goes to the top level.
+
+**Requirements covered.**
+- REQ-BROWSE-03 (p: folder, date taken and camera, the default, remembered; country is F25).
+- REQ-BROWSE-04 (p: photos grouped by the date and camera recorded in them).
+- REQ-BROWSE-05 (p: date and camera; country is F25).
+- REQ-BROWSE-06 (p: date and camera groups and loose photos).
+- REQ-GROUP-01 (p: year, month, make and model tiles), REQ-GROUP-02 (p: date and camera, with loose
+  photos at the top level), REQ-GROUP-03, REQ-GROUP-06, REQ-GROUP-07 (p: date, camera and
+  model not known; "Place not known" is F25), REQ-GROUP-09 (p: dates, cameras and loose photos;
+  country F25).
+- REQ-SETTINGS-02 (p: the grouping kept after closing and reopening).
+- REQ-NFR-PERF-02 (p: "changing the grouping" shows "no lag the owner can notice").
+- REQ-NFR-USE-02 (p: "find the photos from a given month and year").
+
+**UX items covered.**
+- **UX-07**: steps 1 to 3; variations "Camera", "No photo has the detail" (date and camera) and
+  "Next start". Not: "Country" (F25), "While selecting" (F12).
+- **UX-03**: step 1's "shown by the grouping the user last chose".
+- **UX-01**: step 3's "shown by **Folder**", as the default on first use.
+- **UX-04**: step 5, **Show them** switching Show by to Folder.
+- **UX-08**: steps 3 and 5 for a photo opened from a date or camera group or from loose photos.
+- **S-02** My photos (p): Show by, and every level by Date taken and Camera; ux.md 3.1 column "Show
+  by" for My photos and "Parts of the top bar" item 3 (without Country); 3.2 "Group tiles first" and
+  "Photos second" (the month and model headings; the three loose headings with their reasons; not
+  Country).
+- **S-03** Photo view (p): its source sets and **‹ Back to …** for the new groupings.
+- **S-10** Please wait (p): Show by greyed out; ux.md 3.4 "The view does not change", for My photos
+  in the new groupings.
+- **M-19** (p: **Show them** with the switch).
+- **ux.md 4.1** (Up and Back in the new groupings); **4.2** rules 3, 4 and 9 (Escape and the mouse's
+  back button), and rule 6 (month and model groups, "Date not known", "Camera not known" and "Model
+  not known"; not "Place not known").
+- **T-10**; **T-03** and **T-05** for the new groupings.
+- **Visual items**: style guide 7.3 (Show by), 7.7 (top bar groups and wrapping, path row, section
+  headings with a reason line), 7.6 (group tiles), 7.1 (chosen, and chosen while greyed out), 7.11
+  (the "so far" count); section 9 (changing Show by is never animated); V-D01, V-D03, V-D18; V-T03,
+  V-T06, V-T10.
+
+**Components touched.** C-Grouping (p: date and camera levels, loose photos, sequences), C-Domain
+(p: `ShowBy`, `GroupKey`, settings), C-Nav (p: changing Show by, loose sets as photo sources),
+C-BrowseUi (p), C-PhotoUi (p: set, path and Back label), C-AfterChange (p: **Show them**), C-Prefs
+(p: Show by), C-SettingsFile, C-Root (p: settings at start), C-Shell (p: top bar), C-Kit (p: joined
+choices, heading with a reason), C-KeyRouting, C-Strings (month names, headings), C-Licences (p:
+kotlinx serialization).
+
+**Acceptance criteria.**
+1. Show by shows in My photos at every level and on the empty states, with **Folder** chosen on a
+   first start. It is not in the photo view.
+2. From inside any group, pressing another choice shows the top level of that grouping and marks it
+   as chosen.
+3. By Date taken: a tile per year with photos, newest first, then "Date not known" with its reason
+   and the undated photos. In a year: a tile per month with photos, newest first, and no "Photos
+   taken in…" heading. In a month: "Photos taken in December 2019" and its photos. A year with one
+   month still shows the month tile. A photo with no recorded date is under "Date not known"
+   whatever its file dates.
+4. By Camera: makes A to Z, then "Camera not known". In a make: models A to Z, then "Model not known"
+   with its reason naming the make. In a model: its heading and its photos. A photo with a model but
+   no make is under "Camera not known".
+5. A heading and reason show only when there are photos under them. With no photo dated, Date taken
+   shows no tiles, only "Date not known" and every photo.
+6. For each of the three groupings, a unit test on a mixed library finds that every photo in the
+   snapshot is reached exactly once, and that the tile counts plus the loose photos equal the total.
+7. Photos everywhere are newest taken first, equal times by full path A to Z, undated last by full
+   path.
+8. The path, **Up**, Escape, the mouse's back button and the scroll position when going back up work
+   in the new groupings as they do in Folder. No full place under the path and no hover text show
+   there.
+9. A photo opened from a month, a model, or each kind of loose set steps only within that set, with
+   "photo N of M" and greyed-out ends to match, and Back returns to the same level and scroll
+   position.
+10. After closing and reopening, My photos opens at the top level of the grouping last chosen, the
+    startup check's lock included, and Folder never shows first. (End-to-end test for each choice.)
+11. Settings tests: a round trip through the real file; a missing file gives Folder; a file that
+    can't be understood gives Folder with nothing said, and the next choice is saved; a failed save
+    leaves the grouping on screen and the file as they were.
+12. With Show by on Date taken or Camera, adding a folder and pressing **Show them** on M-19 shows
+    Folder as chosen, at that folder's group; the notice stays until **OK**; the next start opens by
+    Folder.
+13. While a folder is added with Show by on Date taken, its photos appear in their years, and Show by
+    looks unavailable and does nothing.
+14. The top bar with Show by, a level of each new kind, and each loose heading fit at 1024 × 640 in
+    all four appearance combinations, with a long make and model name.
+15. The build, all automated tests and the build checks pass on the development machine.
+16. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02), with the
+    generated 10,000-photo library added through **+ Add a folder**: changing Show by back and forth,
+    and going in and out of years, months, makes and models, show no lag the owner can notice.
+17. **Owner check** in the running app, with a few real photos in a tracked folder: find the photos
+    from a month and year you know; open one and step through the month; close and reopen
+    Photopher, and it is still by Date taken.
+
+**Depends on.** F04, F06 (the top bar, M-19 and **Show them**; through it F05, the start-up).
+
+**Priority.** Must.
+
+**Deferred questions** (for the feature builder).
+1. **"a" or "an" before a camera name.** ux.md 3.2 gives "Photos taken with **a** Canon EOS 450D" and
+   "These photos were taken with **a** Canon, but…", which read wrongly for names such as "Apple".
+   Suggested: "an" when the name starts with a, e, i, o or u, otherwise "a", as two string resources
+   each (a few names, such as "HTC", will still read slightly wrongly). Wording with no "a" at all
+   would need a `CHG-…`.
+2. **How a model is written in its heading.** The UX example has a model recorded as "Canon EOS
+   450D", which already holds the make. A model recorded as "iPhone 12" does not. Suggested: the tile
+   and path use the model as recorded (REQ-GROUP-06), and the heading uses the same make-and-model
+   text as the photo view's **Camera** line. **Known flaw in that text:** the current code
+   (`Formats.kt`) drops the make only when the model starts with the whole make, so "NIKON
+   CORPORATION" with "NIKON D750" (both in the generated library) reads "NIKON CORPORATION NIKON
+   D750". Suggested: also drop the make when the model starts with the make's first word, in both
+   places.
+3. **Makes or models that differ only in capitals** ("SAMSUNG" and "samsung"). One group or two?
+   (Spaces at the ends are already trimmed when the details are read.) REQ-GROUP-06 says only "Each
+   group is named as recorded in the photos." Suggested: one group per name as recorded; the name order
+   puts such groups side by side. Look at it again if real photos show it often.
+4. **What Back says for loose photos.** UX-08 names **‹ Back to …** after the group the photo was
+   opened from, but loose photos are in no group. Suggested: the level they sit in, "‹ Back to My
+   photos" or "‹ Back to Canon", with the path in the photo view reading the same.
+5. **Two details of changing Show by.** The UX doesn't say what pressing the choice already in force
+   does, or where the new top level is scrolled to. Suggested: pressing it does nothing, since
+   nothing is changed; the new top level always starts at the top of the list.
+
+---
+
+### F08 Leave out images that aren't photos
+
+**Goal.** Icons, screenshots and other images that clearly aren't photos no longer sit among her
+photos; the side bar says how many were left out, and she can look at any of them.
+
+**Where F08 stops and F09 starts.** F08 leaves images out, counts them, lists them and shows them. F09
+lets her say **It's a photo** or **Not a photo**. **Interim until F09:** a photo left out by mistake
+can be seen in Images left out but not put back among her photos. That is acceptable only because
+nothing ships before the Musts are complete, and it is a reason to build F09 straight after F08.
+
+**Scope: in.**
+- **The filter** (C-Classifier, with the facts C-Metadata gives it), run by the scanner in every
+  check on each new or changed image. REQ-SCAN-07, quoted: "The filter is **best effort** for now. It
+  will be refined after user testing." "An image whose own recorded details show it was taken by a
+  camera or phone is shown as a photo." "Typical icons and interface graphics are left out."
+  "Screenshots are left out like other non-photo images." **The rule, in order** (owner decision,
+  Step 4 review):
+  1. camera details recorded in the image: always a photo;
+  2. otherwise, left out only on a **clear sign** that it is an icon, an interface graphic or a
+     screenshot;
+  3. **when in doubt, show it as a photo.** So photos from messaging apps, scans and edited pictures
+     with no camera details stay among her photos.
+
+  The owner accepts that some screenshots will therefore appear among the photos: for example, iPhone
+  screenshots are full-size PNGs named like photos (`IMG_nnnn.PNG`), and Windows names screenshots in
+  the computer's own language. The builder chooses the exact signs and thresholds on the fixtures, and
+  reports them at the gate with what they get wrong.
+- **What happens to a left-out image.** It has a catalog row, and is in no group, collage or count of
+  photos in any Show by. It gets no preview (REQ-BROWSE-01, quoted: "No thumbnails are made for
+  filtered-out images.") and, in the AI edition, no analysis. The details are read before the picture
+  is decoded, so a left-out image is not decoded at all in a scan.
+- **Later checks** (C-Scanner):
+  - **an unchanged left-out image is not opened again.** Today the walker reads again any file with
+    no preview (HLD 2.3, 4.2). A left-out image never has one, so the rule must become "unchanged,
+    and has a preview if it is a photo", or every startup check would read them all;
+  - a changed image that is still the same (F05's identity rule) is judged afresh. REQ-SCAN-31,
+    quoted: "Where the user has made no choice about an image, the filter judges a changed file
+    afresh". From photo to left out, it leaves the groups and its preview is deleted; from left out
+    to photo, it appears with a new preview. It keeps its row either way;
+  - a different file in its place is a new image, judged as new;
+  - a left-out image that goes missing leaves the count and the list. If its file returns, it is read
+    and judged like any other returned file.
+- **Libraries scanned by earlier builds.** Every row they hold is marked as a photo, and unchanged
+  files are not opened, so the filter would never see them. **The owner chose to reset the development
+  library once** (Step 4 review), rather than have the scanner read again every row with an older
+  `details_version`. So F08 raises the catalog's development generation, though no table changes. ADR
+  0020 and HLD 3.6 raise it only when a schema changes, so the builder amends both to allow it also,
+  before the first release, when stored judgements must be made again. **What the owner sees once:**
+  the old catalog is replaced by an empty one, Welcome shows again, the folders have to be chosen and
+  named again, and the first scan judges every image. The Show by choice is kept, because it is in the settings file.
+  Only development data is affected.
+- **Folder groups depend only on photos.** REQ-GROUP-04, quoted: "A folder is shown as a group only
+  if it holds photos, directly or at any depth inside it. Left-out and ignored images make no
+  difference to which folder groups are shown, skipped or combined". A folder with only left-out
+  images has no tile, and one is ignored when chains are combined. Tiles and headings say nothing
+  about left-out images.
+- **The side bar entry** (UX-10 "The way in"): "12 images left out", "1 image left out" or "No images
+  left out", pinned at the bottom of the side bar, always there and always clickable except during a
+  lock. It shows the warning triangle while there are any. The count is in the library snapshot: every
+  present left-out image, each once, however tracked folders overlap. During a lock it is greyed out
+  and keeps counting as images are found.
+- **Images left out** (S-12; C-Review, C-ReviewUi), opened by that entry:
+  - the heading, the explanation, "12 images, in 3 folders", and the list, read from the catalog each
+    time S-12 opens;
+  - **the list by folder.** REQ-SCAN-20, quoted: "Images are listed under the folder that directly
+    holds them. Each folder is shown by the friendly name of the tracked folder whose top-level group
+    it belongs to […], followed by the real folder names below it, for example "Pictures › WhatsApp ›
+    Sent". Folders are in alphabetical order of these names, and the images in each folder by file
+    name, A to Z." Both use F03's name order. Each heading has the full place under it. A folder
+    inside a hidden folder of another tracked folder starts with its own name;
+  - **each row:** the file name and **Show**. No previews are in the list. A long list loads only the
+    rows in view;
+  - **Show** puts the image in the picture area, as large as fits and the right way up, with its file
+    name. It is read at that moment through C-Files' guard (HLD 4.9), so a file now stored only online
+    is never opened (REQ-SCAN-30), and the picture is never stored. "Loading…" shows meanwhile.
+    Showing another row replaces it. Nothing is being shown when S-12 opens;
+  - both layouts: the picture beside the list, or under its row in a narrow window (style guide 7.16);
+  - with nothing left out, the "There are no images waiting to be checked…" text (UX-28).
+- **Interim wording.** The explanation's last two sentences are about buttons that come with F09, so
+  until then it is only: "Photopher left these images out of My photos because they don't look like
+  photos, for example icons, pictures saved from websites, or screenshots."
+- **Moving between My photos and S-12.** S-12 is the second place in the side bar, so the side bar now
+  switches. ux.md 4.2 rule 2: clicking **My photos** "returns to the same group and scroll position".
+  The entry can also be used from the photo view; **My photos** then returns to the group, not to the
+  open photo. In S-12 there is no **Up** or **Back**, and Escape and the mouse's back button do
+  nothing. The message bar stays as it is when she moves.
+- **M-19's left-out wording** (UX-04): when an added folder has left-out images and no photos,
+  "Finished looking in *Downloads*. No photos were found, but 4 images were left out because they
+  don't look like photos." with **Check them**, which opens S-12, and **OK**. Like **Show them**,
+  **Check them** leaves the notice in place. For a folder with both, M-19 counts only the photos and
+  doesn't mention the rest. The "already in Photopher" wording is unchanged.
+- **The empty state with left-out images** (UX-02, UX-28): "We didn't find any photos in your
+  folders." gains "4 images were left out because they don't look like photos. You can check them."
+  with **Check them**.
+- **perfReport** (C-PerfReport): the first scan now runs the filter, so the note that non-photos get
+  previews goes, here and in HLD 6.5. From the library's manifest it also prints how many photos were
+  left out and how many non-photos were shown as photos.
+- **The safety-of-originals hash test** is extended to opening S-12 and showing images.
+- **New photos are counted as photos only** (C-Scanner). Before F08, `ScanResult.newPhotos` counts
+  every inserted row; HLD 4.2 counts "new rows judged photos". F08 makes it count only those.
+- **HLD.** The builder records the filter's rules and facts, the walker's changed "unchanged" rule,
+  the verdict changes and left-out count in the change sets and snapshot, and the wider rule for
+  raising the generation (HLD 3.6 and ADR 0020, above).
+
+**Scope: out.**
+- **It's a photo**, **Not a photo**, **None of these are photos**, **Undo**, M-04, the marked rows, "No
+  images left to check", the rest of the explanation, and the rule that her choice wins over the
+  filter (F09). Images she said are not photos (F26).
+- S-12 while a lock runs: until F16, no lock can start while she is on it. **Look for new photos** and
+  M-31's left-out line (F16).
+- An image whose file has gone, or is now stored only online, when she presses **Show** (F17), and one
+  whose folder can't be reached, with its heading's "(can't be reached right now)" (F19). **Interim
+  until then:** all of these show "This image can't be shown. The file may be damaged.", and the row
+  stays.
+- The entry greyed out while selecting (F12) and while editing (F29). Its images leaving when a folder
+  is stopped (F15). M-26 (F23).
+- Copies are never left out (F29). RAW files and videos (F27, F28).
+- Judging unchanged images again after the filter's rules change later (deferred question 1).
+
+**Requirements covered.**
+- REQ-SCAN-07 (p: the filter, and reviewing what was left out; correcting mistakes is F09, copies
+  F29).
+- REQ-SCAN-20 (p: always reachable, the count in words, listed by folder and file name, screenshots
+  among them, the image shown only on request, no stored previews. Marking, ignoring, a whole folder
+  and undo are F09).
+- REQ-SCAN-29 (p) and REQ-SCAN-30 (p): images in hidden or system folders, and files stored only
+  online, are never counted or listed as left out.
+- REQ-SCAN-31 (p: a changed image with no choice is judged afresh).
+- REQ-BROWSE-01 (p: no previews made for left-out images).
+- REQ-GROUP-01 (p: "Group tiles say nothing about left-out images"), REQ-GROUP-04 (p: folder groups
+  depend only on photos).
+- REQ-NFR-SAFE-01 (p), 02 (p): the hash test extended.
+
+**UX items covered.**
+- **UX-10**: "The way in" (greyed out during a lock only); steps 1 (with the interim explanation), 2
+  (rows with **Show** only) and 3; step 8's first sentence. Variations: "No images left out" (without
+  the Stretch button), "Screenshots", "The image can't be shown", "A long list" (scrolling only). Not:
+  steps 4 to 7 and the rest of 8, "The user marks the last image" and both "Disk full" variations
+  (F09, with M-26 in F23), "The image's folder can't be reached right now" (F19), "The image's file
+  has gone" (F17), "A scan lock while on S-12" (F16), "The user stops using a folder" (F15).
+- **UX-02**: variation "No photos found", its third line with **Check them**, and the side bar's count.
+- **UX-03**: step 3's "The side bar's left-out count is brought up to date too."
+- **UX-04**: variations "The folder holds no photos, only left-out images" (its Folders row is F14)
+  and "The folder holds photos and left-out images".
+- **UX-06**: variation "A folder with only left-out images", and the left-out part of "Combined
+  chain".
+- **UX-28**: rows "Folders chosen, no photos, but images left out" and "Images left out (S-12)".
+- **S-12** Images left out (p: everything but marking, undo and the Stretch part).
+- **S-02** My photos (p): ux.md 3.2 "Folder groups depend only on photos", the left-out part; the
+  empty state's third line.
+- **S-10** Please wait (p): ux.md 3.4 "The side bar's left-out count".
+- **M-19** (p: the left-out wording and **Check them**; with F06 and F07 this completes it).
+- **ux.md section 2** (the side bar's left-out entry); **3.1** row "Images left out (S-12)"; **4.1**
+  last bullet; **4.2** rules 1 and 2 (My photos and Images left out) and 9 (Escape does nothing in
+  S-12).
+- **T-01**; **T-19** (p: the count).
+- **Visual items**: style guide 7.5 (place items, current item, pinned group, the left-out entry),
+  7.16 (page, both layouts, folder headings without a button, rows normal and being shown, picture
+  area, no images waiting), 7.12 (empty states), 7.10 (message bar with **Check them**; dashed message
+  box), 7.6 (tiles say nothing about left-out images); section 9 (nothing in S-12 is animated);
+  V-D46, V-D47, V-D52, V-D53 (not marked rows), V-D55, V-D58; V-T25.
+
+**Components touched.** C-Classifier, C-Metadata (p: classifier facts), C-Scanner (p: judging,
+unchanged left-out images, M-19's left-out count), C-CatalogDb (p: verdict changes in change sets,
+the left-out list, development generation), C-Library (p: left-out count), C-ThumbStore (p: follows
+"no longer a photo"), C-Grouping (p: S-12 headings; tests that left-out images change nothing),
+C-Review (p: list and show), C-ReviewUi (p), C-Decoder, C-Files, C-Nav (p: side bar sections), C-Shell
+(p: the entry), C-BrowseUi (p: empty state), C-AfterChange (p: M-19), C-Messages (p: M-19's third
+row), C-KeyRouting (p), C-Kit (p: place item with icon, review rows, picture area), C-Strings, C-Domain
+(p), C-Root, C-PerfReport (p).
+
+**Acceptance criteria.**
+1. Classifier unit tests cover the rule's three steps and each chosen sign.
+   - **Fixtures that must pass:** images with camera details are photos, in every format, whatever
+     their name or size; typical icons, typical interface graphics and clearly marked screenshots
+     (those carrying one of the chosen signs) are left out.
+   - **Fixtures that are only reported:** messaging-app photos, scans and edited pictures with no
+     camera details, and screenshots with no clear sign. The gate report lists the signs and
+     thresholds, and what the filter decided for each of these.
+2. After a first scan of a mixed temp folder, left-out images are in no tile, collage, count, heading
+   or loose set in any of the three groupings, and have no stored preview. The entry's count equals
+   the number left out.
+3. A folder with only left-out images has no tile at any level; a chain with left-out images in one of
+   its upper folders is still combined.
+4. With a recording `FileSystemPort` and a folder holding photos and left-out images but no damaged
+   files (those are read again at every check, F05), a second check with no changes opens no file.
+5. Scanner tests: a changed image with the same date and camera is judged again and keeps its ID, both
+   from photo to left out (it leaves the snapshot and its preview is deleted) and back (it returns
+   with a preview); an undated changed image is a new one; a left-out image that is deleted leaves the
+   count, and one put back unchanged is judged again and returns to it. The result's new-photo count
+   leaves out new left-out images.
+6. Images in hidden or system folders, and files the fake probe marks as stored only online, are
+   neither counted nor listed. An image under two overlapping tracked folders is counted and listed
+   once. Pressing **Show** on a listed image that the fake probe now marks as stored only online never
+   opens the file and shows the interim wording.
+7. A scan's change sets give the same snapshot, left-out count included, as loading the catalog
+   afterwards.
+8. A catalog made by the build before F08 opens empty, Welcome shows, and after choosing the folders
+   its images are judged; the Show by choice is kept.
+9. The entry reads "No images left out", "1 image left out" and "1,250 images left out", with the
+   triangle only when there are any. During a lock it is greyed out, does nothing, and its count
+   follows the images found.
+10. S-12 shows the heading, the interim explanation, the count line, and folders and files in order
+    under the right headings, including a folder inside a hidden folder of another. No image is opened
+    until **Show** is pressed.
+11. **Show** shows the image the right way up beside or under its row and marks the row; another
+    **Show** replaces it; a damaged image shows "This image can't be shown. The file may be damaged."
+    Nothing is written to the preview store.
+12. From a group scrolled part-way, going to S-12 and pressing **My photos** returns to the same group
+    and scroll position, in each Show by. From the photo view, it returns to the photo's group. Escape
+    and the mouse's back button do nothing in S-12.
+13. After adding a folder with only left-out images, M-19 has the left-out wording with **Check them**
+    and **OK**; **Check them** opens S-12 and the notice stays. A folder with both counts only its
+    photos.
+14. With folders tracked and only left-out images in them, My photos shows the empty state with its
+    third line and **Check them**, in every Show by.
+15. The hash test passes with S-12 opened and every image shown.
+16. The side bar with the entry, S-12 (with a long file name, a long heading, an image shown and
+    nothing left out), M-19's new wording and the empty state fit at 1024 × 640 in all four appearance
+    combinations; S-12's wide layout is checked at the narrowest width that shows it.
+17. The build, all automated tests and the build checks pass on the development machine.
+18. **Owner check** in the running app, on a temp app-data copy: put real photos, some photos saved
+    from a messaging app, a few screenshots and a few icons in a folder and add it. The icons and
+    clearly marked screenshots are in Images left out, not among the photos; **Show** shows each one;
+    no real photo was left out; and the owner judges whether too many screenshots got through.
+19. **Owner check** on the owner's development machine, limited to 2 cores (CHG-02): `perfReport` in
+    both editions. The first scan and the rescans are no slower than before F08, beyond ordinary
+    variation, and the counts of photos left out and non-photos shown go in the gate report.
+
+**Depends on.** F07 (the three groupings and the settings file; through it F04's message box and
+picture loading, F05's checks and F06's M-19 and notices).
+
+**Priority.** Must.
+
+**Deferred questions** (for the feature builder).
+1. **Judging unchanged images again when the rules improve.** REQ-SCAN-07 says the filter "will be
+   refined after user testing", but unchanged files are never opened, so new rules would reach only
+   new and changed images. Until the first release, raising the development generation does it. After
+   it, that would lose albums and choices, and no feature plans another way. A candidate is to read
+   again, at the next check, every row with an older `details_version` (HLD 3.2 has the column, with no
+   rule written for it). Suggested: nothing in F08; the HLD settles it before the first release.
+2. **Wording for one image.** M-19 and the empty state give only the plural ("4 images were left out
+   because they don't look like photos"). Suggested: "1 image was left out because it doesn't look
+   like a photo.", with "You can check it." in the empty state, as F06 did with "1 photo found."
+3. **What M-19 counts as left out.** Suggested, to match F06's answer for photos: every left-out image
+   now in the folder, including any Photopher already knew.
