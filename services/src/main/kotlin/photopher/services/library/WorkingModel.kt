@@ -16,6 +16,9 @@ internal class WorkingModel(contents: LibraryContents) {
     private val folders = HashMap<FolderId, FolderNode>()
     private val trackedFolders = HashMap<TrackedFolderId, TrackedFolder>()
 
+    /** The present left-out images: only their number is published, but the IDs keep it right as images come and go. */
+    private val leftOut = HashSet(contents.leftOut)
+
     init {
         contents.photos.forEach { photos[it.id] = it }
         contents.folders.forEach { folders[it.id] = it }
@@ -23,19 +26,21 @@ internal class WorkingModel(contents: LibraryContents) {
     }
 
     /**
-     * Applies [change]; true when it changed anything a snapshot shows. Photos that leave (made missing, replaced,
+     * Applies [change]; true when it changed anything a snapshot shows. Rows that leave (made missing, replaced,
      * removed) go before those that arrive, so a replacement's new row is never dropped by its own change set.
      */
     fun apply(change: ChangeSet): Boolean {
-        var removedAny = false
-        change.photosGone.forEach { if (photos.remove(it) != null) removedAny = true }
-        change.photosAdded.forEach { photos[it.id] = it }
-        change.photosChanged.forEach { photos[it.id] = it }
-        change.photosReturned.forEach { photos[it.id] = it }
+        var movedAny = false
+        change.photosGone.forEach { if ((photos.remove(it) != null) or leftOut.remove(it)) movedAny = true }
+        for (photo in change.photosAdded + change.photosChanged + change.photosReturned) {
+            photos[photo.id] = photo
+            leftOut.remove(photo.id)
+        }
+        change.imagesLeftOut.forEach { if ((photos.remove(it) != null) or leftOut.add(it)) movedAny = true }
         change.foldersPut.forEach { folders[it.id] = it }
         change.trackedFoldersAdded.forEach { trackedFolders[it.id] = it }
         change.trackedFoldersChanged.forEach { trackedFolders[it.id] = it }
-        return removedAny || change.photosAdded.isNotEmpty() || change.photosChanged.isNotEmpty() ||
+        return movedAny || change.photosAdded.isNotEmpty() || change.photosChanged.isNotEmpty() ||
             change.photosReturned.isNotEmpty() || change.foldersPut.isNotEmpty() || change.trackedFoldersAdded.isNotEmpty() ||
             change.trackedFoldersChanged.isNotEmpty()
     }
@@ -46,5 +51,6 @@ internal class WorkingModel(contents: LibraryContents) {
         photos = HashMap(photos),
         folders = HashMap(folders),
         trackedFolders = trackedFolders.values.sortedBy { it.id.value },
+        leftOutCount = leftOut.size,
     )
 }

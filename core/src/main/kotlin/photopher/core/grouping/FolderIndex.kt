@@ -75,6 +75,13 @@ internal class FolderIndex(
         return ancestryOf(folder)?.map(::realNameOf)
     }
 
+    /** The friendly name of the top-level root above [folderId], then the real names below it; null when there is none. */
+    fun headingOf(folderId: FolderId): List<String>? {
+        val folder = folders[folderId] ?: return null
+        val above = ancestryOf(folder) ?: return null
+        return listOf(topLevelRoots.getValue(above.first().id).name) + above.drop(1).map(::realNameOf)
+    }
+
     // ---- Paths and chains ----
 
     /**
@@ -98,7 +105,7 @@ internal class FolderIndex(
                 index++
                 names += realNameOf(above[index])
             }
-            parts += PathPart(names.joinToString(CHAIN_JOINER), GroupKey.Folder(above[index].id))
+            parts += PathPart(names.joinToString(Grouping.NAME_JOINER), GroupKey.Folder(above[index].id))
             if (index == above.lastIndex) return parts
             index++
         }
@@ -132,7 +139,7 @@ internal class FolderIndex(
         }
         val tile = GroupTile(
             key = GroupKey.Folder(end.id),
-            name = names.joinToString(CHAIN_JOINER),
+            name = names.joinToString(Grouping.NAME_JOINER),
             photoCount = countOf(start),
             collage = collage[start.id].orEmpty().map { it.summary.id },
             place = end.path,
@@ -211,9 +218,6 @@ internal class FolderIndex(
         }
 
     private companion object {
-        /** What joins the folder names of a combined chain: "Scans › Family". */
-        const val CHAIN_JOINER = " › "
-
         /** A folder's own name: the last part of its path. */
         fun realNameOf(folder: FolderNode): String {
             val separator = separatorOf(folder.path)

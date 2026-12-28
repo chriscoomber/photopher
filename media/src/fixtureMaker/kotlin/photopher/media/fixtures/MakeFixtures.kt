@@ -18,6 +18,7 @@ fun main(args: Array<String>) {
     require(args.size == 2) { "Usage: MakeFixtures <fixtures folder> <samples folder>" }
     val maker = FixtureMaker(HeicWriter.load())
     maker.makeFixtures(Path.of(args[0]))
+    FilterFixtures.write(Path.of(args[0]).resolve("filter"))
     maker.makeSamples(Path.of(args[1]))
 }
 

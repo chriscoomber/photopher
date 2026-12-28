@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The scanner's walk-and-process part: walker, readers, processors, analyzers and batch writer, joined by
  * bounded channels so a slow stage makes the ones before it wait. Stateless between calls; one call at a
- * time. Every row is written as a photo. The walker leaves out hidden and system folders and anything stored
+ * time. Images that are not photos get a row and nothing else. The walker leaves out hidden and system folders and anything stored
  * only online; what could not be read is returned as skipped items. Nothing is marked missing here: the run
  * returns each root's findings, and the scanner marks missing once it has probed the root again.
  *
@@ -85,7 +85,7 @@ class ScanPipeline(
         } else {
             val goneRoots = gone.all()
             PipelineResult.Finished(
-                summary, counter.skippedItems(), goneRoots, counter.refusedCount(), counter.insertedCount(), counter.replacedCount(),
+                summary, counter.skippedItems(), goneRoots, counter.refusedCount(), counter.newPhotoCount(), counter.replacedCount(),
                 findings.all().filterKeys { it !in goneRoots },
             )
         }

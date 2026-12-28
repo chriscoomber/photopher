@@ -20,8 +20,8 @@ sealed interface BrowseView {
     /** A lock is on and nothing is there to show yet: nothing is drawn under the busy sign or panel. */
     data object StillLooking : BrowseView
 
-    /** Folders are tracked, the lock is over and no photos were found. */
-    data object NothingFound : BrowseView
+    /** Folders are tracked, the lock is over and no photos were found; [leftOut] images were left out. */
+    data class NothingFound(val leftOut: Int) : BrowseView
 
     /** A level with something to show: its tiles, then its photos (its own, or loose ones). [soFar] while a lock is still filling them in. */
     data class Level(val level: GroupLevel, val soFar: Boolean) : BrowseView
@@ -44,6 +44,6 @@ class BrowseState(shown: StateFlow<NavState.Shown?>, lockState: StateFlow<LockSt
         // beats "no folders": "No photos yet." must not flash then.
         lock is LockState.Locked -> BrowseView.StillLooking
         !shown.anyTracked -> BrowseView.NoFolders
-        else -> BrowseView.NothingFound
+        else -> BrowseView.NothingFound(shown.leftOut)
     }
 }

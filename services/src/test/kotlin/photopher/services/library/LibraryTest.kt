@@ -166,6 +166,45 @@ class LibraryTest {
     }
 
     @Test
+    fun `counts the left-out images loaded from the catalog, which are not among the photos`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList(), leftOut = setOf(PhotoId(2), PhotoId(3))))
+        rig.library.start(backgroundScope)
+        assertEquals(2, rig.snapshot.leftOutCount)
+        assertEquals(setOf(PhotoId(1)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `a photo judged again as no photo leaves the photos and is counted as left out, once`() = runTest {
+        val rig = rig(LibraryContents(listOf(photo(1), photo(2)), emptyList(), emptyList()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(imagesLeftOut = listOf(PhotoId(1))))
+        send(rig, ChangeSet(imagesLeftOut = listOf(PhotoId(1))))
+        assertEquals(1, rig.snapshot.leftOutCount)
+        assertEquals(setOf(PhotoId(2)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `a left-out image judged again as a photo joins the photos and leaves the count, however it comes back`() = runTest {
+        val rig = rig(LibraryContents(emptyList(), emptyList(), emptyList(), leftOut = setOf(PhotoId(1), PhotoId(2), PhotoId(3))))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosChanged = listOf(photo(1))))
+        send(rig, ChangeSet(photosReturned = listOf(photo(2))))
+        send(rig, ChangeSet(photosAdded = listOf(photo(3))))
+        assertEquals(0, rig.snapshot.leftOutCount)
+        assertEquals(setOf(PhotoId(1), PhotoId(2), PhotoId(3)), rig.snapshot.photos.keys)
+    }
+
+    @Test
+    fun `a left-out image made missing, replaced or removed leaves the count`() = runTest {
+        val rig = rig(LibraryContents(emptyList(), emptyList(), emptyList(), leftOut = (1L..4).map { PhotoId(it) }.toSet()))
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(1))))
+        send(rig, ChangeSet(photosReplaced = listOf(PhotoId(2)), imagesLeftOut = listOf(PhotoId(9))))
+        send(rig, ChangeSet(photosRemoved = listOf(PhotoId(3))))
+        assertEquals(2, rig.snapshot.leftOutCount)
+    }
+
+    @Test
     fun `applies new folders and changed parent links`() = runTest {
         val rig = rig(LibraryContents(emptyList(), listOf(folder(1, "/lib/sub")), emptyList()))
         rig.library.start(backgroundScope)

@@ -41,6 +41,12 @@ class KeyRoutingTest {
     }
 
     @Test
+    fun `in the left-out images no key and no back button does anything`() {
+        for (input in BackInput.entries) assertNull(KeyRouting.route(input, Where.LEFT_OUT_IMAGES, locked = false), "$input")
+        for (key in PhotoKey.entries) assertNull(KeyRouting.route(key, Where.LEFT_OUT_IMAGES, locked = false), "$key")
+    }
+
+    @Test
     fun `during a lock nothing does anything`() {
         for (where in Where.entries) {
             for (input in BackInput.entries) assertNull(KeyRouting.route(input, where, locked = true), "$input in $where")

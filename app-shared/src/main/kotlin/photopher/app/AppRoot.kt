@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import photopher.app.start.StartProblem
 import photopher.core.concurrency.AppDispatchers
+import photopher.core.grouping.Grouping
 import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.Clipboard
@@ -20,13 +21,16 @@ import photopher.data.settings.SettingsJsonFile
 import photopher.services.library.Library
 import photopher.services.photo.CatalogPhotoFacts
 import photopher.services.photo.PhotoAccess
+import photopher.services.photo.PictureReader
 import photopher.services.photo.Share
+import photopher.services.review.Review
 import photopher.services.settings.Prefs
 import photopher.services.tracking.AllowedPlaceSet
 import photopher.services.tracking.Tracking
 import photopher.services.welcome.Welcome
 import photopher.services.work.WorkQueue
 import photopher.ui.app.UiParts
+import java.util.Locale
 
 /** What [AppRoot.open] made. */
 sealed interface RootOpenResult {
@@ -126,8 +130,12 @@ class AppRoot(
         workQueue.start(appScope)
         // Every start with folders tracked checks them for changes; the lock is on as soon as this returns.
         if (anyTracked) workQueue.send(LockJob.StartupCheck)
-        // The photo view reads through the same guarded file port, metadata reader and decoder as the scan.
-        val pictures = PhotoAccess(opened.catalog, files, scan.metadata, scan.decoder, appScope)
+        // The photo view and the left-out images read through the same guarded file port, metadata reader and decoder as
+        // the scan.
+        val reader = PictureReader(opened.catalog, files, scan.metadata, scan.decoder)
+        val pictures = PhotoAccess(reader, files, appScope)
+        val locale = Locale.getDefault()
+        val review = Review(opened.catalog, library.snapshot, Grouping(locale), locale, reader, dispatchers.cpu)
 
         return RootOpenResult.Opened(
             UiParts(
@@ -148,6 +156,7 @@ class AppRoot(
                 sharing = Share(pictures, platform.clipboard),
                 viewTarget = platform.viewTarget,
                 prefs = prefs,
+                review = review,
             ),
         )
     }

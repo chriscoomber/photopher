@@ -23,8 +23,10 @@ import photopher.core.ports.CatalogReader
 import photopher.core.ports.DecodeResult
 import photopher.core.ports.DecodeRoute
 import photopher.core.ports.FileSystemPort
+import photopher.core.ports.ImageCounts
 import photopher.core.ports.ImageDecoder
 import photopher.core.ports.ImageRecord
+import photopher.core.ports.LeftOutImage
 import photopher.core.ports.MetadataReader
 import photopher.core.ports.MetadataResult
 import photopher.core.ports.RgbaPicture
@@ -37,9 +39,10 @@ const val PHOTO_FOLDER = "C:\\Photos\\Holiday"
 
 fun photoPath(fileName: String): Path = Path.of(PHOTO_FOLDER, fileName)
 
-/** A catalog that knows only the rows put in [rows]; [failWith] makes every read throw. */
+/** A catalog that knows only the rows put in [rows] and the images put in [leftOut]; [failWith] makes every read throw. */
 class FakePhotoCatalog : CatalogReader {
     val rows = HashMap<PhotoId, CatalogImage>()
+    val leftOut = mutableListOf<LeftOutImage>()
     var failWith: Exception? = null
 
     fun add(
@@ -63,7 +66,11 @@ class FakePhotoCatalog : CatalogReader {
     override suspend fun loadLibrary(): LibraryContents = error("unused")
     override suspend fun trackedFolders(): List<TrackedFolder> = error("unused")
     override suspend fun appState(): AppState = error("unused")
-    override suspend fun photoCountUnder(drive: DriveIdentity, root: String, except: List<String>): Int = error("unused")
+    override suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts = error("unused")
+    override suspend fun leftOutImages(): List<LeftOutImage> {
+        failWith?.let { throw it }
+        return leftOut
+    }
 }
 
 /** Files held in memory: each path's bytes and fingerprint, or a read problem. Counts reads per path. */

@@ -131,6 +131,20 @@ private fun detailsLibrary(): LibrarySnapshot {
     return snapshotOf(1, listOf(trackedFolder(1, PICTURES, "Pictures")), listOf(folderNode(10, PICTURES)), photos)
 }
 
+/** Pictures with no photo in it, and four images left out. */
+private fun onlyLeftOutLibrary(): LibrarySnapshot =
+    snapshotOf(1, listOf(trackedFolder(1, PICTURES, "Pictures")), listOf(folderNode(10, PICTURES)), leftOut = 4)
+
+private const val LONG_FILE = "Screenshot of a very long conversation about the family holiday_2023-08-14-10-41-22-123_com.messaging.app.png"
+
+/** Two left-out images with long names under a long heading. */
+private fun leftOutRig(): Rig = Rig(
+    snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().copy(leftOutCount = 2)),
+    leftOut = listOf(
+        leftOutFolder(10, "$LONGEST_FRIENDLY_NAME › $LONG_NAME › Sent", "$LONG_PLACE\\$LONG_NAME\\Sent", 1L to LONG_FILE, 2L to "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.png"),
+    ),
+)
+
 @OptIn(ExperimentalTestApi::class)
 val fitCases: List<FitCase> = listOf(
     FitCase(
@@ -150,39 +164,39 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(tracking = FakeTracking(longSuggestions(), kotlinx.coroutines.CompletableDeferred())) },
     FitCase(
         "My photos with twelve tiles with long names", false,
-        uiTexts = listOf("My photos", "Add a folder"), userTexts = listOf("$LONG_NAME 1"), clickables = 17,
+        uiTexts = listOf("My photos", "Add a folder"), userTexts = listOf("$LONG_NAME 1"), clickables = 18,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(tileLibrary())) },
     FitCase(
         "a folder with sub-folder tiles and photos", false,
         uiTexts = listOf("Up to My photos", "Photos in this folder"), userTexts = listOf("$LONG_NAME 1", PICTURES),
-        clickables = 10, enter = listOf("Pictures"),
+        clickables = 11, enter = listOf("Pictures"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "a combined chain with long names at the top level", false,
-        uiTexts = listOf("My photos"), userTexts = listOf(CHAIN_TILE), clickables = 6,
+        uiTexts = listOf("My photos"), userTexts = listOf(CHAIN_TILE), clickables = 7,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(chainLibrary())) },
     FitCase(
         "inside a combined chain with long names", false,
         uiTexts = listOf("Up to My photos", "Photos in this folder"), userTexts = listOf(CHAIN_TILE, CHAIN_PLACE),
-        clickables = 8, enter = listOf(CHAIN_TILE),
+        clickables = 9, enter = listOf(CHAIN_TILE),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(chainLibrary())) },
     FitCase(
         "a long path three folders deep", false,
         uiTexts = listOf("Up to $LONG_NAME two", "Photos in this folder"),
         userTexts = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
-        clickables = 9, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
+        clickables = 10, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(deepLibrary())) },
     FitCase(
         "the no folders empty state", false,
-        uiTexts = listOf("No photos yet.", "Tell Photopher which folder your photos are in.", "Add a folder"), userTexts = emptyList(), clickables = 6,
+        uiTexts = listOf("No photos yet.", "Tell Photopher which folder your photos are in.", "Add a folder"), userTexts = emptyList(), clickables = 7,
     ) { Rig() },
     FitCase(
         "the nothing found empty state", false,
-        uiTexts = listOf("We didn't find any photos in your folders.", "Add another folder"), userTexts = emptyList(), clickables = 6,
+        uiTexts = listOf("We didn't find any photos in your folders.", "Add another folder"), userTexts = emptyList(), clickables = 7,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked = listOf(trackedFolder(1, "C:\\Photos\\none", "Empty"))))) },
     FitCase(
         "the lock with the busy sign", false,
-        uiTexts = listOf("Please wait"), userTexts = listOf("$LONG_NAME 1"), clickables = 8,
+        uiTexts = listOf("Please wait"), userTexts = listOf("$LONG_NAME 1"), clickables = 9,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -193,7 +207,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the lock with the panel showing 1,250 of about 8,000", false,
         uiTexts = listOf("Please wait: Photopher is looking for your photos.", "1,250 of about 8,000 · You can look around once this is finished."),
-        userTexts = emptyList(), clickables = 8,
+        userTexts = emptyList(), clickables = 9,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -204,7 +218,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the startup check's panel over tiles showing 3,214 of about 8,000", false,
         uiTexts = listOf("Please wait: Photopher is checking your folders for changes.", "You can look around once this is finished.", "3,214 of about 8,000"),
-        userTexts = emptyList(), clickables = 8,
+        userTexts = emptyList(), clickables = 9,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -215,7 +229,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the startup check's panel with no tiles before anything is checked", false,
         uiTexts = listOf("Please wait: Photopher is checking your folders for changes.", "You can look around once this is finished."),
-        userTexts = emptyList(), clickables = 5,
+        userTexts = emptyList(), clickables = 6,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked = listOf(trackedFolder(1, "C:\\Photos\\none", "Empty"))))).also {
@@ -226,12 +240,12 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the naming dialog at forty letters with a long place", false,
         uiTexts = listOf("Name this folder", "What would you like to call this folder in Photopher?", "A name can't be longer than 40 letters.", "Cancel", "Add folder"),
-        userTexts = emptyList(), clickables = 9, act = { openAddFolder() },
+        userTexts = emptyList(), clickables = 10, act = { openAddFolder() },
     ) { Rig(picker = FakePicker(Path.of("$LONG_PLACE\\$LONG_NAME"))) },
     FitCase(
         "the naming dialog with an empty box", false,
         uiTexts = listOf("Name this folder", "Type a name for this folder to carry on.", "Cancel", "Add folder"),
-        userTexts = emptyList(), clickables = 9,
+        userTexts = emptyList(), clickables = 10,
         act = {
             openAddFolder()
             onNode(hasTestTag(NAME_BOX_TAG)).performTextClearance()
@@ -241,11 +255,11 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the naming dialog with a name already used", false,
         uiTexts = listOf("Name this folder", "You already have a folder called Pictures in Photopher. Please type a different name.", "Cancel", "Add folder"),
-        userTexts = emptyList(), clickables = 9, act = { openAddFolder() },
+        userTexts = emptyList(), clickables = 10, act = { openAddFolder() },
     ) { Rig(picker = FakePicker(Path.of(PICTURES)), adding = FakeAdding(namesInUse = listOf("Pictures"))) },
     FitCase(
         "the already-in dialog with a long name and place", false,
-        uiTexts = listOf("Already in Photopher", "OK"), userTexts = emptyList(), clickables = 7, act = { openAddFolder() },
+        uiTexts = listOf("Already in Photopher", "OK"), userTexts = emptyList(), clickables = 8, act = { openAddFolder() },
     ) {
         val place = Path.of("$LONG_PLACE\\$LONG_NAME")
         Rig(picker = FakePicker(place)).also {
@@ -267,7 +281,7 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(tracking = FakeTracking(emptyList()), picker = FakePicker(Path.of("$LONG_PLACE\\$LONG_NAME"))) },
     FitCase(
         "the message bar with a folder-added notice above an action message", false,
-        uiTexts = listOf("Show them", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 13,
+        uiTexts = listOf("Show them", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 14,
         enter = listOf("Pictures"),
         act = { rig ->
             raiseFolderAdded(rig, LONG_NAME.take(40), 340)
@@ -276,7 +290,7 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "the folder-added lock's panel with a long name", false,
-        uiTexts = listOf("You can look around once this is finished."), userTexts = emptyList(), clickables = 8,
+        uiTexts = listOf("You can look around once this is finished."), userTexts = emptyList(), clickables = 9,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -287,32 +301,60 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "by date taken with years and photos with no date", false,
         uiTexts = listOf("Show by:", "Folder", "Date taken", "Camera", "Date not known", "These photos don't have the date they were taken saved in them."),
-        userTexts = listOf("2021"), clickables = 7,
+        userTexts = listOf("2021"), clickables = 8,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.DATE_TAKEN) },
     FitCase(
         "the months of a year", false,
-        uiTexts = listOf("Up to My photos"), userTexts = listOf("December", "September"), clickables = 9, enter = listOf("2019"),
+        uiTexts = listOf("Up to My photos"), userTexts = listOf("December", "September"), clickables = 10, enter = listOf("2019"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.DATE_TAKEN) },
     FitCase(
         "the photos of a month", false,
-        uiTexts = listOf("Up to 2019", "Photos taken in September 2019"), userTexts = listOf("September"), clickables = 8,
+        uiTexts = listOf("Up to 2019", "Photos taken in September 2019"), userTexts = listOf("September"), clickables = 9,
         enter = listOf("2019", "September"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.DATE_TAKEN) },
     FitCase(
         "by camera with a long make and photos with no camera", false,
         uiTexts = listOf("Camera not known", "These photos don't have the camera saved in them."),
-        userTexts = listOf(LONG_MAKE), clickables = 7,
+        userTexts = listOf(LONG_MAKE), clickables = 8,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.CAMERA) },
     FitCase(
         "the models of a long make and photos with no model", false,
         uiTexts = listOf("Up to My photos", "Model not known", "These photos were taken with an $LONG_MAKE, but the camera model isn't saved in them."),
-        userTexts = listOf(LONG_MODEL), clickables = 8, enter = listOf(LONG_MAKE),
+        userTexts = listOf(LONG_MODEL), clickables = 9, enter = listOf(LONG_MAKE),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.CAMERA) },
     FitCase(
         "the photos of a camera with a long make and model", false,
         uiTexts = listOf("Up to $LONG_MAKE", "Photos taken with an $LONG_MAKE $LONG_MODEL"),
-        userTexts = listOf(LONG_MODEL), clickables = 8, enter = listOf(LONG_MAKE, LONG_MODEL),
+        userTexts = listOf(LONG_MODEL), clickables = 9, enter = listOf(LONG_MAKE, LONG_MODEL),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.CAMERA) },
+    FitCase(
+        "the nothing found empty state with images left out", false,
+        uiTexts = listOf("4 images were left out because they don't look like photos. You can check them.", "Add another folder", "Check them", "4 images left out"),
+        userTexts = emptyList(), clickables = 8,
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(onlyLeftOutLibrary())) },
+    FitCase(
+        "the message bar when only left-out images were found", false,
+        uiTexts = listOf("Check them", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 13, enter = listOf("Pictures"),
+        act = { rig -> raiseFolderAdded(rig, LONG_NAME.take(40), photos = 0, leftOut = 1250) },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
+    FitCase(
+        "the left-out images before one is shown", false,
+        uiTexts = listOf("Images left out", "2 images, in 1 folder", "Press Show next to an image to see it here.", "2 images left out"),
+        userTexts = listOf(LONG_FILE), clickables = 4, act = { openLeftOut() },
+    ) { leftOutRig() },
+    FitCase(
+        "the left-out images with one shown", false,
+        uiTexts = listOf("Show"), userTexts = listOf(LONG_FILE), clickables = 4, act = { openLeftOut(); pressShow(1) },
+    ) { leftOutRig() },
+    FitCase(
+        "the left-out images with one that can't be shown", false,
+        uiTexts = listOf("This image can't be shown.", "The file may be damaged."), userTexts = listOf(LONG_FILE), clickables = 4,
+        act = { openLeftOut(); pressShow(1) },
+    ) { leftOutRig().also { it.pictures.damaged += photopher.core.photo.PhotoId(1) } },
+    FitCase(
+        "the left-out images when there are none", false,
+        uiTexts = listOf("Images left out", "No images left out"), userTexts = emptyList(), clickables = 2, act = { openLeftOut() },
+    ) { Rig() },
 )
 
 /** Clicks the tiles [FitCase.enter] names, in turn, waiting for each to show first. */
@@ -436,12 +478,31 @@ fun DesktopComposeUiTest.addWelcomeRow() {
     waitForIdle()
 }
 
-/** Emits the end of the look of the added folder [folder] that found [photos] photos in [name], and waits for its message. */
+/** Goes to the left-out images with the side bar's entry, and waits until their heading and list are drawn. */
 @OptIn(ExperimentalTestApi::class)
-fun DesktopComposeUiTest.raiseFolderAdded(rig: Rig, name: String, photos: Int, alreadyInsideOf: String? = null, folder: Long = 7) {
+fun DesktopComposeUiTest.openLeftOut() {
+    awaitUntil("the side bar") { onAllNodes(hasTestTag(photopher.ui.shell.LEFT_OUT_TAG)).fetchSemanticsNodes().isNotEmpty() }
+    onNode(hasTestTag(photopher.ui.shell.LEFT_OUT_TAG)).performClick()
+    awaitUntil("My photos to go") { onAllNodes(hasTestTag(photopher.ui.shell.ADD_FOLDER_TAG)).fetchSemanticsNodes().isEmpty() }
+    waitForIdle()
+}
+
+/** Presses **Show** in the row of left-out image [id] and waits for its picture or message. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.pressShow(id: Long) {
+    val row = hasTestTag(photopher.ui.kit.reviewRowTag(id))
+    onNode(hasScrollToIndexAction()).performScrollToNode(row)
+    onNode(hasClickAction().and(androidx.compose.ui.test.hasAnyAncestor(row))).performClick()
+    awaitUntil("the picture area") { onAllNodes(hasTestTag(photopher.ui.kit.REVIEW_PICTURE_TAG), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    waitForIdle()
+}
+
+/** Emits the end of the look of the added folder [folder] that found [photos] photos (and left out [leftOut] images) in [name], and waits for its message. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.raiseFolderAdded(rig: Rig, name: String, photos: Int, alreadyInsideOf: String? = null, folder: Long = 7, leftOut: Int = 0) {
     val outcome = photopher.core.work.LockOutcome.Finished(
         photopher.core.work.LockJob.FolderAdded(photopher.core.place.TrackedFolderId(folder), name),
-        photopher.core.scan.ScanResult.Finished(emptyList(), emptyList(), photos, 0, addedFolder = photopher.core.scan.AddedFolderSummary(photos, alreadyInsideOf)),
+        photopher.core.scan.ScanResult.Finished(emptyList(), emptyList(), photos, 0, addedFolder = photopher.core.scan.AddedFolderSummary(photos, alreadyInsideOf, leftOut)),
     )
     check(rig.outcomes.tryEmit(outcome)) { "the outcome was not taken" }
     awaitUntil("the folder-added message") { onAllNodes(hasTestTag(photopher.ui.kit.MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }

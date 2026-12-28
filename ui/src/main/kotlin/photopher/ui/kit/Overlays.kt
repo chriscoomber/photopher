@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,29 +45,43 @@ fun Veil(modifier: Modifier = Modifier.fillMaxSize()) {
 
 /**
  * The empty-state block: a [heading] and a [body] in a tinted card, centred, [Theme.spacing] from the top of
- * the area it is in, with its [action] (a button, if any) under them. In high contrast the card is black with a
+ * the area it is in, with its [action] (its buttons, if any) under them. [more] is one more line under the body. It scrolls
+ * when the area is too short for it. In high contrast the card is black with a
  * white edge.
  */
 @Composable
-fun EmptyStateBlock(heading: String, body: String, action: (@Composable () -> Unit)? = null) {
-    val colors = Theme.colors
-    val shapes = Theme.shapes
+fun EmptyStateBlock(heading: String, body: String, more: String? = null, action: (@Composable () -> Unit)? = null) {
     val spacing = Theme.spacing
-    Box(Modifier.fillMaxSize().padding(top = spacing.s7, start = spacing.s4, end = spacing.s4), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier
-                .widthIn(max = Theme.sizes.emptyStateMaxWidth)
-                .fillMaxWidth()
-                .background(colors.glow.toBrush(), RoundedCornerShape(shapes.dialog))
-                .edged(shapes.dialog, Color.Transparent, colors.text, shapes.emptyStateEdge)
-                .padding(vertical = spacing.s6, horizontal = 40.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    KitVerticalScroll {
+        Box(
+            Modifier.fillMaxWidth().padding(top = spacing.s7, start = spacing.s4, end = spacing.s4, bottom = spacing.s4),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            KitText(heading, TextKind.TITLE, align = TextAlign.Center)
-            KitText(body, TextKind.BODY, align = TextAlign.Center, modifier = Modifier.padding(top = spacing.s2))
-            if (action != null) Box(Modifier.padding(top = spacing.s5)) { action() }
+            GlowBlock {
+                KitText(heading, TextKind.TITLE, align = TextAlign.Center)
+                KitText(body, TextKind.BODY, align = TextAlign.Center, modifier = Modifier.padding(top = spacing.s2))
+                if (more != null) KitText(more, TextKind.BODY, align = TextAlign.Center, tabularDigits = true, modifier = Modifier.padding(top = spacing.s2))
+                if (action != null) Box(Modifier.padding(top = spacing.s5)) { action() }
+            }
         }
     }
+}
+
+/** The tinted card of an empty state, with [content] in a centred column. */
+@Composable
+internal fun GlowBlock(content: @Composable ColumnScope.() -> Unit) {
+    val colors = Theme.colors
+    val shapes = Theme.shapes
+    Column(
+        Modifier
+            .widthIn(max = Theme.sizes.emptyStateMaxWidth)
+            .fillMaxWidth()
+            .background(colors.glow.toBrush(), RoundedCornerShape(shapes.dialog))
+            .edged(shapes.dialog, Color.Transparent, colors.text, shapes.emptyStateEdge)
+            .padding(vertical = Theme.spacing.s6, horizontal = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content,
+    )
 }
 
 /**

@@ -29,8 +29,8 @@ class ReportTextTest {
     }
 
     @Test
-    fun `the left-out section always lists its four notes`() {
-        assertEquals(4, ReportText.leavesOutLines().size)
+    fun `the left-out section always lists its three notes`() {
+        assertEquals(3, ReportText.leavesOutLines().size)
         val lines = ReportText.assemble(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         // The longest note is wrapped, so each is found by its start.
         assertTrue(ReportText.leavesOutLines().all { note -> lines.any { it.startsWith(note.take(60)) } })

@@ -25,8 +25,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
+import photopher.ui.theme.tabular
 import photopher.ui.theme.Theme
 
 /**
@@ -95,13 +97,17 @@ private fun TickBox(ticked: Boolean) {
     }
 }
 
+/** The test tag of the warning triangle in a side bar item. */
+const val WARNING_ICON_TAG = "warningIcon"
+
 /**
  * An item of the side bar: [text] with its edge, filled in the Current look when [current]. Hovered and pressed
  * looks apply only to an item that is not current; a locked item is greyed out and its words go regular.
- * Clicking the current item does nothing (the caller's [onClick] decides).
+ * Clicking the current item does nothing (the caller's [onClick] decides). [warning] puts the warning triangle before the
+ * words. Numbers in the words have equal-width digits, so a count that goes up doesn't make them jump.
  */
 @Composable
-fun PlaceItem(text: String, current: Boolean, onClick: () -> Unit) {
+fun PlaceItem(text: String, current: Boolean, modifier: Modifier = Modifier, warning: Boolean = false, onClick: () -> Unit) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val sizes = Theme.sizes
@@ -124,10 +130,16 @@ fun PlaceItem(text: String, current: Boolean, onClick: () -> Unit) {
     val textColor by fadedTo(look.text)
     val showBar = current && active
     val barColor = colors.accent
+    val warningColor = when {
+        !active -> colors.disabledText
+        current || pressed -> colors.warningOnChosen
+        else -> colors.warningEdge
+    }
 
-    Box(
-        contentAlignment = Alignment.CenterStart,
-        modifier = Modifier
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.s2),
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = sizes.minTarget)
             .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
@@ -144,6 +156,7 @@ fun PlaceItem(text: String, current: Boolean, onClick: () -> Unit) {
             .padding(start = spacing.s4, top = spacing.s2, end = spacing.s3, bottom = spacing.s2),
     ) {
         val style = if (active) Theme.type.bodySemibold else Theme.type.body
-        ThemedText(AnnotatedString(text), style, textColor)
+        if (warning) Box(Modifier.testTag(WARNING_ICON_TAG)) { WarningIcon(warningColor) }
+        ThemedText(AnnotatedString(text), tabular(style), textColor)
     }
 }

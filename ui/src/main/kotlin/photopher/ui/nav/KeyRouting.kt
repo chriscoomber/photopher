@@ -10,7 +10,7 @@ enum class PhotoKey { LEFT_ARROW, RIGHT_ARROW, CTRL_C }
 enum class DialogKey { ESCAPE, ENTER }
 
 /** Where the user is, as far as keys and the mouse's back button are concerned. */
-enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW }
+enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW, LEFT_OUT_IMAGES }
 
 /** What a routed input does. Later screens (dialogs, selecting, full window mode) add their own actions. */
 sealed interface RoutedAction {
@@ -39,7 +39,7 @@ sealed interface RoutedAction {
 /**
  * What Escape, the mouse's back button, the arrows and Ctrl+C mean where the user is. In My photos Escape and the
  * back button go up one level, and do nothing at the top level. In the photo view they go back, the arrows step and
- * Ctrl+C copies. During a lock nothing does anything. An open dialog comes first, before all of these: the caller
+ * Ctrl+C copies. In the left-out images none of them does anything: there is nothing to go up or back to. During a lock nothing does anything. An open dialog comes first, before all of these: the caller
  * routes keys with [routeInDialog] while one is open and no other key acts behind it. Later features put selecting
  * and full window mode after the dialog, in the order the design gives for Escape. Pure.
  */
@@ -48,7 +48,7 @@ object KeyRouting {
     fun route(input: BackInput, where: Where, locked: Boolean): RoutedAction? = when {
         locked -> null
         else -> when (where) {
-            Where.TOP_LEVEL -> null
+            Where.TOP_LEVEL, Where.LEFT_OUT_IMAGES -> null
             Where.INSIDE_A_GROUP -> RoutedAction.Up
             Where.PHOTO_VIEW -> RoutedAction.Back
         }

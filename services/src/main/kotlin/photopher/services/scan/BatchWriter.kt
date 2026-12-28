@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import photopher.core.photo.PhotoId
 import photopher.core.place.PathKeyPolicy
 import photopher.core.place.locationKeyOf
 import photopher.core.ports.CatalogWriter
@@ -18,7 +19,7 @@ import kotlin.time.Duration
 
 /**
  * Collects processed files into batches and writes each batch: the catalog rows in one transaction, then
- * the previews in another, under the IDs those rows got. Does all the counting of outcomes.
+ * the photos' previews in another, under the IDs those rows got. Does all the counting of outcomes.
  *
  * Each batch's rows are written with the root they were found under as the start of their folder chain
  * (one catalog transaction per root). Nothing is counted or written for a root that went away part-way.
@@ -37,7 +38,7 @@ internal class BatchWriter(
 ) {
     /** Writes until [input] closes. Returns true when a write found the disk full (and nothing more was written). */
     suspend fun run(input: ReceiveChannel<FileOutcome>): Boolean = coroutineScope {
-        val batch = ArrayList<FileOutcome.Processed>()
+        val batch = ArrayList<FileOutcome.WithRow>()
         val timeUp = Channel<Unit>(Channel.CONFLATED)
         var timer: Job? = null
 
@@ -63,7 +64,7 @@ internal class BatchWriter(
                     val outcome = next.outcome ?: return@coroutineScope !flush()
                     if (gone.has(outcome.file.root)) continue
                     counter.outcome(outcome)
-                    if (outcome is FileOutcome.Processed) {
+                    if (outcome is FileOutcome.WithRow) {
                         if (batch.isEmpty()) timer = launch { delay(partBatchAfter); timeUp.send(Unit) }
                         batch += outcome
                         if (batch.size >= batchSize && !flush()) return@coroutineScope true
@@ -81,32 +82,33 @@ internal class BatchWriter(
     }
 
     /** One batch: catalog, then previews. False when either found the disk full. */
-    private suspend fun write(batch: List<FileOutcome.Processed>): Boolean {
+    private suspend fun write(batch: List<FileOutcome.WithRow>): Boolean {
         // A root that went away since the file was processed gets nothing written.
         val live = batch.filterNot { gone.has(it.file.root) }
         if (live.isEmpty()) return true
-        val ids = ArrayList<photopher.core.photo.PhotoId>(live.size)
+        val previewsToStore = ArrayList<StoredPreview>(live.size)
         // One transaction per root, in the order the roots first appear.
         for ((root, items) in live.groupBy { checkNotNull(it.file.root) { "the walker sets the root of every file it sends" } }) {
             val saved = catalogWriter.putImagesAt(root.path.toString(), items.map { ImageAtLocation(it.file.location, it.record, it.replacing) })
             when (saved) {
-                is SaveResult.Ok -> ids += saved.value
+                is SaveResult.Ok -> items.zip(saved.value) { item, id -> previewOf(item, id)?.let { previewsToStore += it } }
                 SaveResult.DiskFull -> return false
             }
-            // A different file at a known place is a new photo as well (the old one is replaced).
+            // A different file at a known place is a new photo as well (the old one is replaced), if it is a photo.
             counter.batchWritten(
                 rows = items.size, previews = 0, complete = false,
-                newRows = items.count { it.file.reason == PendingReason.NEW || it.replacing != null },
+                newPhotoRows = items.count { it is FileOutcome.Processed && (it.file.reason == PendingReason.NEW || it.replacing != null) },
                 replacedRows = items.count { it.replacing != null },
             )
         }
-        val grouped = live.groupBy { it.file.root }.values.flatten()
-        val stored = grouped.mapIndexed { index, item ->
-            StoredPreview(ids[index], pathKeys.locationKeyOf(item.file.location), item.file.fingerprint, item.jpeg)
-        }
-        return when (previews.putAll(stored)) {
-            is SaveResult.Ok -> true.also { counter.batchWritten(rows = 0, previews = stored.size, complete = true) }
-            SaveResult.DiskFull -> false
-        }
+        if (previewsToStore.isNotEmpty() && previews.putAll(previewsToStore) == SaveResult.DiskFull) return false
+        counter.batchWritten(rows = 0, previews = previewsToStore.size, complete = true)
+        return true
+    }
+
+    /** The preview to store for [item], whose row has [id]; null for an image that is not a photo. */
+    private fun previewOf(item: FileOutcome.WithRow, id: PhotoId): StoredPreview? = when (item) {
+        is FileOutcome.Processed -> StoredPreview(id, pathKeys.locationKeyOf(item.file.location), item.file.fingerprint, item.jpeg)
+        is FileOutcome.LeftOut -> null
     }
 }

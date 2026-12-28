@@ -33,6 +33,7 @@ import photopher.core.ports.DriveInfo
 import photopher.core.ports.LockProgress
 import photopher.core.ports.MetadataResult
 import photopher.core.ports.SaveResult
+import photopher.core.ports.StoredFile
 import photopher.core.scan.ScanResult
 import photopher.core.tracking.NameRules
 import photopher.core.tracking.NewTrackedFolder
@@ -261,7 +262,9 @@ internal class PerfRun(
         val first = firstScan.metered
         val processed = maxOf(1, firstScan.read)
         val wallPerFile = first.wallMs / processed
+        val verdicts = storedOf(library.manifest, parts, library).mapValues { (_, stored) -> stored.verdict }
         measurements.text("First scan: ${firstScan.found} files found, ${firstScan.read} read, ${firstScan.finished.newPhotos} new photos, ${firstScan.finished.skippedItems} skipped")
+        measurements.text(FilterCheck.line(library.manifest) { verdicts[it] })
         measurements.againstBoth("First scan, wall time per file", wallPerFile, "ms", wallTarget(), if (standard) Estimate.about(80.0) else Estimate.range(115.0, 135.0), 1)
         measurements.againstEstimate("First scan, process CPU per file", first.cpuMs / processed, "ms", if (standard) Estimate.about(185.0) else Estimate.range(265.0, 310.0), 1)
         measurements.againstTarget(
@@ -350,12 +353,16 @@ internal class PerfRun(
         }
     }
 
-    private suspend fun idsOf(entries: List<ManifestEntry>, parts: RootParts, library: GeneratedLibrary): Map<ManifestEntry, PhotoId> {
-        val result = mutableMapOf<ManifestEntry, PhotoId>()
+    private suspend fun idsOf(entries: List<ManifestEntry>, parts: RootParts, library: GeneratedLibrary): Map<ManifestEntry, PhotoId> =
+        storedOf(entries, parts, library).mapValues { (_, stored) -> stored.id }
+
+    /** What the catalog holds for each of [entries]; those it has no row for are left out. */
+    private suspend fun storedOf(entries: List<ManifestEntry>, parts: RootParts, library: GeneratedLibrary): Map<ManifestEntry, StoredFile> {
+        val result = mutableMapOf<ManifestEntry, StoredFile>()
         for ((folder, group) in entries.groupBy { library.libraryDir.resolve(it.relativePath).parent.toString() }) {
             val stored = parts.catalog.storedFilesIn(drive, folder).associateBy { it.nameKey }
             for (entry in group) {
-                stored[pathKeys.keyOf(Paths.get(entry.relativePath).name)]?.let { result[entry] = it.id }
+                stored[pathKeys.keyOf(Paths.get(entry.relativePath).name)]?.let { result[entry] = it }
             }
         }
         return result

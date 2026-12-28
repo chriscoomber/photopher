@@ -124,9 +124,21 @@ class Grouping(private val locale: Locale) {
      */
     fun folderNames(snapshot: LibrarySnapshot, folder: FolderId): List<String>? = indexesOf(snapshot).folders.realNamesDownTo(folder)
 
+    /**
+     * How the list of left-out images names [folder]: the friendly name of the tracked folder whose top-level group it
+     * belongs to, then the real folder names below it. The folder needs no photos. Null when it is under no top-level
+     * tracked folder.
+     */
+    fun folderHeading(snapshot: LibrarySnapshot, folder: FolderId): List<String>? = indexesOf(snapshot).folders.headingOf(folder)
+
     private fun indexesOf(snapshot: LibrarySnapshot): Indexes {
         last.get()?.let { if (it.snapshot === snapshot) return it }
         // Snapshots are immutable, so two threads that both miss simply work out the same groups.
         return Indexes(snapshot).also { last.set(it) }
+    }
+
+    companion object {
+        /** What joins folder names shown as one: "Scans › Family". */
+        const val NAME_JOINER = " › "
     }
 }

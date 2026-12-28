@@ -37,4 +37,26 @@ of that EXIF orientation, so a reader that applies the orientation shows the upr
 | `details/no-date.jpg` | quadrant pattern | make "Photopher", model "Fixture One", no date |
 | `details/make-without-model.jpg` | quadrant pattern | date 2021:06:15 14:30:00, make "Photopher", no model |
 
+**`filter/`** holds the images the photo filter is tested on. They are drawn too (a yellow disc on blue, or on
+nothing where "see-through"; stripes where "palette"), and are named, sized and marked the way real devices and
+programs do it. `camera/` must be photos, `clear/` must be left out, and `doubt/` is what the filter can't be sure of.
+
+| File | Content | Recorded details |
+|---|---|---|
+| `filter/camera/small.jpg`, `small.png`, `small.webp` | 48 x 48 (the PNG see-through) | date 2024:01:02 10:15:30, make "Photopher", model "Fixture One" |
+| `filter/camera/aperture-only.jpg` | 48 x 48 | aperture f/2.8 only |
+| `filter/clear/favicon.png`, `toolbar-icon.png`, `icon-128.png`, `icon-512.png` | 32, 48, 128 and 512 square, see-through but for the first | none |
+| `filter/clear/icon-few-colours.png` | 192 x 192, palette | none |
+| `filter/clear/button.webp`, `divider.jpg` | 88 x 31, 900 x 4 | none |
+| `filter/clear/STK-20240102-WA0003.webp` | 512 x 512 see-through, named as a messaging app's sticker | none |
+| `filter/clear/IMG_0042.PNG` | 1170 x 2532, as an iPhone's screenshot | date, and the Exif comment "Screenshot" |
+| `filter/clear/plan of the garden.png` | 1440 x 900, as a Mac's screenshot, renamed | the XMP comment "Screenshot" |
+| `filter/clear/Screenshot (12).png`, `Screenshot_20240102-101530.jpg` | 1920 x 1080 and 1080 x 2340, named as Windows and Android do | none |
+| `filter/doubt/IMG-20240102-WA0001.jpg`, `signal-2024-01-02-101530.jpeg` | 1600 x 1200 and 1536 x 2048, named as messaging apps do | none |
+| `filter/doubt/scan0001.jpg`, `scan0002.png` | 1240 x 1754, the PNG with a palette | none |
+| `filter/doubt/holiday-edited.png`, `holiday-cropped.jpg` | 1600 x 1200 see-through, 700 x 700 | none |
+| `filter/doubt/IMG_0043.PNG`, `Bildschirmfoto 2024-01-02 101530.png` | screenshots with no clear sign | none |
+| `filter/doubt/logo.png`, `banner.jpg` | web graphics, 800 x 600 see-through and 728 x 90 | none |
+| `filter/doubt/round-portrait.png`, `cut-out.png` | 200 and 500 square, see-through, as pictures cut out of photos | none |
+
 libheif may rewrite the Exif orientation it stores for a HEIC; the tests do not depend on it.

@@ -74,6 +74,27 @@ internal fun AlertIcon(color: Color) {
 }
 
 /**
+ * The warning triangle ("have a look at this"): a triangle with an upright stroke and a dot, 2 px strokes with round
+ * ends, drawn on a 24 grid scaled to the icon size.
+ */
+@Composable
+internal fun WarningIcon(color: Color) {
+    Canvas(Modifier.size(Theme.sizes.icon)) {
+        val unit = size.width / 24f
+        val stroke = 2f * unit
+        val outline = Path().apply {
+            moveTo(12f * unit, 3.5f * unit)
+            lineTo(22f * unit, 20.5f * unit)
+            lineTo(2f * unit, 20.5f * unit)
+            close()
+        }
+        drawPath(outline, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawLine(color, Offset(12f * unit, 9.5f * unit), Offset(12f * unit, 14f * unit), stroke, StrokeCap.Round)
+        drawCircle(color, radius = 1.25f * unit, center = Offset(12f * unit, 17.25f * unit))
+    }
+}
+
+/**
  * A chevron (Up, Back, Previous pointing left; Next pointing right): 2.5 px strokes with round ends, drawn on a 24
  * grid scaled to the icon size.
  */

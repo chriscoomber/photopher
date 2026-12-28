@@ -427,7 +427,7 @@ class ScannerFirstRunTest {
     // --- what is written -----------------------------------------------------------------------
 
     @Test
-    fun `writes every row as a photo`() = runTest {
+    fun `writes the rows of images with a camera recorded as photos`() = runTest {
         val rig = rig()
         rig.photos(root, "a.jpg", "b.jpg")
         finished(rig.scanner.reconcile(rig.scope, LockProgress { _, _ -> }))

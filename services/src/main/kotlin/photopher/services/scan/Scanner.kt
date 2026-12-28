@@ -62,8 +62,8 @@ class Scanner(
     }
 
     /**
-     * What an added folder's look found: the name of the tracked folder whose walk reaches it, or else the photos it
-     * covers, less those of tracked folders inside it that are not reached (the number its tile shows). Null when
+     * What an added folder's look found: the name of the tracked folder whose walk reaches it, or else the photos and
+     * left-out images it covers, less those of tracked folders inside it that are not reached (the number its tile shows). Null when
      * the folder is no longer tracked.
      */
     private suspend fun summaryOf(id: TrackedFolderId): AddedFolderSummary? {
@@ -78,7 +78,8 @@ class Scanner(
         val apart = tracked
             .filter { it.id != id && it.drive == folder.drive && !it.reachedByOuter && it.pathKey != folder.pathKey && folder.pathKey.covers(it.pathKey) }
             .map { it.path }
-        return AddedFolderSummary(catalogReader.photoCountUnder(folder.drive, folder.path, apart), alreadyInsideOf = null)
+        val counts = catalogReader.imageCountsUnder(folder.drive, folder.path, apart)
+        return AddedFolderSummary(counts.photos, alreadyInsideOf = null, leftOut = counts.leftOut)
     }
 
     /**
@@ -159,7 +160,7 @@ class Scanner(
             // Totals count what this root decided, so a root that went away mid-scan leaves a gap that stays.
             doneBefore += finished.summary.decided
             totalBefore += finished.summary.walk.found
-            newPhotos += finished.inserted
+            newPhotos += finished.newPhotos
             replaced += finished.replaced
             if (finished.refused > 0) {
                 reportProblem("a scan met ${finished.refused} refused reads under ${root.path}; this is a bug")

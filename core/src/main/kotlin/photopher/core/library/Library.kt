@@ -30,8 +30,13 @@ data class TrackedFolder(
 /** The app-wide flags the catalog keeps. */
 data class AppState(val welcomeCompleted: Boolean, val startedAgain: Boolean)
 
-/** What the catalog holds for the snapshot: present photos whose effective verdict is photo. */
-data class LibraryContents(val photos: List<PhotoSummary>, val folders: List<FolderNode>, val trackedFolders: List<TrackedFolder>)
+/** What the catalog holds for the snapshot: present photos whose effective verdict is photo, and which present images are left out. */
+data class LibraryContents(
+    val photos: List<PhotoSummary>,
+    val folders: List<FolderNode>,
+    val trackedFolders: List<TrackedFolder>,
+    val leftOut: Set<PhotoId> = emptySet(),
+)
 
 /**
  * One committed catalog transaction's changes, with the values the snapshot needs. Later
@@ -51,6 +56,8 @@ data class ChangeSet(
     val photosReplaced: List<PhotoId> = emptyList(),
     /** Rows deleted with nothing in their place. */
     val photosRemoved: List<PhotoId> = emptyList(),
+    /** Rows this transaction leaves present and left out of the photos, whether new or known, and photos before or not. */
+    val imagesLeftOut: List<PhotoId> = emptyList(),
     /** New rows and rows whose parent link changed. */
     val foldersPut: List<FolderNode> = emptyList(),
     val trackedFoldersAdded: List<TrackedFolder> = emptyList(),
@@ -60,8 +67,11 @@ data class ChangeSet(
     /** Set when the transaction changed it. */
     val appState: AppState? = null,
 ) {
-    /** Every photo this change takes out of the snapshot (and whose preview goes): made missing, replaced or removed. */
+    /** Every row this change takes out of the snapshot, as a photo or as a left-out image: made missing, replaced or removed. */
     val photosGone: List<PhotoId> get() = photosMadeMissing + photosReplaced + photosRemoved
+
+    /** Every row that must have no stored preview after this change: those gone, and those that are not photos. */
+    val previewsGone: List<PhotoId> get() = photosGone + imagesLeftOut
 }
 
 /** An immutable view of the library. [version] 0 is the empty snapshot before loading; each publication adds 1. */
@@ -71,6 +81,8 @@ data class LibrarySnapshot(
     val folders: Map<FolderId, FolderNode>,
     /** Ordered by ID. */
     val trackedFolders: List<TrackedFolder>,
+    /** How many present images are left out of the photos, each once. They are nowhere else in the snapshot. */
+    val leftOutCount: Int = 0,
 ) {
     companion object {
         /** The snapshot before anything is loaded. */

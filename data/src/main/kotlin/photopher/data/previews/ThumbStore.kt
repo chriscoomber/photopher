@@ -29,7 +29,7 @@ import java.sql.SQLException
 /**
  * Owns `previews.db`. Writes run on the writer context, reads on the IO
  * context, as in the catalog. Once [followCatalog] has started it, the previews of photos that leave the
- * library (made missing, replaced or removed) are deleted as the catalog announces them.
+ * library (made missing, replaced, removed or left out) are deleted as the catalog announces them.
  */
 class ThumbStore private constructor(
     private val driver: SqlDriver,
@@ -98,7 +98,7 @@ class ThumbStore private constructor(
         val subscribed = CompletableDeferred<Unit>()
         scope.launch {
             changes.onSubscription { subscribed.complete(Unit) }.collect { change ->
-                val gone = change.photosGone
+                val gone = change.previewsGone
                 if (gone.isEmpty()) return@collect
                 try {
                     if (delete(gone) == SaveResult.DiskFull) reportProblem("previews of ${gone.size} photos not deleted: the disk is full")

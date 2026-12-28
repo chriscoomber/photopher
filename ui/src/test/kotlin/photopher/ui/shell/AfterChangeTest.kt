@@ -30,6 +30,7 @@ import photopher.ui.RecordingDispatcher
 import photopher.ui.browse.ShowByChoice
 import photopher.ui.folderNode
 import photopher.ui.nav.NavState
+import photopher.ui.nav.Section
 import photopher.ui.photoSummary
 import photopher.ui.snapshotOf
 import photopher.ui.trackedFolder
@@ -78,10 +79,10 @@ class AfterChangeTest {
         return Rig(outcomes, messages, nav, after, file, prefs, snapshot, grouping, cpu, choice)
     }
 
-    private fun finished(photos: Int, alreadyInsideOf: String? = null, newPhotos: Int = photos) =
+    private fun finished(photos: Int, alreadyInsideOf: String? = null, newPhotos: Int = photos, leftOut: Int = 0) =
         LockOutcome.Finished(
             LockJob.FolderAdded(holidaysId, "Holidays"),
-            ScanResult.Finished(emptyList(), emptyList(), newPhotos, 0, addedFolder = AddedFolderSummary(photos, alreadyInsideOf)),
+            ScanResult.Finished(emptyList(), emptyList(), newPhotos, 0, addedFolder = AddedFolderSummary(photos, alreadyInsideOf, leftOut)),
         )
 
     @Test
@@ -96,6 +97,40 @@ class AfterChangeTest {
         val r = rig()
         r.outcomes.emit(finished(0)); runCurrent()
         assertEquals(FolderAddedNotice.NothingFound, (r.messages.notices.value.single() as FolderAddedNotice).outcome)
+    }
+
+    @Test
+    fun `an added folder with only left-out images raises the left-out notice with their count`() = runTest {
+        val r = rig()
+        r.outcomes.emit(finished(0, leftOut = 4)); runCurrent()
+        assertEquals(FolderAddedNotice.OnlyLeftOut(4), (r.messages.notices.value.single() as FolderAddedNotice).outcome)
+    }
+
+    @Test
+    fun `an added folder with photos and left-out images counts only the photos`() = runTest {
+        val r = rig()
+        r.outcomes.emit(finished(340, leftOut = 4)); runCurrent()
+        assertEquals(FolderAddedNotice.Found(340), (r.messages.notices.value.single() as FolderAddedNotice).outcome)
+    }
+
+    @Test
+    fun `a folder already inside another keeps its own wording, whatever was left out`() = runTest {
+        val r = rig()
+        r.outcomes.emit(finished(0, alreadyInsideOf = "Pictures", newPhotos = 0, leftOut = 4)); runCurrent()
+        assertEquals(FolderAddedNotice.AlreadyInside("Pictures"), (r.messages.notices.value.single() as FolderAddedNotice).outcome)
+    }
+
+    @Test
+    fun `check them goes to the left-out images, out of the photo view, and leaves the notice in place`() = runTest {
+        val r = rig()
+        r.outcomes.emit(finished(0, leftOut = 4)); runCurrent()
+        val notices = r.messages.notices.value
+        r.nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
+        r.nav.openPhoto(PhotoId(1))
+        r.after.checkThem(); runCurrent()
+        assertEquals(Section.LEFT_OUT, r.nav.section.value)
+        assertNull(r.nav.photo.value)
+        assertEquals(notices, r.messages.notices.value)
     }
 
     @Test

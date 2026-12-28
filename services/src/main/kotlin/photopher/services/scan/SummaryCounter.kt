@@ -22,11 +22,12 @@ internal class SummaryCounter(private val progress: ProgressSink) {
     private var damaged = 0
     private var readProblems = 0
     private var analyzerFailures = 0
+    private var leftOut = 0
     private var rowsWritten = 0
     private var previewsWritten = 0
     private var batches = 0
     private var dropped = 0
-    private var inserted = 0
+    private var newPhotos = 0
     private var refused = 0
     private var replaced = 0
     private val skipped = ArrayList<SkippedItem>()
@@ -56,6 +57,7 @@ internal class SummaryCounter(private val progress: ProgressSink) {
                 routes.merge(outcome.route, 1, Int::plus)
                 analyzerFailures += outcome.analyzerFailures
             }
+            is FileOutcome.LeftOut -> leftOut++
             is FileOutcome.ReadProblem -> {
                 readProblems++
                 dropped++
@@ -79,8 +81,8 @@ internal class SummaryCounter(private val progress: ProgressSink) {
         if (wasRefused) refused++
     }
 
-    fun batchWritten(rows: Int, previews: Int, complete: Boolean, newRows: Int = 0, replacedRows: Int = 0) = change {
-        inserted += newRows
+    fun batchWritten(rows: Int, previews: Int, complete: Boolean, newPhotoRows: Int = 0, replacedRows: Int = 0) = change {
+        newPhotos += newPhotoRows
         replaced += replacedRows
         rowsWritten += rows
         previewsWritten += previews
@@ -92,7 +94,7 @@ internal class SummaryCounter(private val progress: ProgressSink) {
     }
 
     fun processSummary(): ProcessSummary = synchronized(lock) {
-        ProcessSummary(processed, byFormat.toMap(), routes.toMap(), damaged, readProblems, analyzerFailures)
+        ProcessSummary(processed, byFormat.toMap(), routes.toMap(), damaged, readProblems, analyzerFailures, leftOut)
     }
 
     fun pipelineSummary(): PipelineSummary = synchronized(lock) {
@@ -104,7 +106,7 @@ internal class SummaryCounter(private val progress: ProgressSink) {
 
     fun refusedCount(): Int = synchronized(lock) { refused }
 
-    fun insertedCount(): Int = synchronized(lock) { inserted }
+    fun newPhotoCount(): Int = synchronized(lock) { newPhotos }
 
     fun replacedCount(): Int = synchronized(lock) { replaced }
 }

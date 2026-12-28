@@ -29,7 +29,7 @@ class LibraryCatalogTest {
 
     private fun loadedFromCatalog(rig: ScanRig): LibrarySnapshot = runBlocking {
         val contents = rig.catalog.loadLibrary()
-        LibrarySnapshot(0, contents.photos.associateBy { it.id }, contents.folders.associateBy { it.id }, contents.trackedFolders)
+        LibrarySnapshot(0, contents.photos.associateBy { it.id }, contents.folders.associateBy { it.id }, contents.trackedFolders, contents.leftOut.size)
     }
 
     /** Waits until the live snapshot holds what a fresh load holds, or the time is up; then compares them. */
@@ -40,7 +40,10 @@ class LibraryCatalogTest {
                 while (true) {
                     val now = live.snapshot.value
                     expected = loadedFromCatalog(rig)
-                    if (now.photos == expected.photos && now.folders == expected.folders && now.trackedFolders == expected.trackedFolders) break
+                    if (
+                        now.photos == expected.photos && now.folders == expected.folders && now.trackedFolders == expected.trackedFolders &&
+                        now.leftOutCount == expected.leftOutCount
+                    ) break
                     delay(25)
                 }
             }
@@ -51,6 +54,7 @@ class LibraryCatalogTest {
         assertEquals(expected.photos, now.photos, "photos")
         assertEquals(expected.folders, now.folders, "folders")
         assertEquals(expected.trackedFolders, now.trackedFolders, "tracked folders")
+        assertEquals(expected.leftOutCount, now.leftOutCount, "left-out images")
     }
 
     @Test
@@ -60,6 +64,8 @@ class LibraryCatalogTest {
         writePicture(library.resolve("2020").resolve("b.jpg"))
         writePicture(library.resolve("2020").resolve("trip").resolve("c.png"), format = org.jetbrains.skia.EncodedImageFormat.PNG)
         writePicture(library.resolve("2021").resolve("d.jpg"))
+        writePicture(library.resolve("2021").resolve("icon.png"), 32, 32)
+        writePicture(library.resolve("Screenshot 1.jpg"))
         ScanRig(temp.resolve("appdata"), listOf(library)).use { rig ->
             val lock = MutableStateFlow<LockState>(LockState.Idle)
             val live = Library(rig.catalog, rig.catalog.changes, lock, rig.dispatchers.library)
@@ -75,6 +81,7 @@ class LibraryCatalogTest {
                 assertSameAsCatalog(rig, live)
                 assertEquals(4, live.snapshot.value.photos.size)
                 assertEquals(1, live.snapshot.value.trackedFolders.size)
+                assertEquals(2, live.snapshot.value.leftOutCount)
             } finally {
                 scope.cancel()
             }
@@ -88,6 +95,7 @@ class LibraryCatalogTest {
         writePicture(library.resolve("b.jpg"))
         writePicture(library.resolve("sub").resolve("c.jpg"))
         writePicture(library.resolve("sub").resolve("d.jpg"))
+        writePicture(library.resolve("icon.png"), 32, 32)
         ScanRig(temp.resolve("appdata"), listOf(library)).use { rig ->
             rig.firstScan(rig.track(library))
             val before = runBlocking { rig.catalog.loadLibrary().photos.associate { it.nameKey.value to it.id } }
@@ -104,13 +112,18 @@ class LibraryCatalogTest {
                 writePicture(library.resolve("sub").resolve("c.jpg"), width = 200, height = 100)
                 writePicture(library.resolve("e.jpg"))
                 java.nio.file.Files.delete(library.resolve("sub").resolve("d.jpg"))
+                // One left-out image gone, two new ones.
+                java.nio.file.Files.delete(library.resolve("icon.png"))
+                writePicture(library.resolve("Screenshot 1.jpg"))
+                writePicture(library.resolve("sub").resolve("Screenshot 2.jpg"))
                 lock.value = LockState.Locked(LockKind.STARTUP_CHECK, 0, 0, Instant.now())
                 val done = rig.startupCheck()
                 lock.value = LockState.Idle
 
                 assertSameAsCatalog(rig, live)
                 val finished = done.result
-                assertEquals(2, finished.madeMissing)
+                // Two photos and the left-out image.
+                assertEquals(3, finished.madeMissing)
                 assertEquals(1, finished.replaced)
                 val gone = listOf(before.getValue("B.JPG"), before.getValue("C.JPG"), before.getValue("D.JPG"))
                 runBlocking {
@@ -118,6 +131,7 @@ class LibraryCatalogTest {
                     assertTrue(rig.previews.get(before.getValue("A.JPG")) != null, "a kept photo lost its preview")
                 }
                 assertEquals(3, live.snapshot.value.photos.size)
+                assertEquals(2, live.snapshot.value.leftOutCount)
             } finally {
                 scope.cancel()
             }

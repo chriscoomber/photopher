@@ -40,11 +40,14 @@ sealed interface Notice {
 data class FolderAddedNotice(val folder: TrackedFolderId, val name: String, val outcome: Outcome) : Notice {
     override val kind: NoticeKind get() = NoticeKind.FOLDER_ADDED
 
-    /** What the look found, which decides the words and whether **Show them** is offered. */
+    /** What the look found, which decides the words and whether **Show them** or **Check them** is offered. */
     sealed interface Outcome
 
     /** [photos] photos (more than none) are in the folder now: every photo its group shows. */
     data class Found(val photos: Int) : Outcome
+
+    /** No photos, but [images] images (more than none) that were left out because they don't look like photos. */
+    data class OnlyLeftOut(val images: Int) : Outcome
 
     /** No photos or images at all. */
     data object NothingFound : Outcome

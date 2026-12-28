@@ -105,7 +105,16 @@ class BrowseStateTest {
         val r = rig(NavState.Shown(emptyTop, anyTracked = true), lockState = locked)
         r.lock.value = LockState.Idle
         runCurrent()
-        assertEquals(BrowseView.NothingFound, r.state.view.value)
+        assertEquals(BrowseView.NothingFound(leftOut = 0), r.state.view.value)
+    }
+
+    @Test
+    fun `the nothing found state says how many images were left out, in every Show by`() = runTest {
+        for (showBy in ShowBy.entries) {
+            val empty = GroupLevel(GroupKey.Top(showBy), emptyList(), emptyList())
+            val r = rig(NavState.Shown(empty, anyTracked = true, leftOut = 4))
+            assertEquals(BrowseView.NothingFound(leftOut = 4), r.state.view.value, "$showBy")
+        }
     }
 
     @Test

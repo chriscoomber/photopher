@@ -73,12 +73,14 @@ internal data class SkippedRow(val path: String, val kind: String, val reason: S
 
 /**
  * The scan as the app wires it, over real stores in a temp folder and the real Windows file and drive ports
- * behind a guard that allows only [allowedPlaces]. Closing it closes the stores.
+ * behind a guard that allows only [allowedPlaces]. A path in [onlineOnly] counts as stored only online. Closing it
+ * closes the stores.
  */
 internal class ScanRig(private val appData: Path, allowedPlaces: List<Path>) : AutoCloseable {
+    val onlineOnly: MutableSet<Path> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     val dispatchers: AppDispatchers = ProductionDispatchers.create()
     private val parts: RootParts = openParts(appData, dispatchers)
-    val files = RecordingFiles(PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io, PlaceList(allowedPlaces, UpperCaseUtf16PathKeys)))
+    val files = RecordingFiles(PlatformFiles.forOs(OsFamily.WINDOWS, dispatchers.io, PlaceList(allowedPlaces, UpperCaseUtf16PathKeys)) { path, _, _ -> path in onlineOnly })
     val drives = PlatformPorts.drives(OsFamily.WINDOWS, dispatchers.io)
     val assembly: ScanAssembly = ScanWiring.build(
         parts, files, drives, EditionFeatures(emptyList()), UpperCaseUtf16PathKeys, dispatchers, ProductionDispatchers.workerCounts(),

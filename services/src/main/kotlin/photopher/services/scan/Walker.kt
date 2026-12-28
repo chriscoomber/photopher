@@ -5,6 +5,7 @@ import photopher.core.files.EntryKind
 import photopher.core.files.ListResult
 import photopher.core.files.SupportedFiles
 import photopher.core.photo.Presence
+import photopher.core.photo.Verdict
 import photopher.core.place.ImageLocation
 import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.CatalogReader
@@ -17,7 +18,8 @@ import java.nio.file.Path
 
 /**
  * Lists every folder below the roots, depth first, and sends on the image files that are new, changed,
- * back after being missing, or lack a current preview. Reads the stored rows once per folder, so memory stays
+ * back after being missing, or are photos that lack a current preview. A left-out image never has a preview, so its
+ * unchanged fingerprint alone says there is nothing to do: it is not opened again. Reads the stored rows once per folder, so memory stays
  * flat with the library's size.
  *
  * What it leaves alone: links (never entered), hidden and system folders below a root (not entered, not
@@ -110,7 +112,7 @@ internal class Walker(
             .filter { it.presence == Presence.PRESENT && it.nameKey !in listedFingerprints }
             .forEach { findings.notFound(root, it.id) }
         val idsToCheck = stored.values
-            .filter { it.presence == Presence.PRESENT && listedFingerprints[it.nameKey] == it.fingerprint }
+            .filter { it.verdict == Verdict.PHOTO && it.presence == Presence.PRESENT && listedFingerprints[it.nameKey] == it.fingerprint }
             .map { it.id }
         val previewFingerprints = if (idsToCheck.isEmpty()) emptyMap() else previews.previewFingerprints(idsToCheck)
 
@@ -122,6 +124,7 @@ internal class Walker(
                 row.fingerprint != fingerprint -> PendingReason.CHANGED
                 // Checked before the preview: an orphaned preview left by a stop must not make a missing row look unchanged.
                 row.presence == Presence.MISSING -> PendingReason.RETURNED
+                row.verdict != Verdict.PHOTO -> null
                 row.id !in previewFingerprints -> PendingReason.NO_PREVIEW
                 previewFingerprints.getValue(row.id) != fingerprint -> PendingReason.STALE_PREVIEW
                 else -> null

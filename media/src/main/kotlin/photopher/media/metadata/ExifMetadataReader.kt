@@ -23,13 +23,13 @@ import java.io.ByteArrayInputStream
 import java.time.LocalDateTime
 
 /**
- * Reads a photo's own recorded details (date taken, camera, orientation, pixel size) from its bytes
- * with metadata-extractor. It never sees a file, so file dates cannot leak into the result.
+ * Reads a photo's own recorded details (date taken, camera, orientation, pixel size), and
+ * the signs that tell photos from other images, from its bytes with metadata-extractor. It never sees a file, so file dates cannot leak into the result.
  *
  * Runs on [cpu]. Never throws for bad input: whatever the library throws becomes `Damaged`.
  */
 class ExifMetadataReader(private val cpu: CoroutineDispatcher) : MetadataReader {
-    override val detailsVersion: Int = 1
+    override val detailsVersion: Int = 2
 
     override suspend fun read(bytes: ByteArray): MetadataResult = withContext(cpu) { readNow(bytes) }
 
@@ -51,7 +51,7 @@ class ExifMetadataReader(private val cpu: CoroutineDispatcher) : MetadataReader 
             orientation = Orientation.fromExifCode(ifd0?.getInteger(ExifIFD0Directory.TAG_ORIENTATION)),
             pixelSize = pixelSize(metadata, format),
         )
-        return MetadataResult.Read(format, details)
+        return MetadataResult.Read(format, details, RecordedSignsReader.read(metadata, bytes))
     }
 
     /** Original date first, then the digitised date. IFD0's own date is changed by editors, so it is not read. */

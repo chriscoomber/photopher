@@ -12,19 +12,24 @@ data class RecordedDetails(
     val make: String? = null,
     val model: String? = null,
     val orientation: Int? = null,
+    /** The aperture in tenths (28 is f/2.8), as cameras record it. */
+    val apertureTenths: Int? = null,
+    val comment: String? = null,
 ) {
-    val isEmpty: Boolean get() = takenAt == null && make == null && model == null && orientation == null
+    val isEmpty: Boolean get() = this == RecordedDetails()
 }
 
 /**
  * Writes a minimal big-endian TIFF block, as an Exif block holds it: IFD0 with Make (0x010F), Model
  * (0x0110), Orientation (0x0112) and the Exif IFD pointer (0x8769); the Exif IFD with
- * DateTimeOriginal (0x9003). Entries are sorted by tag.
+ * FNumber (0x829D), DateTimeOriginal (0x9003) and UserComment (0x9286). Entries are sorted by tag.
  */
 object ExifBlock {
     private const val TYPE_ASCII = 2
     private const val TYPE_SHORT = 3
     private const val TYPE_LONG = 4
+    private const val TYPE_RATIONAL = 5
+    private const val TYPE_UNDEFINED = 7
     private val dateFormat = DateTimeFormatter.ofPattern("uuuu:MM:dd HH:mm:ss")
 
     /** One IFD entry: its value is either inline (4 bytes or fewer) or placed in the data area. */
@@ -33,7 +38,10 @@ object ExifBlock {
     /** The TIFF block, starting at the byte order mark `MM`. */
     fun tiff(details: RecordedDetails): ByteArray {
         val exifEntries = listOfNotNull(
+            details.apertureTenths?.let { Entry(0x829D, TYPE_RATIONAL, 1, ByteBuffer.allocate(8).putInt(it).putInt(10).array()) },
             details.takenAt?.let { Entry(0x9003, TYPE_ASCII, 20, ascii(dateFormat.format(it))) },
+            // The comment starts with the name of its character set, padded to 8 bytes.
+            details.comment?.let { "ASCII\u0000\u0000\u0000$it".toByteArray(Charsets.US_ASCII) }?.let { Entry(0x9286, TYPE_UNDEFINED, it.size, it) },
         )
         // IFD0 starts right after the 8-byte header. The Exif IFD follows IFD0 and its data area.
         val ifd0Count = listOfNotNull(details.make, details.model, details.orientation).size + (if (exifEntries.isEmpty()) 0 else 1)

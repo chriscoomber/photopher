@@ -238,10 +238,10 @@ class FlowsUiTest {
             val probe = BrowseState(
                 navOver(windowRig.snapshot, recorderScope).shown, kotlinx.coroutines.flow.MutableStateFlow(LockState.Idle), recorderScope,
             )
-            awaitUntil("the new snapshot to be worked out") { probe.view.value == BrowseView.NothingFound }
+            awaitUntil("the new snapshot to be worked out") { probe.view.value == BrowseView.NothingFound(0) }
             awaitUntil("a frame after it") { true }
             assertFalse(shows("We didn't find any photos", substring = true), "the nothing found state showed before the runner was released")
-            assertFalse(seen.any { it == BrowseView.NothingFound || it == BrowseView.NoFolders }, "views seen: $seen")
+            assertFalse(seen.any { it == BrowseView.NothingFound(0) || it == BrowseView.NoFolders }, "views seen: $seen")
 
             release.complete(Unit)
             awaitUntil("the nothing found state after the lock") { shows("We didn't find any photos", substring = true) }
