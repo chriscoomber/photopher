@@ -10,8 +10,8 @@
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F10, all built and merged, and **the rest of this
-> batch, F11 to F14**. Batches are detailed two or three at a time, just before they are built, using what the built
+> skeleton), F01 (performance baseline) and F02 to F11, all built and merged, and **the rest of this
+> batch, F12 to F14**. Batches are detailed two or three at a time, just before they are built, using what the built
 > ones showed (`docs/process.md` §5); this one is larger at the owner's request. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
 > Fnn is built".
@@ -34,7 +34,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F10 (built); F11 to F14 (the rest of this batch)
+5. Detailed features: F00 to F11 (built); F12 to F14 (the rest of this batch)
 
 ---
 
@@ -283,7 +283,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F10 are built and merged; their sections are kept as built. F11 to F14 are the rest of this batch.
+F00 to F11 are built and merged; their sections are kept as built. F12 to F14 are the rest of this batch.
 
 ### F00 Walking skeleton
 
@@ -2337,12 +2337,19 @@ an album at once.
     selecting" (the last two arrive with F14 and F13, and follow the same rule then). **Rename album** and
     **Delete album** are hidden;
   - Escape is **Stop selecting**. The mouse's back button only moves (ux.md 4.2 rule 9).
+- **Quick ticking loses no click.** Since F11, a mouse press on the photos is ignored for half a second after any press
+  the double-click guard counted. So neither ticking nor **Select** may start that half second, or ticks would be lost.
+  Double-clicks on the photos themselves: deferred question 5.
+- **A double-click on Select or Stop selecting counts once.** The bar that appears under the pointer ignores the second
+  click. It needs a way of its own to do so, not the hold that covers the photos. Otherwise a double-click on **Stop
+  selecting** could press **Select** again and lose M-17, and with it the selection.
 - **Add to album…** (UX-14 steps 5 and 6): D-01, "**Add 12 photos to which album?**". An album is greyed out as
   "Already in this album" only when it holds every selected photo. The add is one catalog write. Selecting stops,
   and M-02 says how many were added and how many were already there. **New album…** works as in F10.
 - **M-02's Undo** takes out only the photos this action added, and brings the selection back. **M-17**, after
   stopping with photos selected, brings it back too. Pressed on any screen that has no selecting, either
-  Undo first goes to My photos, where she last was. Today those are the photo view and Images left out;
+  Undo first goes to My photos, where she last was (only the M-02 of a selection: the one for a single photo from the
+  photo view has none to bring back, and works as in F10, here and in F13 and F14). Today those are the photo view and Images left out;
   Settings (F13) and Folders (F14) join them when they arrive.
 - **A lock while selecting** can only come from **+ Add a folder** for now. The bar stays, greyed out, and the
   selection is unchanged afterwards. **Interim until F16:** if the check found a selected photo gone, it drops
@@ -2383,11 +2390,14 @@ C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialo
    on a photo starts with 1 and doesn't open it.
 2. Ticks made in a folder, a month and an album are all counted, once each, and still show after moving between
    them and changing Show by. Clicking a ticked photo unticks it. No click opens the photo view.
+   Clicking several photos quickly one after another ticks every one, also straight after **Select**. A double-click on
+   **Select** starts selecting and presses nothing else; one on **Stop selecting** stops, and M-17 stays.
 3. The greyed-out and hidden controls are as listed. Escape stops selecting; the mouse's back button goes up in My
    photos, does nothing in an album (ux.md 4.2 rule 9), and keeps the selection. Starting and stopping keep the
    scroll position, in My photos and in an album.
 4. Adding 12 photos of which 3 are already in the album says "Added 9 photos to *Holiday*. 3 were already in it.",
-   in one catalog write. **Undo** takes out the 9, leaves the 3, and brings back all 12 as selected.
+   in one catalog write. **Undo** takes out the 9, leaves the 3, and brings back all 12 as selected, less any that
+   have gone meanwhile.
 5. **New album…** puts the selection straight into the new album. Cancelling D-01 keeps the selection.
 6. **Stop selecting** with photos ticked shows M-17, and its **Undo** brings them back. With none ticked there is no
    message. Each Undo pressed from the photo view or Images left out goes to My photos, selecting.
@@ -2402,8 +2412,9 @@ C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialo
     folders and months, with no lag the owner can notice when ticking or moving; add them to an album, undo, and
     add them again.
 
-**Depends on.** F07, F11 (through it F10). Checked against F10 as built: adding to an album, D-01, M-02 and its **Undo**
-handle one photo each so far.
+**Depends on.** F07, F11 (through it F10). Checked against F10 and F11 as built: adding to an album, D-01, M-02
+and its **Undo** handle one photo each so far. **Rename album** and **Delete album** are in the top bar, where Show by is
+in My photos.
 
 **Priority.** Must.
 
@@ -2411,13 +2422,18 @@ handle one photo each so far.
 1. **Not a photo for several at once.** Settled by the owner: not for now (CHG-04). If taking out runs of
    screenshots one by one proves slow on real photos, it would be a small feature of its own, with a `CHG-…`.
 2. **An old Undo and a new selection.** M-02 or M-17 may still be showing when she starts selecting again, and its
-   **Undo** would then replace the new selection. Suggested: starting to select removes either message, a second
-   small departure from ux.md 3.5.
+   **Undo** would then replace the new selection. Suggested: starting to select removes either message (M-02 only when it is about
+   a selection), a second small departure from ux.md 3.5.
 3. **Check them on M-19 while selecting.** It opens Images left out, which can't be used while selecting. Suggested:
    it is greyed out until she stops; **Show them** works, as moving around does.
 4. **M-02 for one photo of a selection.** The UX gives only plurals for a selection. Suggested: "Added 1 photo to
    *Holiday*." and "1 was already in it.", each half singular or plural on its own ("Added 1 photo to *Holiday*. 3
    were already in it."). A selection of one that isn't in the album yet uses "Added to *Holiday*.", as in F10.
+5. **A double-click while selecting.** Users who don't know when to double-click do it everywhere. On a photo, the second
+   click would untick what the first ticked; on a group tile, it would tick a photo of the group that opens. The UX
+   says only that clicking a ticked photo unticks it. Suggested: a second click at the same spot within half a
+   second is ignored, also when a group has opened under it, so the photo stays ticked and nothing is ticked unseen.
+   Clicks on two different spots always count.
 
 ---
 
@@ -2429,6 +2445,8 @@ there, and is told how it works.
 **Scope: in.**
 - **Show in full window** (UX-29 step 1), last in the photo view's button row and 24 from the others (V-D32), however the
   photo was opened, also while it is loading or damaged.
+- **‹ Back to …** with a long album name (40 letters, larger text) wraps to two cramped lines, since F10. F13 works on this
+  screen, so it fixes that: one line where the window has room for it, else two lines with normal line spacing and padding.
 - **Full window mode** (S-11, C-FullWindowUi): the whole photo on the dark Stage, edge to edge, and **Leave full window**
   always at the top right. REQ-BROWSE-10, quoted: "Full window mode fills only the app's window. It does not cover the
   rest of the screen". Everything else is hidden. Loading and damaged photos show the photo view's boxes.
@@ -2453,7 +2471,7 @@ there, and is told how it works.
   window** section (UX-30), with **Show the explanation again** when she has turned it off, and "About Photopher":
   "Photopher works entirely on your computer. It never uses the internet." Text size and High contrast come with
   F22. The entry is greyed out while selecting (F12). Settings has no selecting, so F12's rule
-  applies: M-02's or M-17's **Undo** pressed here goes to My photos first, then brings the selection back.
+  applies: the **Undo** of M-17, or of M-02 for a selection, pressed here goes to My photos first, then brings the selection back.
 - **HLD:** the builder records what it builds of C-FullWindowUi, C-SettingsUi, C-Nav and the waiting messages, and
   corrects C-KeyRouting's rule for an open dialog: the back button now works there, on Welcome too.
 
@@ -2501,8 +2519,8 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
 9. **Settings** shows the right Full window text for each choice. **Show the explanation again** is replaced by its "Done."
    line, and D-14 appears from the next entry on, also after a restart. An older settings file still loads.
    M-02's and M-17's **Undo**, pressed in Settings, each go to My photos, selecting.
-10. S-11 with D-14, M-23 and both edge controls, S-07, and the photo view's button row (from My photos and from an album)
-    fit at 1024 × 640 in all four appearance combinations. **Leave full window** is never covered.
+10. S-11 with D-14, M-23 and both edge controls, S-07, and the photo view's button row (from My photos and from an album, the album
+    with a 40-letter name, whose **‹ Back to …** is laid out as in the scope) fit at 1024 × 640 in all four appearance combinations. **Leave full window** is never covered.
 11. The build, all automated tests and the build checks pass on the development machine.
 12. In every dialog, on Welcome too, the mouse's back button does what Escape does, and does nothing during a lock.
     With D-01 open while selecting, it closes D-01 and keeps the selection.
