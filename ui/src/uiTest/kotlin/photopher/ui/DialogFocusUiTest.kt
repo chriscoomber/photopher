@@ -29,7 +29,9 @@ import photopher.ui.kit.DIALOG_TAG
 import photopher.ui.kit.NAME_BOX_TAG
 import photopher.ui.photo.ADD_TO_ALBUM_TAG
 import photopher.ui.shell.ADD_FOLDER_TAG
+import photopher.ui.shell.DELETE_ALBUM_TAG
 import photopher.ui.shell.NEW_ALBUM_TAG
+import photopher.ui.shell.RENAME_ALBUM_TAG
 import photopher.ui.welcome.CHOOSE_FOLDER_TAG
 import java.nio.file.Path
 import java.time.Instant
@@ -138,6 +140,42 @@ class DialogFocusUiTest {
     }
 
     @Test
+    fun `the focus goes round the rename and delete dialogs, starting in the box and on Cancel`() = runDesktopComposeUiTest(1024, 640) {
+        showApp(rig(album(1, "Holiday", 1)), startOnWelcome = false)
+        openAlbum(1)
+        openRenameAlbum()
+        assertGoesRound(NAME_BOX_TAG, "Cancel", "Rename")
+        press(Key.Escape)
+        onNode(hasTestTag(RENAME_ALBUM_TAG)).assertIsFocused()
+        mainClock.advanceTimeBy(600)
+        openDeleteAlbum()
+        assertGoesRound("Cancel", "Delete album")
+        press(Key.Escape)
+        onNode(hasTestTag(DELETE_ALBUM_TAG)).assertIsFocused()
+    }
+
+    @Test
+    fun `Enter as the delete dialog opens cancels, also held down, and deletes only on Delete album`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = rig(album(1, "Holiday", 1))
+        showApp(rig, startOnWelcome = false)
+        openAlbum(1)
+        openDeleteAlbum()
+        holdEnter()
+        assertFalse(dialogOpen())
+        mainClock.advanceTimeBy(600)
+        // The focus is back on the button that opens it: held down, Enter opens it and goes no further.
+        holdEnter()
+        assertTrue(dialogOpen())
+        assertEquals("Cancel", focusedControl())
+        assertEquals(emptyList(), rig.albums.calls.toList())
+        mainClock.advanceTimeBy(600)
+        press(Key.Tab)
+        press(Key.Enter)
+        awaitUntil("the deletion") { rig.albums.calls.toList() == listOf("delete 1") }
+        assertFalse(dialogOpen())
+    }
+
+    @Test
     fun `the focus goes round the folder naming dialog, over My photos and over Welcome`() {
         runDesktopComposeUiTest(1024, 640) {
             openFolderDialog(rig())
@@ -225,6 +263,13 @@ class DialogFocusUiTest {
             showApp(rig, startOnWelcome = false)
             openNewAlbum("Pets")
             body(rig, "new album") { rig.albums.calls.isEmpty() }
+        }
+        runDesktopComposeUiTest(1024, 640) {
+            val rig = rig(album(1, "Holiday"))
+            showApp(rig, startOnWelcome = false)
+            openAlbum(1)
+            openRenameAlbum("Pets")
+            body(rig, "rename album") { rig.albums.calls.isEmpty() }
         }
         runDesktopComposeUiTest(1024, 640) {
             val rig = rig()

@@ -138,6 +138,79 @@ class CatalogDbAlbumsTest {
     }
 
     @Test
+    fun `a photo taken out can be put back, also when it has gone missing or stopped being a photo since, but not once it is replaced`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val (shown, missing, notPhoto, replaced) = catalog.put(photo("a.jpg"), photo("b.jpg"), photo("c.jpg"), photo("d.jpg"))
+            val album = catalog.make("Holiday").id
+            val all = listOf(shown, missing, notPhoto, replaced).map { AlbumPlace(album, it) }
+            for (place in all) {
+                catalog.putInAlbum(place, 1)
+                catalog.takeFromAlbum(place)
+            }
+            catalog.markMissing(DriveIdentity("drive-1"), WalkFindings(pics, setOf(pics), setOf(missing), emptyList()))
+            catalog.chooseImages(listOf(notPhoto), Verdict.PHOTO, Verdict.LEFT_OUT)
+            catalog.put(photo("d.jpg").copy(replacing = replaced))
+            val changes = catalog.changesOf {
+                assertEquals(listOf(true, true, true, false).map { SaveResult.Ok(it) }, all.map { catalog.putBackInAlbum(it, 2) })
+                assertEquals(SaveResult.Ok(false), catalog.putBackInAlbum(all[0], 3), "in it already")
+                assertEquals(SaveResult.Ok(false), catalog.putBackInAlbum(AlbumPlace(AlbumId(99), shown), 3), "no such album")
+            }
+            assertEquals(all.take(3).map { ChangeSet(albumPlacesAdded = listOf(it)) }, changes)
+            assertEquals(mapOf("Holiday" to setOf(shown, missing, notPhoto)), catalog.albums())
+        }
+    }
+
+    @Test
+    fun `an album is renamed, also to its own name in other capitals, keeps its photos, and still has the name after a restart`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val a = catalog.put(photo("a.jpg")).single()
+            val id = catalog.make("Holiday", a).id
+            val changes = catalog.changesOf {
+                assertEquals(SaveResult.Ok(true), catalog.renameAlbum(id, "HOLIDAY", "holiday"))
+                assertEquals(SaveResult.Ok(true), catalog.renameAlbum(id, "Summer", "summer"))
+                assertEquals(SaveResult.Ok(false), catalog.renameAlbum(AlbumId(99), "Winter", "winter"), "no such album")
+            }
+            assertEquals(listOf("HOLIDAY", "Summer").map { ChangeSet(albumsRenamed = mapOf(id to it)) }, changes)
+            catalog.make("Holiday")
+        }
+        open().use { assertEquals(mapOf("Summer" to setOf(PhotoId(1)), "Holiday" to emptySet()), it.albums()) }
+    }
+
+    @Test
+    fun `an album can't be given another album's name, and nothing changes`() = runBlocking<Unit> {
+        open().use { catalog ->
+            catalog.make("Holiday")
+            val pets = catalog.make("Pets").id
+            assertEquals(emptyList(), catalog.changesOf { assertThrows<SQLException> { runBlocking { catalog.renameAlbum(pets, "HOLIDAY", "holiday") } } })
+            assertEquals(setOf("Holiday", "Pets"), catalog.albums().keys)
+        }
+    }
+
+    @Test
+    fun `deleting an album takes its places, also those not shown, and leaves the photos and the other albums`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val (shown, missing) = catalog.put(photo("a.jpg"), photo("b.jpg"))
+            val holiday = catalog.make("Holiday", shown).id
+            catalog.putInAlbum(AlbumPlace(holiday, missing), 1)
+            catalog.make("Pets", shown)
+            catalog.markMissing(DriveIdentity("drive-1"), WalkFindings(pics, setOf(pics), setOf(missing), emptyList()))
+            val changes = catalog.changesOf {
+                assertEquals(SaveResult.Ok(true), catalog.deleteAlbum(holiday))
+                assertEquals(SaveResult.Ok(false), catalog.deleteAlbum(holiday), "it has gone already")
+            }
+            assertEquals(listOf(ChangeSet(albumsDeleted = listOf(holiday))), changes)
+            assertEquals(mapOf("Pets" to setOf(shown)), catalog.albums())
+            assertEquals(setOf(shown), catalog.loadLibrary().photos.map { it.id }.toSet())
+            assertEquals(2, catalog.storedFilesIn(DriveIdentity("drive-1"), pics).size, "the missing photo's row stays too")
+        }
+        open().use { catalog ->
+            assertEquals(setOf("Pets"), catalog.albums().keys)
+            catalog.make("Holiday")
+            assertEquals(emptySet(), catalog.albums().getValue("Holiday"), "a later album with the name is a new one")
+        }
+    }
+
+    @Test
     fun `a second album with the same name is refused, and nothing changes`() = runBlocking<Unit> {
         open().use { catalog ->
             catalog.make("Holiday")
@@ -167,7 +240,9 @@ class CatalogDbAlbumsTest {
             assertEquals(added, before.getValue("Holiday").size)
             // No announcement to wait for a last write with: on a full disk that write would be refused too.
             assertEquals(SaveResult.DiskFull, catalog.putInAlbum(AlbumPlace(album, ids[added]), 1))
+            assertEquals(SaveResult.DiskFull, catalog.putBackInAlbum(AlbumPlace(album, ids[added]), 1))
             assertEquals(SaveResult.DiskFull, catalog.makeAlbum("x".repeat(5000), "x", ids[added], 1))
+            assertEquals(SaveResult.DiskFull, catalog.renameAlbum(album, "x".repeat(5000), "x"))
             assertEquals(before, catalog.albums())
         }
     }

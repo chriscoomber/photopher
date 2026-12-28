@@ -1,5 +1,6 @@
 package photopher.ui.albums
 
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumFlowTest {
@@ -263,7 +265,133 @@ class AlbumFlowTest {
         assertEquals(Section.LeftOut, r.nav.section.value)
     }
 
+    // ---- Renaming the album on screen ----
+
+    private val Rig.renaming get() = assertIs<AlbumDialog.Rename>(flow.dialog.value)
+    private val Rig.deleting get() = assertIs<AlbumDialog.Delete>(flow.dialog.value)
+
+    /** In [holiday], from the side bar. */
+    private fun TestScope.inHoliday(vararg list: Album): Rig = rig(*list, open = false).also { it.nav.goToAlbum(AlbumId(1)); runCurrent() }
+
+    @Test
+    fun `renaming opens with the name filled in and selected, and saves the new one with no message`() = runTest {
+        val r = inHoliday(holiday, pets)
+        r.flow.rename(AlbumId(1)); laterOn()
+        assertEquals(TextFieldValue("Holiday", TextRange(0, 7)), r.renaming.name.field)
+        r.renaming.name.edit(TextFieldValue(" Summer "))
+        r.flow.confirm()
+        assertNull(r.flow.dialog.value)
+        runCurrent()
+        assertEquals(listOf("rename 1 to Summer"), r.albums.calls)
+        assertNull(r.messages.action.value)
+        assertEquals(Section.Album(AlbumId(1)), r.nav.section.value)
+    }
+
+    @Test
+    fun `an album can't take another album's name or none, but can keep its own or change its capitals`() = runTest {
+        val r = inHoliday(holiday, pets)
+        r.flow.rename(AlbumId(1)); laterOn()
+        assertTrue(r.renaming.mainEnabled, "its own name is not taken")
+        for ((name, reason) in listOf(" PETS " to NameReason.Taken("Pets"), "  " to NameReason.Empty)) {
+            r.renaming.name.edit(TextFieldValue(name))
+            assertEquals(reason, r.renaming.name.reason)
+            r.flow.confirm(); runCurrent()
+            assertEquals(emptyList(), r.albums.calls)
+        }
+        r.renaming.name.edit(TextFieldValue("HOLIDAY"))
+        r.flow.confirm(); runCurrent()
+        assertEquals(listOf("rename 1 to HOLIDAY"), r.albums.calls)
+    }
+
+    @Test
+    fun `a message showing while its album is renamed keeps the old name, and its undo works`() = runTest {
+        val r = inHoliday(holiday)
+        r.messages.showAction(added("Holiday", 1))
+        r.flow.rename(AlbumId(1)); laterOn()
+        r.renaming.name.edit(TextFieldValue("Summer"))
+        r.flow.confirm(); laterOn()
+        assertEquals(added("Holiday", 1), r.messages.action.value)
+        r.flow.undo(added("Holiday", 1)); runCurrent()
+        assertEquals(listOf("rename 1 to Summer", "undo 1 in 1"), r.albums.calls)
+    }
+
+    // ---- Deleting the album on screen ----
+
+    @Test
+    fun `deleting asks first, with the name and the number of photos shown, and cancel deletes nothing`() = runTest {
+        val r = inHoliday(holiday)
+        r.flow.delete(AlbumId(1)); laterOn()
+        assertEquals(AlbumDialog.Delete(AlbumId(1), "Holiday", 2), r.deleting)
+        r.flow.dismiss(); runCurrent()
+        assertNull(r.flow.dialog.value)
+        assertEquals(emptyList(), r.albums.calls)
+        assertEquals(Section.Album(AlbumId(1)), r.nav.section.value)
+    }
+
+    @Test
+    fun `once deleted she is in My photos, and the message replaces one with an undo`() = runTest {
+        val r = inHoliday(holiday)
+        r.messages.showAction(added("Holiday", 1))
+        r.flow.delete(AlbumId(1)); laterOn()
+        r.flow.confirm()
+        assertNull(r.flow.dialog.value)
+        runCurrent()
+        assertEquals(listOf("delete 1"), r.albums.calls)
+        assertEquals(Section.MyPhotos, r.nav.section.value)
+        assertEquals(ActionMessage.AlbumDeleted("Holiday", 2), r.messages.action.value)
+    }
+
+    @Test
+    fun `if she has gone elsewhere before the album is deleted she stays there`() = runTest {
+        val r = inHoliday(holiday, pets)
+        r.flow.delete(AlbumId(1)); laterOn()
+        r.flow.confirm()
+        r.nav.goToAlbum(AlbumId(2)); runCurrent()
+        assertEquals(Section.Album(AlbumId(2)), r.nav.section.value)
+        assertEquals(ActionMessage.AlbumDeleted("Holiday", 2), r.messages.action.value)
+    }
+
+    @Test
+    fun `the second click of a double-click on delete album in the album deletes nothing`() = runTest {
+        val r = inHoliday(holiday)
+        r.flow.delete(AlbumId(1))
+        r.flow.confirm(); runCurrent()
+        assertEquals(emptyList(), r.albums.calls)
+        assertEquals(AlbumDialog.Delete(AlbumId(1), "Holiday", 2), r.deleting)
+    }
+
+    @Test
+    fun `neither renaming nor deleting opens for an album not in the library, or during a lock`() = runTest {
+        val r = inHoliday(holiday)
+        r.flow.rename(AlbumId(5)); laterOn()
+        r.flow.delete(AlbumId(5)); laterOn()
+        assertNull(r.flow.dialog.value)
+        r.lock.value = LockState.Locked(LockKind.STARTUP_CHECK, 0, 0, Instant.EPOCH)
+        r.flow.rename(AlbumId(1)); laterOn()
+        r.flow.delete(AlbumId(1)); laterOn()
+        assertNull(r.flow.dialog.value)
+    }
+
     // ---- Saves that fail ----
+
+    @Test
+    fun `a rename or a deletion that can't be saved changes nothing on screen and is reported once`() = runTest {
+        for (failure in failures) {
+            val r = inHoliday(holiday)
+            r.messages.showAction(added("Holiday", 1))
+            r.albums.answer = failure
+            r.flow.rename(AlbumId(1)); laterOn()
+            r.renaming.name.edit(TextFieldValue("Summer"))
+            r.flow.confirm(); laterOn()
+            assertEquals(1, r.problems.size)
+            r.flow.delete(AlbumId(1)); laterOn()
+            r.flow.confirm(); laterOn()
+            assertEquals(2, r.problems.size)
+            assertNull(r.flow.dialog.value)
+            assertEquals(Section.Album(AlbumId(1)), r.nav.section.value)
+            assertEquals(added("Holiday", 1), r.messages.action.value)
+        }
+    }
 
     private val failures = listOf<suspend () -> SaveResult<Unit>>({ SaveResult.DiskFull }, { error("broken") })
 

@@ -332,6 +332,10 @@ class FakeAlbumPlaces(albums: Collection<Album>) {
 
     fun change(id: AlbumId, change: (Set<PhotoId>) -> Set<PhotoId>) { all.computeIfPresent(id) { _, album -> album.copy(photos = change(album.photos)) } }
 
+    fun rename(id: AlbumId, name: String) { all.computeIfPresent(id) { _, album -> album.copy(name = name) } }
+
+    fun delete(id: AlbumId) { all.remove(id) }
+
     /** [library] with every album, each with those of its photos that are in the library. */
     fun shownIn(library: LibrarySnapshot): LibrarySnapshot =
         library.copy(albums = all.mapValues { (_, album) -> album.copy(photos = album.photos.filterTo(HashSet()) { it in library.photos }) })
@@ -356,6 +360,16 @@ class FakeAlbums(private val snapshot: MutableStateFlow<LibrarySnapshot>, privat
 
     override suspend fun undoAdd(place: AlbumPlace): SaveResult<Boolean> =
         save("undo ${place.photo.value} in ${place.album.value}", true) { places.change(place.album) { it - place.photo } }
+
+    override suspend fun takeOut(place: AlbumPlace): SaveResult<Boolean> =
+        save("take ${place.photo.value} from ${place.album.value}", true) { places.change(place.album) { it - place.photo } }
+
+    override suspend fun undoTakeOut(place: AlbumPlace): SaveResult<Boolean> =
+        save("put back ${place.photo.value} in ${place.album.value}", true) { places.change(place.album) { it + place.photo } }
+
+    override suspend fun rename(id: AlbumId, name: String): SaveResult<Boolean> = save("rename ${id.value} to $name", true) { places.rename(id, name) }
+
+    override suspend fun delete(id: AlbumId): SaveResult<Boolean> = save("delete ${id.value}", true) { places.delete(id) }
 
     private fun <T> save(call: String, value: T, change: () -> Unit): SaveResult<T> {
         calls += call

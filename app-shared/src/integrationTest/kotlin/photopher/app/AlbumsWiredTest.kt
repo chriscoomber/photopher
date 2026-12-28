@@ -191,10 +191,57 @@ class AlbumsWiredTest {
     }
 
     @Test
-    fun `adding photos to albums reads and writes no original`(): Unit = withPhotoInTwoAlbums("a.jpg", "b.jpg") { photo ->
+    fun `taking out, its undo, renaming and deleting are each followed by the library`(): Unit = withPhotoInTwoAlbums("a.jpg", "b.jpg") { photo ->
+        val holiday = settled().albums.values.first { it.name == "Holiday" }.id
+        val place = AlbumPlace(holiday, photo)
+        assertEquals(true, saved { albums.takeOut(place) })
+        assertEquals(setOf("Pets"), albumsOf(photo))
+        assertEquals(true, saved { albums.undoTakeOut(place) })
+        assertEquals(both, albumsOf(photo))
+        assertEquals(true, saved { albums.rename(holiday, "Summer") })
+        assertEquals(setOf("Summer", "Pets"), albumsOf(photo))
+        assertEquals(true, saved { albums.delete(holiday) })
+        assertEquals(setOf("Pets"), albumsOf(photo))
+        assertEquals(2, settled().photos.size)
+        assertEquals(emptySet(), make("Summer").photos)
+        assertEquals(setOf("Pets"), albumsOf(photo))
+    }
+
+    @Test
+    fun `undoing a take-out after the file has gone brings the photo back to the album with the file`(): Unit = withPhotoInTwoAlbums("a.jpg", "b.jpg") { photo ->
+        val place = AlbumPlace(settled().albums.values.first { it.name == "Holiday" }.id, photo)
+        saved { albums.takeOut(place) }
+        val file = pictures.resolve("a.jpg")
+        val kept = Files.move(file, Files.createDirectories(temp.resolve("Kept")).resolve("a.jpg"))
+        rig.startupCheck()
+        assertEquals(true, saved { albums.undoTakeOut(place) })
+        assertEquals(emptySet(), albumsOf(photo))
+        Files.move(kept, file)
+        rig.startupCheck()
+        assertEquals(both, albumsOf(photo))
+    }
+
+    @Test
+    fun `a missing photo does not come back to an album deleted meanwhile`(): Unit = withPhotoInTwoAlbums("a.jpg", "b.jpg") { photo ->
+        val file = pictures.resolve("a.jpg")
+        val kept = Files.move(file, Files.createDirectories(temp.resolve("Kept")).resolve("a.jpg"))
+        rig.startupCheck()
+        saved { albums.delete(settled().albums.values.first { it.name == "Holiday" }.id) }
+        Files.move(kept, file)
+        rig.startupCheck()
+        assertEquals(setOf("Pets"), albumsOf(photo))
+    }
+
+    @Test
+    fun `changing albums reads and writes no original`(): Unit = withPhotoInTwoAlbums("a.jpg", "b.jpg") { photo ->
         rig.files.read.clear()
         val made = make("Garden", photo)
         saved { albums.undoAdd(AlbumPlace(made.id, photo)) }
+        val pets = settled().albums.values.first { it.name == "Pets" }.id
+        saved { albums.takeOut(AlbumPlace(pets, photo)) }
+        saved { albums.undoTakeOut(AlbumPlace(pets, photo)) }
+        saved { albums.rename(pets, "Cats") }
+        saved { albums.delete(made.id) }
         settled()
         assertEquals(emptyList(), rig.files.read.toList())
     }

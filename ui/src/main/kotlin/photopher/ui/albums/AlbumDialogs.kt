@@ -14,6 +14,7 @@ import androidx.compose.ui.text.AnnotatedString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import photopher.core.album.AlbumId
+import photopher.ui.dialogs.NameBoxState
 import photopher.ui.dialogs.NameReason
 import photopher.ui.kit.AlbumRow
 import photopher.ui.kit.AlbumRowEnd
@@ -26,6 +27,7 @@ import photopher.ui.kit.KitText
 import photopher.ui.kit.NameBox
 import photopher.ui.kit.ReasonLine
 import photopher.ui.kit.TextKind
+import photopher.ui.kit.TextTone
 import photopher.ui.kit.focusOnOpen
 import photopher.ui.strings.Emphasis
 import photopher.ui.strings.Formats
@@ -34,12 +36,21 @@ import photopher.ui.strings.add_photo_new_album
 import photopher.ui.strings.add_photo_no_albums
 import photopher.ui.strings.add_photo_title
 import photopher.ui.strings.already_in_album
+import photopher.ui.strings.delete_album
+import photopher.ui.strings.delete_album_body
+import photopher.ui.strings.delete_album_body_empty
+import photopher.ui.strings.delete_album_not
+import photopher.ui.strings.delete_album_title
 import photopher.ui.strings.dialog_cancel
 import photopher.ui.strings.make_album
+import photopher.ui.strings.name_album_later
 import photopher.ui.strings.name_album_question
 import photopher.ui.strings.name_album_taken
 import photopher.ui.strings.name_folder_at_limit
 import photopher.ui.strings.new_album
+import photopher.ui.strings.rename
+import photopher.ui.strings.rename_album
+import photopher.ui.strings.rename_album_label
 import photopher.ui.strings.tile_photo_count
 import photopher.ui.theme.Theme
 
@@ -54,7 +65,15 @@ fun albumChoiceTag(id: AlbumId): String = "albumChoice-${id.value}"
 fun AlbumDialogView(dialog: AlbumDialog, flow: AlbumFlow) {
     when (dialog) {
         is AlbumDialog.AddPhoto -> AddPhotoDialog(dialog, flow)
-        is AlbumDialog.NameIt -> NameAlbumDialog(dialog, flow)
+        is AlbumDialog.NameIt -> NameBoxDialog(
+            dialog, dialog.name, flow, title = stringResource(Res.string.new_album), question = stringResource(Res.string.name_album_question),
+            main = stringResource(Res.string.make_album), note = stringResource(Res.string.name_album_later),
+        )
+        is AlbumDialog.Rename -> NameBoxDialog(
+            dialog, dialog.name, flow, title = stringResource(Res.string.rename_album), question = stringResource(Res.string.rename_album_label),
+            main = stringResource(Res.string.rename), note = null,
+        )
+        is AlbumDialog.Delete -> DeleteAlbumDialog(dialog, flow)
     }
 }
 
@@ -85,23 +104,23 @@ private fun AddPhotoDialog(dialog: AlbumDialog.AddPhoto, flow: AlbumFlow) {
     }
 }
 
+/** A dialog that asks for an album's name in [state]'s box, with [question] over it and [note], if any, under it. */
 @Composable
-private fun NameAlbumDialog(dialog: AlbumDialog.NameIt, flow: AlbumFlow) {
+private fun NameBoxDialog(dialog: AlbumDialog, state: NameBoxState, flow: AlbumFlow, title: String, question: String, main: String, note: String?) {
     val spacing = Theme.spacing
-    val state = dialog.name
     val focus = remember(dialog) { FocusRequester() }
     LaunchedEffect(dialog) { focus.requestFocus() }
     DialogFrame(
-        title = stringResource(Res.string.new_album),
+        title = title,
         buttons = {
             KitButton(stringResource(Res.string.dialog_cancel), ButtonKind.SECONDARY, onClick = flow::dismiss)
             KitButton(
-                stringResource(Res.string.make_album), ButtonKind.PRIMARY, enabled = dialog.mainEnabled,
+                main, ButtonKind.PRIMARY, enabled = dialog.mainEnabled,
                 modifier = Modifier.testTag(DIALOG_MAIN_TAG), onClick = flow::confirm,
             )
         },
     ) {
-        KitText(stringResource(Res.string.name_album_question), TextKind.BODY)
+        KitText(question, TextKind.BODY)
         // The room under the box is also the focus ring's, which the scrolling body would cut off.
         Box(Modifier.padding(top = spacing.s3, bottom = spacing.s2)) {
             NameBox(state.field, state::edit, problem = state.reason is NameReason.Taken, focusRequester = focus)
@@ -115,5 +134,34 @@ private fun NameAlbumDialog(dialog: AlbumDialog.NameIt, flow: AlbumFlow) {
                 problem = true,
             )
         }
+        // 12 under the box or the reason line; the box has left 8 of it already.
+        val underReason = state.reason is NameReason.AtLimit || state.reason is NameReason.Taken
+        note?.let { KitText(it, TextKind.BODY, TextTone.MUTED, modifier = Modifier.padding(top = if (underReason) spacing.s3 else spacing.s1)) }
+    }
+}
+
+/** A risky dialog: the emphasised button is **Cancel**, which also has the focus as it opens, so a stray Enter deletes nothing. */
+@Composable
+private fun DeleteAlbumDialog(dialog: AlbumDialog.Delete, flow: AlbumFlow) {
+    DialogFrame(
+        title = stringResource(Res.string.delete_album_title, dialog.name),
+        buttons = {
+            KitButton(stringResource(Res.string.dialog_cancel), ButtonKind.PRIMARY, modifier = Modifier.focusOnOpen(dialog), onClick = flow::dismiss)
+            KitButton(
+                stringResource(Res.string.delete_album), ButtonKind.CAUTION,
+                modifier = Modifier.testTag(DIALOG_MAIN_TAG), onClick = flow::confirm,
+            )
+        },
+    ) {
+        val body = if (dialog.photoCount == 0) {
+            AnnotatedString(stringResource(Res.string.delete_album_body_empty))
+        } else {
+            Emphasis.fill(
+                pluralStringResource(Res.plurals.delete_album_body, dialog.photoCount),
+                Emphasis.plain(Formats.count(dialog.photoCount)),
+                Emphasis.strong(stringResource(Res.string.delete_album_not)),
+            )
+        }
+        KitText(body, TextKind.BODY)
     }
 }

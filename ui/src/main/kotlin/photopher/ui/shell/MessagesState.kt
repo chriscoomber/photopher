@@ -26,13 +26,19 @@ sealed interface ActionMessage {
 
     /** A photo was added to the album called [album]; its **Undo** takes it out of that [place] again. */
     data class AddedToAlbum(val album: String, val place: AlbumPlace) : ActionMessage
+
+    /** A photo was taken out of the album called [album]; its **Undo** puts it back in that [place]. */
+    data class TakenOutOfAlbum(val album: String, val place: AlbumPlace) : ActionMessage
+
+    /** The album called [album] was deleted, with [photoCount] photos shown in it. It can't be undone: the user was asked first. */
+    data class AlbumDeleted(val album: String, val photoCount: Int) : ActionMessage
 }
 
 /**
  * The message area's rules. Two kinds of message:
  * - one **action message** at a time: a new one replaces the one showing, and only its **OK** removes it, except that a
- *   photo-taken-out message also goes when it is undone or its image is marked elsewhere, and a photo-added-to-an-album
- *   message when it is undone;
+ *   photo-taken-out message also goes when it is undone or its image is marked elsewhere, and a message about a photo
+ *   added to or taken out of an album when it is undone;
  * - any number of **notices**, each until its own **OK**. The same notice (an equal one) is never added while it
  *   shows. They are kept in the fixed order of [NoticeKind], whatever order they came in; two of one kind keep the
  *   order they came in.

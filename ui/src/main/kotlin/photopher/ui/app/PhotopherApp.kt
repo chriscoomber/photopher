@@ -96,7 +96,7 @@ import java.util.Locale
  * Everything the window content needs, built by the composition root. [viewTarget] is the size the photo view
  * decodes pictures to: the screen's size in pixels, so a picture never needs decoding again when the window changes.
  * [prefs] are the settings, already loaded: My photos opens by the Show by in them.
- * [review] lists and shows the images left out of the photos. [albums] makes albums and puts photos in them.
+ * [review] lists and shows the images left out of the photos. [albums] makes and changes albums.
  * [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
  */
 data class UiParts(
@@ -163,7 +163,7 @@ private fun AppContent(parts: UiParts) {
     val doublePress = remember { DoublePressGuard(scope) }
     val photoView = remember(parts) {
         PhotoViewState(
-            nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing, parts.marks,
+            nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing, parts.marks, parts.albums,
             SkiaPictureConverter(parts.dispatchers.cpu), messages, doublePress, parts.viewTarget, parts.dispatchers.cpu, scope,
         )
     }
@@ -263,7 +263,7 @@ private fun AppContent(parts: UiParts) {
                         }
                         LaunchedEffect(cache) { cache.followStored() }
                         MyPhotosScreen(
-                            shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow,
+                            shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow, doublePress,
                             // As when a dialog closes: the button goes, and keys must still arrive.
                             onMessagePressed = focusWindow,
                         )
@@ -285,9 +285,7 @@ private fun AppContent(parts: UiParts) {
 private class OpenDialog(val shown: Any, val main: () -> Unit, val mainEnabled: () -> Boolean, val safe: () -> Unit) {
     constructor(dialog: FolderDialog, main: () -> Unit, safe: () -> Unit) : this(dialog, main, dialog::mainEnabled, safe)
 
-    // The list of albums has no main button, and no name box to press one from: every album is as good a choice.
-    constructor(dialog: AlbumDialog, flow: AlbumFlow) :
-        this(dialog, flow::confirm, { (dialog as? AlbumDialog.NameIt)?.mainEnabled == true }, flow::dismiss)
+    constructor(dialog: AlbumDialog, flow: AlbumFlow) : this(dialog, flow::confirm, dialog::mainEnabled, flow::dismiss)
 }
 
 /**

@@ -31,10 +31,10 @@ import photopher.ui.theme.Theme
 
 /**
  * The kinds of button: the one main action of a screen, every other action, an earlier part of the "where am I"
- * path (a secondary button with heading-size words and less padding), and the main and other buttons on the dark
- * message bar.
+ * path (a secondary button with heading-size words and less padding), the action of a risky dialog, whose safe button
+ * is the primary one, and the main and other buttons on the dark message bar.
  */
-enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, ON_INK_MAIN, ON_INK }
+enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, CAUTION, ON_INK_MAIN, ON_INK }
 
 /** Where a button's icon sits: before the words, after them, or above them (the photo view's big Previous and Next). */
 enum class IconPlacement { BEFORE, AFTER, ABOVE }
@@ -96,6 +96,11 @@ fun KitButton(
             hovered -> ControlColors(colors.primaryHoverFill, colors.primaryHoverEdge, colors.primaryHoverText)
             else -> ControlColors(colors.primaryFill, colors.primaryEdge, colors.primaryText)
         }
+        kind == ButtonKind.CAUTION -> when {
+            pressed -> ControlColors(colors.cautionPressedFill, colors.error, colors.cautionPressedText)
+            hovered -> ControlColors(colors.cautionHoverFill, colors.error, colors.error)
+            else -> ControlColors(colors.surface, colors.error, colors.error)
+        }
         else -> {
             val resting = if (onTint) colors.borderOnTint else colors.border
             when {
@@ -114,6 +119,9 @@ fun KitButton(
     }
     val padding = if (kind == ButtonKind.PATH_PART) Theme.spacing.s3 else sizes.buttonPaddingH
 
+    // In high contrast the fill stays black under the pointer, so the thicker edge is what shows it.
+    val edgeWidth = if (kind == ButtonKind.CAUTION && active && (hovered || pressed)) shapes.cautionActiveEdge else shapes.controlEdge
+
     val ringColor = if (onInk) colors.focusRingOnInk else colors.focusRing
     Box(
         contentAlignment = Alignment.Center,
@@ -122,7 +130,7 @@ fun KitButton(
             .heightIn(min = if (tall) sizes.primaryTallHeight else sizes.minTarget)
             .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
             .focusRing(focused, shapes.control, ringColor)
-            .edged(shapes.control, fill, edge, shapes.controlEdge, dashed = !active && shapes.disabledEdgeDashed)
+            .edged(shapes.control, fill, edge, edgeWidth, dashed = !active && shapes.disabledEdgeDashed)
             .hoverable(interaction, enabled = active)
             .clickable(interaction, indication = null, enabled = active, role = Role.Button, onClick = onClick)
             .padding(horizontal = padding),

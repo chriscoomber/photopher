@@ -406,7 +406,7 @@ solid, or not decodable, means a photo.
 | **C-Library** | The in-memory, read-only **library snapshot**: every **present** photo's summary, the folder tree with per-folder photo counts, album memberships, the tracked folders with their friendly names, reachability and "holds files stored only online" flag, and the count of left-out images waiting for review. Missing photos are not in it. It is built from the catalog at startup, then changed only by applying the catalog writer's change sets and C-Reachability's states. It republishes at most every 300 ms during a lock, and at once otherwise. | `snapshot: StateFlow<LibrarySnapshot>` | `CatalogReader`, catalog change sets, C-Reachability |
 | **C-Tracking** | Which folders are tracked and what they are called (details below the table). It is the only writer of tracked folders, and so it also keeps the **allowed places** C-Files' guard reads. | `suggestions()`, `pick()`, `checkAdd(path)`, `add(path, name)`, `addSuggested(chosen, completingWelcome)`, `rename(root, name)`, `stopImpact(root)`, `stop(root)`; implements `AllowedPlaces` | `KnownFolders`, `FolderPicker`, `FileSystemPort`, `DriveInfo`, `CatalogReader`, `CatalogWriter` ports; C-NameRules; `LockJobs`; C-WorkQueue (lock state); C-Library |
 | **C-Welcome** | Whether Welcome has been completed, and completing it (S-01): with the chosen suggestions tracked, or with nothing tracked (**Not now**). The suggestions and the Welcome-completed flag are written in **one** catalog transaction, through C-Tracking, so closing the window part-way never leaves folders tracked with Welcome still to show. After that commit it sends FirstScan for the folders just tracked. Once C-Repair can set the started-again flag (M-33), completing Welcome also clears it; until then there is nothing to clear. | `isCompleted(): Boolean`; `complete(chosen: List<Suggestion>): SaveResult`; `skip(): SaveResult` | C-Tracking, `CatalogReader`, `CatalogWriter`, `LockJobs` |
-| **C-Albums** | Create, rename and delete albums; add photos and take them out; undo. Built first: make (with a first photo or none), add one photo, and undo of an add. | `make(name, photo?)`, `rename`, `delete`, `add(place)`, `takeOut`, `undoAdd(place)` | `AlbumWriter`; C-NameRules; `Clock` |
+| **C-Albums** | Create, rename and delete albums; add photos and take them out; undo. Built first: make (with a first photo or none), add one photo, and undo of an add; then taking one photo out and its undo, renaming and deleting. | `make(name, photo?)`, `rename(id, name)`, `delete(id)`, `add(place)`, `undoAdd(place)`, `takeOut(place)`, `undoTakeOut(place)` | `AlbumWriter`; C-NameRules; `Clock` |
 | **C-Review** | The left-out images review (S-12; REQ-SCAN-20, 25, 28; details below the table). | `leftOut(): ReviewList`, `notPhotos(): ReviewList` (Stretch), `markPhoto(id)`, `markNotPhotos(ids)` (one row, or a folder's), `takeOut(id)` (from the photo view), `undo(mark)`, `show(id, maxSize)` | `CatalogReader`, `CatalogWriter`, `ThumbnailMaker`, `ThumbnailStore`, `ImageDecoder`, C-GoneFile |
 | **C-PhotoAccess** | Load a photo for the large view, full window mode and the clipboard, the right way up, scaled to the size asked for, with plain results when it can't. It prefetches the previous and next photos. **The file is decoded as it is now**, so a file changed since the last check opens in its changed form, its orientation read from the file. A file found gone or stored only online goes to C-GoneFile, and the result is `Gone`. It also reads a photo's **facts** for the details panel from the catalog (more below the table). | `load(id, target): ImageResult` (Loaded, Unreachable, Damaged, Gone); `prefetch(ids, target)`; `facts(id): PhotoFacts?` | `CatalogReader` (where the file is, its recorded details), `FileSystemPort`, `MetadataReader` (the orientation as the file is now), `ImageDecoder`, C-Library, C-GoneFile |
 | **C-Share** | Copy a photo to the clipboard as a picture, at most 24 megapixels (larger photos are scaled down for the copy, 6.5). Stretch: a video as its file. | `copy(id): CopyResult` (Copied, Unreachable, Damaged, Gone, ClipboardBusy) | C-PhotoAccess, `Clipboard` port |
@@ -702,7 +702,8 @@ C-Library:
   place the catalog has, also those of images that are missing or are no photos now, and publishes only
   those whose photo is in the snapshot. So a photo that becomes one again (by a mark, an Undo, or a check
   that judges or finds it again) is back in its albums without its change set saying so. A place goes only
-  when it is taken back or its image's row is deleted (replaced or removed), as the catalog's cascade does.
+  when it is taken back or out, its image's row is deleted (replaced or removed), as the catalog's cascade does, or
+  its album is deleted.
 
 C-WorkQueue:
 - **One job at a time**, from the lock-job channel (5). FirstScan arrives with the first-run
@@ -864,6 +865,13 @@ first photo or with none; put a photo in an album; take that back. Only a presen
 place that is there already is left alone: the write says whether it added anything. A change set lists new
 albums (with their first photo) and album places added and removed. The snapshot's load reads every album
 and every place.
+
+**What tidying albums adds to the catalog.** No schema change. `AlbumWriter` gains three writes, each one
+transaction. **Rename** keeps the album's row and places. **Delete** takes the album and all its places, also those
+of images not shown now, and touches no image row. **Put back**, the undo of a take-out, differs from putting a photo
+in: it also takes an image that is missing or no photo by now, so the photo is in the album again if its file
+returns. Each says whether it changed anything. A change set lists albums **renamed** (with the new name) and
+**deleted**; whoever follows drops a deleted album's places with it.
 
 **C-ThumbStore follows the change sets.** C-Root starts its follower right after C-Library has
 subscribed and before anything can write (4.17). For each change set with photos made missing,
@@ -1292,6 +1300,21 @@ search add their own sources later).
 | **C-PerfReport** | Dev-only timing harness, `perfReport` (6.5, 4.15). It starts as the app does: C-AppDirs with its own app data folder in the generated library's run folder (never the user's), the native library paths, `ProductionDispatchers`. It builds the pipeline through C-Root's scan wiring, so it times the app's own code. It runs one edition per process, with the `EditionFeatures` of that edition's `main`. It times each measurement in 6.5, compares each with its target or estimate in plain words, and prints and saves the report. From the completed scanner on, its first scan and rescans run C-Scanner's `reconcile` (one scope root: the generated library, with its real drive identity from C-Drives, since the probe checks it, and the library as the one allowed place), so the timing includes the scanner's rules; the walker-alone and processors-alone timings still use the stages. Its estimate constants follow 6.5's table. | C-Root (scan wiring), C-PerfData, C-Drives |
 | **C-Skeleton** (temporary) | The walking skeleton's window content (4.14): on start, it takes in the two bundled sample photos and shows each preview with its date taken and camera, read back from the stores. It lives in its own package in `app-shared`, with its samples as classpath resources of that package, so removing it removes them. Its screen is a thin composable over a state holder, built on Compose Foundation (no Material). **Removed by the first feature that shows a UX screen** (4.14), the first-run feature. | `MetadataReader`, `ThumbnailMaker`, `CatalogReader`, `CatalogWriter`, `ThumbnailStore`; C-Strings |
 
+**What tidying albums builds of the UI.**
+- **C-PhotoUi**: **Take out of this album**, in the place **Not a photo** has for a photo opened from My photos. Both
+  use one mechanism for moving on, going back on Undo, double-clicks and failed saves (4.10). The photo view holds
+  this rather than `AlbumFlow`, because it is what moves.
+- **C-AlbumUi**: `AlbumFlow` also holds D-03 and D-04 and saves what they ask. A deletion moves to My photos only if
+  the album is still the place on screen.
+- **C-Messages**: M-03 is the third message with an **Undo**. M-15 has none; as an action message it replaces any M-02
+  or M-03. A message keeps the album's name as it was when the message came.
+- **C-Shell**: **Rename album** and **Delete album** take the place Show by has in the top bar, so **+ Add a folder** stays
+  where it is.
+- **C-Kit**: the Caution button. A risky dialog has a Primary safe button, first and with the focus as it opens, and a
+  Caution one for the action (later D-08, D-11 and D-12 too).
+- **The double-press guard** also covers opening D-03 and D-04 and the deletion itself. While it holds, a mouse press on
+  the content under the top bar is ignored, so the second click of a double-click opens no tile that a dialog covered.
+
 ### 2.4 Ports
 
 | Port | Implemented by | Why it is a port |
@@ -1561,7 +1584,7 @@ The same place on a different drive can be a separate tracked folder (REQ-SCAN-0
 | Decoded previews | C-ThumbCache | Process, bounded by bytes |
 | Marks with Undo on S-12 | C-ReviewUi | While S-12 is open |
 | The photo view's last **Not a photo**, for its Undo | C-Messages (in M-35) | While M-35 shows |
-| The last photo added to an album, for its Undo | C-Messages (in M-02) | While M-02 shows |
+| The last photo added to or taken out of an album, for its Undo | C-Messages (in M-02 or M-03) | While that message shows |
 | The album on screen, and its scroll position while one of its photos is open | C-Nav | While that album is showing |
 | Show by, the place in it, scroll positions, the open photo and the level it was opened from | C-Nav | Process (Show by also in settings) |
 | Prefetched pictures (at most three) | C-PhotoAccess | Process |
@@ -2043,6 +2066,14 @@ albums. Choosing one closes it and C-Albums puts the photo in, in one catalog wr
 count to the side bar's album and D-01, and M-02 shows with the place it can take back. **New album…** swaps D-01 for D-02, and
 **Make album** then makes the album with the photo in it, also in one write. **Cancel** closes either dialog and
 nothing is added. A save that fails changes nothing on screen and is reported on the error output until M-26 exists.
+
+**Tidying an album** (no lock, no file is touched). Each is one catalog write, and what is on screen follows its change set.
+- **Taking a photo out** works as **Not a photo** does (4.10), but the photo leaves this album only. Its **Undo** puts it
+  back; its place among the photos comes from the usual photo order, so nothing about the place needs remembering. If
+  its file has gone since, the album has it again but the view doesn't move, also if the file returns.
+- **Renaming** changes the name in the snapshot, from which the side bar, the heading, D-01 and **‹ Back to …** all read it.
+- **Deleting** asks first with D-04, which counts the photos shown. Then C-Nav goes to My photos at the group and scroll
+  position it kept, and M-15 shows.
 
 ### 4.10 Opening a photo, stepping, full window mode, and a file that has gone
 
@@ -3105,7 +3136,7 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | C-ThumbCache | LRU bounded by bytes; loads off the UI thread; a photo with no preview yet is asked for again when `stored` names it, and never otherwise; a preview already drawn is replaced when `stored` names its photo again, and the old one is not served from memory afterwards; loads for cells that leave the view are cancelled | — |
 | C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (`SamePlaceOnOtherDrive` carries the existing folder and its drive's stored label, and the folder is added as a separate one); the drive label is stored on add and refreshed when the drive is seen; **`reached_by_outer` is set on add**: false for a folder added inside a hidden or system folder of a tracked folder, true otherwise, and set for existing inner folders when an outer folder is added; rename with no lock; **suggestions**: Pictures, Desktop and Downloads in that order, a missing one left out, one redirected into OneDrive kept with its real place, a sync root itself never suggested, names filled in and unique; **allowed places** updated after the commit and before any job is sent, and removed only after a stop commits; stop impact counts unavailable but not missing photos, and the choices box comes from the catalog, counting present images only; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
 | C-Prefs, C-SettingsFile | An update is saved before it shows; a full disk or an unexpected error changes nothing; an update that changes nothing isn't written; updates run in order | A round trip through the real file; missing gives the defaults; a file that can't be read or understood is Damaged, and the next save replaces it; a save that can't replace the file leaves it as it was, with no temporary file left |
-| C-Albums, C-Review | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores each image's earlier choice; a photo taken out in the photo view waits in S-12; a preview is made for an image that becomes a photo and none is left for one that stopped being one meanwhile; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades; after any mix of marks and undos the snapshot from change sets equals a fresh load; choices follow the identity rule for each of the three choices at a later check. **Albums:** over real files and the wired scan, a photo in two albums leaves and rejoins both for a mark and its Undo, **It's a photo**, a deletion and a restore, and an edit; one replaced or moved is in none; after each the snapshot from change sets equals a fresh load |
+| C-Albums, C-Review | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores each image's earlier choice; a photo taken out in the photo view waits in S-12; a preview is made for an image that becomes a photo and none is left for one that stopped being one meanwhile; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades; after any mix of marks and undos, and after taking out, putting back, renaming and deleting, the snapshot from change sets equals a fresh load; choices follow the identity rule for each of the three choices at a later check. **Albums:** over real files and the wired scan, a photo in two albums leaves and rejoins both for a mark and its Undo, **It's a photo**, a deletion and a restore, and an edit; one replaced or moved is in none; after each the snapshot from change sets equals a fresh load |
 | C-Appearance | Every combination of user choice, computer setting and "no such setting", while running | — |
 | C-Failures | Classification of exceptions and SQLite codes; routing to M-25, M-26, M-27, D-15, M-28 and M-29; one M-25 at a time; **no M-28 or M-29 after the catalog started afresh, and nothing after a silent settings reset** | — |
 | C-WelcomeUi | M-33 shows while the started-again flag is set; it shows again after closing the window on S-01; completing Welcome clears it | — |
@@ -3301,6 +3332,10 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   and greyed-out rows; M-02 and its Undo, also after moving elsewhere and when it takes the open photo out of the
   album on screen; the album screen full and empty; stepping, Back and the scroll position; My photos' place kept;
   M-35's sentence about albums; everything greyed out during a lock; **Show them** from an album.
+- **Tidying albums**: taking out the first, a middle, the last and the only photo, M-03 and its Undo on the photo moved to
+  and from elsewhere; D-03 with each reason and a change of capitals; D-04 with several photos, one and none, its focus on
+  **Cancel** and what Enter does; My photos' place after a deletion; double-clicks on every button, none of which may open
+  a tile behind a dialog; a full disk; a lock.
 - **Not a photo in the photo view**: what is shown next in a folder, a month, a model and a loose set, and after the
   only photo; M-35 and its Undo, across moving around, a lock and a mark of the same image in S-12; a
   double-click taking out one photo; a full disk changing nothing.

@@ -17,6 +17,9 @@ object Emphasis {
     /** A name: set in Semibold. */
     fun name(text: String) = Part(text, semibold = true)
 
+    /** A word the sentence turns on, a "not" for example: set in Semibold. */
+    fun strong(text: String) = Part(text, semibold = true)
+
     /** Plain words, a number for example. */
     fun plain(text: String) = Part(text, semibold = false)
 

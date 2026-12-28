@@ -288,6 +288,27 @@ class LibraryTest {
     }
 
     @Test
+    fun `a renamed album keeps its photos, those not shown now too`() = runTest {
+        val rig = rig(withAlbums)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(albumsRenamed = mapOf(AlbumId(1) to "Summer")))
+        assertEquals(mapOf("Summer" to setOf(1L), "Pets" to setOf(1L, 2L), "New" to emptySet()), rig.albums)
+        send(rig, added(3))
+        assertEquals(setOf(1L, 3L), rig.albums["Summer"])
+    }
+
+    @Test
+    fun `a deleted album goes with its places, and its photos stay, also in their other albums`() = runTest {
+        val rig = rig(withAlbums)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(albumsDeleted = listOf(AlbumId(1))))
+        assertEquals(mapOf("Pets" to setOf(1L, 2L), "New" to emptySet()), rig.albums)
+        assertEquals(setOf(PhotoId(1), PhotoId(2)), rig.snapshot.photos.keys)
+        send(rig, added(3))
+        assertEquals(mapOf("Pets" to setOf(1L, 2L, 3L), "New" to emptySet()), rig.albums, "nothing brings it back")
+    }
+
+    @Test
     fun `applies new folders and changed parent links`() = runTest {
         val rig = rig(LibraryContents(emptyList(), listOf(folder(1, "/lib/sub")), emptyList()))
         rig.library.start(backgroundScope)

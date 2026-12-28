@@ -277,7 +277,7 @@ class CatalogDb private constructor(
     }
 
     override suspend fun putInAlbum(place: AlbumPlace, atMillis: Long): SaveResult<Boolean> = write {
-        val added = queries.albumExists(place.album.value).executeAsOne() > 0 && insertPlace(place, atMillis)
+        val added = albumExists(place.album) && insertPlace(place, atMillis)
         Written(added, if (added) ChangeSet(albumPlacesAdded = listOf(place)) else null)
     }
 
@@ -286,6 +286,30 @@ class CatalogDb private constructor(
         if (held) queries.deleteAlbumPhoto(place.album.value, place.photo.value)
         Written(held, if (held) ChangeSet(albumPlacesRemoved = listOf(place)) else null)
     }
+
+    override suspend fun putBackInAlbum(place: AlbumPlace, atMillis: Long): SaveResult<Boolean> = write {
+        val back = albumExists(place.album) && queries.imageExists(place.photo.value).executeAsOne() > 0 && !holds(place)
+        if (back) queries.insertAlbumPhoto(place.album.value, place.photo.value, atMillis)
+        Written(back, if (back) ChangeSet(albumPlacesAdded = listOf(place)) else null)
+    }
+
+    override suspend fun renameAlbum(id: AlbumId, name: String, nameKey: String): SaveResult<Boolean> = write {
+        val known = albumExists(id)
+        if (known) queries.renameAlbum(name, nameKey, id.value)
+        Written(known, if (known) ChangeSet(albumsRenamed = mapOf(id to name)) else null)
+    }
+
+    override suspend fun deleteAlbum(id: AlbumId): SaveResult<Boolean> = write {
+        val known = albumExists(id)
+        if (known) {
+            // The places first: they refer to the album, and nothing deletes them with it.
+            queries.deleteAlbumPhotosOf(id.value)
+            queries.deleteAlbum(id.value)
+        }
+        Written(known, if (known) ChangeSet(albumsDeleted = listOf(id)) else null)
+    }
+
+    private fun albumExists(id: AlbumId): Boolean = queries.albumExists(id.value).executeAsOne() > 0
 
     /** Inside the caller's transaction: puts [place]'s photo in its album; false when it is no present photo, or is in it already. */
     private fun insertPlace(place: AlbumPlace, atMillis: Long): Boolean {

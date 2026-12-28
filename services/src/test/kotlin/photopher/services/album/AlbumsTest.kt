@@ -33,6 +33,13 @@ class AlbumsTest {
             save("put ${place.photo.value} in ${place.album.value} at $atMillis", answer)
 
         override suspend fun takeFromAlbum(place: AlbumPlace): SaveResult<Boolean> = save("take ${place.photo.value} from ${place.album.value}", answer)
+
+        override suspend fun putBackInAlbum(place: AlbumPlace, atMillis: Long): SaveResult<Boolean> =
+            save("put back ${place.photo.value} in ${place.album.value} at $atMillis", answer)
+
+        override suspend fun renameAlbum(id: AlbumId, name: String, nameKey: String): SaveResult<Boolean> = save("rename ${id.value} to $name/$nameKey", answer)
+
+        override suspend fun deleteAlbum(id: AlbumId): SaveResult<Boolean> = save("delete ${id.value}", answer)
     }
 
     private val writer = Writer()
@@ -52,8 +59,15 @@ class AlbumsTest {
     }
 
     @Test
+    fun `renaming stores the name without end spaces, with the key it is compared by`() = runTest {
+        assertEquals(SaveResult.Ok(true), albums.rename(AlbumId(3), " My HOLIDAY "))
+        assertEquals(listOf("rename 3 to My HOLIDAY/my holiday"), writer.writes)
+    }
+
+    @Test
     fun `an empty name is a mistake of the caller, and nothing is written`() = runTest {
         assertFailsWith<IllegalArgumentException> { albums.make("  ") }
+        assertFailsWith<IllegalArgumentException> { albums.rename(AlbumId(3), "  ") }
         assertEquals(emptyList(), writer.writes)
     }
 
@@ -68,8 +82,23 @@ class AlbumsTest {
     }
 
     @Test
+    fun `taking out, its undo, renaming and deleting are one write each and say whether anything changed`() = runTest {
+        for (changed in listOf(true, false)) {
+            writer.answer = changed
+            writer.writes.clear()
+            val answers = listOf(albums.takeOut(place), albums.undoTakeOut(place), albums.rename(AlbumId(3), "Pets"), albums.delete(AlbumId(3)))
+            assertEquals(List(4) { SaveResult.Ok(changed) }, answers)
+            assertEquals(listOf("take 9 from 3", "put back 9 in 3 at 55", "rename 3 to Pets/pets", "delete 3"), writer.writes)
+        }
+    }
+
+    @Test
     fun `a full disk is passed on by every action`() = runTest {
         writer.diskFull = true
-        assertEquals(List(3) { SaveResult.DiskFull }, listOf(albums.make("Pets"), albums.add(place), albums.undoAdd(place)))
+        val answers = listOf(
+            albums.make("Pets"), albums.add(place), albums.undoAdd(place), albums.takeOut(place), albums.undoTakeOut(place),
+            albums.rename(AlbumId(3), "Pets"), albums.delete(AlbumId(3)),
+        )
+        assertEquals(List(7) { SaveResult.DiskFull }, answers)
     }
 }
