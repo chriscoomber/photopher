@@ -124,7 +124,7 @@ class AlbumsUiTest {
         onNode(hasTestTag(DIALOG_MAIN_TAG)).performClick()
         awaitUntil("the album") { shows("Album: Pets") }
         assertTrue(shows("0 photos") && shows("This album is empty."))
-        assertTrue(shows("To add photos: go to My photos, click a photo, then press Add to album…"))
+        assertTrue(shows("To add photos: go to My photos, press Select, click the photos you want, then press Add to album… Or, while looking at one photo, press Add to album…"))
         assertFalse(shows("No albums yet."))
         assertFalse(shows("Show by:"))
         later()
@@ -151,7 +151,7 @@ class AlbumsUiTest {
         onNode(hasTestTag(photopher.ui.kit.NAME_BOX_TAG)).performTextInput("2")
         key(Key.Enter)
         awaitUntil("the album") { shows("Album: holiday 2") }
-        assertEquals(listOf("make holiday 2 with null"), rig.albums.calls)
+        assertEquals(listOf("make holiday 2 with []"), rig.albums.calls)
     }
 
     @Test
@@ -161,7 +161,7 @@ class AlbumsUiTest {
         assertTrue(shows("A name can't be longer than 40 letters."))
         onNode(hasTestTag(DIALOG_MAIN_TAG)).assertIsEnabled().performClick()
         awaitUntil("the album") { rig.albums.calls.isNotEmpty() }
-        assertEquals("make ${"a".repeat(40)} with null", rig.albums.calls.single())
+        assertEquals("make ${"a".repeat(40)} with []", rig.albums.calls.single())
     }
 
     @Test
@@ -227,7 +227,7 @@ class AlbumsUiTest {
         onNode(hasTestTag(photopher.ui.kit.NAME_BOX_TAG)).performTextInput("Pets")
         onNode(hasTestTag(DIALOG_MAIN_TAG)).performClick()
         awaitAdded("Pets")
-        assertEquals(listOf("make Pets with 1"), rig.albums.calls.toList())
+        assertEquals(listOf("make Pets with [1]"), rig.albums.calls.toList())
         assertTrue(shows("Copy picture"), "still on the photo")
         inMessage("Undo").performClick(); later()
         assertEquals(emptySet(), rig.snapshot.value.albums.values.single().photos)
@@ -262,7 +262,7 @@ class AlbumsUiTest {
             awaitAdded("Holiday")
             key(Key.Escape)
         }
-        assertEquals(listOf("add 1 to 1", "add 2 to 1"), rig.albums.calls.toList())
+        assertEquals(listOf("add [1] to 1", "add [2] to 1"), rig.albums.calls.toList())
     }
 
     @Test
@@ -278,7 +278,7 @@ class AlbumsUiTest {
             assertEquals(emptyList(), rig.albums.calls.toList())
             onNode(hasTestTag(albumChoiceTag(AlbumId(4)))).performMouseInput { doubleClick() }
             awaitAdded("Album 4")
-            assertEquals(listOf("add 1 to 4"), rig.albums.calls.toList())
+            assertEquals(listOf("add [1] to 4"), rig.albums.calls.toList())
             assertEquals(emptyMap(), rig.marks.choices.toMap())
             assertFalse(dialogOpen())
         }
@@ -294,7 +294,7 @@ class AlbumsUiTest {
         onNode(hasTestTag(albumChoiceTag(AlbumId(1)))).assertIsFocused()
         key(Key.Enter)
         awaitAdded("Holiday")
-        assertEquals(listOf("add 1 to 1"), rig.albums.calls.toList())
+        assertEquals(listOf("add [1] to 1"), rig.albums.calls.toList())
     }
 
     @Test

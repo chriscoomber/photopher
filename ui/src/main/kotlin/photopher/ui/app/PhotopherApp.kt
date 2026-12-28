@@ -8,6 +8,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -15,6 +18,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -28,6 +32,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import photopher.core.appearance.Appearance
 import photopher.core.concurrency.AppDispatchers
@@ -82,12 +87,17 @@ import photopher.ui.nav.Where
 import photopher.ui.photo.PhotoViewState
 import photopher.ui.photo.SkiaPictureConverter
 import photopher.ui.nav.RoutedAction
+import photopher.ui.select.SelectFlow
+import photopher.ui.select.SelectionState
 import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.MessagesState
 import photopher.ui.shell.MyPhotosScreen
+import photopher.ui.shell.SameSpotGuard
 import photopher.ui.shell.ShellState
+import photopher.ui.shell.ignoresSecondAtSpot
 import photopher.ui.shell.inputGate
 import photopher.ui.theme.PhotopherTheme
+import photopher.ui.theme.Theme
 import photopher.ui.welcome.WelcomeScreen
 import photopher.ui.welcome.WelcomeState
 import java.util.Locale
@@ -173,9 +183,12 @@ private fun AppContent(parts: UiParts) {
         )
     }
     val albums = remember(parts) { AlbumsState(parts.snapshot, nav.section, grouping, parts.dispatchers.cpu, scope) }
-    val albumFlow = remember(parts) { AlbumFlow(parts.albums, albums.list, nav, messages, doublePress, parts.lockState, scope) }
+    val selecting = remember(parts) { SelectFlow(SelectionState(parts.snapshot, scope), nav, messages) }
+    val albumFlow = remember(parts) { AlbumFlow(parts.albums, albums.list, nav, messages, selecting, doublePress, parts.lockState, scope) }
+    val spots = remember { SameSpotGuard() }
     val focus = remember { FocusVisibility() }
     val rootFocus = remember { FocusRequester() }
+    var focusIsInWindow by remember { mutableStateOf(false) }
     val dialogFocus = remember { DialogFocus() }
     val screen by screens.screen.collectAsState()
     val locked by shell.locked.collectAsState()
@@ -207,6 +220,13 @@ private fun AppContent(parts: UiParts) {
     }
     // And when the side bar's other place shows.
     LaunchedEffect(nav) { nav.section.collect { focusWindow() } }
+    // And when a bar comes or goes with the button that had it. A photo keeps the focus when she started or stopped from it.
+    LaunchedEffect(selecting) {
+        selecting.photos.map { it != null }.distinctUntilChanged().drop(1).collect {
+            withFrameNanos {}
+            if (!focusIsInWindow) focusWindow()
+        }
+    }
     CompositionLocalProvider(LocalInputLocked provides locked, LocalFocusVisible provides focusVisible) {
         Box(
             Modifier
@@ -222,7 +242,7 @@ private fun AppContent(parts: UiParts) {
                         // The focus was lost with a control that was greyed out: no key may start from the window behind.
                         open != null && !dialogFocus.isInDialog -> true.also { dialogFocus.enterDialog() }
                         open != null -> false
-                        else -> screen == WindowScreen.MyPhotos && routeKey(event, nav, photoView, locked)
+                        else -> screen == WindowScreen.MyPhotos && routeKey(event, nav, photoView, selecting, locked)
                     }
                 }
                 // Sees every press first, before the gate below consumes it.
@@ -235,6 +255,7 @@ private fun AppContent(parts: UiParts) {
                     }
                 }
                 .inputGate(locked)
+                .ignoresSecondAtSpot(spots, Theme.spacing.s2, selecting = selecting::isSelecting)
                 // After the gate, so a press it consumed during a lock is seen as consumed here.
                 .pointerInput(nav, screen, locked, dialog == null) {
                     awaitPointerEventScope {
@@ -242,7 +263,7 @@ private fun AppContent(parts: UiParts) {
                             val event = awaitPointerEvent()
                             val isBackPress = event.type == PointerEventType.Press && event.button == PointerButton.Back
                             if (isBackPress && event.changes.none { it.isConsumed } && screen == WindowScreen.MyPhotos && dialog == null &&
-                                act(KeyRouting.route(BackInput.MOUSE_BACK, whereIn(nav), locked), nav, photoView)
+                                act(KeyRouting.route(BackInput.MOUSE_BACK, whereIn(nav), locked, selecting.isSelecting), nav, photoView, selecting)
                             ) {
                                 event.changes.forEach { it.consume() }
                             }
@@ -250,6 +271,7 @@ private fun AppContent(parts: UiParts) {
                     }
                 }
                 // Gives the very first key somewhere to land: with nothing focused, key events never reach the handlers above.
+                .onFocusChanged { focusIsInWindow = it.hasFocus }
                 .focusRequester(rootFocus)
                 .focusable(),
         ) {
@@ -263,7 +285,8 @@ private fun AppContent(parts: UiParts) {
                         }
                         LaunchedEffect(cache) { cache.followStored() }
                         MyPhotosScreen(
-                            shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow, doublePress,
+                            shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow, selecting,
+                            doublePress, spots,
                             // As when a dialog closes: the button goes, and keys must still arrive.
                             onMessagePressed = focusWindow,
                         )
@@ -317,26 +340,27 @@ private fun whereIn(nav: NavState): Where = when {
 }
 
 /** Routes a key press after Welcome; true when it did something (the key is then used up). */
-private fun routeKey(event: KeyEvent, nav: NavState, photoView: PhotoViewState, locked: Boolean): Boolean {
+private fun routeKey(event: KeyEvent, nav: NavState, photoView: PhotoViewState, selecting: SelectFlow, locked: Boolean): Boolean {
     val where = whereIn(nav)
     val action = when {
-        event.key == Key.Escape -> KeyRouting.route(BackInput.ESCAPE, where, locked)
+        event.key == Key.Escape -> KeyRouting.route(BackInput.ESCAPE, where, locked, selecting.isSelecting)
         event.key == Key.DirectionLeft -> KeyRouting.route(PhotoKey.LEFT_ARROW, where, locked)
         event.key == Key.DirectionRight -> KeyRouting.route(PhotoKey.RIGHT_ARROW, where, locked)
         event.key == Key.C && event.isCtrlPressed -> KeyRouting.route(PhotoKey.CTRL_C, where, locked)
         else -> null
     }
-    return act(action, nav, photoView)
+    return act(action, nav, photoView, selecting)
 }
 
 /** Does [action]; true when there was one. */
-private fun act(action: RoutedAction?, nav: NavState, photoView: PhotoViewState): Boolean {
+private fun act(action: RoutedAction?, nav: NavState, photoView: PhotoViewState, selecting: SelectFlow): Boolean {
     when (action) {
         RoutedAction.Up -> nav.up()
         RoutedAction.Back -> photoView.back()
         RoutedAction.Previous -> photoView.previous()
         RoutedAction.Next -> photoView.next()
         RoutedAction.Copy -> photoView.copy()
+        RoutedAction.StopSelecting -> selecting.stop()
         // Dialog keys are routed by routeDialogKey, never here.
         RoutedAction.DialogMain, RoutedAction.DialogSafe, null -> return false
     }

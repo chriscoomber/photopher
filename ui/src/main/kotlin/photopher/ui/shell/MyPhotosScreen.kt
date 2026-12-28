@@ -42,84 +42,107 @@ import photopher.ui.browse.ThumbCache
 import org.jetbrains.compose.resources.pluralStringResource
 import photopher.ui.dialogs.AddFolderFlow
 import photopher.ui.kit.BusySign
+import photopher.ui.kit.BarsOverGrid
 import photopher.ui.kit.ButtonKind
 import photopher.ui.kit.JoinedChoice
 import photopher.ui.kit.JoinedChoices
 import photopher.ui.kit.KitButton
 import photopher.ui.kit.KitIcon
-import photopher.ui.kit.MessageButton
-import photopher.ui.kit.TopBar
-import photopher.ui.strings.Emphasis
-import photopher.ui.strings.add_a_folder
-import photopher.ui.strings.albums
-import photopher.ui.strings.new_album
-import photopher.ui.strings.no_albums_yet
-import photopher.ui.strings.message_added_to_album
-import photopher.ui.strings.message_taken_out_of_albums
-import photopher.ui.strings.check_them
-import photopher.ui.strings.folder_added_only_left_out
-import photopher.ui.strings.left_out_entry
-import photopher.ui.strings.left_out_entry_none
-import photopher.ui.strings.delete_album
-import photopher.ui.strings.folder_added_already_inside
-import photopher.ui.strings.folder_added_found
-import photopher.ui.strings.folder_added_heading
-import photopher.ui.strings.folder_added_nothing_found
-import photopher.ui.strings.folder_added_second_line
-import photopher.ui.strings.message_album_deleted
-import photopher.ui.strings.message_album_deleted_empty
-import photopher.ui.strings.message_show_them
-import photopher.ui.strings.message_taken_out
-import photopher.ui.strings.message_taken_out_of_this_album
-import photopher.ui.strings.rename_album
-import photopher.ui.kit.MessageBarHost
-import photopher.ui.kit.MessageRow
-import photopher.ui.kit.gridMessageRoom
-import photopher.ui.kit.photoViewMessageRoom
-import photopher.ui.photo.PhotoView
-import photopher.ui.photo.PhotoViewState
-import photopher.ui.kit.PathRow
-import photopher.ui.kit.PathRowPart
-import photopher.ui.kit.PathRowUp
-import photopher.ui.nav.NavState
-import photopher.ui.nav.Section
-import photopher.ui.review.ReviewScreen
-import photopher.ui.review.ReviewState
-import photopher.ui.kit.PlaceItem
-import photopher.ui.kit.PlainBackground
-import photopher.ui.kit.ProgressPanel
-import photopher.ui.kit.SideBarFrame
-import photopher.ui.kit.SideBarScroll
 import photopher.ui.kit.KitText
-import photopher.ui.kit.TextKind
-import photopher.ui.kit.TextTone
-import photopher.ui.kit.Veil
+import photopher.ui.kit.MessageBarHost
+import photopher.ui.kit.MessageButton
+import photopher.ui.select.SelectFlow
+import photopher.ui.select.selectingNow
+import photopher.ui.strings.Emphasis
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
+import photopher.ui.strings.add_a_folder
+import photopher.ui.strings.add_to_album
+import photopher.ui.strings.albums
+import photopher.ui.strings.check_them
+import photopher.ui.strings.delete_album
 import photopher.ui.strings.first_scan_heading
 import photopher.ui.strings.first_scan_note_after_count
 import photopher.ui.strings.first_scan_note_alone
 import photopher.ui.strings.first_scan_second_line
-import photopher.ui.strings.startup_check_heading
-import photopher.ui.strings.startup_check_second_line
+import photopher.ui.strings.folder_added_already_inside
+import photopher.ui.strings.folder_added_found
+import photopher.ui.strings.folder_added_heading
+import photopher.ui.strings.folder_added_nothing_found
+import photopher.ui.strings.folder_added_only_left_out
+import photopher.ui.strings.folder_added_second_line
+import photopher.ui.strings.left_out_entry
+import photopher.ui.strings.left_out_entry_none
+import photopher.ui.strings.message_added_to_album
+import photopher.ui.strings.message_album_deleted
+import photopher.ui.strings.message_album_deleted_empty
 import photopher.ui.strings.message_cant_copy
 import photopher.ui.strings.message_cant_copy_with_reason
 import photopher.ui.strings.message_copied
 import photopher.ui.strings.message_ok
+import photopher.ui.strings.message_photos_added
+import photopher.ui.strings.message_photos_already_in
+import photopher.ui.strings.message_show_them
+import photopher.ui.strings.message_stopped_selecting
+import photopher.ui.strings.message_taken_out
+import photopher.ui.strings.message_taken_out_of_albums
+import photopher.ui.kit.MessageRow
+import photopher.ui.kit.PathRow
+import photopher.ui.kit.PathRowPart
+import photopher.ui.kit.PathRowUp
+import photopher.ui.photo.PhotoView
+import photopher.ui.photo.PhotoViewState
+import photopher.ui.kit.PlaceItem
+import photopher.ui.kit.PlainBackground
+import photopher.ui.kit.ProgressPanel
+import photopher.ui.nav.NavState
+import photopher.ui.nav.Section
+import photopher.ui.review.ReviewScreen
+import photopher.ui.review.ReviewState
+import photopher.ui.kit.SelectionBar
+import photopher.ui.kit.SideBarFrame
+import photopher.ui.kit.SideBarScroll
+import photopher.ui.kit.TextKind
+import photopher.ui.kit.TextTone
+import photopher.ui.kit.TopBar
+import photopher.ui.kit.Veil
+import photopher.ui.kit.gridMessageRoom
+import photopher.ui.kit.photoViewMessageRoom
+import photopher.ui.strings.message_taken_out_of_this_album
 import photopher.ui.strings.my_photos
-import photopher.ui.strings.photo_damaged_body
+import photopher.ui.strings.new_album
+import photopher.ui.strings.no_albums_yet
+import photopher.ui.strings.not_available_while_selecting
 import photopher.ui.strings.path_separator
+import photopher.ui.strings.photo_damaged_body
+import photopher.ui.strings.photos_selected
+import photopher.ui.strings.progress_count
+import photopher.ui.strings.rename_album
+import photopher.ui.strings.select
+import photopher.ui.strings.selecting_help
+import photopher.ui.strings.selecting_photos
 import photopher.ui.strings.show_by
 import photopher.ui.strings.show_by_camera
 import photopher.ui.strings.show_by_date_taken
 import photopher.ui.strings.show_by_folder
-import photopher.ui.strings.up_to
-import photopher.ui.strings.progress_count
+import photopher.ui.strings.startup_check_heading
+import photopher.ui.strings.startup_check_second_line
+import photopher.ui.strings.stop_selecting
 import photopher.ui.strings.undo
+import photopher.ui.strings.up_to
 import photopher.ui.theme.Theme
 
 /** The test tag of the top bar's **+ Add a folder**. */
 const val ADD_FOLDER_TAG = "addFolder"
+
+/** The test tag of the top bar's **Select**. */
+const val SELECT_TAG = "select"
+
+/** The test tag of the selection bar's **Add to album…**. */
+const val ADD_SELECTION_TAG = "addSelection"
+
+/** The test tag of the selection bar's **Stop selecting**. */
+const val STOP_SELECTING_TAG = "stopSelecting"
 
 /** The test tag of the album's **Rename album** in the top bar. */
 const val RENAME_ALBUM_TAG = "renameAlbum"
@@ -144,14 +167,16 @@ fun sideBarAlbumTag(id: AlbumId): String = "sideBarAlbum-${id.value}"
  * ([albums], with **Rename album**, **Delete album** and **+ Add a folder** in its top bar) or Images left out ([review]), with the scan lock over them.
  * While locked a veil covers the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
  * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. The top bar,
- * over the path row at every level and over the empty states, holds Show by ([showBy]) and **+ Add a folder**
- * ([addFolder], as do the empty states). While a photo
+ * over the path row at every level and over the empty states, holds Show by ([showBy]), **Select** and **+ Add a folder**
+ * ([addFolder], as do the empty states). While [selecting] the selection bar takes its place, Show by moves to the path row, and the
+ * ways to places without selecting are greyed out. While a photo
  * is open ([photoView]) the photo view takes the place of the top bar, the path row and the grid. The message bar
  * from [messages] sits at the bottom of the main column, over either, and they keep room for it: its notices in
  * their order, then the action message; **Show them** and **Check them** go through [after]. The side bar's entry for
  * the left-out images counts those of the library [snapshot], also while a scan is still finding them. New albums,
  * adding the open photo to one, and renaming and deleting the one shown go through [albumFlow], whose dialogs the caller
- * draws over all this. The second click of a double-click, as [doublePress] knows it, opens no tile the dialog had covered.
+ * draws over all this. The second click of a double-click, as [doublePress] knows it, presses nothing the dialog had covered;
+ * [spots] keeps it from the photos and tiles while selecting, inside a window that has `ignoresSecondAtSpot`.
  * [onMessagePressed] is called after a message's button, which goes with its message: the caller takes the focus from it.
  */
 @Composable
@@ -169,7 +194,9 @@ fun MyPhotosScreen(
     snapshot: StateFlow<LibrarySnapshot>,
     albums: AlbumsState,
     albumFlow: AlbumFlow,
+    selecting: SelectFlow,
     doublePress: DoublePressGuard,
+    spots: SameSpotGuard,
     onMessagePressed: () -> Unit,
 ) {
     val section by nav.section.collectAsState()
@@ -177,6 +204,7 @@ fun MyPhotosScreen(
     val overlay by shell.overlay.collectAsState()
     val view by browse.view.collectAsState()
     val openPhoto by nav.photo.collectAsState()
+    val isSelecting = selecting.selectingNow()
     val action by messages.action.collectAsState()
     val notices by messages.notices.collectAsState()
     var barHeight by remember { mutableStateOf<Dp?>(null) }
@@ -184,7 +212,7 @@ fun MyPhotosScreen(
     PlainBackground {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxHeight()) {
-                SideBar(title, section, nav, snapshot, albums, albumFlow)
+                SideBar(title, section, isSelecting, nav, snapshot, albums, albumFlow)
                 if (locked) Veil(Modifier.matchParentSize())
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -205,35 +233,45 @@ fun MyPhotosScreen(
                     // Afresh between an album and My photos: the path row comes or goes, and a grid kept in the old layout would be
                     // measured once at the old height, which can move it from where it was scrolled to.
                     key(album == null) {
-                        Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.fillMaxWidth()) {
-                                Column(Modifier.fillMaxWidth()) {
+                        BarsOverGrid(
+                            Modifier.fillMaxSize().ignoresSecondPress(doublePress),
+                            // The bars change over one grid, in the same frame, so it stays scrolled to where it was.
+                            bar = {
+                                if (isSelecting) {
+                                    PhotosSelectedBar(selecting, albumFlow, addFolder)
+                                } else {
                                     TopBar(leading = { if (album == null) ShowByButtons(nav, showBy) else AlbumButtons(album, albumFlow) }) {
                                         KitButton(
-                                            stringResource(Res.string.add_a_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS,
-                                            modifier = Modifier.testTag(ADD_FOLDER_TAG), onClick = addFolder::start,
+                                            stringResource(Res.string.select), ButtonKind.SECONDARY,
+                                            modifier = Modifier.testTag(SELECT_TAG), onClick = selecting::select,
                                         )
+                                        AddFolderButton(ButtonKind.PRIMARY, addFolder)
                                     }
-                                    if (album == null) MyPhotosPathRow((view as? BrowseView.Level)?.level, nav)
                                 }
                                 if (locked) Veil(Modifier.matchParentSize())
-                            }
-                            Box(Modifier.weight(1f).fillMaxWidth().ignoresSecondPress(doublePress)) {
-                                if (album == null) {
-                                    BrowseContent(browse, nav, cache, gridMessageRoom(barHeight), addFolder::start, nav::goToLeftOut)
-                                } else {
-                                    AlbumScreen(album, albums, nav, cache, gridMessageRoom(barHeight))
-                                }
+                            },
+                            pathRow = {
+                                if (album == null) MyPhotosPathRow((view as? BrowseView.Level)?.level, nav, showBy.takeIf { isSelecting })
                                 if (locked) Veil(Modifier.matchParentSize())
-                                if (overlay == LockOverlay.BusySign) BusySign()
-                            }
-                        }
+                            },
+                            grid = {
+                                Box(Modifier.fillMaxSize().ignoresSecondOnPhotos(spots)) {
+                                    if (album == null) {
+                                        BrowseContent(browse, nav, selecting, cache, gridMessageRoom(barHeight), addFolder::start, nav::goToLeftOut)
+                                    } else {
+                                        AlbumScreen(album, albums, nav, selecting, cache, gridMessageRoom(barHeight))
+                                    }
+                                    if (locked) Veil(Modifier.matchParentSize())
+                                    if (overlay == LockOverlay.BusySign) BusySign()
+                                }
+                            },
+                        )
                     }
                 }
                 val rows = MessageSlot.stackOf(notices, action).map { slot ->
                     when (slot) {
-                        is MessageSlot.OfNotice -> noticeRow(slot.notice, messages, after)
-                        is MessageSlot.OfAction -> actionRow(slot.message, messages, photoView, albumFlow)
+                        is MessageSlot.OfNotice -> noticeRow(slot.notice, messages, after, canCheck = !isSelecting)
+                        is MessageSlot.OfAction -> actionRow(slot.message, messages, photoView, albumFlow, selecting)
                     }
                 }
                 MessageBarHost(rows, onMessagePressed) { barHeight = it }
@@ -247,12 +285,14 @@ fun MyPhotosScreen(
 
 /**
  * The side bar: My photos at the top, the albums, which scroll by themselves when there are too many, and pinned at the
- * bottom the way to the left-out images, whose words are the count.
+ * bottom the way to the left-out images, whose words are the count. While [isSelecting], what can't be used then is greyed out,
+ * and a line at the very bottom says so.
  */
 @Composable
 private fun SideBar(
     myPhotos: String,
     section: Section,
+    isSelecting: Boolean,
     nav: NavState,
     snapshot: StateFlow<LibrarySnapshot>,
     albums: AlbumsState,
@@ -262,22 +302,29 @@ private fun SideBar(
     val leftOut = library.leftOutCount
     SideBarFrame {
         PlaceItem(myPhotos, current = section == Section.MyPhotos, Modifier.testTag(MY_PHOTOS_TAG), onClick = nav::goToMyPhotos)
-        SideBarScroll(Modifier.weight(1f)) { AlbumPlaces(section, nav, albums, albumFlow) }
+        SideBarScroll(Modifier.weight(1f)) { AlbumPlaces(section, isSelecting, nav, albums, albumFlow) }
         Spacer(Modifier.height(Theme.spacing.s2))
         PlaceItem(
             if (leftOut == 0) stringResource(Res.string.left_out_entry_none) else pluralStringResource(Res.plurals.left_out_entry, leftOut, Formats.count(leftOut)),
             current = section == Section.LeftOut,
             modifier = Modifier.testTag(LEFT_OUT_TAG),
+            enabled = !isSelecting,
             warning = leftOut > 0,
             // Already there: nothing to do.
             onClick = { if (section != Section.LeftOut) nav.goToLeftOut() },
         )
+        if (isSelecting) {
+            KitText(
+                stringResource(Res.string.not_available_while_selecting), TextKind.SMALL, TextTone.MUTED,
+                modifier = Modifier.padding(top = Theme.spacing.s2),
+            )
+        }
     }
 }
 
 /** The albums' part of the side bar: every album, A to Z, then **+ New album**, and under it a line saying so when there are none. */
 @Composable
-private fun AlbumPlaces(section: Section, nav: NavState, albums: AlbumsState, albumFlow: AlbumFlow) {
+private fun AlbumPlaces(section: Section, isSelecting: Boolean, nav: NavState, albums: AlbumsState, albumFlow: AlbumFlow) {
     val list by albums.list.collectAsState()
     KitText(stringResource(Res.string.albums), TextKind.SMALL_SEMIBOLD, TextTone.MUTED, modifier = Modifier.padding(top = Theme.spacing.s2))
     for (album in list) {
@@ -289,11 +336,38 @@ private fun AlbumPlaces(section: Section, nav: NavState, albums: AlbumsState, al
         )
     }
     PlaceItem(
-        stringResource(Res.string.new_album), current = false, modifier = Modifier.testTag(NEW_ALBUM_TAG), icon = KitIcon.PLUS,
+        stringResource(Res.string.new_album), current = false, modifier = Modifier.testTag(NEW_ALBUM_TAG), enabled = !isSelecting, icon = KitIcon.PLUS,
         onClick = albumFlow::newAlbum,
     )
     if (list.isEmpty()) KitText(stringResource(Res.string.no_albums_yet), TextKind.SMALL, TextTone.MUTED)
 }
+
+/** The selection bar: how many photos are ticked, adding them to an album (greyed out at none), stopping, and **+ Add a folder**. */
+@Composable
+private fun PhotosSelectedBar(selecting: SelectFlow, albumFlow: AlbumFlow, addFolder: AddFolderFlow) {
+    val photos by selecting.photos.collectAsState()
+    val count = photos.orEmpty().size
+    SelectionBar(
+        stringResource(Res.string.selecting_photos), pluralStringResource(Res.plurals.photos_selected, count, Formats.count(count)),
+        stringResource(Res.string.selecting_help),
+    ) {
+        KitButton(
+            stringResource(Res.string.add_to_album), ButtonKind.ON_INK_MAIN, enabled = count > 0,
+            modifier = Modifier.testTag(ADD_SELECTION_TAG), onClick = albumFlow::addSelection,
+        )
+        KitButton(
+            stringResource(Res.string.stop_selecting), ButtonKind.ON_INK,
+            modifier = Modifier.testTag(STOP_SELECTING_TAG), onClick = selecting::stop,
+        )
+        AddFolderButton(ButtonKind.ON_INK, addFolder)
+    }
+}
+
+/** **+ Add a folder**, on either bar. */
+@Composable
+private fun AddFolderButton(kind: ButtonKind, addFolder: AddFolderFlow) = KitButton(
+    stringResource(Res.string.add_a_folder), kind, icon = KitIcon.PLUS, modifier = Modifier.testTag(ADD_FOLDER_TAG), onClick = addFolder::start,
+)
 
 /** What can be done to the album [id] itself. Both only open a dialog, so neither is emphasised. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -327,14 +401,16 @@ private fun ShowByButtons(nav: NavState, showBy: ShowByChoice) {
 /**
  * The path row for [level] (null while nothing is shown, which is the top level): "My photos" alone at the top; inside
  * a group, **Up to** the level above, every earlier part as a button and, by folder, the folder's full place under the path.
+ * With [showBy] given, Show by is at its right end, as the top bar is not there then.
  */
 @Composable
-private fun MyPhotosPathRow(level: GroupLevel?, nav: NavState) {
+private fun MyPhotosPathRow(level: GroupLevel?, nav: NavState, showBy: ShowByChoice?) {
+    val end: (@Composable () -> Unit)? = showBy?.let { { ShowByButtons(nav, it) } }
     val myPhotos = stringResource(Res.string.my_photos)
     val separator = stringResource(Res.string.path_separator)
     val path = level?.path.orEmpty()
     if (path.isEmpty()) {
-        PathRow(up = null, parts = emptyList(), separator = separator, current = myPhotos, currentIsUserData = false, place = null)
+        PathRow(up = null, parts = emptyList(), separator = separator, current = myPhotos, currentIsUserData = false, place = null, end = end)
         return
     }
     val parentName = if (path.size == 1) myPhotos else path[path.size - 2].name
@@ -347,15 +423,16 @@ private fun MyPhotosPathRow(level: GroupLevel?, nav: NavState) {
         current = path.last().name,
         currentIsUserData = true,
         place = level?.place,
+        end = end,
     )
 }
 
-/** The message bar row for [message], with **OK** dismissing it, and **Undo** when what it says can be undone, by [photoView] or [albumFlow]. */
+/** The message bar row for [message], with **OK** dismissing it, and **Undo** when what it says can be undone, by [photoView], [albumFlow] or [selecting]. */
 @Composable
-private fun actionRow(message: ActionMessage, messages: MessagesState, photoView: PhotoViewState, albumFlow: AlbumFlow): MessageRow {
-    val ok = MessageButton(stringResource(Res.string.message_ok), main = true, messages::ok)
+private fun actionRow(message: ActionMessage, messages: MessagesState, photoView: PhotoViewState, albumFlow: AlbumFlow, selecting: SelectFlow): MessageRow {
+    val ok = MessageButton(stringResource(Res.string.message_ok), main = true, onClick = messages::ok)
     val undoWords = stringResource(Res.string.undo)
-    fun undoAndOk(undo: () -> Unit) = listOf(MessageButton(undoWords, main = false, undo), ok)
+    fun undoAndOk(undo: () -> Unit) = listOf(MessageButton(undoWords, main = false, onClick = undo), ok)
     return when (message) {
         is ActionMessage.TakenOut -> MessageRow(
             Emphasis.fill(
@@ -367,6 +444,10 @@ private fun actionRow(message: ActionMessage, messages: MessagesState, photoView
         is ActionMessage.AddedToAlbum -> MessageRow(
             Emphasis.fill(stringResource(Res.string.message_added_to_album), Emphasis.name(message.album)),
             undoAndOk { albumFlow.undo(message) },
+        )
+        is ActionMessage.SelectionAdded -> MessageRow(selectionAddedWords(message), undoAndOk { albumFlow.undo(message) })
+        is ActionMessage.StoppedSelecting -> MessageRow(
+            AnnotatedString(stringResource(Res.string.message_stopped_selecting)), undoAndOk { selecting.undoStop(message) },
         )
         is ActionMessage.TakenOutOfAlbum -> MessageRow(
             Emphasis.fill(stringResource(Res.string.message_taken_out_of_this_album), Emphasis.name(message.album)),
@@ -391,18 +472,32 @@ private fun actionRow(message: ActionMessage, messages: MessagesState, photoView
     }
 }
 
-/** The message bar row for [notice]: its words, any buttons of its own, and **OK** dismissing it. */
+/**
+ * How many photos were added and how many were in the album before, each in the singular or plural by itself. One photo that was
+ * the whole selection has the words of a photo added from the photo view.
+ */
 @Composable
-private fun noticeRow(notice: Notice, messages: MessagesState, after: AfterChange): MessageRow {
+private fun selectionAddedWords(message: ActionMessage.SelectionAdded): AnnotatedString {
+    val album = Emphasis.name(message.name)
+    val added = message.added.size
+    if (added == 1 && message.alreadyIn == 0) return Emphasis.fill(stringResource(Res.string.message_added_to_album), album)
+    val words = Emphasis.fill(pluralStringResource(Res.plurals.message_photos_added, added), Emphasis.plain(Formats.count(added)), album)
+    if (message.alreadyIn == 0) return words
+    return words + AnnotatedString(" " + pluralStringResource(Res.plurals.message_photos_already_in, message.alreadyIn, Formats.count(message.alreadyIn)))
+}
+
+/** The message bar row for [notice]: its words, any buttons of its own, and **OK** dismissing it. **Check them** works while [canCheck]. */
+@Composable
+private fun noticeRow(notice: Notice, messages: MessagesState, after: AfterChange, canCheck: Boolean): MessageRow {
     val ok = MessageButton(stringResource(Res.string.message_ok), main = true) { messages.dismiss(notice) }
     return when (notice) {
         // Exhaustive over the sealed notices: a new notice must add its row here.
-        is FolderAddedNotice -> folderAddedRow(notice, ok, after)
+        is FolderAddedNotice -> folderAddedRow(notice, ok, after, canCheck)
     }
 }
 
 @Composable
-private fun folderAddedRow(notice: FolderAddedNotice, ok: MessageButton, after: AfterChange): MessageRow =
+private fun folderAddedRow(notice: FolderAddedNotice, ok: MessageButton, after: AfterChange, canCheck: Boolean): MessageRow =
     when (val outcome = notice.outcome) {
         is FolderAddedNotice.Found -> MessageRow(
             Emphasis.fill(
@@ -418,7 +513,7 @@ private fun folderAddedRow(notice: FolderAddedNotice, ok: MessageButton, after: 
                 Emphasis.name(notice.name),
                 Emphasis.plain(Formats.count(outcome.images)),
             ),
-            listOf(MessageButton(stringResource(Res.string.check_them), main = false, after::checkThem), ok),
+            listOf(MessageButton(stringResource(Res.string.check_them), main = false, enabled = canCheck, onClick = after::checkThem), ok),
         )
         FolderAddedNotice.NothingFound -> MessageRow(
             Emphasis.fill(stringResource(Res.string.folder_added_nothing_found), Emphasis.name(notice.name)),

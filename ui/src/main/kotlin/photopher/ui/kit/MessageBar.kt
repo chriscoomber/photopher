@@ -23,8 +23,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import photopher.ui.theme.Theme
 
-/** A button on a message bar row: its words, whether it is the row's main button (**OK**), and what it does. */
-class MessageButton(val text: String, val main: Boolean, val onClick: () -> Unit)
+/** A button on a message bar row: its words, whether it is the row's main button (**OK**), whether it works now, and what it does. */
+class MessageButton(val text: String, val main: Boolean, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /**
  * One row of the message bar: its finished words (names already in Semibold) and its buttons, left to right, the
@@ -32,7 +32,7 @@ class MessageButton(val text: String, val main: Boolean, val onClick: () -> Unit
  */
 class MessageRow(val text: AnnotatedString, val buttons: List<MessageButton>) {
     /** A row with plain words and one **OK** button. */
-    constructor(text: String, okText: String, onOk: () -> Unit) : this(AnnotatedString(text), listOf(MessageButton(okText, main = true, onOk)))
+    constructor(text: String, okText: String, onOk: () -> Unit) : this(AnnotatedString(text), listOf(MessageButton(okText, main = true, onClick = onOk)))
 }
 
 /** The test tag of the message bar. */
@@ -52,7 +52,7 @@ fun BoxScope.MessageBarHost(rows: List<MessageRow>, onPressed: () -> Unit, onBar
         return
     }
     MessageBar(
-        rows.map { row -> MessageRow(row.text, row.buttons.map { MessageButton(it.text, it.main) { it.onClick(); onPressed() } }) },
+        rows.map { row -> MessageRow(row.text, row.buttons.map { MessageButton(it.text, it.main, it.enabled) { it.onClick(); onPressed() } }) },
         Modifier
             .align(Alignment.BottomCenter)
             .padding(Theme.spacing.s4)
@@ -102,7 +102,7 @@ fun MessageBar(rows: List<MessageRow>, modifier: Modifier = Modifier) {
             ) {
                 Box(Modifier.weight(1f)) { ThemedText(row.text, Theme.type.body, colors.onInk) }
                 for (button in row.buttons) {
-                    KitButton(button.text, if (button.main) ButtonKind.ON_INK_MAIN else ButtonKind.ON_INK, onClick = button.onClick)
+                    KitButton(button.text, if (button.main) ButtonKind.ON_INK_MAIN else ButtonKind.ON_INK, enabled = button.enabled, onClick = button.onClick)
                 }
             }
         }

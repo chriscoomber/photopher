@@ -75,7 +75,7 @@ class AlbumsWiredTest {
         /** The names of the albums [photo] is shown in, once settled. */
         fun albumsOf(photo: PhotoId): Set<String> = settled().albums.values.filter { photo in it.photos }.map { it.name }.toSet()
 
-        fun make(name: String, first: PhotoId? = null): Album = saved { albums.make(name, first) }
+        fun make(name: String, first: PhotoId? = null): Album = saved { albums.make(name, setOfNotNull(first)) }
 
         fun <T : Any> saved(save: suspend () -> SaveResult<T>): T = runBlocking { assertIs<SaveResult.Ok<T>>(save()).value }
 
@@ -98,7 +98,7 @@ class AlbumsWiredTest {
                 val photo = idOf(rig, names[0])
                 app.make("Holiday", photo)
                 val pets = app.make("Pets")
-                assertEquals(true, app.saved { app.albums.add(AlbumPlace(pets.id, photo)) })
+                assertEquals(setOf(photo), app.saved { app.albums.add(pets.id, setOf(photo)) }.added)
                 assertEquals(both, app.albumsOf(photo))
                 app.body(photo)
                 // And all of it holds after a restart.
@@ -185,7 +185,7 @@ class AlbumsWiredTest {
     fun `taking a photo back out of one album by undo leaves it in the other, whatever happened since`(): Unit = withPhotoInTwoAlbums("a.jpg") { photo ->
         val pets = settled().albums.values.first { it.name == "Pets" }.id
         val mark = saved { marks.takeOut(photo) }
-        assertEquals(true, saved { albums.undoAdd(AlbumPlace(pets, photo)) })
+        assertEquals(true, saved { albums.undoAdd(pets, setOf(photo)) })
         saved { marks.undo(mark) }
         assertEquals(setOf("Holiday"), albumsOf(photo))
     }
@@ -236,7 +236,7 @@ class AlbumsWiredTest {
     fun `changing albums reads and writes no original`(): Unit = withPhotoInTwoAlbums("a.jpg", "b.jpg") { photo ->
         rig.files.read.clear()
         val made = make("Garden", photo)
-        saved { albums.undoAdd(AlbumPlace(made.id, photo)) }
+        saved { albums.undoAdd(made.id, setOf(photo)) }
         val pets = settled().albums.values.first { it.name == "Pets" }.id
         saved { albums.takeOut(AlbumPlace(pets, photo)) }
         saved { albums.undoTakeOut(AlbumPlace(pets, photo)) }

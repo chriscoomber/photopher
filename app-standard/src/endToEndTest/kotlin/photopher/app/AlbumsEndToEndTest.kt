@@ -5,6 +5,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import photopher.core.album.AlbumPlace
+import photopher.core.album.PhotosPut
 import photopher.core.ports.Clipboard
 import photopher.core.ports.ClipboardResult
 import photopher.core.ports.KnownFolder
@@ -48,10 +49,10 @@ class AlbumsEndToEndTest {
             val photos = app.parts.snapshot.value.photos.keys.sortedBy { it.value }
             assertEquals(3, photos.size)
             val empty = saved { albums.make("Pets") }
-            val holiday = saved { albums.make("Holiday", photos[0]) }
-            assertEquals(true, saved { albums.add(AlbumPlace(holiday.id, photos[1])) })
-            assertEquals(true, saved { albums.add(AlbumPlace(empty.id, photos[2])) })
-            assertEquals(true, saved { albums.undoAdd(AlbumPlace(empty.id, photos[2])) })
+            val holiday = saved { albums.make("Holiday", setOf(photos[0])) }
+            assertEquals(setOf(photos[1]), saved { albums.add(holiday.id, setOf(photos[1])) }.added)
+            assertEquals(setOf(photos[2]), saved { albums.add(empty.id, setOf(photos[2])) }.added)
+            assertEquals(true, saved { albums.undoAdd(empty.id, setOf(photos[2])) })
             photos[0] to photos[1]
         }
         assertEquals(before, survey(pictures))
@@ -60,6 +61,35 @@ class AlbumsEndToEndTest {
             assertEquals(emptyList(), app.files.read.toList(), "the startup check opened a file")
             val albums = app.parts.snapshot.value.albums.values.associate { it.name to it.photos }
             assertEquals(mapOf("Pets" to emptySet(), "Holiday" to setOf(first, second)), albums)
+        }
+        assertEquals(before, survey(pictures))
+    }
+
+    @Test
+    fun `adding several photos at once and its undo leave every original unchanged, and hold after a restart`() {
+        Files.createDirectories(pictures)
+        for (name in listOf("orientation/orientation-1.jpg", "orientation/orientation-6.jpg", "formats/pattern-lower.heic")) {
+            Files.write(pictures.resolve(name.substringAfterLast('/')), fixture(name))
+        }
+        val before = survey(pictures)
+        val expected = start { app ->
+            app.completeWelcome()
+            val albums = app.parts.albums
+            val photos = app.parts.snapshot.value.photos.keys
+            assertEquals(3, photos.size)
+            val had = photos.first()
+            val holiday = saved { albums.make("Holiday", setOf(had)) }
+            val put = saved { albums.add(holiday.id, photos) }
+            assertEquals(PhotosPut(added = photos - had, alreadyIn = setOf(had)), put)
+            assertEquals(true, saved { albums.undoAdd(holiday.id, put.added) })
+            assertEquals(photos, saved { albums.make("Pets", photos) }.photos)
+            mapOf("Holiday" to setOf(had), "Pets" to photos)
+        }
+        assertEquals(before, survey(pictures))
+        start { app ->
+            app.awaitScanEnd()
+            assertEquals(emptyList(), app.files.read.toList(), "the startup check opened a file")
+            assertEquals(expected, app.parts.snapshot.value.albums.values.associate { it.name to it.photos })
         }
         assertEquals(before, survey(pictures))
     }
@@ -76,9 +106,9 @@ class AlbumsEndToEndTest {
             val albums = app.parts.albums
             val photos = app.parts.snapshot.value.photos.keys.sortedBy { it.value }
             assertEquals(3, photos.size)
-            val holiday = saved { albums.make("Holiday", photos[0]) }
-            val pets = saved { albums.make("Pets", photos[0]) }
-            for (photo in photos.drop(1)) saved { albums.add(AlbumPlace(holiday.id, photo)) }
+            val holiday = saved { albums.make("Holiday", setOf(photos[0])) }
+            val pets = saved { albums.make("Pets", setOf(photos[0])) }
+            for (photo in photos.drop(1)) saved { albums.add(holiday.id, setOf(photo)) }
             assertEquals(true, saved { albums.takeOut(AlbumPlace(holiday.id, photos[0])) })
             assertEquals(true, saved { albums.takeOut(AlbumPlace(holiday.id, photos[1])) })
             assertEquals(true, saved { albums.undoTakeOut(AlbumPlace(holiday.id, photos[1])) })

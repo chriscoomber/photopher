@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
+import photopher.core.album.PhotosPut
 import photopher.core.concurrency.AppDispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -268,23 +269,26 @@ class CatalogDb private constructor(
         return ChangeSet(photosAdded = photos, imagesLeftOut = leftOut, imagesNotPhotos = notPhotos)
     }
 
-    override suspend fun makeAlbum(name: String, nameKey: String, first: PhotoId?, atMillis: Long): SaveResult<Album> = write {
+    override suspend fun makeAlbum(name: String, nameKey: String, photos: Set<PhotoId>, atMillis: Long): SaveResult<Album> = write {
         queries.insertAlbum(name, nameKey, atMillis)
         val id = AlbumId(queries.albumIdByKey(nameKey).executeAsOne())
-        val inIt = first?.takeIf { insertPlace(AlbumPlace(id, it), atMillis) }
-        val album = Album(id, name, setOfNotNull(inIt))
+        val album = Album(id, name, photos.filterTo(LinkedHashSet()) { insertPlace(AlbumPlace(id, it), atMillis) })
         Written(album, ChangeSet(albumsAdded = listOf(album)))
     }
 
-    override suspend fun putInAlbum(place: AlbumPlace, atMillis: Long): SaveResult<Boolean> = write {
-        val added = albumExists(place.album) && insertPlace(place, atMillis)
-        Written(added, if (added) ChangeSet(albumPlacesAdded = listOf(place)) else null)
+    override suspend fun putInAlbum(album: AlbumId, photos: Set<PhotoId>, atMillis: Long): SaveResult<PhotosPut> = write {
+        val (alreadyIn, others) = photos.partition { holds(AlbumPlace(album, it)) }
+        val added = if (albumExists(album)) others.map { AlbumPlace(album, it) }.filter { insertPlace(it, atMillis) } else emptyList()
+        Written(
+            PhotosPut(added.mapTo(LinkedHashSet()) { it.photo }, alreadyIn.toSet()),
+            if (added.isNotEmpty()) ChangeSet(albumPlacesAdded = added) else null,
+        )
     }
 
-    override suspend fun takeFromAlbum(place: AlbumPlace): SaveResult<Boolean> = write {
-        val held = holds(place)
-        if (held) queries.deleteAlbumPhoto(place.album.value, place.photo.value)
-        Written(held, if (held) ChangeSet(albumPlacesRemoved = listOf(place)) else null)
+    override suspend fun takeFromAlbum(album: AlbumId, photos: Set<PhotoId>): SaveResult<Boolean> = write {
+        val held = photos.map { AlbumPlace(album, it) }.filter(::holds)
+        held.forEach { queries.deleteAlbumPhoto(it.album.value, it.photo.value) }
+        Written(held.isNotEmpty(), if (held.isNotEmpty()) ChangeSet(albumPlacesRemoved = held) else null)
     }
 
     override suspend fun putBackInAlbum(place: AlbumPlace, atMillis: Long): SaveResult<Boolean> = write {

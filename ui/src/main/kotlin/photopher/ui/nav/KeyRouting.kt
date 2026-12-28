@@ -12,7 +12,7 @@ enum class DialogKey { ESCAPE, ENTER }
 /** Where the user is, as far as keys and the mouse's back button are concerned. */
 enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW, LEFT_OUT_IMAGES, ALBUM }
 
-/** What a routed input does. Later screens (dialogs, selecting, full window mode) add their own actions. */
+/** What a routed input does. Later screens (full window mode) add their own actions. */
 sealed interface RoutedAction {
     /** Go up one level in My photos. */
     data object Up : RoutedAction
@@ -29,6 +29,9 @@ sealed interface RoutedAction {
     /** Copy the photo on screen. */
     data object Copy : RoutedAction
 
+    /** End selecting; the photos ticked can be brought back. */
+    data object StopSelecting : RoutedAction
+
     /** Press the open dialog's safe button (Cancel, or OK in a dialog with one button). */
     data object DialogSafe : RoutedAction
 
@@ -41,13 +44,15 @@ sealed interface RoutedAction {
  * back button go up one level, and do nothing at the top level. In the photo view they go back, the arrows step and
  * Ctrl+C copies. In the left-out images and in an album none of them does anything: there is nothing to go up or back
  * to. During a lock nothing does anything. An open dialog comes first, before all of these: the caller routes keys
- * with [routeInDialog] while one is open and no other key acts behind it. Later features put selecting and full
- * window mode after the dialog, in the order the design gives for Escape. Pure.
+ * with [routeInDialog] while one is open and no other key acts behind it. Then, while selecting, Escape stops selecting; the
+ * mouse's back button only ever moves. A later feature puts full window mode after selecting, in the order the design gives
+ * for Escape. Pure.
  */
 object KeyRouting {
-    /** The action for [input] at [where], or null when it does nothing. */
-    fun route(input: BackInput, where: Where, locked: Boolean): RoutedAction? = when {
+    /** The action for [input] at [where], or null when it does nothing. [selecting]: she is selecting photos there. */
+    fun route(input: BackInput, where: Where, locked: Boolean, selecting: Boolean = false): RoutedAction? = when {
         locked -> null
+        selecting && input == BackInput.ESCAPE -> RoutedAction.StopSelecting
         else -> when (where) {
             Where.TOP_LEVEL, Where.LEFT_OUT_IMAGES, Where.ALBUM -> null
             Where.INSIDE_A_GROUP -> RoutedAction.Up

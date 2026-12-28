@@ -1,7 +1,9 @@
 package photopher.ui.kit
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -9,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
@@ -28,6 +32,9 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import photopher.core.grouping.GroupTile
 import photopher.core.photo.PhotoId
@@ -102,13 +109,14 @@ fun photoTileTag(id: PhotoId): String = "$PHOTO_TILE_TAG_PREFIX${id.value}"
 
 /**
  * One photo tile: the square [bitmap] preview, cropped to fill the photo tile size with rounded corners, or the
- * "preview not ready yet" grey block while it is null. The whole tile is a button that calls [onOpen]: hovered, a
- * ring in the border colour shows round it; focused by the keyboard, the focus ring replaces that ring, and Enter
- * or Space opens it. During a lock ([LocalInputLocked]) it has no hover look and ignores clicks. [modifier] lets a
- * test find it.
+ * "preview not ready yet" grey block while it is null. The whole tile is a button that calls [onPress], or [onLongPress] when
+ * it is held down (the mouse button, or Enter or Space): hovered, a ring in the border colour shows round it; focused by the
+ * keyboard, the focus ring replaces that ring, and Enter or Space presses it. While selecting, [ticked] says whether the photo is
+ * selected: a tick box shows in its corner, and a selected one has a thick frame too. Null: not selecting, and it has neither. During
+ * a lock ([LocalInputLocked]) it has no hover look and ignores clicks, and keeps its tick. [modifier] lets a test find it.
  */
 @Composable
-fun PhotoTile(bitmap: ImageBitmap?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun PhotoTile(bitmap: ImageBitmap?, ticked: Boolean?, onPress: () -> Unit, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
     val active = !LocalInputLocked.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -125,10 +133,36 @@ fun PhotoTile(bitmap: ImageBitmap?, onOpen: () -> Unit, modifier: Modifier = Mod
             .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
             .then(ring)
             .hoverable(interaction, enabled = active)
-            .clickable(interaction, indication = null, enabled = active, role = Role.Button, onClick = onOpen)
+            .combinedClickable(
+                interaction, indication = null, enabled = active, role = if (ticked == null) Role.Button else Role.Checkbox,
+                onLongClick = onLongPress, onClick = onPress,
+            )
+            .semantics { if (ticked != null) toggleableState = ToggleableState(ticked) }
             .clip(RoundedCornerShape(radius)),
-    ) { CollageCell(bitmap) }
+    ) {
+        CollageCell(bitmap)
+        if (ticked != null) PhotoTick(ticked)
+    }
 }
+
+/** What selecting draws over a photo: its tick box, and a frame when it is [ticked], which shows on light and dark photos alike. */
+@Composable
+private fun BoxScope.PhotoTick(ticked: Boolean) {
+    val colors = Theme.colors
+    if (ticked) {
+        Box(
+            Modifier.fillMaxSize().border(SELECTION_FRAME, colors.selection, RoundedCornerShape(Theme.shapes.small))
+                .padding(SELECTION_FRAME).border(SELECTION_INNER_LINE, colors.selectionInner),
+        )
+    }
+    Box(Modifier.align(Alignment.TopEnd).padding(TICK_BOX_INSET)) {
+        TickBox(ticked, tickedFill = colors.selection, tickedEdge = colors.selectionInner)
+    }
+}
+
+private val SELECTION_FRAME = 4.dp
+private val SELECTION_INNER_LINE = 2.dp
+private val TICK_BOX_INSET = 6.dp
 
 /**
  * One collage position: the [bitmap] cropped to fill it, or the "preview not ready yet" look when it is

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
@@ -73,7 +74,7 @@ fun TickRow(name: String, place: String, ticked: Boolean, onToggle: () -> Unit) 
             )
             .padding(vertical = spacing.s3, horizontal = spacing.s4),
     ) {
-        TickBox(ticked)
+        TickBox(ticked, tickedFill = colors.tickedFill, tickedEdge = colors.tickedEdge)
         Column(Modifier.weight(1f)) {
             KitText(name, TextKind.TILE_NAME, userData = true)
             KitText(place, TextKind.SMALL, if (ticked) TextTone.ON_CHOSEN else TextTone.MUTED, userData = true)
@@ -81,14 +82,14 @@ fun TickRow(name: String, place: String, ticked: Boolean, onToggle: () -> Unit) 
     }
 }
 
-/** The square tick box of a Welcome row: filled with a tick mark when ticked. */
+/** The square tick box of a Welcome row or a photo: filled with [tickedFill], with a tick mark, when [ticked]. */
 @Composable
-private fun TickBox(ticked: Boolean) {
+internal fun TickBox(ticked: Boolean, tickedFill: Color, tickedEdge: Color) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val sizes = Theme.sizes
-    val fill = if (ticked) colors.tickedFill else colors.tickBoxFill
-    val edge = if (ticked) colors.tickedEdge else colors.tickBoxEdge
+    val fill = if (ticked) tickedFill else colors.tickBoxFill
+    val edge = if (ticked) tickedEdge else colors.tickBoxEdge
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.size(sizes.tickBox).edged(shapes.small, fill, edge, shapes.controlEdge),
@@ -102,7 +103,7 @@ const val WARNING_ICON_TAG = "warningIcon"
 
 /**
  * An item of the side bar: [text] with its edge, filled in the Current look when [current]. Hovered and pressed
- * looks apply only to an item that is not current; a locked item is greyed out and its words go regular.
+ * looks apply only to an item that is not current; one that is not [enabled], or locked, is greyed out, its words go regular and it can't be clicked.
  * Clicking the current item does nothing (the caller's [onClick] decides). [warning] puts the warning triangle before the
  * words, and [icon] another icon, in the words' colour. [userData] marks words that are the user's own (an album's name). Numbers in the words have equal-width digits, so a count that goes up doesn't make them jump.
  */
@@ -111,6 +112,7 @@ fun PlaceItem(
     text: String,
     current: Boolean,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     warning: Boolean = false,
     icon: KitIcon? = null,
     userData: Boolean = false,
@@ -120,7 +122,7 @@ fun PlaceItem(
     val shapes = Theme.shapes
     val sizes = Theme.sizes
     val spacing = Theme.spacing
-    val active = !LocalInputLocked.current
+    val active = enabled && !LocalInputLocked.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()

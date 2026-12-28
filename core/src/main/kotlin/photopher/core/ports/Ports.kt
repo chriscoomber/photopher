@@ -3,6 +3,7 @@ package photopher.core.ports
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
+import photopher.core.album.PhotosPut
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.IdentityDetails
 import photopher.core.photo.ImageFormat
@@ -200,20 +201,20 @@ interface CatalogWriter {
  */
 interface AlbumWriter {
     /**
-     * Makes an album called [name], with the photo [first] in it when given. [nameKey] is the key names are compared by; one
-     * that another album has is a mistake of the caller, and thrown. A [first] that is no present photo by now is
+     * Makes an album called [name], with [photos] in it. [nameKey] is the key names are compared by; one
+     * that another album has is a mistake of the caller, and thrown. Any of [photos] that is no present photo by now is
      * left out, and the album is still made. Gives the album with what is in it.
      */
-    suspend fun makeAlbum(name: String, nameKey: String, first: PhotoId?, atMillis: Long): SaveResult<Album>
+    suspend fun makeAlbum(name: String, nameKey: String, photos: Set<PhotoId>, atMillis: Long): SaveResult<Album>
 
-    /** Puts a present photo in an album. False when nothing changed: it was in it already, or it or the album is not there. */
-    suspend fun putInAlbum(place: AlbumPlace, atMillis: Long): SaveResult<Boolean>
+    /** Puts those of [photos] that are present photos and not in it yet in [album]. Nothing is put in an album that is not there. */
+    suspend fun putInAlbum(album: AlbumId, photos: Set<PhotoId>, atMillis: Long): SaveResult<PhotosPut>
 
-    /** Takes a photo out of an album, whether or not it is shown now. False when it was not in it. */
-    suspend fun takeFromAlbum(place: AlbumPlace): SaveResult<Boolean>
+    /** Takes [photos] out of [album], whether or not they are shown now. False when none was in it. */
+    suspend fun takeFromAlbum(album: AlbumId, photos: Set<PhotoId>): SaveResult<Boolean>
 
     /**
-     * Takes back a [takeFromAlbum]. Unlike [putInAlbum] it also puts back an image that is missing or no photo by now, which
+     * Takes back a [takeFromAlbum] of one photo. Unlike [putInAlbum] it also puts back an image that is missing or no photo by now, which
      * then has its place again as if it had never been taken out. False when nothing changed: it is in the album already, or
      * the image or the album has been deleted.
      */

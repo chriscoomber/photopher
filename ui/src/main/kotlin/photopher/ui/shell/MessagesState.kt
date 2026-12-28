@@ -3,6 +3,7 @@ package photopher.ui.shell
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
 import photopher.core.photo.PhotoId
 import photopher.services.review.Mark
@@ -27,6 +28,17 @@ sealed interface ActionMessage {
     /** A photo was added to the album called [album]; its **Undo** takes it out of that [place] again. */
     data class AddedToAlbum(val album: String, val place: AlbumPlace) : ActionMessage
 
+    /**
+     * Photos she had selected were put in the [album] called [name]: [added], while [alreadyIn] more were in it before. Its
+     * **Undo** takes out those added and brings the whole [selection] back.
+     */
+    data class SelectionAdded(
+        val name: String, val album: AlbumId, val added: Set<PhotoId>, val alreadyIn: Int, val selection: Set<PhotoId>,
+    ) : ActionMessage
+
+    /** She stopped selecting with [photos] ticked; its **Undo** brings them back. */
+    data class StoppedSelecting(val photos: Set<PhotoId>) : ActionMessage
+
     /** A photo was taken out of the album called [album]; its **Undo** puts it back in that [place]. */
     data class TakenOutOfAlbum(val album: String, val place: AlbumPlace) : ActionMessage
 
@@ -38,7 +50,8 @@ sealed interface ActionMessage {
  * The message area's rules. Two kinds of message:
  * - one **action message** at a time: a new one replaces the one showing, and only its **OK** removes it, except that a
  *   photo-taken-out message also goes when it is undone or its image is marked elsewhere, and a message about a photo
- *   added to or taken out of an album when it is undone;
+ *   added to or taken out of an album when it is undone. One whose **Undo** would bring a selection back also goes when she
+ *   starts selecting again, as that would replace the new selection;
  * - any number of **notices**, each until its own **OK**. The same notice (an equal one) is never added while it
  *   shows. They are kept in the fixed order of [NoticeKind], whatever order they came in; two of one kind keep the
  *   order they came in.
@@ -74,6 +87,11 @@ class MessagesState {
     /** The user marked the images [ids] herself: a message about one of them having been taken out no longer holds, and goes. */
     fun imagesMarked(ids: Set<PhotoId>) {
         actionState.update { shown -> shown.takeUnless { it is ActionMessage.TakenOut && it.mark.images.any(ids::contains) } }
+    }
+
+    /** She starts selecting: a message whose **Undo** brings an older selection back goes. */
+    fun selectingStarted() {
+        actionState.update { shown -> shown.takeUnless { it is ActionMessage.StoppedSelecting || it is ActionMessage.SelectionAdded } }
     }
 
     /** Shows [notice] in its place in the stack, unless the same notice is already showing. */
