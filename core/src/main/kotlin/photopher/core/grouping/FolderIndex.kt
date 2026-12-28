@@ -2,14 +2,12 @@ package photopher.core.grouping
 
 import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
-import photopher.core.library.PhotoSummary
 import photopher.core.library.TrackedFolder
 import photopher.core.place.DriveIdentity
 import photopher.core.place.FolderId
 import photopher.core.place.PathKey
 import photopher.core.place.TrackedFolderId
 import photopher.core.place.covers
-import java.time.LocalDateTime
 
 /**
  * The folder rules worked out once for one [snapshot]: which tracked folders are top-level tiles, the folder tree
@@ -17,11 +15,17 @@ import java.time.LocalDateTime
  * collage including everything below it. Levels are then read from it cheaply.
  *
  * Immutable after construction, so it can be shared between threads.
+ *
+ * @param photosInOrder every photo of [snapshot] in the fixed photo order
  */
-internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder: Comparator<String>) {
+internal class FolderIndex(
+    private val snapshot: LibrarySnapshot,
+    photosInOrder: List<OrderedPhoto>,
+    private val nameOrder: Comparator<String>,
+) {
     private val folders: Map<FolderId, FolderNode> = snapshot.folders
     private val children = HashMap<FolderId, MutableList<FolderNode>>()
-    private val ownPhotos = HashMap<FolderId, List<OrderedPhoto>>()
+    private val ownPhotos = HashMap<FolderId, MutableList<OrderedPhoto>>()
     private val photoCount = HashMap<FolderId, Int>()
     private val collage = HashMap<FolderId, List<OrderedPhoto>>()
 
@@ -36,12 +40,8 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
             // there (a folder between them became hidden after it was walked): each photo shows once.
             if (parent != null && parent in folders && node.id !in topLevelRoots) children.getOrPut(parent) { mutableListOf() }.add(node)
         }
-        val byFolder = HashMap<FolderId, MutableList<OrderedPhoto>>()
-        for (photo in snapshot.photos.values) {
-            val folder = folders[photo.folder] ?: continue
-            byFolder.getOrPut(folder.id) { mutableListOf() }.add(OrderedPhoto(photo, folder))
-        }
-        for ((id, photos) in byFolder) ownPhotos[id] = photos.sortedWith(PHOTO_ORDER)
+        // Taken in the photo order, so each folder's own photos are in it too.
+        for (photo in photosInOrder) ownPhotos.getOrPut(photo.folder.id) { mutableListOf() } += photo
         addUpTree()
     }
 
@@ -51,7 +51,7 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
             val root = folders.getValue(rootId)
             if (countOf(root) == 0) null else tileFrom(root, tracked.name)
         }
-        return GroupLevel(sortTiles(tiles), emptyList())
+        return GroupLevel(GroupKey.Top(ShowBy.FOLDER), sortTiles(tiles), emptyList())
     }
 
     /** The key of [tracked]'s top-level tile, or null when it has none (see [Grouping.topLevelKeyOf]). */
@@ -66,7 +66,7 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
         val folder = folders[folderId] ?: return null
         val path = pathTo(folder) ?: return null
         val tiles = visibleChildren(folder).map { tileFrom(it, realNameOf(it)) }
-        return GroupLevel(sortTiles(tiles), ownOf(folder).map { it.summary.id }, path, folder.path)
+        return GroupLevel(GroupKey.Folder(folderId), sortTiles(tiles), ownOf(folder).map { it.summary.id }, path, folder.path)
     }
 
     /** The real names from the top-level root down to [folderId], or null when no top-level root is above it. */
@@ -210,41 +210,14 @@ internal class FolderIndex(val snapshot: LibrarySnapshot, private val nameOrder:
             it.id != folder.id && it.drive == folder.drive && it.pathKey != folder.pathKey && it.pathKey.covers(folder.pathKey)
         }
 
-    /** A photo with its folder, with the full path key worked out once for sorting. */
-    private class OrderedPhoto(val summary: PhotoSummary, val folder: FolderNode) {
-        val fullPathKey: String = folder.pathKey.value + separatorOf(folder.path) + summary.nameKey.value
-    }
-
     private companion object {
-        const val COLLAGE_SIZE = 4
-
         /** What joins the folder names of a combined chain: "Scans › Family". */
         const val CHAIN_JOINER = " › "
-
-        fun separatorOf(path: String): Char = if ('\\' in path) '\\' else '/'
 
         /** A folder's own name: the last part of its path. */
         fun realNameOf(folder: FolderNode): String {
             val separator = separatorOf(folder.path)
             return folder.path.trimEnd(separator).substringAfterLast(separator)
         }
-
-        /**
-         * Photos are ordered by exact date taken, newest first; photos with no date come after all dated ones; ties
-         * go to the full path key A to Z (plain comparison, no language rules), then drive identity, then photo ID.
-         */
-        val PHOTO_ORDER: Comparator<OrderedPhoto> = Comparator<OrderedPhoto> { a, b ->
-            val dateA: LocalDateTime? = a.summary.takenAt
-            val dateB: LocalDateTime? = b.summary.takenAt
-            when {
-                dateA != null && dateB == null -> -1
-                dateA == null && dateB != null -> 1
-                dateA != null && dateB != null -> dateB.compareTo(dateA)
-                else -> 0
-            }
-        }
-            .thenComparing { a, b -> a.fullPathKey.compareTo(b.fullPathKey) }
-            .thenComparing { a, b -> a.folder.drive.value.compareTo(b.folder.drive.value) }
-            .thenComparingLong { it.summary.id.value }
     }
 }

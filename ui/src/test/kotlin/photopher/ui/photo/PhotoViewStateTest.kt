@@ -9,7 +9,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import photopher.core.grouping.GroupKey
 import photopher.core.grouping.Grouping
-import photopher.core.grouping.NameOrder
+import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
@@ -32,6 +32,7 @@ import photopher.ui.shell.MessagesState
 import photopher.ui.snapshotOf
 import photopher.ui.trackedFolder
 import java.time.LocalDateTime
+import java.time.Month
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -109,8 +110,8 @@ class PhotoViewStateTest {
     private fun TestScope.rig(open: Long? = 1): Rig {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val snapshot = MutableStateFlow(library())
-        val grouping = Grouping(NameOrder.forLocale(Locale.ROOT))
-        val nav = NavState(snapshot, grouping, dispatcher, backgroundScope)
+        val grouping = Grouping(Locale.ENGLISH)
+        val nav = NavState(snapshot, grouping, dispatcher, backgroundScope, ShowBy.FOLDER)
         val pictures = FakePictures()
         val sharing = FakeSharing()
         val messages = MessagesState()
@@ -141,6 +142,35 @@ class PhotoViewStateTest {
         assertEquals(listOf("Holiday snaps", "Christmas 2019"), screen.path)
         assertEquals(2, screen.position)
         assertEquals(3, screen.count, "the sub-folder's photo is not counted")
+    }
+
+    @Test
+    fun `a photo opened from a month steps through that month only, across its folders`() = runTest {
+        val r = rig(open = null)
+        r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
+        r.nav.open(GroupKey.Year(2019)); runCurrent()
+        r.nav.open(GroupKey.Month(2019, Month.DECEMBER)); runCurrent()
+        r.nav.openPhoto(PhotoId(3)); runCurrent()
+        assertEquals("December", r.screen.groupName)
+        assertEquals(listOf("2019", "December"), r.screen.path)
+        assertEquals(3 to 3, r.screen.position to r.screen.count)
+        assertFalse(r.screen.canGoNext)
+        assertEquals(listOf("Pictures", "Christmas 2019"), r.screen.details?.folderNames, "the details still name the folder")
+    }
+
+    @Test
+    fun `a loose photo steps through the loose photos only, and Back names no group because they are in none`() = runTest {
+        val r = rig(open = null)
+        r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
+        r.nav.openPhoto(PhotoId(9)); runCurrent()
+        assertNull(r.screen.groupName)
+        assertEquals(emptyList(), r.screen.path)
+        // Photos 9 and 5 have no date: Pictures\Christmas 2019\Later\later.jpg, then Pictures\own.jpg.
+        assertEquals(1 to 2, r.screen.position to r.screen.count)
+        r.state.next(); runCurrent()
+        assertEquals(PhotoId(5), r.screen.photo)
+        r.state.next(); runCurrent()
+        assertEquals(PhotoId(5), r.screen.photo)
     }
 
     @Test

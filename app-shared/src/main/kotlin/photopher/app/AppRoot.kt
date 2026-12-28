@@ -16,10 +16,12 @@ import photopher.core.ports.SystemClock
 import photopher.core.ports.TargetSize
 import photopher.core.work.LockJob
 import photopher.data.AppDirs
+import photopher.data.settings.SettingsJsonFile
 import photopher.services.library.Library
 import photopher.services.photo.CatalogPhotoFacts
 import photopher.services.photo.PhotoAccess
 import photopher.services.photo.Share
+import photopher.services.settings.Prefs
 import photopher.services.tracking.AllowedPlaceSet
 import photopher.services.tracking.Tracking
 import photopher.services.welcome.Welcome
@@ -71,10 +73,12 @@ class AppRoot(
     private var parts: RootParts? = null
 
     /**
-     * Opens the stores and libheif (see [RootParts.open]), wires everything, and starts the library, the preview
+     * Loads the settings, opens the stores and libheif (see [RootParts.open]), wires everything, and starts the library, the preview
      * store's following of the catalog and the work queue in [appScope]. With any folder tracked it then sends the
      * startup check, so its lock is on before this returns (and so before the window first shows). A failure to
      * open closes whatever was already opened and returns the problem.
+     *
+     * Settings that can't be read never stop the start: the usual ones are used instead (see [Prefs.load]).
      *
      * The order matters: the allowed places are loaded before anything can read a user file, and the library
      * and the preview store subscribe before the work queue starts, so no change set is missed. Nothing writes
@@ -85,6 +89,7 @@ class AppRoot(
      * Blocks on the stores; call it off the UI thread.
      */
     suspend fun open(appScope: CoroutineScope): RootOpenResult {
+        val prefs = Prefs.load(SettingsJsonFile(dirs.settingsFile, dispatchers.io))
         val opened = when (val result = RootParts.open(dirs, openers)) {
             is RootPartsResult.Opened -> result.parts
             is RootPartsResult.Failed -> return RootOpenResult.Failed(result.problem)
@@ -142,6 +147,7 @@ class AppRoot(
                 facts = CatalogPhotoFacts(opened.catalog),
                 sharing = Share(pictures, platform.clipboard),
                 viewTarget = platform.viewTarget,
+                prefs = prefs,
             ),
         )
     }

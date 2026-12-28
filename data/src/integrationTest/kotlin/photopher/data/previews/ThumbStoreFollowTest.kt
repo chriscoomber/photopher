@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir
 import photopher.core.library.ChangeSet
 import photopher.core.library.PhotoSummary
 import photopher.core.photo.Fingerprint
+import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.core.place.LocationKey
@@ -35,7 +36,7 @@ class ThumbStoreFollowTest {
 
     private fun preview(id: Long) = StoredPreview(PhotoId(id), LocationKey("drive|folder/p$id"), Fingerprint(10, 20), ByteArray(3) { 7 })
 
-    private fun summary(id: Long) = PhotoSummary(PhotoId(id), FolderId(1), PathKey("P$id.JPG"), null)
+    private fun summary(id: Long) = PhotoSummary(PhotoId(id), FolderId(1), PathKey("P$id.JPG"), null, Camera.NOT_RECORDED)
 
     /** Waits until [id]'s preview is gone, or fails after ten seconds. */
     private suspend fun ThumbStore.awaitGone(id: Long) = withTimeout(10_000) { while (get(PhotoId(id)) != null) delay(10) }

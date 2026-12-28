@@ -7,12 +7,13 @@ import java.nio.file.Paths
 /**
  * Where Photopher's own files are. Paths only; creates nothing.
  *
- * @property appData the per-user app data folder (catalog and previews live here)
+ * @property appData the per-user app data folder (catalog, previews and settings live here)
  * @property resources the app's bundled files folder (`natives`, `models`, `licences`)
  */
 data class AppDirs(val appData: Path, val resources: Path) {
     val catalogFile: Path get() = appData.resolve("catalog.db")
     val previewFile: Path get() = appData.resolve("previews.db")
+    val settingsFile: Path get() = appData.resolve("settings.json")
     val nativeDir: Path get() = resources.resolve("natives")
     val modelDir: Path get() = resources.resolve("models")
 

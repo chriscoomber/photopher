@@ -8,6 +8,7 @@ dependencies {
     implementation(libs.sqldelight.sqlite.driver)
     implementation(libs.sqlite.jdbc)
     implementation(libs.coroutines.core)
+    implementation(libs.serialization.json)
 }
 
 sqldelight {

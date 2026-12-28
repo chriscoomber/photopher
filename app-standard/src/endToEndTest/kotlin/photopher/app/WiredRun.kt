@@ -16,7 +16,7 @@ import photopher.core.files.ListResult
 import photopher.core.grouping.GroupLevel
 import photopher.core.grouping.GroupTile
 import photopher.core.grouping.Grouping
-import photopher.core.grouping.NameOrder
+import photopher.core.grouping.ShowBy
 import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.Clipboard
@@ -112,9 +112,9 @@ class StartedApp(val parts: UiParts, val files: RecordingFiles, val dirs: AppDir
         delay(600)
     }
 
-    private val grouping = Grouping(NameOrder.forLocale(Locale.US))
+    private val grouping = Grouping(Locale.US)
 
-    fun tiles(): List<GroupTile> = grouping.topLevel(parts.snapshot.value).tiles
+    fun tiles(): List<GroupTile> = grouping.topLevel(parts.snapshot.value, ShowBy.FOLDER).tiles
 
     /** The level a tile opens, from the current snapshot. */
     fun inside(tile: GroupTile): GroupLevel = assertNotNull(grouping.level(parts.snapshot.value, tile.key), "${tile.name} opens no level")

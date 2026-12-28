@@ -183,7 +183,7 @@ ON CONFLICT(drive_id, path_key) DO UPDATE SET
   path = excluded.path, kind = excluded.kind, reason = excluded.reason, found_at = excluded.found_at;
 
 libraryPhotos:
-SELECT id, folder_id, name_key, taken_at FROM image_file
+SELECT id, folder_id, name_key, taken_at, camera_make, camera_model FROM image_file
 WHERE presence = 'PRESENT'
   AND (user_verdict = 'PHOTO' OR (user_verdict IS NULL AND auto_verdict = 'PHOTO'));
 

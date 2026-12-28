@@ -95,7 +95,7 @@ Gradle modules keep dependencies pointing inwards and leave the AI code out of o
 
 | Module | Holds | May depend on |
 |---|---|---|
-| `core` | Domain types, pure rules (classifier, identity, names, grouping, ordering, path keys), **ports** (interfaces at boundaries) | Kotlin stdlib, kotlinx.coroutines (types only) |
+| `core` | Domain types, pure rules (classifier, identity, names, grouping, ordering, path keys), **ports** (interfaces at boundaries) | Kotlin stdlib, kotlinx.coroutines (types only), kotlinx.serialization's core (the `@Serializable` mark on `Settings` only; the JSON format is `data`'s) |
 | `services` | Application services: scan pipeline, work queue and scan lock, reachability, gone files, library snapshot, albums, tracking, review, photo access, settings and appearance, failure reporting, startup repair | `core` |
 | `data` | SQLite catalog and preview store (SQLDelight), backup, settings file, app data locations, session marker | `core` |
 | `media` | Metadata reading, image decoding (Skia, libheif), preview making, country lookup | `core` |
@@ -283,17 +283,18 @@ Each component has one responsibility. Interfaces are indicative and settled in 
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
-| **C-Domain** | The shared vocabulary. | Value classes: `PhotoId`, `FolderId`, `TrackedFolderId`, `DriveId`, `AlbumId`, `PathKey` (3.2). `Location`. `PhotoSummary`. `FolderNode`. `ShowBy`. `GroupKey` (sealed). `Verdict` (Photo, LeftOut, NotPhoto). `Presence` (Present, Missing). `RootState` (Reachable, Unreachable). `ReadResult` problems (sealed: Unreachable, Damaged, NotAllowed, Absent). `Appearance`. `LockKind`. `LockJob` (sealed). `LockState`, `LockOutcome`. `ChangeSet`. `LibrarySnapshot`. `SkippedItem`. `KnownFolder`, `Suggestion`. `SaveResult` (Ok, DiskFull). `AppFailure` (sealed). File-gateway values (2.3, C-Files): `DirEntry`, `ListResult`, `FileResult` | — |
+| **C-Domain** | The shared vocabulary. | Value classes: `PhotoId`, `FolderId`, `TrackedFolderId`, `DriveId`, `AlbumId`, `PathKey` (3.2). `Location`. `PhotoSummary`. `FolderNode`. `ShowBy`. `GroupKey` (sealed). `Settings`. `Verdict` (Photo, LeftOut, NotPhoto). `Presence` (Present, Missing). `RootState` (Reachable, Unreachable). `ReadResult` problems (sealed: Unreachable, Damaged, NotAllowed, Absent). `Appearance`. `LockKind`. `LockJob` (sealed). `LockState`, `LockOutcome`. `ChangeSet`. `LibrarySnapshot`. `SkippedItem`. `KnownFolder`, `Suggestion`. `SaveResult` (Ok, DiskFull). `AppFailure` (sealed). File-gateway values (2.3, C-Files): `DirEntry`, `ListResult`, `FileResult` | — |
 | **C-Classifier** | Decide whether an image file is a photo or a non-photo image (REQ-SCAN-07). Pure, best effort. | `classify(facts: ImageFacts): Verdict` | C-Domain |
 | **C-IdentityRule** | Decide whether a changed file at a known location is **the same photo, edited** or **a different photo** (REQ-SCAN-31, ADR 0007). It compares the stored and new date taken, camera make and camera model. An unrecorded date on either side means different. Pure. | `judge(before: IdentityDetails, now: IdentityDetails): SameOrDifferent` | C-Domain |
 | **C-NameRules** | The name rules for albums (REQ-ALBUM-01, 09) and tracked folders' friendly names (REQ-SCAN-33): drop end spaces, not empty, at most 40 characters, unique ignoring case and end spaces, not the copies group's name (Stretch). Gives each name its comparison key. Pure. | `checkFolderName(text, others, self?)`, `checkAlbumName(...)`: `NameCheck` (Ok, Empty, Taken, TooLong, Reserved); `nameKey(text)` | C-Domain |
 | **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)`; `folderNames(snapshot, folder)` | C-Domain |
 
 C-Grouping's output for one level:
-- group tiles, each with its name, photo count (including sub-groups), collage photo IDs and full
-  folder place;
-- the level's own photos;
-- loose photos, with their reason.
+- its key;
+- group tiles, each with its name, photo count (including sub-groups), collage photo IDs and, for a
+  folder, its full place;
+- its photos: the group's own, or loose ones (no date, camera or model known). The key says which, and
+  so which heading and reason they get.
 
 It owns these rules:
 - the fixed ordering (REQ-GROUP-09);
@@ -347,6 +348,25 @@ the shape of its output. Which four photos make a collage follows REQ-GROUP-09's
   counts and collages up the tree) is done once per snapshot and kept for the last snapshot; each
   level is then read from it in time that grows only with that level's own size.
 
+**Browsing by date taken and by camera** adds these levels, in the same output shape:
+- **Keys.** `GroupKey` is a closed set: `Folder`, `Year`, `Month` (with its year), `CameraMake`,
+  `CameraModel` (with its make), and `Top(showBy)`, the top level of one Show by. Every key says
+  which Show by it belongs to, so every level, the top level included, is named by one key.
+- **Levels.** By date: years, then months, newest first; a month's photos. A year with one month keeps
+  that month's tile (chains are for folders only). By camera: makes, then models, A to Z with
+  `NameOrder`; a model's photos. A group is one exact name as recorded, so "SAMSUNG" and "samsung"
+  are two groups, side by side.
+- **Loose photos are the photos of the level they sit in**: `Top(DateTaken)` holds the undated ones,
+  `Top(Camera)` those with no make (even with a model recorded), `CameraMake` those of the make with no
+  model. No level has both loose photos and photos of its own, so a level has one list of photos, its
+  key says which heading and reason they get, and the same key is the photo view's source for them.
+- **Names.** A year is its digits; a month is its name in the UI language, from Java's language data
+  (6.9); makes and models are as recorded. These tiles and levels have no place on the computer.
+- **Every photo of the snapshot is reached once** in each Show by.
+- **Cached per snapshot, per Show by.** The photos are put in the fixed order once per snapshot, and
+  each Show by's groups are worked out from that order the first time it is asked for, so a scan's
+  snapshots cost only the Show by on screen.
+
 **How names are put in A to Z order** (decided with browsing by folder; every later list of names uses the same
 comparator: friendly names, camera makes and models, albums). C-Grouping's `NameOrder` compares
 in the UI language's order, ignoring capitals and accents (a collator at secondary strength), and
@@ -369,7 +389,7 @@ row's ID, so the order never changes between runs.
 | **C-Review** | The left-out images review (S-12; REQ-SCAN-20, 25, 28; details below the table). | `leftOut(): ReviewList`, `notPhotos(): ReviewList` (Stretch), `markPhoto(id)`, `markNotPhoto(id)`, `markFolderNotPhotos(folder)`, `undo(mark)`, `show(id, maxSize)` | `CatalogReader`, `CatalogWriter`, `ThumbnailMaker`, `ImageDecoder`, C-GoneFile |
 | **C-PhotoAccess** | Load a photo for the large view, full window mode and the clipboard, the right way up, scaled to the size asked for, with plain results when it can't. It prefetches the previous and next photos. **The file is decoded as it is now**, so a file changed since the last check opens in its changed form, its orientation read from the file. A file found gone or stored only online goes to C-GoneFile, and the result is `Gone`. It also reads a photo's **facts** for the details panel from the catalog (more below the table). | `load(id, target): ImageResult` (Loaded, Unreachable, Damaged, Gone); `prefetch(ids, target)`; `facts(id): PhotoFacts?` | `CatalogReader` (where the file is, its recorded details), `FileSystemPort`, `MetadataReader` (the orientation as the file is now), `ImageDecoder`, C-Library, C-GoneFile |
 | **C-Share** | Copy a photo to the clipboard as a picture, at most 24 megapixels (larger photos are scaled down for the copy, 6.5). Stretch: a video as its file. | `copy(id): CopyResult` (Copied, Unreachable, Damaged, Gone, ClipboardBusy) | C-PhotoAccess, `Clipboard` port |
-| **C-Prefs** | The user's settings and their rules (6.4). | `settings: StateFlow<Settings>`; `update(transform): SaveResult` | `SettingsFile` port |
+| **C-Prefs** | The user's settings and their rules (6.4). Loaded once at start. Updates run one at a time: saved first, and only then the new value of `settings`; an update that changes nothing writes nothing. | `load(file)`; `settings: StateFlow<Settings>`; `update(transform): SaveResult` | `SettingsFile` port |
 | **C-Appearance** | The appearance in force (high contrast, larger text, fewer animations), from the user's choices and the computer's own settings (REQ-NFR-USE-11). | `appearance: StateFlow<Appearance>` | C-Prefs, `SystemAppearance` port |
 | **C-Failures** | Turn Photopher's own failures into what the user sees (REQ-NFR-REL-01, 6.1; list below the table). It classifies exceptions and SQLite errors as disk full, damaged data or other, and keeps M-25 to one at a time. | `report(failure: AppFailure)`; `classify(throwable): AppFailure` | C-Messages and C-Dialogs (through a `UserNotices` port), C-SessionMarker |
 | **C-Repair** | At startup, after the window has opened (4.1) and before the catalog is used or settings are written, check the catalog and the settings **separately** (6.2, ADR 0019). Each damaged part is restored from its backup; with no usable backup of that part, only that part is reset (settings to defaults, silently; the catalog afresh, with M-33). If nothing is damaged, ask C-Backup to keep a new backup (a "clean start"). | `checkAndRepair(): RepairOutcome` with one result per part: catalog (Clean, Restored, StartedAfresh) and settings (Clean, Restored, ResetToDefaults) | C-CatalogDb, C-Backup, C-SettingsFile, C-SessionMarker |
@@ -714,7 +734,7 @@ C-PhotoAccess and C-Share (built with the photo view):
 | **C-Backup** | Keep the backup of the catalog and settings taken at each clean start, and give it back for a restore. It never replaces the last good backup until the new one is complete. | `takeBackup(): BackupResult`; `latestUsable(): Backup?` | sqlite-jdbc (`VACUUM INTO`), C-AppDirs |
 | **C-SessionMarker** | Tell whether the last run ended unexpectedly: a marker file created at start and removed at a normal close. Also the "repair requested" marker, written when damage is found while running. | `startSession(): LastRun` (Normal, StoppedUnexpectedly, RepairRequested); `endSession()`; `requestRepair()` | file in app data |
 | **C-ThumbStore** | The preview store: one 240 px square JPEG per **present photo**, in its own SQLite file, through SQLDelight (ADR 0006). It follows the catalog's change sets: a preview is deleted when its photo is removed, becomes missing, or stops being a photo. It is opened with the catalog's identity and starts empty when that differs from the one it recorded (3.6). | `open(catalogIdentity)`, `get(id)`, `put(id, locationKey, fingerprint, bytes)`, `putAll(previews)` (one transaction, for the scanner's batches), the fingerprint each of a set of photos' previews was made for (for the walker; the same comparison as `staleOrMissing`), `staleOrMissing(catalog)`, `pruneOrphans(catalog)`; `stored: SharedFlow<Set<PhotoId>>`, the photos whose previews each committed transaction stored; `followCatalog(changes, scope)` (returns once subscribed) | SQLDelight, sqlite-jdbc |
-| **C-SettingsFile** | Read and write `settings.json` atomically (kotlinx.serialization). It reports a damaged file to C-Repair instead of silently using defaults. | `load(): SettingsLoad` (Ok, Missing, Damaged), `save(settings): SaveResult` | kotlinx.serialization |
+| **C-SettingsFile** | Read and write `settings.json` atomically (kotlinx.serialization). It reports a damaged file to C-Repair instead of silently using defaults. A file that can't be read, or doesn't parse (an unknown value included), is Damaged; a setting it doesn't know is ignored, and one that is missing has its default. | `load(): SettingsLoad` (Ok, Missing, Damaged), `save(settings): SaveResult` | kotlinx.serialization |
 
 C-CatalogDb is **the single writer**. Every write runs on it. After each committed transaction it
 emits a `ChangeSet`, which C-Library and the derived stores apply. A change set lists:
@@ -1078,6 +1098,28 @@ search add their own sources later).
 - **The lock panel** for FolderAdded: the lock state carries the added folder's friendly name, for
   its heading.
 
+**What Show by builds of the UI.**
+- **C-Nav**: the place is the Show by and the path keys under its top level. It starts at the top
+  level of the Show by it is given. `changeShowBy` goes to the top level of another one, scrolled to
+  the top; the positions of the grouping left are forgotten, and nothing leads back to it. Until the
+  new level has been worked out the old one stays on screen, but clicks on it are ignored. The open
+  photo's source is the key of the level it was opened from, the top level included, so loose
+  photos step as a set of their own. **‹ Back to …** names that level ("My photos" for the top).
+- **Changing Show by** (`ShowByChoice`, a state holder in C-BrowseUi used by the top bar and by
+  C-AfterChange): the choice goes through C-Prefs, and only once it is saved does C-Nav move.
+  Changes run one after another, so the last button pressed wins. Pressing the choice in force does
+  nothing. A save that fails, for a full disk or anything unexpected, changes nothing and is reported
+  on the error output until M-26 exists. The chosen button follows the level on screen, so the button
+  and the content change in the same frame.
+- **C-AfterChange**: **Show them** first saves Show by as Folder through `ShowByChoice`, then goes to the
+  folder's group in one move; if it can't be saved she stays where she is, an open photo included.
+  The group is found on the CPU context, and again if the library changed meanwhile. A click elsewhere
+  in that moment gives way to it, since Folder is saved by then; a later Show by press wins.
+- **C-Shell**: Show by is the top bar's first group, on the empty states too; the photo view has no
+  top bar.
+- **C-Kit**: joined choices (one of a set, shared edges, a tick on the chosen one), and a section
+  heading with an optional reason line.
+
 #### ai (AI edition only)
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
@@ -1092,7 +1134,7 @@ search add their own sources later).
 
 | ID | Responsibility | Depends on |
 |---|---|---|
-| **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. Its **scan wiring** (its own small part, from the performance baseline) builds C-Scanner's pipeline with its real collaborators: C-Files for the platform, C-Metadata, C-Decoder, C-ThumbMaker, C-CatalogDb, C-ThumbStore, the edition's analyzers and the work contexts. It passes the preview's edge from C-ThumbMaker's fixed size into the pipeline's settings, because `services` can't see `media`. From the completed scanner on, the wiring builds C-Scanner (the pipeline plus its rules, C-Reachability's probe, and C-Files with its guard over `AllowedPlaces`). C-PerfReport uses the same wiring, so it has none of its own. Startup problems that stop the app before any screen can work (no app data folder, the bundled files missing, a store that won't open, libheif not loading) are shown in a plain window of their own, built from C-Kit and C-Strings, until C-Repair and C-Failures take over the cases they cover. | everything |
+| **C-Root** | The composition root in `app-shared`. It creates every component once, wires the ports, creates the lock-job channel, runs the startup sequence (4.1), opens the window and shuts down cleanly. It loads the settings (C-Prefs) before it opens the stores and hands them to the window, so My photos' first level is already the saved Show by. Edition `main`s pass `EditionFeatures` (analyzers, optional search). It is the only place that knows concrete classes. Its **scan wiring** (its own small part, from the performance baseline) builds C-Scanner's pipeline with its real collaborators: C-Files for the platform, C-Metadata, C-Decoder, C-ThumbMaker, C-CatalogDb, C-ThumbStore, the edition's analyzers and the work contexts. It passes the preview's edge from C-ThumbMaker's fixed size into the pipeline's settings, because `services` can't see `media`. From the completed scanner on, the wiring builds C-Scanner (the pipeline plus its rules, C-Reachability's probe, and C-Files with its guard over `AllowedPlaces`). C-PerfReport uses the same wiring, so it has none of its own. Startup problems that stop the app before any screen can work (no app data folder, the bundled files missing, a store that won't open, libheif not loading) are shown in a plain window of their own, built from C-Kit and C-Strings, until C-Repair and C-Failures take over the cases they cover. | everything |
 | **C-Logging** | Local rotating logs; uncaught exception handlers feeding C-Failures (ADR 0017). | SLF4J, Logback |
 | **C-Build** | Gradle build of both editions and their Windows installers, run on the development machine (7.6). It builds the decode-only libheif and libde265 with vcpkg from a recipe pinned in the repository (ADR 0009). The bundled runtime and native libraries are placed so nothing is unpacked at runtime (ADR 0004, 0016; layout in 6.13). Each edition installs into its own single-level folder under `%LOCALAPPDATA%` (`Photopher App`, `Photopher with AI`), apart from app data (6.13). Development-only tools (the fixture maker's HEIC encoder, the one-off CLIP export) never reach a shipped build (ADR 0021). Convention plugins in `build-logic`. | Gradle, Compose plugin, vcpkg, jextract |
 | **C-Licences** | Lists every bundled part with its licence, and fails the build on a licence outside ADR 0003. Checks that the bundled native files match the curated list exactly, and that the standard edition contains no AI parts (ADR 0016). Checks that the project's own `LICENSE` is MIT. Convention plugin in `build-logic`, attached to `check` (6.13). | gradle-license-report |
@@ -1359,7 +1401,7 @@ The same place on a different drive can be a separate tracked folder (REQ-SCAN-0
 | Allowed places (a copy of the tracked places, for the guard) | C-Tracking | Process, loaded from the catalog at start |
 | Decoded previews | C-ThumbCache | Process, bounded by bytes |
 | Marks with Undo on S-12 | C-ReviewUi | While S-12 is open |
-| Navigation, scroll positions, the open photo and the group it was opened from | C-Nav | Process (Show by also in settings) |
+| Show by, the place in it, scroll positions, the open photo and the level it was opened from | C-Nav | Process (Show by also in settings) |
 | Prefetched pictures (at most three) | C-PhotoAccess | Process |
 | Selection, messages | C-Selection, C-Messages | Process |
 | Pending edit (Stretch) | C-Edit | Edit session |
@@ -1694,6 +1736,7 @@ sequenceDiagram
     G-->>Nav: GroupLevel with its path (a chain is one part) and place, from the per-snapshot work
     Nav-->>UI: shown level
     UI->>Nav: Up, path part, Escape, mouse back button, or Show by change
+    Note over UI,Nav: a Show by change is saved through C-Prefs first, and starts at the top (2.3)
     Nav->>G: level(...), restore remembered scroll
     Lib-->>Nav: new snapshot, after a lock, a rename or a change with no lock
     Nav->>G: level(...) again, nearestExisting(...) if the key is gone
@@ -2144,6 +2187,7 @@ sequenceDiagram
         Inst->>Inst: hand over the right to come to the front, touch wake
         Root->>Root: exit, no store opened, no window
     end
+    Root->>Root: load settings.json (defaults if missing or damaged), so the first level is the saved Show by
     Root->>Root: set native library paths, open catalog then previews, load libheif
     Root->>Root: load the allowed places, whether Welcome is done, and whether any folder is tracked (catalog reads)
     Root->>Lib: load the snapshot, present photos only, then follow change sets
@@ -2418,6 +2462,14 @@ means a settings reset never sends the user back to Welcome, and a fresh catalog
 with Welcome. A setting that can't be saved
 (disk full) is not changed on screen, and M-26 is shown (UX-31 A2).
 
+**Built in steps.** Show by arrives first, with the file itself; each later setting is one more
+property with a default, so an older file still loads. The names written in the file are fixed
+separately from the code's names. The file is written to `settings.json.tmp`, flushed to the disk, then
+moved over the old one. **Interim until C-Repair:** a damaged file gives the defaults, nothing is said
+or written at start, and the next setting saved replaces it. **Until M-26 exists** a setting that
+can't be saved is reported on the error output only. Both editions share the file, and a setting an
+edition doesn't know is dropped when it saves.
+
 ### 6.5 Performance
 
 The reference computer is a mid-range laptop about 10 years old with **2 cores (4 threads)**, an
@@ -2445,7 +2497,7 @@ hardware.
 | Standard first scan: 10,000 in 24 min, 50,000 in 2 h = **144 ms per photo** (REQ-NFR-PERF-01, 05) | Header-only metadata; Skia (libjpeg-turbo) with scaled JPEG decoding; HEIC embedded thumbnails where large enough; 3 CPU workers | **8.5 ms per photo** wall, 22.6 ms process CPU (10,000 in about 85 s; 50,000 in about 7 min, worked out). Processor stage alone: JPEG 23 ms CPU, HEIC by its thumbnail 8 ms CPU. If every photo were 48 MP: about 35 ms per photo (worked out from decode times). A HEIC decoded in full (no thumbnail large enough) costs about 300 ms; if 10% of photos took that route, about 12 ms more per photo (worked out) | **Met, about 17× margin** (about 4× if every photo were 48 MP). |
 | AI first scan: 10,000 in 48 min, 50,000 in 4 h = **288 ms per photo** | As above, plus CLIP ViT-B/32 int8 sharing the CPU | **16.5 ms per photo** wall, 52 ms process CPU (50,000 in about 14 min, worked out). Processor and analyzer stages alone: JPEG 54 ms CPU, HEIC 34 ms CPU; if every photo were 48 MP, about 67 ms per photo | **Met, about 17× margin.** |
 | Startup check, and **Look for new photos**, with few changes: under 5 min (REQ-NFR-PERF-03) | Walk plus attributes (including the online-only flag) only. Unchanged files are not opened. Changed files are opened once for the identity check | With a warm file cache: walk alone 0.5 to 0.7 s at 10,000; rescan with no changes about **3.5 to 4 s at 50,000** (worked out); each changed file read again adds about as much as a first-scan file (the 1% rescan read 83 files in about 0.4 s more). After a restart the file cache is cold, which was not measured; **15 to 45 s at 50,000** is the cold-cache bound (estimate) | **Met, large margin.** |
-| No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms**. A throwaway timing while browsing by folder was built (warm, one thread, not under the 2-core limit, generated folder tree) took about 15 to 20 ms for the per-snapshot work at 50,000 and 3 to 6 ms at 10,000, then well under 1 ms per level; not yet measured by `perfReport` | **Achievable.** |
+| No noticeable lag browsing or changing Show by (REQ-NFR-PERF-02) | In-memory snapshot of present photos only, at about 400 to 600 bytes per photo (20 to 30 MB at 50,000); linear grouping cached per snapshot version; lazy grids | Grouping 50,000: **tens of ms**. A throwaway timing while browsing by folder was built (warm, one thread, not under the 2-core limit, generated folder tree) took about 15 to 20 ms for the per-snapshot work at 50,000 and 3 to 6 ms at 10,000, then well under 1 ms per level. With Show by built, the same kind of timing gave about 20 ms at 50,000 and 3 to 4 ms at 10,000 for the first level of each Show by (the first call of a fresh process took up to about 35 ms). Not yet measured by `perfReport` | **Achievable.** |
 | Previews within 5 s | Pre-made, memory LRU, `previews.db` on the SSD | One screenful of 100 previews read and decoded one after another: **136 to 180 ms** across both editions and cold and warm passes; estimate **under 200 ms** per screenful. Decoding, not reading, is most of it (the warm pass, with SQLite's cache full, was no faster), so C-ThumbCache's decoded LRU is what makes returning to a screenful cheap | **Met, large margin.** |
 | Photo open within 10 s | Decode scaled to the view, neighbours prefetched | 12 MP to 1920 × 1080: JPEG about **40 to 60 ms**, HEIC (full decode) about **300 ms** | **Met, large margin.** |
 | Memory at 50,000 (REQ-NFR-PERF-04) | Snapshot 20 to 30 MB; preview LRU 128 MB; at most 3 full pictures; clipboard copy capped at 24 MP (about 100 MB while copying); AI: embeddings 100 MB plus the model, about 150 MB | During the first scan of 10,000: peak heap 371 MB standard, 343 MB AI; peak committed process memory 693 MB and 899 MB (with native memory). Heap limit 1 GB standard, 2 GB AI | **Met** for the scan; the snapshot and LRU at 50,000 are still estimates. |
@@ -2640,7 +2692,10 @@ The style guide's values become **one theme** that every screen uses (ADR 0013).
 ### 6.9 Words and languages
 
 - All user-facing text is in C-Strings' resources, with plurals and placeholders.
-- Numbers and dates are formatted for the language.
+- Numbers and dates are formatted for the language. Month names, on tiles, in headings and in a photo's
+  details, come from Java's own language data, not from resources; C-Grouping is made for the UI
+  language because it names the month groups.
+- "a" or "an" before a camera's name is chosen by its first letter, with one string for each.
 - Country names come from resources keyed by ISO code.
 - Friendly names are the user's own text and are never translated. The copies group's fixed name
   comes from the resources.
@@ -2852,7 +2907,8 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | C-PhotoAccess, C-Share, C-Clipboard | Loading decodes the file as it is now with the orientation read from it; every read or decode problem gives Damaged (until the gone-file and unreachable features); prefetching keeps at most three pictures, drops pictures that are no longer neighbours, waits for a running prefetch instead of decoding twice, and decodes again when the file's size or modified time changed; facts from the catalog row; the copy asks for at most 24 megapixels, reports Damaged without touching the clipboard, and passes a busy clipboard on; the clipboard picture is opaque and upright, with a busy clipboard tried again a few times | With real decoders and temp files: every orientation fixture and the rotated HEIC load upright; a file changed after the scan loads as it is now; a truncated or deleted file gives Damaged; a copy of a large picture is scaled to at most 24 megapixels |
 | C-ThumbCache | LRU bounded by bytes; loads off the UI thread; a photo with no preview yet is asked for again when `stored` names it, and never otherwise; a preview already drawn is replaced when `stored` names its photo again, and the old one is not served from memory afterwards; loads for cells that leave the view are cancelled | — |
 | C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (`SamePlaceOnOtherDrive` carries the existing folder and its drive's stored label, and the folder is added as a separate one); the drive label is stored on add and refreshed when the drive is seen; **`reached_by_outer` is set on add**: false for a folder added inside a hidden or system folder of a tracked folder, true otherwise, and set for existing inner folders when an outer folder is added; rename with no lock; **suggestions**: Pictures, Desktop and Downloads in that order, a missing one left out, one redirected into OneDrive kept with its real place, a sync root itself never suggested, names filled in and unique; **allowed places** updated after the commit and before any job is sent, and removed only after a stop commits; stop impact counts unavailable but not missing photos, and the choices box comes from the catalog, counting present images only; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
-| C-Albums, C-Review, C-Prefs | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores the waiting state; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades; settings round trip |
+| C-Prefs, C-SettingsFile | An update is saved before it shows; a full disk or an unexpected error changes nothing; an update that changes nothing isn't written; updates run in order | A round trip through the real file; missing gives the defaults; a file that can't be read or understood is Damaged, and the next save replaces it; a save that can't replace the file leaves it as it was, with no temporary file left |
+| C-Albums, C-Review | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores the waiting state; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades |
 | C-Appearance | Every combination of user choice, computer setting and "no such setting", while running | — |
 | C-Failures | Classification of exceptions and SQLite codes; routing to M-25, M-26, M-27, D-15, M-28 and M-29; one M-25 at a time; **no M-28 or M-29 after the catalog started afresh, and nothing after a silent settings reset** | — |
 | C-WelcomeUi | M-33 shows while the started-again flag is set; it shows again after closing the window on S-01; completing Welcome clears it | — |
@@ -3029,6 +3085,14 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
     the same level and scroll position, "Loading…", a damaged photo (M-10, M-24, Ctrl+C with M-11),
     Copy and Ctrl+C with M-01, one action message at a time that survives moving between views,
     and the narrow layout keeping its scroll position across Previous and Next.
+- **Show by**: each choice from the top level, inside a group and on the empty states; both new
+  groupings down to their photos, with every heading and reason; **Up** and the path's parts by date
+  and by camera, Escape and the back button by date; by date, the same scroll position after going up
+  from a year and after going back from a loose photo; in a month, a model and each loose set, the
+  arrow keys, **Next** and **Previous** stepping to both ends and no further; **Show them** switching
+  to Folder; a failed save changing nothing; greyed out during the startup check's and an added
+  folder's lock while the years on screen fill in. End to end, each choice is there at the next
+  start, under the startup check's lock.
 - **Folder naming**: D-16, D-17 and D-07 with M-30's reasons; a drive with and without a label.
   Renaming updates the Folders row, the top-level tile and the breadcrumb at once.
 - **S-12**: the count in the side bar; marks and Undo on the row; "None of these are photos" per

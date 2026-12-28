@@ -9,6 +9,7 @@ import photopher.core.grouping.GroupKey
 import photopher.core.grouping.GroupLevel
 import photopher.core.grouping.GroupTile
 import photopher.core.grouping.PathPart
+import photopher.core.grouping.ShowBy
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.core.work.LockKind
@@ -24,10 +25,10 @@ class BrowseStateTest {
     private val locked = LockState.Locked(LockKind.FIRST_SCAN, 0, 0, Instant.EPOCH)
 
     private val picturesTile = GroupTile(GroupKey.Folder(FolderId(10)), "Pictures", 3, listOf(PhotoId(1)), "C:\\Pictures")
-    private val topWithTile = GroupLevel(listOf(picturesTile), emptyList())
-    private val emptyTop = GroupLevel(emptyList(), emptyList())
+    private val topWithTile = GroupLevel(GroupKey.Top(ShowBy.FOLDER), listOf(picturesTile), emptyList())
+    private val emptyTop = GroupLevel(GroupKey.Top(ShowBy.FOLDER), emptyList(), emptyList())
     private val inside = GroupLevel(
-        emptyList(), listOf(PhotoId(1)), listOf(PathPart("Pictures", GroupKey.Folder(FolderId(10)))), "C:\\Pictures",
+        GroupKey.Folder(FolderId(10)), emptyList(), listOf(PhotoId(1)), listOf(PathPart("Pictures", GroupKey.Folder(FolderId(10)))), "C:\\Pictures",
     )
 
     private class Rig(val shown: MutableStateFlow<NavState.Shown?>, val lock: MutableStateFlow<LockState>, val state: BrowseState)

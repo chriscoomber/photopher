@@ -19,13 +19,13 @@ private const val HOVER_TEXT_DELAY_MILLIS = 500
 /**
  * Shows [text] in a small dark box about half a second after the pointer stops over [content], 8 below the pointer,
  * with no fade. A press hides it. Hover text only ever repeats something that is also on screen elsewhere, so it
- * is never the only way to learn it. When not [enabled] (during a lock) [content] is shown without hover text,
+ * is never the only way to learn it. A null [text] shows nothing. When not [enabled] (during a lock) [content] is shown without hover text,
  * because the hover handling would otherwise still see the pointer under the lock.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HoverText(text: String, enabled: Boolean, content: @Composable () -> Unit) {
-    if (!enabled) {
+fun HoverText(text: String?, enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled || text == null) {
         content()
         return
     }

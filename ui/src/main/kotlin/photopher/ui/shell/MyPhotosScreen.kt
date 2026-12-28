@@ -21,13 +21,17 @@ import org.jetbrains.compose.resources.stringResource
 import photopher.core.work.LockKind
 import photopher.ui.browse.BrowseContent
 import photopher.core.grouping.GroupLevel
+import photopher.core.grouping.ShowBy
 import photopher.ui.browse.BrowseState
 import photopher.ui.browse.BrowseView
+import photopher.ui.browse.ShowByChoice
 import photopher.ui.browse.ThumbCache
 import org.jetbrains.compose.resources.pluralStringResource
 import photopher.ui.dialogs.AddFolderFlow
 import photopher.ui.kit.BusySign
 import photopher.ui.kit.ButtonKind
+import photopher.ui.kit.JoinedChoice
+import photopher.ui.kit.JoinedChoices
 import photopher.ui.kit.KitButton
 import photopher.ui.kit.KitIcon
 import photopher.ui.kit.MessageButton
@@ -70,6 +74,10 @@ import photopher.ui.strings.message_ok
 import photopher.ui.strings.my_photos
 import photopher.ui.strings.photo_damaged_body
 import photopher.ui.strings.path_separator
+import photopher.ui.strings.show_by
+import photopher.ui.strings.show_by_camera
+import photopher.ui.strings.show_by_date_taken
+import photopher.ui.strings.show_by_folder
 import photopher.ui.strings.up_to
 import photopher.ui.strings.progress_count
 import photopher.ui.theme.Theme
@@ -81,7 +89,8 @@ const val ADD_FOLDER_TAG = "addFolder"
  * My photos: the side bar, the path row and the content, with the scan lock over them. While locked a veil covers
  * the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
  * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. The top bar,
- * over the path row at every level, holds **+ Add a folder** ([addFolder], as do the empty states). While a photo
+ * over the path row at every level and over the empty states, holds Show by ([showBy]) and **+ Add a folder**
+ * ([addFolder], as do the empty states). While a photo
  * is open ([photoView]) the photo view takes the place of the top bar, the path row and the grid. The message bar
  * from [messages] sits at the bottom of the main column, over either, and they keep room for it: its notices in
  * their order, then the action message; **Show them** goes through [after].
@@ -91,6 +100,7 @@ fun MyPhotosScreen(
     shell: ShellState,
     browse: BrowseState,
     nav: NavState,
+    showBy: ShowByChoice,
     cache: ThumbCache,
     photoView: PhotoViewState,
     messages: MessagesState,
@@ -122,7 +132,7 @@ fun MyPhotosScreen(
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth()) {
-                                TopBar {
+                                TopBar(leading = { ShowByButtons(nav, showBy) }) {
                                     KitButton(
                                         stringResource(Res.string.add_a_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS,
                                         modifier = Modifier.testTag(ADD_FOLDER_TAG), onClick = addFolder::start,
@@ -154,9 +164,28 @@ fun MyPhotosScreen(
     }
 }
 
+/** **Show by**: the choice marked is the one the level on screen belongs to, so it changes together with it. */
+@Composable
+private fun ShowByButtons(nav: NavState, showBy: ShowByChoice) {
+    val shown by nav.shown.collectAsState()
+    // Until the first level is worked out nothing else is drawn, and the choice is the one it will have.
+    val inForce = shown?.level?.key?.showBy ?: nav.showBy
+    JoinedChoices(
+        stringResource(Res.string.show_by),
+        ShowBy.entries.map { choice ->
+            val words = when (choice) {
+                ShowBy.FOLDER -> Res.string.show_by_folder
+                ShowBy.DATE_TAKEN -> Res.string.show_by_date_taken
+                ShowBy.CAMERA -> Res.string.show_by_camera
+            }
+            JoinedChoice(stringResource(words), chosen = choice == inForce) { showBy.choose(choice) }
+        },
+    )
+}
+
 /**
  * The path row for [level] (null while nothing is shown, which is the top level): "My photos" alone at the top; inside
- * a group, **Up to** the level above, every earlier part as a button and the folder's full place under the path.
+ * a group, **Up to** the level above, every earlier part as a button and, by folder, the folder's full place under the path.
  */
 @Composable
 private fun MyPhotosPathRow(level: GroupLevel?, nav: NavState) {

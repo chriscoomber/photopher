@@ -4,6 +4,7 @@ import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
 import photopher.core.library.PhotoSummary
 import photopher.core.library.TrackedFolder
+import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
 import photopher.core.place.FolderId
@@ -44,8 +45,8 @@ class TestLibrary {
         photos.values.removeAll { it.folder == FolderId(id) }
     }
 
-    fun photo(id: Long, folder: Long, name: String, takenAt: LocalDateTime? = null) {
-        photos[PhotoId(id)] = PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(name), takenAt)
+    fun photo(id: Long, folder: Long, name: String, takenAt: LocalDateTime? = null, camera: Camera = Camera.NOT_RECORDED) {
+        photos[PhotoId(id)] = PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(name), takenAt, camera)
     }
 
     fun removePhoto(id: Long) {

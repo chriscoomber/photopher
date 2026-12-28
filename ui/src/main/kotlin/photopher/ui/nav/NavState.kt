@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import photopher.core.grouping.GroupKey
 import photopher.core.grouping.GroupLevel
 import photopher.core.grouping.Grouping
+import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 
@@ -26,12 +27,12 @@ data class ScrollSpot(val index: Int, val offset: Int) {
     }
 }
 
-/** The photo open in the photo view: the group it was opened from, and the photo on screen now. */
+/** The photo open in the photo view: the level it was opened from, whose photos it steps through, and the photo on screen now. */
 data class OpenPhoto(val from: GroupKey, val photo: PhotoId)
 
 /**
- * Where the user is in My photos: the place (the keys of the path parts after "My photos"; empty at the top level)
- * and the scroll position of each level on the way down to it.
+ * Where the user is in My photos: how the photos are shown ([ShowBy]), the place in it (the keys of the path parts
+ * after "My photos"; empty at the top level) and the scroll position of each level on the way down to it.
  *
  * It works out the level shown from the library snapshot and the place, on [cpu], and keeps the place valid as the
  * snapshot changes: a place that is no longer a level gives way to the nearest level above it that still exists,
@@ -41,12 +42,16 @@ data class OpenPhoto(val from: GroupKey, val photo: PhotoId)
  * closing it shows the same level at the same position.
  *
  * Scroll positions: a level opened from a tile starts at the top; going up or to a path part returns to the
- * position the level had; the positions of levels below the place are forgotten.
+ * position the level had; the positions of levels below the place are forgotten. Changing Show by forgets them all.
+ *
+ * It only moves; saving the Show by chosen is the caller's, before it calls [changeShowBy].
  *
  * Main thread only: its methods are called from the UI, and [scope] collects on the main thread.
  *
  * Working out a level reads only the in-memory snapshot, so nothing expected can fail. An exception there is a bug:
  * it is not caught, so it reaches [scope]'s handling of uncaught failures, like any failure while drawing the UI.
+ *
+ * @param startShowBy the way of showing photos to start with, at its top level; no other is ever shown before it
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavState(
@@ -54,16 +59,23 @@ class NavState(
     grouping: Grouping,
     cpu: CoroutineDispatcher,
     scope: CoroutineScope,
+    startShowBy: ShowBy,
 ) {
     /** The level on screen, and whether the snapshot it came from has any tracked folder. */
     data class Shown(val level: GroupLevel, val anyTracked: Boolean)
 
-    /** One finished computation, with the place it was asked for. */
-    private class Worked(val asked: List<GroupKey>, val shown: Shown)
+    /** A place in My photos: the [path] of keys under the top level of [showBy]. */
+    private data class Place(val showBy: ShowBy, val path: List<GroupKey>) {
+        /** The level at this place. */
+        val key: GroupKey get() = path.lastOrNull() ?: GroupKey.Top(showBy)
+    }
 
-    private val place = MutableStateFlow<List<GroupKey>>(emptyList())
+    /** One finished computation, with the place it was asked for. */
+    private class Worked(val asked: Place, val shown: Shown)
+
+    private val place = MutableStateFlow(Place(startShowBy, emptyList()))
     private val shownState = MutableStateFlow<Shown?>(null)
-    private val spots = HashMap<GroupKey?, ScrollSpot>()
+    private val spots = HashMap<GroupKey, ScrollSpot>()
     private val photoState = MutableStateFlow<OpenPhoto?>(null)
 
     /** The level on screen; null until the first real snapshot has been worked out. */
@@ -71,6 +83,9 @@ class NavState(
 
     /** The photo open in the photo view, or null while My photos shows a level. */
     val photo: StateFlow<OpenPhoto?> get() = photoState
+
+    /** How the photos are shown, or about to be: the [shown] level follows a moment after a change. */
+    val showBy: ShowBy get() = place.value.showBy
 
     /** True while the top level is on screen (or nothing is yet): there is nowhere to go up to. */
     val atTopLevel: Boolean get() = shownState.value?.level?.path.isNullOrEmpty()
@@ -84,7 +99,7 @@ class NavState(
             // A newer snapshot or place cancels an older computation that is still running.
             .mapLatest { (current, asked) ->
                 withContext(cpu) {
-                    Worked(asked, Shown(grouping.levelOrNearest(current, asked), current.trackedFolders.isNotEmpty()))
+                    Worked(asked, Shown(grouping.levelOrNearest(current, asked.showBy, asked.path), current.trackedFolders.isNotEmpty()))
                 }
             }
             .onEach(::show)
@@ -93,44 +108,51 @@ class NavState(
 
     /** Goes into the group of a tile on the shown level. The new level starts at the top. */
     fun open(key: GroupKey) {
-        val here = shownPath() ?: return
+        val here = shownPlace() ?: return
         spots.remove(key)
-        moveTo(here + key)
+        moveTo(here.copy(path = here.path + key))
     }
 
     /** Goes up one level; does nothing at the top level. From a combined chain it goes to the level above the chain. */
     fun up() {
-        val here = shownPath() ?: return
-        if (here.isEmpty()) return
-        moveTo(here.dropLast(1))
+        val here = shownPlace() ?: return
+        if (here.path.isEmpty()) return
+        moveTo(here.copy(path = here.path.dropLast(1)))
     }
 
     /** Goes straight to the path part [key] of the shown level, or to the top level when [key] is null. */
     fun goTo(key: GroupKey?) {
-        val here = shownPath() ?: return
-        if (key == null) return moveTo(emptyList())
-        val index = here.indexOf(key)
-        if (index >= 0) moveTo(here.subList(0, index + 1))
+        val here = shownPlace() ?: return
+        if (key == null) return moveTo(here.copy(path = emptyList()))
+        val index = here.path.indexOf(key)
+        if (index >= 0) moveTo(here.copy(path = here.path.subList(0, index + 1)))
+    }
+
+    /** Goes to the top level of [showBy], scrolled to the top, from wherever the user is. Nothing leads back to the place she left. */
+    fun changeShowBy(showBy: ShowBy) {
+        closePhoto()
+        spots.clear()
+        moveTo(Place(showBy, emptyList()))
     }
 
     /**
-     * Leaves the photo view, if open, and shows the top-level group [key] from its top; null shows the top level.
-     * Used to go straight to a group from a message, from wherever the user is.
+     * Leaves the photo view, if open, and shows the top-level group [key] by folder, from its top; null shows the top
+     * level by folder. Used to go straight to a folder from a message, from wherever the user is and however the
+     * photos are shown.
      */
-    fun showTopLevelGroup(key: GroupKey?) {
+    fun showTopLevelFolder(key: GroupKey?) {
         closePhoto()
-        if (key == null) return moveTo(emptyList())
-        spots.remove(key)
-        moveTo(listOf(key))
+        if (key != null) spots.remove(key)
+        moveTo(Place(ShowBy.FOLDER, listOfNotNull(key)))
     }
 
-    /** Opens photo [id] of the shown level in the photo view. Does nothing at the top level, which has no photos of its own. */
+    /** Opens photo [id] of the shown level in the photo view: one of the group's own photos, or a loose one. */
     fun openPhoto(id: PhotoId) {
-        val from = shownState.value?.level?.key ?: return
-        photoState.value = OpenPhoto(from, id)
+        val here = shownPlace() ?: return
+        photoState.value = OpenPhoto(here.key, id)
     }
 
-    /** Shows photo [id] instead of the open one, from the same group. Does nothing while no photo is open. */
+    /** Shows photo [id] instead of the open one, from the same level. Does nothing while no photo is open. */
     fun stepTo(id: PhotoId) {
         val open = photoState.value ?: return
         photoState.value = open.copy(photo = id)
@@ -141,32 +163,37 @@ class NavState(
         photoState.value = null
     }
 
-    /** Records where the grid of level [key] (null: the top level) is scrolled to. Ignored for any level but the one shown. */
-    fun scrolled(key: GroupKey?, spot: ScrollSpot) {
+    /** Records where the grid of level [key] is scrolled to. Ignored for any level but the one shown. */
+    fun scrolled(key: GroupKey, spot: ScrollSpot) {
         // Only the level being shown: a level just left (for one above or inside it) may still report for a frame,
         // moved by the layout changing round it, and that is not where the user left it.
-        if (key == place.value.lastOrNull()) spots[key] = spot
+        if (key == place.value.key) spots[key] = spot
     }
 
-    /** Where the grid of level [key] (null: the top level) should start: its remembered position, or the top. */
-    fun scrollFor(key: GroupKey?): ScrollSpot = spots[key] ?: ScrollSpot.TOP
+    /** Where the grid of level [key] should start: its remembered position, or the top. */
+    fun scrollFor(key: GroupKey): ScrollSpot = spots[key] ?: ScrollSpot.TOP
 
-    private fun shownPath(): List<GroupKey>? = shownState.value?.level?.path?.map { it.key }
+    /**
+     * The place of the level on screen. Null while nothing is, and for the moment after a change of Show by when the
+     * old level is still on screen: a click on it then must not bring the old way of showing back.
+     */
+    private fun shownPlace(): Place? {
+        val level = shownState.value?.level ?: return null
+        return placeOf(level).takeIf { it.showBy == showBy }
+    }
 
-    private fun moveTo(target: List<GroupKey>) {
-        forgetBelow(target)
+    private fun placeOf(level: GroupLevel) = Place(level.key.showBy, level.path.map { it.key })
+
+    private fun moveTo(target: Place) {
+        // Only the positions of the levels on the way down to the target are kept.
+        spots.keys.retainAll { it == GroupKey.Top(target.showBy) || it in target.path }
         place.value = target
     }
 
     private fun show(worked: Worked) {
         shownState.value = worked.shown
-        val actual = worked.shown.level.path.map { it.key }
+        val actual = placeOf(worked.shown.level)
         // Only settle the place the computation was for: a newer place asked for meanwhile wins.
         if (place.value == worked.asked && actual != worked.asked) moveTo(actual)
-    }
-
-    /** Keeps the positions of the top level and of the levels on [path] only. */
-    private fun forgetBelow(path: List<GroupKey>) {
-        spots.keys.retainAll { it == null || it in path }
     }
 }

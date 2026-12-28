@@ -19,7 +19,23 @@
     <string name="my_photos">My photos</string>
     <string name="up_to">Up to %1$s</string>
     <string name="path_separator">›</string>
+    <string name="show_by">Show by:</string>
+    <string name="show_by_folder">Folder</string>
+    <string name="show_by_date_taken">Date taken</string>
+    <string name="show_by_camera">Camera</string>
     <string name="photos_in_this_folder">Photos in this folder</string>
+    <!-- A month and a year: Photos taken in December 2019. -->
+    <string name="photos_taken_in">Photos taken in %1$s %2$s</string>
+    <!-- Two forms, by the camera's first letter. A language that needs only one writes the same words in both. -->
+    <string name="photos_taken_with_a">Photos taken with a %1$s</string>
+    <string name="photos_taken_with_an">Photos taken with an %1$s</string>
+    <string name="date_not_known">Date not known</string>
+    <string name="date_not_known_reason">These photos don&#39;t have the date they were taken saved in them.</string>
+    <string name="camera_not_known">Camera not known</string>
+    <string name="camera_not_known_reason">These photos don&#39;t have the camera saved in them.</string>
+    <string name="model_not_known">Model not known</string>
+    <string name="model_not_known_reason_a">These photos were taken with a %1$s, but the camera model isn&#39;t saved in them.</string>
+    <string name="model_not_known_reason_an">These photos were taken with an %1$s, but the camera model isn&#39;t saved in them.</string>
     <string name="empty_no_folders_heading">No photos yet.</string>
     <string name="empty_no_folders_body">Tell Photopher which folder your photos are in.</string>
     <string name="empty_nothing_found_heading">We didn&#39;t find any photos in your folders.</string>

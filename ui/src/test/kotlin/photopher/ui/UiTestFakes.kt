@@ -13,6 +13,7 @@ import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
 import photopher.core.library.PhotoSummary
 import photopher.core.library.TrackedFolder
+import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
@@ -21,9 +22,12 @@ import photopher.core.place.UpperCaseUtf16PathKeys
 import photopher.core.ports.DriveDetails
 import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.SaveResult
+import photopher.core.ports.SettingsFile
+import photopher.core.ports.SettingsLoad
 import photopher.core.ports.StoredPreview
 import photopher.core.ports.ThumbnailStore
 import photopher.core.ports.FolderPicker
+import photopher.core.settings.Settings
 import photopher.core.tracking.AddCheck
 import photopher.core.tracking.PickedFolder
 import photopher.core.tracking.Suggestion
@@ -204,8 +208,8 @@ fun trackedFolder(
 fun folderNode(id: Long, path: String, parent: Long? = null, drive: DriveIdentity = snapshotDrive) =
     FolderNode(FolderId(id), drive, path, UpperCaseUtf16PathKeys.keyOf(path), parent?.let { FolderId(it) })
 
-fun photoSummary(id: Long, folder: Long, fileName: String, takenAt: LocalDateTime? = null) =
-    PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(fileName), takenAt)
+fun photoSummary(id: Long, folder: Long, fileName: String, takenAt: LocalDateTime? = null, camera: Camera = Camera.NOT_RECORDED) =
+    PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(fileName), takenAt, camera)
 
 fun snapshotOf(
     version: Long,
@@ -250,5 +254,20 @@ class FakeFolderAdding : FolderAdding {
     override suspend fun add(picked: PickedFolder, name: String): SaveResult<TrackedFolderId> {
         added += picked to name
         return addAnswer(picked, name)
+    }
+}
+
+/** A settings file in memory holding [content]. [answer] is what each save gives, and can suspend or throw. */
+class FakeSettingsFile(var content: Settings = Settings()) : SettingsFile {
+    val saved = mutableListOf<Settings>()
+    var answer: suspend () -> SaveResult<Unit> = { SaveResult.Ok(Unit) }
+
+    override suspend fun load(): SettingsLoad = SettingsLoad.Ok(content)
+
+    override suspend fun save(settings: Settings): SaveResult<Unit> = answer().also {
+        if (it is SaveResult.Ok) {
+            content = settings
+            saved += settings
+        }
     }
 }

@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class GroupingTopLevelKeyTest {
-    private val grouping = Grouping(NameOrder.forLocale(Locale.ENGLISH))
+    private val grouping = Grouping(Locale.ENGLISH)
 
     @Test
     fun `a top-level tracked folder's key is the folder its tile opens`() {
