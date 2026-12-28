@@ -83,3 +83,14 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   the other, because that one has its own tile in My photos.
 - **Changes.** S-06 (both the text in `ux.md` and the `11-folders.html` wireframe).
 - **Approved.** Owner, Step 4 batch 4 review (2026-12-28).
+
+### CHG-06: The keyboard in the full window explanation
+
+- **Date.** 2026-12-28
+- **Change.** The explanation shown on entering full window mode (D-14) follows the same keyboard rule as every
+  other dialog. It opens with the focus on **OK**, Tab moves between **Don't show this again** and **OK**, and
+  Enter or Space presses the button with the focus. `ux.md` says that any other key does nothing to it; that
+  still holds for all keys not named here or in UX-29 step 3. A stray Enter closes it as **OK** does, so it
+  shows again the next time.
+- **Changes.** UX-29 step 3 (its last point) and D-14.
+- **Approved.** Owner, plan check after F10 (2026-12-28).

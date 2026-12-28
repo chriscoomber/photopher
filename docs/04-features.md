@@ -2437,9 +2437,12 @@ there, and is told how it works.
 - **The explanation** (D-14) on every entry unless she chose **Don't show this again**, which is saved in the settings
   file (C-Prefs). Each key and click does what UX-29 step 3 says. Three things differ from the dialogs built so
   far: the left and right arrows step instead of moving between its buttons; **Leave full window**, **Previous** and
-  **Next** behind it can be clicked; and the mouse's back button closes it, as **OK** does. Enter, Space and Tab:
-  deferred question 1. If the choice can't be saved, D-14 closes as with
+  **Next** behind it can be clicked; and the mouse's back button closes it, as **OK** does. The rest is as in every
+  dialog (CHG-06): it opens with the focus on **OK**, Tab moves between its two buttons, and Enter or Space presses
+  the one with the focus. If the choice can't be saved, D-14 closes as with
   **OK** and shows again next time.
+- **The mouse's back button in every dialog** does the same as Escape (ux.md 4.2 rule 9), so it presses the safe
+  button. The dialogs built before this one, those on Welcome included, ignore it.
 - **The first and last notice** (M-23), going as UX-29 step 6 says.
 - **Leaving**: the button, Escape or the mouse's back button returns to the photo view at the photo she had reached.
 - **Messages wait** (ux.md 3.5). A message showing on entry, or raised meanwhile (a copy that finishes), shows again
@@ -2468,7 +2471,7 @@ the "don't show again" choice), REQ-SETTINGS-04.
   "A scan lock starts" (F19), "Stepping to a photo whose file has gone" (F17).
 - **UX-30**, except editing (F29). **UX-08** step 4 (p: **Show in full window**).
 - **S-11** (p); **S-07** (p); **D-14**; **M-23**; **ux.md 3.1** rows "Full window mode" and "Settings"; **3.5** "In full window
-  mode" (p); **4.2** rules 1, 6 and 9 for S-11 and Settings; **T-14**, **T-15**.
+  mode" (p); **4.2** rules 1, 6 and 9 for S-11 and Settings, and rule 9's back button for every dialog; **CHG-06**; **T-14**, **T-15**.
 - **Visual items**: style guide 7.15 (all but video, the lock and M-09), 7.12 (Settings page, Full window section), 7.14
   (**Show in full window**), section 9; V-D32 to V-D39; V-T21, V-T22.
 
@@ -2480,8 +2483,8 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
    window's size and frame don't change, and only the listed controls are on screen. Resizing refits the photo.
 2. D-14 appears on every entry until **Don't show this again**, and after that not at all, also after a restart. It
    doesn't come back while stepping in one visit. **OK**, Escape, the back button, the arrows (which also step),
-   **Previous** / **Next** and **Leave full window** each do as UX-29 step 3 says; other keys and clicks do nothing to it
-   (Enter, Space and Tab as deferred question 1 is settled).
+   **Previous** / **Next** and **Leave full window** each do as UX-29 step 3 says; Enter, Space and Tab work as
+   CHG-06 says, and it opens with the focus on **OK**; other keys and clicks do nothing to it.
 3. The arrow keys step through the same set in the same order as the photo view, from a folder, a month, a loose set
    and an album.
 4. With the pointer in an edge strip only that side's control slides in, and it goes 300 ms after the pointer leaves
@@ -2498,7 +2501,8 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
 10. S-11 with D-14, M-23 and both edge controls, S-07, and the photo view's button row (from My photos and from an album)
     fit at 1024 × 640 in all four appearance combinations. **Leave full window** is never covered.
 11. The build, all automated tests and the build checks pass on the development machine.
-12. **Owner check** in the running app: enter full window mode from a folder and from an album, step with the keys and the
+12. In every dialog, on Welcome too, the mouse's back button does what Escape does, and does nothing during a lock.
+13. **Owner check** in the running app: enter full window mode from a folder and from an album, step with the keys and the
     edge controls, on light and dark photos; the taskbar stays visible. Turn the explanation off, restart, and turn
     it back on in Settings.
 
@@ -2507,13 +2511,9 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
 **Priority.** Must.
 
 **Deferred questions.**
-1. **Enter, Space and Tab in D-14.** UX-29 step 3 says any other key does nothing to it, "so it is not lost before it
-   has been read". The owner's rule since F10 is that Enter presses the button with the focus in every dialog.
-   Suggested: follow the owner's rule here too, with the focus on **OK** as it opens, so the keyboard can reach
-   both buttons. A stray Enter loses little, as D-14 shows again next time. This departs from UX-29, so it needs
-   the owner's yes and a `CHG-…` entry.
-2. **The mouse's back button in the other dialogs.** ux.md 4.2 rule 9 says it does the same as Escape, which closes a
-   dialog, but the dialogs built so far ignore it. Suggested: F13 makes it work in all of them, one rule for all.
+1. **Enter, Space and Tab in D-14.** Settled by the owner: as in every other dialog (CHG-06).
+2. **The mouse's back button in the other dialogs.** Settled by the owner: F13 makes it the same as Escape in all of
+   them, as ux.md 4.2 rule 9 says.
 
 ---
 
