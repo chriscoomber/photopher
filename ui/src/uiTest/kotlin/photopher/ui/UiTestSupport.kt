@@ -1,16 +1,17 @@
 package photopher.ui
 
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
@@ -24,13 +25,16 @@ import photopher.core.library.TrackedFolder
 import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.PhotoId
+import photopher.core.photo.Verdict
 import photopher.core.place.DriveIdentity
 import photopher.core.place.FolderId
 import photopher.core.place.LocationKey
 import photopher.core.place.TrackedFolderId
 import photopher.core.place.UpperCaseUtf16PathKeys
+import photopher.core.ports.ChoiceMade
 import photopher.core.ports.Clock
 import photopher.core.ports.DriveDetails
+import photopher.core.ports.FolderPicker
 import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
@@ -39,25 +43,26 @@ import photopher.core.ports.SettingsLoad
 import photopher.core.ports.StoredPreview
 import photopher.core.ports.TargetSize
 import photopher.core.ports.ThumbnailStore
-import photopher.core.ports.FolderPicker
 import photopher.core.settings.Settings
 import photopher.core.tracking.AddCheck
 import photopher.core.tracking.NameRules
 import photopher.core.tracking.PickedFolder
 import photopher.core.tracking.Suggestion
-import photopher.core.work.LockOutcome
 import photopher.core.work.LockKind
+import photopher.core.work.LockOutcome
 import photopher.core.work.LockState
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoFacts
-import photopher.services.review.LeftOutFolder
-import photopher.services.review.LeftOutItem
-import photopher.services.review.LeftOutReview
-import photopher.services.settings.Prefs
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
+import photopher.services.review.ImageMarks
+import photopher.services.review.LeftOutFolder
+import photopher.services.review.LeftOutItem
+import photopher.services.review.LeftOutReview
+import photopher.services.review.Mark
+import photopher.services.settings.Prefs
 import photopher.services.tracking.FolderAdding
 import photopher.services.tracking.FolderTracking
 import photopher.services.welcome.WelcomeActions
@@ -128,6 +133,8 @@ class FakeStore : ThumbnailStore {
     override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> =
         SaveResult.Ok(Unit).also { previews.forEach { this.previews[it.photoId] = it } }
 
+    override suspend fun remove(ids: Collection<PhotoId>): SaveResult<Unit> = SaveResult.Ok(Unit).also { ids.forEach(previews::remove) }
+
     override suspend fun previewFingerprints(ids: Collection<PhotoId>): Map<PhotoId, Fingerprint> =
         ids.mapNotNull { id -> previews[id]?.let { id to it.fingerprint } }.toMap()
 }
@@ -161,12 +168,15 @@ class FakePictures(var width: Int = 600, var height: Int = 400) : PhotoPictures 
 }
 
 /** Facts for every photo in [snapshot]: taken on Christmas Day 2019 unless the snapshot says otherwise, by a Canon. */
-class FakeFacts(private val snapshot: () -> LibrarySnapshot) : PhotoFactsSource {
+class FakeFacts(private val fileNames: Map<Long, String> = emptyMap(), private val snapshot: () -> LibrarySnapshot) : PhotoFactsSource {
+    /** The photo's file name: its own in [fileNames], or one made from its number. */
+    fun nameOf(id: PhotoId): String = fileNames[id.value] ?: "IMG_${id.value}.JPG"
+
     override suspend fun facts(id: PhotoId): PhotoFacts? {
         val current = snapshot()
         val photo = current.photos[id] ?: return null
         val folder = current.folders[photo.folder] ?: return null
-        return PhotoFacts(photo.takenAt, Camera("Canon", "Canon EOS 450D"), "IMG_${id.value}.JPG", folder.path)
+        return PhotoFacts(photo.takenAt, Camera("Canon", "Canon EOS 450D"), nameOf(id), folder.path)
     }
 }
 
@@ -234,11 +244,77 @@ class FakeSettings(showBy: ShowBy) : SettingsFile {
 class FakeReview(@Volatile var folders: List<LeftOutFolder>, private val pictures: FakePictures) : LeftOutReview {
     val shown: MutableList<PhotoId> = java.util.Collections.synchronizedList(mutableListOf())
 
-    override suspend fun leftOut(): List<LeftOutFolder> = folders
+    /** Whether an image still waits to be checked; one that doesn't is listed only when asked to be kept. */
+    var waits: (PhotoId) -> Boolean = { true }
+
+    override suspend fun leftOut(keep: Set<PhotoId>): List<LeftOutFolder> = folders
+        .map { folder -> folder.copy(images = folder.images.filter { waits(it.id) || it.id in keep }) }
+        .filter { it.images.isNotEmpty() }
 
     override suspend fun show(id: PhotoId, target: TargetSize): ImageResult {
         shown += id
         return pictures.load(id, target)
+    }
+}
+
+/**
+ * Marks kept in memory, with [snapshot] and [review]'s list following them as the real library does. A photo taken out
+ * is listed under the heading of its folder's path. While [full], nothing can be saved.
+ */
+class FakeMarks(private val snapshot: MutableStateFlow<LibrarySnapshot>, private val review: FakeReview, private val nameOf: (PhotoId) -> String) : ImageMarks {
+    val choices = ConcurrentHashMap<PhotoId, Verdict>()
+    @Volatile var full = false
+    private val photosAtFirst = snapshot.value.photos
+    private val listedAtFirst = review.folders.flatMap { folder -> folder.images.map { it.id } }.toSet()
+
+    init { review.waits = { verdictOf(it) == Verdict.LEFT_OUT } }
+
+    override suspend fun markPhoto(id: PhotoId) = mark(listOf(id), Verdict.LEFT_OUT, Verdict.PHOTO)
+    override suspend fun markNotPhotos(ids: List<PhotoId>) = mark(ids, Verdict.LEFT_OUT, Verdict.NOT_PHOTO)
+    override suspend fun takeOut(id: PhotoId) = mark(listOf(id), Verdict.PHOTO, Verdict.LEFT_OUT)
+
+    override suspend fun undo(mark: Mark): SaveResult<Unit> {
+        if (full) return SaveResult.DiskFull
+        for (made in mark.choices) if (choices[made.id] == made.now) change(made.id, made.before)
+        return SaveResult.Ok(Unit)
+    }
+
+    private fun mark(ids: List<PhotoId>, from: Verdict, choice: Verdict): SaveResult<Mark> {
+        if (full) return SaveResult.DiskFull
+        return SaveResult.Ok(Mark(ids.filter { verdictOf(it) == from }.map { id -> ChoiceMade(id, choices[id], choice).also { change(id, choice) } }))
+    }
+
+    private fun verdictOf(id: PhotoId): Verdict = choices[id] ?: if (id in listedAtFirst) Verdict.LEFT_OUT else Verdict.PHOTO
+
+    private fun change(id: PhotoId, choice: Verdict?) {
+        val before = verdictOf(id)
+        if (choice == null) choices.remove(id) else choices[id] = choice
+        val now = verdictOf(id)
+        if (now == Verdict.LEFT_OUT && review.folders.none { folder -> folder.images.any { it.id == id } }) list(id)
+        snapshot.update { old ->
+            old.copy(
+                version = old.version + 1,
+                photos = if (now == Verdict.PHOTO) old.photos + (id to photoOf(id)) else old.photos - id,
+                leftOutCount = old.leftOutCount - (if (before == Verdict.LEFT_OUT) 1 else 0) + (if (now == Verdict.LEFT_OUT) 1 else 0),
+            )
+        }
+    }
+
+    private fun photoOf(id: PhotoId): PhotoSummary = photosAtFirst[id]
+        ?: review.folders.first { folder -> folder.images.any { it.id == id } }.let { folder ->
+            photoSummary(id.value, folder.id.value, folder.images.first { it.id == id }.fileName)
+        }
+
+    private fun list(id: PhotoId) {
+        val folder = photosAtFirst.getValue(id).folder
+        val item = LeftOutItem(id, nameOf(id))
+        val known = review.folders.find { it.id == folder }
+        review.folders = if (known != null) {
+            review.folders.map { if (it.id == folder) it.copy(images = it.images + item) else it }
+        } else {
+            val place = snapshot.value.folders.getValue(folder).path
+            review.folders + LeftOutFolder(folder, place.substringAfterLast('\\'), place, listOf(item))
+        }
     }
 }
 
@@ -261,14 +337,17 @@ class Rig(
     val outcomes: MutableSharedFlow<LockOutcome> = MutableSharedFlow(extraBufferCapacity = 16),
     showBy: ShowBy = ShowBy.FOLDER,
     leftOut: List<LeftOutFolder> = emptyList(),
+    fileNames: Map<Long, String> = emptyMap(),
 ) {
     val review = FakeReview(leftOut, pictures)
+    private val facts = FakeFacts(fileNames) { snapshot.value }
+    val marks = FakeMarks(snapshot, review, facts::nameOf)
     val settingsFile = FakeSettings(showBy)
 
     fun parts(startOnWelcome: Boolean) = UiParts(
         tracking, adding, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
-        Clock { clock.now() }, startOnWelcome, pictures, FakeFacts { snapshot.value }, sharing, TargetSize.FitWithin(1920, 1080),
-        runBlocking { Prefs.load(settingsFile) }, review,
+        Clock { clock.now() }, startOnWelcome, pictures, facts, sharing, TargetSize.FitWithin(1920, 1080),
+        runBlocking { Prefs.load(settingsFile) }, review, marks,
     )
 }
 

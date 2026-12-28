@@ -145,6 +145,20 @@ class ReviewTest {
         assertFailsWith<IllegalStateException> { review.leftOut() }
     }
 
+    @Test
+    fun `the images to keep are listed too, in the places they would have if they still waited`() {
+        track(1, "C:\\Pics", "Pictures")
+        folder(1, "C:\\Pics"); folder(2, "C:\\Pics\\Albums", 1)
+        leftOut(10, 1, "a.png"); leftOut(12, 1, "c.png")
+        catalog.marked += LeftOutImage(PhotoId(11), FolderId(1), ImageLocation(drive, "C:\\Pics", "b.png"))
+        catalog.marked += LeftOutImage(PhotoId(20), FolderId(2), ImageLocation(drive, "C:\\Pics\\Albums", "z.png"))
+        runTest {
+            val list = review(StandardTestDispatcher(testScheduler)).leftOut(keep = setOf(PhotoId(11), PhotoId(20)))
+            assertEquals(listOf("Pictures" to listOf(10L, 11L, 12L), "Pictures › Albums" to listOf(20L)), list.map { it.heading to it.images.map { image -> image.id.value } })
+        }
+        lists { list -> assertEquals(listOf(10L, 12L), list.single().images.map { it.id.value }) }
+    }
+
     // ---- Showing one ----
 
     @Test

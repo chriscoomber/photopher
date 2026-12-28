@@ -51,10 +51,12 @@ class FakePhotoCatalog : CatalogReader {
         takenAt: LocalDateTime? = null,
         camera: Camera = Camera.NOT_RECORDED,
         folder: String = PHOTO_FOLDER,
+        verdict: Verdict = Verdict.PHOTO,
+        choice: Verdict? = null,
     ) {
         val details = PhotoDetails(takenAt, camera, Orientation.NORMAL, null)
-        val record = ImageRecord(ImageFormat.JPEG, Fingerprint(1, 1), details, 1, Verdict.PHOTO)
-        rows[PhotoId(id)] = CatalogImage(PhotoId(id), ImageLocation(DriveIdentity("D"), folder, fileName), Presence.PRESENT, record)
+        val record = ImageRecord(ImageFormat.JPEG, Fingerprint(1, 1), details, 1, verdict)
+        rows[PhotoId(id)] = CatalogImage(PhotoId(id), ImageLocation(DriveIdentity("D"), folder, fileName), Presence.PRESENT, record, choice)
     }
 
     override suspend fun image(id: PhotoId): CatalogImage? {
@@ -67,9 +69,16 @@ class FakePhotoCatalog : CatalogReader {
     override suspend fun trackedFolders(): List<TrackedFolder> = error("unused")
     override suspend fun appState(): AppState = error("unused")
     override suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts = error("unused")
-    override suspend fun leftOutImages(): List<LeftOutImage> {
+    /** The images [leftOutImages] was asked for besides the waiting ones, at each call. */
+    val alsoAsked = mutableListOf<Set<PhotoId>>()
+
+    /** Known images that no longer wait: listed only when asked for. */
+    val marked = mutableListOf<LeftOutImage>()
+
+    override suspend fun leftOutImages(also: Set<PhotoId>): List<LeftOutImage> {
         failWith?.let { throw it }
-        return leftOut
+        alsoAsked += also
+        return leftOut + marked.filter { it.id in also }
     }
 }
 

@@ -38,6 +38,7 @@ import photopher.core.ports.AnalysisResult
 import photopher.core.ports.AnalyzerReadiness
 import photopher.core.ports.CatalogReader
 import photopher.core.ports.CatalogWriter
+import photopher.core.ports.ChoiceMade
 import photopher.core.ports.DecodeResult
 import photopher.core.ports.Clock
 import photopher.core.ports.DecodeRoute
@@ -283,6 +284,10 @@ class FakeAnalyzer(private val outcome: () -> AnalysisResult = { AnalysisResult.
 class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) : CatalogReader, CatalogWriter {
     class Row(val id: PhotoId, var record: ImageRecord, val folder: String, val name: String) {
         var presence: Presence = Presence.PRESENT
+
+        /** The user's own choice, which wins over the record's verdict. */
+        var choice: Verdict? = null
+        val verdict: Verdict get() = choice ?: record.autoVerdict
     }
 
     /** One call of replaceSkippedItems. */
@@ -371,10 +376,11 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
                 PhotoId(nextId++).also { rows[key] = Row(it, item.record, item.location.folderPath, item.location.fileName); added += it }
             }
         }
-        val leftOut = ids.filter { checkNotNull(rowById(it)).record.autoVerdict == Verdict.LEFT_OUT }.distinct()
+        val leftOut = ids.filter { checkNotNull(rowById(it)).verdict == Verdict.LEFT_OUT }.distinct()
+        val notPhotos = ids.filter { checkNotNull(rowById(it)).verdict == Verdict.NOT_PHOTO }.toSet()
         changeSets += ChangeSet(
-            photosAdded = (added - leftOut).map { summaryOf(it) }, photosChanged = (changed - leftOut).map { summaryOf(it) },
-            photosReturned = (returned - leftOut).map { summaryOf(it) }, photosReplaced = replaced, imagesLeftOut = leftOut,
+            photosAdded = (added - leftOut).map { summaryOf(it) }, photosChanged = (changed - leftOut - notPhotos).map { summaryOf(it) },
+            photosReturned = (returned - leftOut - notPhotos).map { summaryOf(it) }, photosReplaced = replaced, imagesLeftOut = leftOut,
         )
         afterCommit(number)
         return SaveResult.Ok(ids)
@@ -419,7 +425,7 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         if (changed.isNotEmpty()) changeSets += ChangeSet(trackedFoldersChanged = changed.map { it.copy(reachedByOuter = changes.getValue(it.id)) })
     }
 
-    override suspend fun leftOutImages(): List<LeftOutImage> = error("the scanner never lists left-out images")
+    override suspend fun leftOutImages(also: Set<PhotoId>): List<LeftOutImage> = error("the scanner never lists left-out images")
 
     override suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts {
         val rootKey = pathKeys.keyOf(root)
@@ -429,8 +435,8 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
             row.presence == Presence.PRESENT && rootKey.covers(key) && exceptKeys.none { it.covers(key) }
         }
         return ImageCounts(
-            photos = covered.count { it.record.autoVerdict == Verdict.PHOTO },
-            leftOut = covered.count { it.record.autoVerdict == Verdict.LEFT_OUT },
+            photos = covered.count { it.verdict == Verdict.PHOTO },
+            leftOut = covered.count { it.verdict == Verdict.LEFT_OUT },
         )
     }
 
@@ -455,6 +461,10 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         return PhotoSummary(id, FolderId(0), pathKeys.keyOf(row.name), row.record.details.takenAt, row.record.details.camera)
     }
 
+    override suspend fun chooseImages(ids: List<PhotoId>, from: Verdict, choice: Verdict): SaveResult<List<ChoiceMade>> = error("the scanner makes no choices")
+
+    override suspend fun undoChoices(choices: List<ChoiceMade>): SaveResult<Unit> = error("the scanner makes no choices")
+
     override suspend fun markMissing(drive: DriveIdentity, findings: WalkFindings): SaveResult<List<PhotoId>> {
         yield()
         if (diskFullOnMissing) return SaveResult.DiskFull
@@ -478,7 +488,7 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         queriedFolders.add(folderPath)
         val folderKey = pathKeys.keyOf(folderPath).value
         return rows.filterKeys { it.first == folderKey }.values.map {
-            StoredFile(it.id, PathKey(pathKeys.keyOf(it.name).value), it.record.fingerprint, it.presence, IdentityDetails.of(it.record.details), it.record.autoVerdict)
+            StoredFile(it.id, PathKey(pathKeys.keyOf(it.name).value), it.record.fingerprint, it.presence, IdentityDetails.of(it.record.details), it.verdict, it.choice)
         }
     }
 
@@ -509,7 +519,17 @@ class FakePreviews : ThumbnailStore {
     var beforeCommit: suspend (batchNumber: Int) -> Unit = {}
     var afterCommit: suspend (batchNumber: Int) -> Unit = {}
 
-    override suspend fun put(preview: StoredPreview): SaveResult<Unit> = error("unused")
+    override suspend fun put(preview: StoredPreview): SaveResult<Unit> {
+        if (diskFull) return SaveResult.DiskFull
+        byId[preview.photoId] = preview
+        return SaveResult.Ok(Unit)
+    }
+
+    override suspend fun remove(ids: Collection<PhotoId>): SaveResult<Unit> {
+        ids.forEach(byId::remove)
+        return SaveResult.Ok(Unit)
+    }
+
     override suspend fun get(id: PhotoId): StoredPreview? = byId[id]
 
     override suspend fun putAll(previews: List<StoredPreview>): SaveResult<Unit> {

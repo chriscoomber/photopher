@@ -407,7 +407,7 @@ solid, or not decodable, means a photo.
 | **C-Tracking** | Which folders are tracked and what they are called (details below the table). It is the only writer of tracked folders, and so it also keeps the **allowed places** C-Files' guard reads. | `suggestions()`, `pick()`, `checkAdd(path)`, `add(path, name)`, `addSuggested(chosen, completingWelcome)`, `rename(root, name)`, `stopImpact(root)`, `stop(root)`; implements `AllowedPlaces` | `KnownFolders`, `FolderPicker`, `FileSystemPort`, `DriveInfo`, `CatalogReader`, `CatalogWriter` ports; C-NameRules; `LockJobs`; C-WorkQueue (lock state); C-Library |
 | **C-Welcome** | Whether Welcome has been completed, and completing it (S-01): with the chosen suggestions tracked, or with nothing tracked (**Not now**). The suggestions and the Welcome-completed flag are written in **one** catalog transaction, through C-Tracking, so closing the window part-way never leaves folders tracked with Welcome still to show. After that commit it sends FirstScan for the folders just tracked. Once C-Repair can set the started-again flag (M-33), completing Welcome also clears it; until then there is nothing to clear. | `isCompleted(): Boolean`; `complete(chosen: List<Suggestion>): SaveResult`; `skip(): SaveResult` | C-Tracking, `CatalogReader`, `CatalogWriter`, `LockJobs` |
 | **C-Albums** | Create, rename and delete albums; add photos and take them out; undo. | `create`, `rename`, `delete`, `add(photos, album): AddResult`, `takeOut`, `undo`, `checkName` | `CatalogWriter`; C-NameRules; C-Library |
-| **C-Review** | The left-out images review (S-12; REQ-SCAN-20, 25, 28; details below the table). | `leftOut(): ReviewList`, `notPhotos(): ReviewList` (Stretch), `markPhoto(id)`, `markNotPhoto(id)`, `markFolderNotPhotos(folder)`, `undo(mark)`, `show(id, maxSize)` | `CatalogReader`, `CatalogWriter`, `ThumbnailMaker`, `ImageDecoder`, C-GoneFile |
+| **C-Review** | The left-out images review (S-12; REQ-SCAN-20, 25, 28; details below the table). | `leftOut(): ReviewList`, `notPhotos(): ReviewList` (Stretch), `markPhoto(id)`, `markNotPhotos(ids)` (one row, or a folder's), `takeOut(id)` (from the photo view), `undo(mark)`, `show(id, maxSize)` | `CatalogReader`, `CatalogWriter`, `ThumbnailMaker`, `ThumbnailStore`, `ImageDecoder`, C-GoneFile |
 | **C-PhotoAccess** | Load a photo for the large view, full window mode and the clipboard, the right way up, scaled to the size asked for, with plain results when it can't. It prefetches the previous and next photos. **The file is decoded as it is now**, so a file changed since the last check opens in its changed form, its orientation read from the file. A file found gone or stored only online goes to C-GoneFile, and the result is `Gone`. It also reads a photo's **facts** for the details panel from the catalog (more below the table). | `load(id, target): ImageResult` (Loaded, Unreachable, Damaged, Gone); `prefetch(ids, target)`; `facts(id): PhotoFacts?` | `CatalogReader` (where the file is, its recorded details), `FileSystemPort`, `MetadataReader` (the orientation as the file is now), `ImageDecoder`, C-Library, C-GoneFile |
 | **C-Share** | Copy a photo to the clipboard as a picture, at most 24 megapixels (larger photos are scaled down for the copy, 6.5). Stretch: a video as its file. | `copy(id): CopyResult` (Copied, Unreachable, Damaged, Gone, ClipboardBusy) | C-PhotoAccess, `Clipboard` port |
 | **C-Prefs** | The user's settings and their rules (6.4). Loaded once at start. Updates run one at a time: saved first, and only then the new value of `settings`; an update that changes nothing writes nothing. | `load(file)`; `settings: StateFlow<Settings>`; `update(transform): SaveResult` | `SettingsFile` port |
@@ -588,8 +588,10 @@ What the left-out images step adds:
   C-Classifier can't settle does it first look at the pixels, from the bytes already read (one that is
   a photo is then decoded again for its preview). A left-out image gets no preview and is not analysed; only its row is written. So a broken image that is left out
   is not noticed as damaged, but one that needed the look is a damaged photo.
-- **The verdict is judged afresh on every read.** The user's own choice joins with its feature, and
-  then wins.
+- **The verdict is judged afresh on every read, and the user's own choice then wins.** The filter's verdict
+  is stored for every file read. Whether the file gets a preview (and counts as a new photo) follows the
+  result, her choice included; the stored files of a folder carry her choice for this. A different file at
+  a known place starts with no choice.
 - **The walker's "unchanged" rule** is now: present, the same fingerprint, and **a preview if it is a
   photo**. The stored files of a folder carry each row's effective verdict, so an unchanged left-out
   image is never opened again.
@@ -719,15 +721,31 @@ C-Review:
   image, marks every image of that folder still waiting
   for review as not a photo, in **one catalog write and one change set**, with no lock. The mark
   records exactly which images it changed, so its Undo puts back only those;
-- offers undo of each mark (single or whole folder) while S-12 is open;
+- **takes a photo out of My photos** from the photo view (CHG-03): it joins the images waiting in S-12;
+- offers undo of each mark: one from S-12 (single or whole folder) while S-12 is open, one from the photo
+  view while its message shows. **Undo restores the choice each image had before that mark**, which may be
+  none, and only on images that are still present and still have the choice the mark gave them;
 - shows an image on request. Its file being gone goes to C-GoneFile.
 
 What the left-out images step builds of it: the list and showing an image. Folder headings come from
 C-Grouping (`folderHeading`), which knows the top-level groups. Showing reads and decodes exactly as
 C-PhotoAccess does (one shared reader: guarded read, orientation from the bytes, decode to fit), but
 keeps nothing in memory afterwards. Until the gone-file and unreachable features, every problem gives
-`Damaged` and the row stays. The list is read each time S-12 opens; re-reading it on change sets comes
-with marking, as nothing can change it while S-12 is open before then.
+`Damaged` and the row stays. The list is read each time S-12 opens, and again when the library changes
+(4.9).
+
+What the marking step builds of it. Two parts, one role each: the list (`Review`) and the marks (`Marks`,
+behind the `ImageMarks` interface that S-12 and the photo view share). Every mark is one catalog write
+that names the verdict the images must have now (waiting, or photo), so an image that is no longer in that
+state is left alone; it returns the images changed, each with its choice before and after, and that record
+is what Undo gives back to the catalog. A full disk is a value and changes nothing.
+
+An image that becomes a photo, by **It's a photo** or by Undo, gets its preview in the background, in the
+application's scope, straight after the save: read through C-Files, its orientation from those bytes, made
+and stored by C-ThumbMaker under the file's fingerprint as it is now. If it can't be made the choice stands
+and the next check makes it, because a photo without a preview is not "unchanged". After storing, the
+catalog is asked again and a preview of an image that is no longer a photo is removed. Two previews of one
+image are never made side by side, so an old one's removal can't take a newer one with it.
 
 C-Failures shows:
 - disk full during a lock (M-25), on a user action (M-26), or on its own work outside a lock (M-25
@@ -826,9 +844,16 @@ folders for S-12, the IDs of the present ones for the snapshot's load, and a tra
 of photos and left-out images. The development generation is raised once, so that every image is
 judged (3.6).
 
+**What marking adds to the catalog.** `user_verdict` gains the value `LEFT_OUT` (3.2), so the development
+generation is raised. Two writes: give a set of images a choice, and undo that. Both emit one change set by
+what each image now is: a photo is listed as **added** with its summary, a waiting image as **left out**, and
+one she said is no photo as **not a photo** (new, IDs only: the snapshot and the preview store drop it). The
+reads behind the left-out count and list go by the effective verdict; the list can also be asked for given
+images that no longer wait, which S-12 uses for the rows she has marked.
+
 **C-ThumbStore follows the change sets.** C-Root starts its follower right after C-Library has
 subscribed and before anything can write (4.17). For each change set with photos made missing,
-replaced or removed, or images left out, it deletes their previews in one transaction of its own on the writer context
+replaced or removed, or images left out or not photos, it deletes their previews in one transaction of its own on the writer context
 (section 5, "Notifications"). A preview deleted late, after the same photo's returned preview was
 already stored, is found missing by the next check and made again. A deletion that fails (disk
 full, or anything else SQLite throws) is written to the error output and following goes on: a
@@ -841,7 +866,7 @@ preview left behind is only an unused row, and the walker never trusts a missing
 | **C-Metadata** | Read a photo's own recorded details from bytes given by C-Files: date taken, camera, GPS, orientation, pixel size, classifier facts (REQ-BROWSE-04). It never uses file dates for the photo's date. | `read(source): MetadataResult` | metadata-extractor |
 | **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. Its core works on bytes already read; its path form reads only through C-Files. A JPEG is decoded at a reduced scale when the target allows it and Skiko offers it (6.5). | `decode(bytes, orientation, target): DecodeResult`, where the target is a cover size (previews), a fit-within size (views; it may arrive with the performance baseline's photo-open timing) or a most-pixels size (the clipboard copy's 24 megapixels; never scaled up); `SeeThroughCheck.look(bytes)`: see-through, solid or unreadable (a pixel counts when it is more see-through than solid); `decode(path, target)` (reads through `FileSystemPort`, from the performance baseline) | Skia (Skiko), C-Heif, `FileSystemPort` |
 | **C-Heif** | The HEIC boundary. It decodes HEIC **from bytes** (read by C-Files; it never opens the path itself) through the bundled libheif, via the FFM API. It uses the file's embedded thumbnail when that is large enough. | `decode(bytes, maxSize)` | libheif + libde265 (native, decode only), JDK FFM |
-| **C-ThumbMaker** | Make one preview: decode at reduced size, orient, centre-crop to a 240 × 240 square, encode JPEG at the one fixed quality (6.6), and store it. It takes the bytes its caller already read, or a path when it has none (C-Review). The scanner uses only its **render** step (crop and encode a picture already decoded) and stores previews in its writer's batches (C-Scanner's pipeline), so a file is read and decoded once. | `make(id, source): ThumbResult`; `render(picture): preview JPEG or Damaged` | C-Decoder, C-ThumbStore |
+| **C-ThumbMaker** | Make one preview: decode at reduced size, orient, centre-crop to a 240 × 240 square, encode JPEG at the one fixed quality (6.6), and store it. It takes the bytes its caller already read (C-Review reads the file of an image that becomes a photo). The scanner uses only its **render** step (crop and encode a picture already decoded) and stores previews in its writer's batches (C-Scanner's pipeline), so a file is read and decoded once. | `make(id, source): ThumbResult`; `render(picture): preview JPEG or Damaged` | C-Decoder, C-ThumbStore |
 | **C-Country** (Should) | Country from a GPS position, offline: the containing country, else the closest (REQ-GROUP-08). | `countryAt(lat, lon)` | JTS, bundled Natural Earth data (ADR 0014) |
 
 #### platform
@@ -1190,6 +1215,20 @@ search add their own sources later).
 - **C-Kit**: a place item with a warning triangle, the review page (heading, rows in one card per
   folder, picture area in both layouts), and one more line in the empty-state block.
 
+**What marking images builds of the UI.**
+- **C-ReviewUi**: `ReviewState` holds the marks of this visit and draws them over the list (4.9).
+- **C-PhotoUi**: **Not a photo**, after **Copy picture**, and the move to the next photo (4.10).
+- **C-Messages**: M-35, the first action message with an **Undo**. It carries the mark it undoes. It goes on
+  its **OK**, on the next action message, on its **Undo**, and when S-12 marks the same image (an Undo left
+  there would do nothing; a departure from ux.md 3.5).
+- **A double-click counts once.** What sits under the pointer changes when a mark is made (the next photo, or
+  **Undo** where **Not a photo** was), and rows can move, so for half a second after a mark or an Undo
+  another one on the same screen is ignored. One rule, used by the photo view's button and by S-12.
+- **A mark or Undo that can't be saved**, for a full disk or anything unexpected, changes nothing on screen
+  and is reported on the error output until M-26 exists.
+- **C-Kit**: a row and a folder heading end in either buttons or a ticked status with an optional **Undo**. The
+  keyboard's focus moves to the button that takes the pressed one's place.
+
 #### ai (AI edition only)
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
@@ -1302,7 +1341,7 @@ erDiagram
         int modified_at "staleness fingerprint"
         text format "JPEG PNG HEIC WEBP"
         text auto_verdict "PHOTO or LEFT_OUT"
-        text user_verdict "PHOTO, NOT_PHOTO or null"
+        text user_verdict "PHOTO, LEFT_OUT, NOT_PHOTO or null"
         text taken_at "identity, as recorded, nullable"
         text camera_make "identity, nullable"
         text camera_model "identity, nullable"
@@ -1396,6 +1435,16 @@ The rules the model carries are below (ADR 0007, ADR 0008).
   3. otherwise the classifier's.
 
   Only present photos get previews and embeddings.
+- **The user's choice** is one of three, and gives the image one of three states:
+
+  | Choice | Set by | The image is |
+  |---|---|---|
+  | none | – | what the classifier says: a photo, or waiting |
+  | `PHOTO` | **It's a photo** | a photo |
+  | `LEFT_OUT` | **Not a photo** in the photo view (CHG-03) | waiting to be checked: counted and listed in S-12 |
+  | `NOT_PHOTO` | **Not a photo** or **None of these are photos** in S-12 | in neither place: not shown, counted or listed |
+
+  Every count and list of left-out images means the present waiting ones.
 
 **Presence**
 - **`PRESENT`** means the file was there at the last check, or at the last use of the file.
@@ -1471,6 +1520,7 @@ The same place on a different drive can be a separate tracked folder (REQ-SCAN-0
 | Allowed places (a copy of the tracked places, for the guard) | C-Tracking | Process, loaded from the catalog at start |
 | Decoded previews | C-ThumbCache | Process, bounded by bytes |
 | Marks with Undo on S-12 | C-ReviewUi | While S-12 is open |
+| The photo view's last **Not a photo**, for its Undo | C-Messages (in M-35) | While M-35 shows |
 | Show by, the place in it, scroll positions, the open photo and the level it was opened from | C-Nav | Process (Show by also in settings) |
 | Prefetched pictures (at most three) | C-PhotoAccess | Process |
 | Selection, messages | C-Selection, C-Messages | Process |
@@ -1648,7 +1698,7 @@ sequenceDiagram
                         Scan->>Id: judge(stored identity, new identity)
                         Note over Scan,Id: Same means edited, Different means forget old row and make a new one
                     end
-                    Scan->>Cls: classify, unless a user choice or the copies folder decides
+                    Scan->>Cls: classify, then the copies folder or the user's choice wins
                     opt effective verdict is Photo
                         Scan->>TM: make preview
                         opt AI edition
@@ -1918,19 +1968,25 @@ sequenceDiagram
     W-->>R: change set, count goes down, photo appears in its groups
     Rev->>TM: make its preview in the background, within 5 s
     R->>Rev: undo(mark) while S-12 is open
-    Rev->>W: clear the choice, the preview goes with the change set
+    Rev->>W: restore each image's earlier choice, the preview goes with the change set
 ```
 
 - **Not a photo** stores `NOT_PHOTO` in the same way.
-- **None of these are photos** (on every folder heading with at least one waiting image):
-  `markFolderNotPhotos(folder)` stores
-  `NOT_PHOTO` for every waiting image directly in that folder in one transaction, so one change set
-  updates the count once. The returned mark lists the image IDs it changed; Undo clears the choice
-  on exactly those in one transaction. A full disk changes nothing and gives M-26.
+- **None of these are photos** (on every folder heading with at least one waiting image) stores
+  `NOT_PHOTO` for the folder's images that are listed as waiting, in one transaction, so one change set
+  updates the count once. The returned mark lists the images it changed, each with its earlier choice; Undo
+  restores exactly those in one transaction. A full disk changes nothing and gives M-26.
+- **Undo restores the earlier choice**, it doesn't clear it: an image taken out in the photo view and then
+  marked here is waiting again after Undo, where the classifier alone would make it a photo.
 - **The way in** shows the left-out count from the snapshot: present images whose effective verdict
   is left out, including those in unreachable folders.
 - **The list itself** comes from the catalog, not the snapshot: C-Review re-reads it when a change
   set touches images (during a lock, at most as often as the snapshot is republished).
+  - The signal is the new snapshot itself, so the headings are worked out from the same library.
+  - Each read also asks for the images she marked during this visit, or is marking now, so their rows keep
+    their places by the same ordering rule; the screen draws their status over them. A read that began before
+    a mark is done again. Leaving S-12 forgets the marks.
+  - An image shown whose row has gone gives way to the start line.
 - **During a lock** the screen is greyed out like any other. Rows with **Undo** keep it, and the
   list follows the change sets.
 - **Built first** (with the filter): the way in, the list, and Show. Showing one image cancels the one
@@ -1986,6 +2042,11 @@ sequenceDiagram
 
 - **Copy picture, Ctrl+C, Edit, and (Stretch) Save as a copy and Change the original** use the same
   path, with the action passed to C-AfterChange for M-32's wording.
+- **Not a photo** (CHG-03) goes through C-Review's `takeOut`, with no lock. The view stays on the photo until a
+  snapshot without it arrives, then steps to the next photo of the sequence it had, or the previous one if
+  it was the last; with neither, the photo view closes and C-Nav shows the level, or the nearest one that
+  still exists. So the new photo and its "N of M" change together. M-35 shows once the choice is saved. Its
+  **Undo** puts the photo back in its place and leaves the user where she is.
 - **Until C-GoneFile and the photo view's unreachable state exist**, the photo view shows the
   damaged case (M-10, M-24's damaged wording) for a file that is gone, stored only online or
   can't be reached; those features replace it.
@@ -2992,7 +3053,7 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | C-ThumbCache | LRU bounded by bytes; loads off the UI thread; a photo with no preview yet is asked for again when `stored` names it, and never otherwise; a preview already drawn is replaced when `stored` names its photo again, and the old one is not served from memory afterwards; loads for cells that leave the view are cancelled | — |
 | C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (`SamePlaceOnOtherDrive` carries the existing folder and its drive's stored label, and the folder is added as a separate one); the drive label is stored on add and refreshed when the drive is seen; **`reached_by_outer` is set on add**: false for a folder added inside a hidden or system folder of a tracked folder, true otherwise, and set for existing inner folders when an outer folder is added; rename with no lock; **suggestions**: Pictures, Desktop and Downloads in that order, a missing one left out, one redirected into OneDrive kept with its real place, a sync root itself never suggested, names filled in and unique; **allowed places** updated after the commit and before any job is sent, and removed only after a stop commits; stop impact counts unavailable but not missing photos, and the choices box comes from the catalog, counting present images only; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
 | C-Prefs, C-SettingsFile | An update is saved before it shows; a full disk or an unexpected error changes nothing; an update that changes nothing isn't written; updates run in order | A round trip through the real file; missing gives the defaults; a file that can't be read or understood is Damaged, and the next save replaces it; a save that can't replace the file leaves it as it was, with no temporary file left |
-| C-Albums, C-Review | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores the waiting state; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades |
+| C-Albums, C-Review | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores each image's earlier choice; a photo taken out in the photo view waits in S-12; a preview is made for an image that becomes a photo and none is left for one that stopped being one meanwhile; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades; after any mix of marks and undos the snapshot from change sets equals a fresh load; choices follow the identity rule for each of the three choices at a later check |
 | C-Appearance | Every combination of user choice, computer setting and "no such setting", while running | — |
 | C-Failures | Classification of exceptions and SQLite codes; routing to M-25, M-26, M-27, D-15, M-28 and M-29; one M-25 at a time; **no M-28 or M-29 after the catalog started afresh, and nothing after a silent settings reset** | — |
 | C-WelcomeUi | M-33 shows while the started-again flag is set; it shows again after closing the window on S-01; completing Welcome clears it | — |
@@ -3005,7 +3066,7 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
-| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard), then startup checks after files are added, changed in place, replaced, deleted, put back and moved, then adding folders inside a tracked folder, around tracked folders and inside a hidden folder of one, and opening Images left out and showing every image |
+| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard), then startup checks after files are added, changed in place, replaced, deleted, put back and moved, then adding folders inside a tracked folder, around tracked folders and inside a hidden folder of one, and opening Images left out and showing every image, then every kind of mark and its Undo |
 | Theme | Contrast ratios recomputed from tokens; all four combinations complete | — |
 | Source rules (C-SourceRules) | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement, UX or feature IDs in code or test names; file opening outside C-Files (scope below the table). "First-party" means the project's own source folders, including tests and build logic, but not jextract's generated bindings | — |
 
@@ -3183,7 +3244,10 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   layouts (the wide one at the narrowest width that shows it), the picture staying in view while the
   list scrolls, a damaged image; back to the same group and scroll position; Escape and the back
   button doing nothing; **Check them** from M-19 and the empty state. With marking: marks and Undo on the row; "None of these are photos" per
-  folder, with its Undo; greyed out during a lock and while selecting.
+  folder, with its Undo; the list read again while marked rows are on screen; a double-click; greyed out during a lock and while selecting.
+- **Not a photo in the photo view**: what is shown next in a folder, a month, a model and a loose set, and after the
+  only photo; M-35 and its Undo, across moving around, a lock and a mark of the same image in S-12; a
+  double-click taking out one photo; a full disk changing nothing.
 - **Gone file** (UX-33): from the photo view, full window mode, Copy and Edit, the user returns to
   the set the photo was opened from, with M-32 (and M-18 when the group empties).
 - **Scan lock gating** (C-InputGate):

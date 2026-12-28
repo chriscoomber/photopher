@@ -56,7 +56,7 @@ CREATE TABLE image_file (
   modified_at INTEGER NOT NULL,              -- epoch milliseconds
   format TEXT AS ImageFormat NOT NULL,
   auto_verdict TEXT AS Verdict NOT NULL CHECK (auto_verdict IN ('PHOTO', 'LEFT_OUT')),
-  user_verdict TEXT AS Verdict CHECK (user_verdict IN ('PHOTO', 'NOT_PHOTO')),
+  user_verdict TEXT AS Verdict CHECK (user_verdict IN ('PHOTO', 'LEFT_OUT', 'NOT_PHOTO')),
   taken_at TEXT,                             -- ISO-8601 local date-time, as recorded
   camera_make TEXT,
   camera_model TEXT,
@@ -202,14 +202,30 @@ SELECT
 FROM image_file
 WHERE folder_id = ? AND presence = 'PRESENT';
 
--- Left-out images the user has made no choice about.
+-- Left-out images waiting for the user: left out by her own choice, or by the app's verdict when she made none.
 leftOutIds:
 SELECT id FROM image_file
-WHERE presence = 'PRESENT' AND user_verdict IS NULL AND auto_verdict = 'LEFT_OUT';
+WHERE presence = 'PRESENT' AND COALESCE(user_verdict, auto_verdict) = 'LEFT_OUT';
 
 leftOutImages:
 SELECT image_file.id, image_file.folder_id, image_file.name, folder.path AS folder_path, drive.identity AS drive_identity
 FROM image_file
 JOIN folder ON folder.id = image_file.folder_id
 JOIN drive ON drive.id = folder.drive_id
-WHERE image_file.presence = 'PRESENT' AND image_file.user_verdict IS NULL AND image_file.auto_verdict = 'LEFT_OUT';
+WHERE image_file.presence = 'PRESENT' AND COALESCE(image_file.user_verdict, image_file.auto_verdict) = 'LEFT_OUT';
+
+-- The same columns for given images, whatever they are now.
+listedImagesById:
+SELECT image_file.id, image_file.folder_id, image_file.name, folder.path AS folder_path, drive.identity AS drive_identity
+FROM image_file
+JOIN folder ON folder.id = image_file.folder_id
+JOIN drive ON drive.id = folder.drive_id
+WHERE image_file.id IN ?;
+
+-- What a user's choice about an image needs to know of it and to announce.
+presentImageForChoice:
+SELECT id, folder_id, name_key, taken_at, camera_make, camera_model, auto_verdict, user_verdict FROM image_file
+WHERE id = ? AND presence = 'PRESENT';
+
+setUserVerdict:
+UPDATE image_file SET user_verdict = ? WHERE id = ?;

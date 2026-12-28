@@ -28,9 +28,11 @@ data class LeftOutFolder(val id: FolderId, val heading: String, val place: Strin
 interface LeftOutReview {
     /**
      * Every present left-out image under the folder that directly holds it, folders A to Z by heading and images A to
-     * Z by file name. Read from the catalog at each call; opens no image. An unexpected failure is thrown.
+     * Z by file name. The images [keep] are listed as well, in the places they would have, even when they no longer
+     * wait: those the user has just marked. Read from the catalog at each call; opens no image. An unexpected failure
+     * is thrown.
      */
-    suspend fun leftOut(): List<LeftOutFolder>
+    suspend fun leftOut(keep: Set<PhotoId> = emptySet()): List<LeftOutFolder>
 
     /**
      * The picture of image [id] as its file is now, upright and scaled to [target], stored nowhere. An unexpected
@@ -54,8 +56,8 @@ class Review(
 ) : LeftOutReview {
     private val nameOrder = NameOrder.forLocale(locale)
 
-    override suspend fun leftOut(): List<LeftOutFolder> {
-        val images = catalog.leftOutImages()
+    override suspend fun leftOut(keep: Set<PhotoId>): List<LeftOutFolder> {
+        val images = catalog.leftOutImages(also = keep)
         return withContext(cpu) { listed(images, snapshot.value) }
     }
 

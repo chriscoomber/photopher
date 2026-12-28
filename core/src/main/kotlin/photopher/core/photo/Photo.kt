@@ -55,7 +55,10 @@ data class Fingerprint(val sizeBytes: Long, val modifiedAtMillis: Long)
 /** Whether the file is still where the catalog last saw it. */
 enum class Presence { PRESENT, MISSING }
 
-/** Whether a file counts as a photo: decided by the app (PHOTO, LEFT_OUT) or the user (PHOTO, NOT_PHOTO). */
+/**
+ * What an image counts as. The app decides PHOTO or LEFT_OUT; the user can choose any of them, and her choice wins.
+ * LEFT_OUT is an image waiting for the user to look at; NOT_PHOTO is one she has said is no photo, shown nowhere.
+ */
 enum class Verdict { PHOTO, LEFT_OUT, NOT_PHOTO }
 
 /** Detects the format from the first bytes; the file name is never consulted. Pure. */

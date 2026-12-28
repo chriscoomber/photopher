@@ -22,12 +22,12 @@ import photopher.core.ports.TargetSize
 import photopher.core.ports.ThumbnailMaker
 
 /**
- * Reads a file's details and has the classifier judge it. A photo is then decoded once at the preview's size and its
- * preview rendered; an image that is not one is left at that. The only images decoded to be judged are the few small ones
+ * Reads a file's details and has the classifier judge it; the user's own choice about the image, if she made one, then
+ * wins. A photo is then decoded once at the preview's size and its preview rendered; an image that is not one is left at that. The only images decoded to be judged are the few small ones
  * the classifier asks to have looked at, from the same bytes. Damage at any step is a result, never an exception.
  *
  * A changed file at a known place is judged by the identity rule as soon as its details are read: a different
- * photo comes out naming the row it replaces.
+ * photo comes out naming the row it replaces, and starts without the old one's choice.
  */
 internal class Processors(
     private val metadata: MetadataReader,
@@ -47,7 +47,8 @@ internal class Processors(
         val details = (metadata.read(read.bytes) as? MetadataResult.Read) ?: return FileOutcome.Damaged(file)
         val record = ImageRecord(details.format, file.fingerprint, details.details, metadata.detailsVersion, verdictOn(read, details))
         val replacing = replacedBy(file, details)
-        if (record.autoVerdict == Verdict.LEFT_OUT) return FileOutcome.LeftOut(file, record, replacing)
+        val choice = if (replacing == null) file.stored?.choice else null
+        if ((choice ?: record.autoVerdict) != Verdict.PHOTO) return FileOutcome.LeftOut(file, record, replacing)
         val decoded = decoder.decode(read.bytes, details.details.orientation, TargetSize.Cover(previewEdgePx))
             as? DecodeResult.Decoded ?: return FileOutcome.Damaged(file)
         // The bytes are not used again: nothing below keeps a reference to them.

@@ -39,6 +39,7 @@ import photopher.core.work.LockState
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
+import photopher.services.review.ImageMarks
 import photopher.services.review.LeftOutReview
 import photopher.services.settings.Prefs
 import photopher.ui.review.ReviewState
@@ -107,6 +108,7 @@ data class UiParts(
     val viewTarget: TargetSize,
     val prefs: Prefs,
     val review: LeftOutReview,
+    val marks: ImageMarks,
 )
 
 /**
@@ -143,12 +145,14 @@ private fun AppContent(parts: UiParts) {
     }
     val photoView = remember(parts) {
         PhotoViewState(
-            nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing,
+            nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing, parts.marks,
             SkiaPictureConverter(parts.dispatchers.cpu), messages, parts.viewTarget, parts.dispatchers.cpu, scope,
         )
     }
     val review = remember(parts) {
-        ReviewState(nav.section, parts.review, SkiaPictureConverter(parts.dispatchers.cpu), parts.viewTarget, scope)
+        ReviewState(
+            nav.section, parts.snapshot, parts.review, parts.marks, messages, SkiaPictureConverter(parts.dispatchers.cpu), parts.viewTarget, scope,
+        )
     }
     val focus = remember { FocusVisibility() }
     val rootFocus = remember { FocusRequester() }

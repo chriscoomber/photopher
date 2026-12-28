@@ -37,6 +37,7 @@ internal class WorkingModel(contents: LibraryContents) {
             leftOut.remove(photo.id)
         }
         change.imagesLeftOut.forEach { if ((photos.remove(it) != null) or leftOut.add(it)) movedAny = true }
+        change.imagesNotPhotos.forEach { if ((photos.remove(it) != null) or leftOut.remove(it)) movedAny = true }
         change.foldersPut.forEach { folders[it.id] = it }
         change.trackedFoldersAdded.forEach { trackedFolders[it.id] = it }
         change.trackedFoldersChanged.forEach { trackedFolders[it.id] = it }

@@ -5,6 +5,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import photopher.core.grouping.GroupKey
@@ -13,8 +14,10 @@ import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
+import photopher.core.photo.Verdict
 import photopher.core.place.FolderId
 import photopher.core.ports.RgbaPicture
+import photopher.core.ports.SaveResult
 import photopher.core.ports.TargetSize
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
@@ -23,6 +26,7 @@ import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
 import photopher.ui.folderNode
+import photopher.ui.FakeMarks
 import photopher.ui.nav.NavState
 import photopher.ui.photoSummary
 import photopher.ui.previewBitmap
@@ -100,6 +104,8 @@ class PhotoViewStateTest {
         val nav: NavState,
         val pictures: FakePictures,
         val sharing: FakeSharing,
+        val marks: FakeMarks,
+        val problems: List<String>,
         val messages: MessagesState,
         val state: PhotoViewState,
     ) {
@@ -115,9 +121,11 @@ class PhotoViewStateTest {
         val pictures = FakePictures()
         val sharing = FakeSharing()
         val messages = MessagesState()
+        val marks = FakeMarks()
+        val problems = mutableListOf<String>()
         val state = PhotoViewState(
-            nav, snapshot, grouping, pictures, FakeFacts(), sharing, { previewBitmap(1) }, messages, viewTarget, dispatcher, backgroundScope,
-        )
+            nav, snapshot, grouping, pictures, FakeFacts(), sharing, marks, { previewBitmap(1) }, messages, viewTarget, dispatcher, backgroundScope,
+        ) { problems += it }
         runCurrent()
         nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
         nav.open(GroupKey.Folder(FolderId(11))); runCurrent()
@@ -125,7 +133,7 @@ class PhotoViewStateTest {
             nav.openPhoto(PhotoId(open))
             runCurrent()
         }
-        return Rig(snapshot, nav, pictures, sharing, messages, state)
+        return Rig(snapshot, nav, pictures, sharing, marks, problems, messages, state)
     }
 
     // ---- What the view shows ----
@@ -310,6 +318,190 @@ class PhotoViewStateTest {
         r.state.copy(); runCurrent()
         gate.complete(Unit); runCurrent()
         assertEquals(1, r.sharing.copied.size)
+    }
+
+    // ---- Not a photo ----
+
+    /** The library without the photos taken out, as the change set makes it; [version] counts up. */
+    private fun Rig.libraryFollowsMarks() {
+        marks.onSaved = {
+            val out = marks.saved.filterValues { it == Verdict.LEFT_OUT }.keys
+            val whole = library()
+            snapshot.value = whole.copy(version = snapshot.value.version + 1, photos = whole.photos - out, leftOutCount = out.size)
+        }
+    }
+
+    /** Past the time in which a second press is taken for a double-click. */
+    private fun TestScope.laterOn() { advanceTimeBy(501); runCurrent() }
+
+    private fun Rig.takenOut(): ActionMessage.TakenOut = assertIs<ActionMessage.TakenOut>(messages.action.value)
+
+    @Test
+    fun `not a photo takes the photo out, shows the next one, or the one before when it was the last, and says where it went`() = runTest {
+        val r = rig(open = 2)
+        r.libraryFollowsMarks()
+        r.state.notAPhoto(); runCurrent()
+        assertEquals(listOf("take out [2]"), r.marks.calls)
+        assertEquals(PhotoId(3), r.screen.photo)
+        assertEquals(2 to 2, r.screen.position to r.screen.count)
+        assertEquals("IMG_2.JPG", r.takenOut().fileName)
+        laterOn()
+        r.state.notAPhoto(); runCurrent()
+        assertEquals(PhotoId(1), r.screen.photo)
+        assertEquals(setOf(PhotoId(3)), r.takenOut().mark.images, "the message is about the second one now")
+    }
+
+    @Test
+    fun `after the only photo the group shows, or the nearest level left`() = runTest {
+        val r = rig(open = 1)
+        r.libraryFollowsMarks()
+        for (id in 1L..3) { laterOn(); r.state.notAPhoto(); runCurrent() }
+        assertNull(r.nav.photo.value)
+        // Christmas 2019 has no photos of its own left, so it is one step with its only sub-folder now.
+        assertEquals(listOf("Holiday snaps"), r.nav.shown.value?.level?.path?.map { it.name }?.take(1))
+        r.nav.closePhoto(); r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
+        r.nav.openPhoto(PhotoId(9)); runCurrent()
+        laterOn(); r.state.notAPhoto(); runCurrent()
+        assertEquals(PhotoId(5), r.screen.photo, "the next loose photo")
+        laterOn(); r.state.notAPhoto(); runCurrent()
+        assertNull(r.nav.photo.value)
+        assertEquals(emptyList(), r.nav.shown.value?.level?.path)
+    }
+
+    @Test
+    fun `in a month the next photo of the month shows, and after its last one the top level`() = runTest {
+        val r = rig(open = null)
+        r.libraryFollowsMarks()
+        r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
+        r.nav.open(GroupKey.Year(2019)); runCurrent()
+        r.nav.open(GroupKey.Month(2019, Month.DECEMBER)); runCurrent()
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.state.notAPhoto(); runCurrent()
+        assertEquals(PhotoId(2), r.screen.photo)
+        laterOn(); r.state.notAPhoto(); runCurrent()
+        laterOn(); r.state.notAPhoto(); runCurrent()
+        assertNull(r.nav.photo.value)
+        assertEquals(emptyList(), r.nav.shown.value?.level?.path)
+    }
+
+    @Test
+    fun `in a camera model the next photo of the model shows, and after its only one the nearest level left`() = runTest {
+        val camera = Camera("Canon", "Canon EOS 450D")
+        val whole = snapshotOf(
+            2, listOf(trackedFolder(1, PICTURES, "Holiday snaps")), listOf(folderNode(10, PICTURES)),
+            listOf(photoSummary(1, 10, "a.jpg", day(3), camera), photoSummary(2, 10, "b.jpg", day(2), camera), photoSummary(3, 10, "c.jpg", day(1))),
+        )
+        val r = rig(open = null)
+        r.snapshot.value = whole
+        r.marks.onSaved = { r.snapshot.value = whole.copy(version = r.snapshot.value.version + 1, photos = whole.photos - r.marks.saved.keys) }
+        r.nav.changeShowBy(ShowBy.CAMERA); runCurrent()
+        r.nav.open(GroupKey.CameraMake("Canon")); runCurrent()
+        r.nav.open(GroupKey.CameraModel("Canon", "Canon EOS 450D")); runCurrent()
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.state.notAPhoto(); runCurrent()
+        assertEquals(PhotoId(2), r.screen.photo)
+        laterOn(); r.state.notAPhoto(); runCurrent()
+        assertNull(r.nav.photo.value)
+        assertEquals(emptyList(), r.nav.shown.value?.level?.path)
+    }
+
+    @Test
+    fun `the view never goes back to the group first when the library changes before the save returns`() = runTest {
+        val r = rig(open = 1)
+        r.libraryFollowsMarks()
+        val saved = r.marks.onSaved
+        val gate = CompletableDeferred<Unit>()
+        r.marks.onSaved = { saved(); gate.await() }
+        r.state.notAPhoto(); runCurrent()
+        assertEquals(PhotoId(2), r.screen.photo)
+        assertNull(r.messages.action.value)
+        gate.complete(Unit); runCurrent()
+        assertEquals("IMG_1.JPG", r.takenOut().fileName)
+    }
+
+    @Test
+    fun `a double-click takes out one photo, however long the save takes`() = runTest {
+        val r = rig(open = 1)
+        r.libraryFollowsMarks()
+        r.state.notAPhoto(); runCurrent()
+        advanceTimeBy(300)
+        r.state.notAPhoto(); runCurrent()
+        assertEquals(listOf("take out [1]"), r.marks.calls)
+        laterOn()
+        val gate = CompletableDeferred<Unit>()
+        r.marks.answer = { gate.await(); SaveResult.Ok(Unit) }
+        r.state.notAPhoto(); laterOn()
+        r.state.notAPhoto(); runCurrent()
+        assertEquals(2, r.marks.calls.size, "the first is still being saved")
+        gate.complete(Unit); runCurrent()
+        assertEquals(PhotoId(3), r.screen.photo)
+    }
+
+    @Test
+    fun `not a photo works while the picture or its details are still loading, and for a damaged photo`() = runTest {
+        val r = rig(open = null)
+        r.libraryFollowsMarks()
+        r.pictures.gates[PhotoId(1)] = CompletableDeferred()
+        r.pictures.damaged += PhotoId(2)
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.state.notAPhoto(); runCurrent()
+        assertEquals("IMG_1.JPG", r.takenOut().fileName)
+        assertIs<PictureView.Damaged>(r.screen.picture)
+        laterOn(); r.state.notAPhoto(); runCurrent()
+        assertEquals("IMG_2.JPG", r.takenOut().fileName)
+    }
+
+    @Test
+    fun `undo puts the photo back and its message goes, while the user stays where she is`() = runTest {
+        val r = rig(open = 2)
+        r.libraryFollowsMarks()
+        r.state.notAPhoto(); runCurrent()
+        r.state.undo(r.takenOut()); runCurrent()
+        assertNull(r.messages.action.value)
+        assertEquals(PhotoId(3), r.screen.photo)
+        assertEquals(3 to 3, r.screen.position to r.screen.count, "back in its old place")
+        assertEquals(mapOf<PhotoId, Verdict?>(PhotoId(2) to null), r.marks.saved)
+    }
+
+    @Test
+    fun `undo pressed twice undoes once`() = runTest {
+        val r = rig(open = 2)
+        r.libraryFollowsMarks()
+        r.state.notAPhoto(); runCurrent()
+        val message = r.takenOut()
+        r.state.undo(message); r.state.undo(message); runCurrent()
+        assertEquals(listOf("take out [2]", "undo [2]"), r.marks.calls)
+    }
+
+    @Test
+    fun `a mark or an undo that can't be saved changes nothing on screen and is reported`() = runTest {
+        for (failure in listOf<suspend () -> SaveResult<Unit>>({ SaveResult.DiskFull }, { error("broken") })) {
+            val r = rig(open = 2)
+            r.libraryFollowsMarks()
+            r.marks.answer = failure
+            r.state.notAPhoto(); runCurrent()
+            assertEquals(PhotoId(2), r.screen.photo)
+            assertNull(r.messages.action.value)
+            assertEquals(1, r.problems.size)
+            r.marks.answer = { SaveResult.Ok(Unit) }
+            laterOn(); r.state.notAPhoto(); runCurrent()
+            val message = r.takenOut()
+            r.marks.answer = failure
+            r.state.undo(message); runCurrent()
+            assertEquals(message, r.messages.action.value)
+            assertEquals(2, r.problems.size)
+        }
+    }
+
+    @Test
+    fun `a photo that is no photo any more by the time of the mark raises no message`() = runTest {
+        val r = rig(open = 2)
+        r.marks.unchangeable += PhotoId(2)
+        r.state.notAPhoto(); runCurrent()
+        assertNull(r.messages.action.value)
+        // It then goes with a check, not with the mark: back to the group as usual.
+        r.snapshot.value = library(version = 2, christmas = listOf(1, 3)); runCurrent()
+        assertNull(r.nav.photo.value)
     }
 
     private companion object {

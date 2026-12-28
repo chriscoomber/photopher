@@ -17,6 +17,7 @@ import photopher.ui.kit.KitButton
 import photopher.ui.kit.PathRowUp
 import photopher.ui.kit.PhotoArea
 import photopher.ui.kit.PhotoAreaContent
+import photopher.ui.kit.PhotoButtons
 import photopher.ui.kit.PhotoPathPart
 import photopher.ui.kit.PhotoPathRow
 import photopher.ui.kit.PhotoViewFrame
@@ -34,6 +35,7 @@ import photopher.ui.strings.details_folder
 import photopher.ui.strings.details_not_known
 import photopher.ui.strings.my_photos
 import photopher.ui.strings.next
+import photopher.ui.strings.not_a_photo
 import photopher.ui.strings.path_separator
 import photopher.ui.strings.photo_damaged_body
 import photopher.ui.strings.photo_damaged_heading
@@ -77,7 +79,10 @@ fun PhotoView(state: PhotoViewState, messageRoom: Dp, barShowing: Boolean) {
                     photoArea = { PhotoArea(areaContent(shown.picture)) },
                     details = { DetailsPanel(detailsFields(shown.details)) },
                     buttons = {
-                        KitButton(stringResource(Res.string.copy_picture), ButtonKind.PRIMARY, enabled = shown.canCopy, onClick = state::copy)
+                        PhotoButtons {
+                            KitButton(stringResource(Res.string.copy_picture), ButtonKind.PRIMARY, enabled = shown.canCopy, onClick = state::copy)
+                            KitButton(stringResource(Res.string.not_a_photo), ButtonKind.SECONDARY, onClick = state::notAPhoto)
+                        }
                     },
                 )
             }

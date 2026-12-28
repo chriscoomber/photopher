@@ -42,18 +42,19 @@ class ThumbStoreFollowTest {
     private suspend fun ThumbStore.awaitGone(id: Long) = withTimeout(10_000) { while (get(PhotoId(id)) != null) delay(10) }
 
     @Test
-    fun `deletes the previews of photos made missing, replaced, removed or now left out and keeps the rest`() = runBlocking<Unit> {
+    fun `deletes the previews of photos made missing, replaced, removed, now left out or said to be no photo, and keeps the rest`() = runBlocking<Unit> {
         val store = open()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val changes = MutableSharedFlow<ChangeSet>(extraBufferCapacity = 8)
-        store.putAll((1L..5L).map(::preview))
+        store.putAll((1L..6L).map(::preview))
         store.followCatalog(changes, scope)
 
         changes.emit(ChangeSet(photosMadeMissing = listOf(PhotoId(1))))
         changes.emit(ChangeSet(photosReplaced = listOf(PhotoId(2)), photosAdded = listOf(summary(9))))
         changes.emit(ChangeSet(photosRemoved = listOf(PhotoId(3))))
         changes.emit(ChangeSet(imagesLeftOut = listOf(PhotoId(4))))
-        listOf(1L, 2L, 3L, 4L).forEach { store.awaitGone(it) }
+        changes.emit(ChangeSet(imagesNotPhotos = listOf(PhotoId(6))))
+        listOf(1L, 2L, 3L, 4L, 6L).forEach { store.awaitGone(it) }
 
         assertNotNull(store.get(PhotoId(5)))
         scope.cancel()

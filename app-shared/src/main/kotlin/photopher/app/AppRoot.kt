@@ -23,6 +23,8 @@ import photopher.services.photo.CatalogPhotoFacts
 import photopher.services.photo.PhotoAccess
 import photopher.services.photo.PictureReader
 import photopher.services.photo.Share
+import photopher.services.review.Marks
+import photopher.services.review.PhotoPreviews
 import photopher.services.review.Review
 import photopher.services.settings.Prefs
 import photopher.services.tracking.AllowedPlaceSet
@@ -135,6 +137,10 @@ class AppRoot(
         val reader = PictureReader(opened.catalog, files, scan.metadata, scan.decoder)
         val pictures = PhotoAccess(reader, files, appScope)
         val locale = Locale.getDefault()
+        val marks = Marks(
+            opened.catalog,
+            PhotoPreviews(opened.catalog, files, scan.metadata, scan.previewMaker, opened.previews, pathKeys, appScope),
+        )
         val review = Review(opened.catalog, library.snapshot, Grouping(locale), locale, reader, dispatchers.cpu)
 
         return RootOpenResult.Opened(
@@ -157,6 +163,7 @@ class AppRoot(
                 viewTarget = platform.viewTarget,
                 prefs = prefs,
                 review = review,
+                marks = marks,
             ),
         )
     }

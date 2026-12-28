@@ -65,6 +65,16 @@ class ThumbStoreTest {
     }
 
     @Test
+    fun `removes the previews asked for, stored or not, and keeps the others`() = runBlocking<Unit> {
+        val store = open()
+        val second = StoredPreview(PhotoId(2), LocationKey("k2"), Fingerprint(1, 2), byteArrayOf(2))
+        store.putAll(listOf(second.copy(photoId = PhotoId(1)), second, second.copy(photoId = PhotoId(3))))
+        assertEquals(SaveResult.Ok(Unit), store.remove(listOf(PhotoId(1), PhotoId(3), PhotoId(99))))
+        assertEquals(listOf(null, second, null), (1L..3L).map { store.get(PhotoId(it)) })
+        store.close()
+    }
+
+    @Test
     fun `put all on a full disk writes none`() = runBlocking<Unit> {
         val store = open(mapOf("max_page_count" to "40"))
         val previews = (1L..100L).map { preview(ByteArray(20_000), it) }
