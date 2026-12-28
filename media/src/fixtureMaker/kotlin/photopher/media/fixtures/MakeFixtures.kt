@@ -9,17 +9,16 @@ import kotlin.random.Random
 
 /**
  * Development-only tool, run by hand with `.\gradlew :media:makeFixtures`: draws known pictures and
- * writes the committed test fixtures and the two sample photos. The output is deterministic. Never
- * shipped and never on a test classpath. See the SOURCES.md files beside the images.
+ * writes the committed test fixtures. The output is deterministic. Never shipped and never on a test
+ * classpath. See the SOURCES.md file beside the images.
  *
- * Arguments: the fixtures folder, then the samples folder.
+ * Argument: the fixtures folder.
  */
 fun main(args: Array<String>) {
-    require(args.size == 2) { "Usage: MakeFixtures <fixtures folder> <samples folder>" }
+    require(args.size == 1) { "Usage: MakeFixtures <fixtures folder>" }
     val maker = FixtureMaker(HeicWriter.load())
     maker.makeFixtures(Path.of(args[0]))
     FilterFixtures.write(Path.of(args[0]).resolve("filter"))
-    maker.makeSamples(Path.of(args[1]))
 }
 
 /** Writes each fixture file as the design's file tables say. */
@@ -66,13 +65,6 @@ internal class FixtureMaker(private val heic: HeicWriter) {
         // details/: missing details
         write(root, "details/no-date.jpg", jpegBytes(upright, oneDetails.copy(takenAt = null, orientation = 1)))
         write(root, "details/make-without-model.jpg", jpegBytes(upright, oneDetails.copy(model = null, orientation = 1)))
-    }
-
-    /** The two photos the skeleton window shows: the scene stored for orientation 6, rotated by Exif (JPEG) and by the container (HEIC). */
-    fun makeSamples(root: Path) {
-        val stored = Pictures.storedFor(Pictures.scene(), Orientation.ROTATE_90_CW)
-        write(root, "sample-jpeg.jpg", jpegBytes(stored, RecordedDetails(LocalDateTime.of(2024, 5, 18, 10, 30, 0), "Photopher", "Sample JPEG", 6)))
-        write(root, "sample-heic.heic", heicBytes(stored, 6, RecordedDetails(LocalDateTime.of(2023, 8, 2, 16, 45, 0), "Photopher", "Sample HEIC", 6), thumbnailBox = null))
     }
 
     private fun jpegBytes(pixels: Pixels, details: RecordedDetails): ByteArray {

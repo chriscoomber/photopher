@@ -49,7 +49,7 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
 4. **Other automated tests**: integration, UI and performance tests as the HLD's test strategy
    prescribes for this feature.
 5. **Green build.** Run the build and tests so they really execute:
-   `./gradlew cleanTest cleanIntegrationTest cleanEndToEndTest check` and
+   `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` and
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
 6. **Run the app on the previous feature's data, safely.** Start the app once against a **temp
    copy** of the app-data folder the previous build left (point the app-data location at the
