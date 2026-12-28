@@ -32,6 +32,7 @@ import photopher.ui.photoSummary
 import photopher.ui.previewBitmap
 import photopher.ui.shell.ActionMessage
 import photopher.ui.shell.CantCopyReason
+import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.MessagesState
 import photopher.ui.snapshotOf
 import photopher.ui.trackedFolder
@@ -124,7 +125,7 @@ class PhotoViewStateTest {
         val marks = FakeMarks()
         val problems = mutableListOf<String>()
         val state = PhotoViewState(
-            nav, snapshot, grouping, pictures, FakeFacts(), sharing, marks, { previewBitmap(1) }, messages, viewTarget, dispatcher, backgroundScope,
+            nav, snapshot, grouping, pictures, FakeFacts(), sharing, marks, { previewBitmap(1) }, messages, DoublePressGuard(backgroundScope), viewTarget, dispatcher, backgroundScope,
         ) { problems += it }
         runCurrent()
         nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
@@ -455,7 +456,7 @@ class PhotoViewStateTest {
     fun `undo puts the photo back and its message goes, while the user stays where she is`() = runTest {
         val r = rig(open = 2)
         r.libraryFollowsMarks()
-        r.state.notAPhoto(); runCurrent()
+        r.state.notAPhoto(); laterOn()
         r.state.undo(r.takenOut()); runCurrent()
         assertNull(r.messages.action.value)
         assertEquals(PhotoId(3), r.screen.photo)
@@ -467,10 +468,56 @@ class PhotoViewStateTest {
     fun `undo pressed twice undoes once`() = runTest {
         val r = rig(open = 2)
         r.libraryFollowsMarks()
-        r.state.notAPhoto(); runCurrent()
+        r.state.notAPhoto(); laterOn()
         val message = r.takenOut()
         r.state.undo(message); r.state.undo(message); runCurrent()
         assertEquals(listOf("take out [2]", "undo [2]"), r.marks.calls)
+    }
+
+    /** The library as it is once the marks saved so far have reached it. */
+    private fun Rig.libraryCatchesUp() {
+        val out = marks.saved.filterValues { it == Verdict.LEFT_OUT }.keys
+        snapshot.value = library().let { it.copy(version = snapshot.value.version + 1, photos = it.photos - out) }
+    }
+
+    @Test
+    fun `another press before the library has let go of the photo is ignored, and the next photo still shows`() = runTest {
+        val r = rig(open = 2)
+        r.state.notAPhoto(); laterOn()
+        // The catalog has it no longer as a photo, so a second mark would change nothing.
+        r.marks.unchangeable += PhotoId(2)
+        r.state.notAPhoto(); laterOn()
+        assertEquals(PhotoId(2), r.screen.photo)
+        r.libraryCatchesUp(); runCurrent()
+        assertEquals(listOf("take out [2]"), r.marks.calls)
+        assertEquals(PhotoId(3), r.screen.photo)
+        assertEquals("IMG_2.JPG", r.takenOut().fileName)
+    }
+
+    @Test
+    fun `a photo put back before the library let go of it can be taken out again`() = runTest {
+        for (libraryTold in listOf(false, true)) {
+            val r = rig(open = 2)
+            r.state.notAPhoto(); laterOn()
+            r.state.undo(r.takenOut()); laterOn()
+            if (libraryTold) { r.libraryCatchesUp(); runCurrent() }
+            assertEquals(PhotoId(2), r.screen.photo)
+            r.state.notAPhoto(); laterOn()
+            r.libraryCatchesUp(); runCurrent()
+            assertEquals(listOf("take out [2]", "undo [2]", "take out [2]"), r.marks.calls)
+            assertEquals(PhotoId(3), r.screen.photo)
+        }
+    }
+
+    @Test
+    fun `the next photo shows also when the library lets go of a photo already put back`() = runTest {
+        val r = rig(open = 2)
+        r.state.notAPhoto(); laterOn()
+        val without = library(version = 2, christmas = listOf(1, 3))
+        r.state.undo(r.takenOut()); runCurrent()
+        r.snapshot.value = without; runCurrent()
+        r.snapshot.value = library(version = 3); runCurrent()
+        assertEquals(PhotoId(3), r.screen.photo)
     }
 
     @Test
@@ -484,7 +531,7 @@ class PhotoViewStateTest {
             assertNull(r.messages.action.value)
             assertEquals(1, r.problems.size)
             r.marks.answer = { SaveResult.Ok(Unit) }
-            laterOn(); r.state.notAPhoto(); runCurrent()
+            laterOn(); r.state.notAPhoto(); laterOn()
             val message = r.takenOut()
             r.marks.answer = failure
             r.state.undo(message); runCurrent()

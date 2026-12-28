@@ -2,8 +2,10 @@ package photopher.app
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -50,11 +52,15 @@ class MarkedImagesWiredTest {
     /** The rig with the library, the preview store and the marks running as the app wires them. */
     private inner class Running(val rig: ScanRig) {
         val scope = CoroutineScope(Job())
+        private val previewJobs = SupervisorJob(scope.coroutineContext[Job])
         val live = Library(rig.catalog, rig.catalog.changes, MutableStateFlow(LockState.Idle), rig.dispatchers.library)
         val marks = Marks(
             rig.catalog,
-            PhotoPreviews(rig.catalog, rig.files, rig.assembly.metadata, rig.assembly.previewMaker, rig.previews, UpperCaseUtf16PathKeys, scope),
+            PhotoPreviews(rig.catalog, rig.files, rig.assembly.metadata, rig.assembly.previewMaker, rig.previews, UpperCaseUtf16PathKeys, scope + previewJobs),
         )
+
+        /** Every preview started so far has been made, or given up. */
+        fun awaitPreviewsDone() = runBlocking { withTimeout(20.seconds) { previewJobs.children.forEach { it.join() } } }
 
         fun id(name: String): PhotoId = idIn(rig, name)
 
@@ -224,11 +230,15 @@ class MarkedImagesWiredTest {
                         assertEquals(ImageResult.Damaged, review.show(ids[0], TargetSize.FitWithin(1920, 1080)))
                     }
                 }
-                runBlocking { withTimeout(20.seconds) { while (damaged !in rig.files.read) delay(20) } }
+                awaitPreviewsDone()
+                assertEquals(listOf(damaged), rig.files.read.toList(), "the one stored only online is never opened")
+                assertEquals(true, ids[1] in assertSameAsCatalog().photos)
+                assertNull(runBlocking { rig.previews.get(ids[1]) })
                 assertDamagedPhoto()
                 rig.startupCheck()
                 assertDamagedPhoto()
                 assertNull(runBlocking { rig.previews.get(ids[1]) })
+                assertEquals(false, online in rig.files.read)
             }
         }
     }

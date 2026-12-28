@@ -57,6 +57,7 @@ class ReviewState(
     private val review: LeftOutReview,
     private val marks: ImageMarks,
     private val messages: MessagesState,
+    private val doublePress: DoublePressGuard,
     private val converter: PictureConverter,
     private val viewTarget: TargetSize,
     private val scope: CoroutineScope,
@@ -72,7 +73,6 @@ class ReviewState(
 
     /** The marks of this visit. A new visit has a new one, so a late save of an earlier visit changes nothing here. */
     private var visit = VisitMarks()
-    private val doublePress = DoublePressGuard(scope)
 
     /** Counted up to have the list read again although the library hasn't changed. */
     private val rereads = MutableStateFlow(0)

@@ -73,6 +73,7 @@ import photopher.ui.nav.Where
 import photopher.ui.photo.PhotoViewState
 import photopher.ui.photo.SkiaPictureConverter
 import photopher.ui.nav.RoutedAction
+import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.MessagesState
 import photopher.ui.shell.MyPhotosScreen
 import photopher.ui.shell.ShellState
@@ -143,15 +144,17 @@ private fun AppContent(parts: UiParts) {
     val welcome = remember(parts) {
         WelcomeState(parts.tracking, parts.welcome, FolderPickStep(parts.picker, parts.adding), parts.pathKeys, screens::leaveWelcome, scope)
     }
+    // One for both screens: the message's Undo can uncover a button of either.
+    val doublePress = remember { DoublePressGuard(scope) }
     val photoView = remember(parts) {
         PhotoViewState(
             nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing, parts.marks,
-            SkiaPictureConverter(parts.dispatchers.cpu), messages, parts.viewTarget, parts.dispatchers.cpu, scope,
+            SkiaPictureConverter(parts.dispatchers.cpu), messages, doublePress, parts.viewTarget, parts.dispatchers.cpu, scope,
         )
     }
     val review = remember(parts) {
         ReviewState(
-            nav.section, parts.snapshot, parts.review, parts.marks, messages, SkiaPictureConverter(parts.dispatchers.cpu), parts.viewTarget, scope,
+            nav.section, parts.snapshot, parts.review, parts.marks, messages, doublePress, SkiaPictureConverter(parts.dispatchers.cpu), parts.viewTarget, scope,
         )
     }
     val focus = remember { FocusVisibility() }

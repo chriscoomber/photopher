@@ -129,6 +129,7 @@ class PhotoViewState(
     private val marks: ImageMarks,
     private val converter: PictureConverter,
     private val messages: MessagesState,
+    private val doublePress: DoublePressGuard,
     private val viewTarget: TargetSize,
     private val cpu: CoroutineDispatcher,
     private val scope: CoroutineScope,
@@ -146,15 +147,17 @@ class PhotoViewState(
     /** The picture and facts read for one photo. */
     private data class Loaded(val photo: PhotoId, val picture: PictureView, val details: PhotoDetailsView?)
 
+    /** A photo being taken out. [putBack] once its Undo is saved: the snapshot without it may still be on its way. */
+    private data class Leaving(val open: OpenPhoto, val putBack: Boolean = false)
+
     private val placed = MutableStateFlow<Placed?>(null)
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val screenState = MutableStateFlow<PhotoScreen?>(null)
     private var copying = false
-    private val doublePress = DoublePressGuard(scope)
     private var savingMark = false
 
     /** The open photo while it is being taken out, until the snapshot without it has moved the view on. */
-    private var leaving: OpenPhoto? = null
+    private var leaving: Leaving? = null
     private var prefetched: List<PhotoId>? = null
 
     /** What the photo view shows, or null while no photo is open. */
@@ -212,14 +215,15 @@ class PhotoViewState(
 
     /**
      * Takes the photo on screen out of My photos, without asking. Works whether or not its picture could be shown.
-     * Ignored while an earlier one is being saved, for the second press of a double-click (which would take out the next
-     * photo too), and in the moment after a step while the photo before is still on screen.
+     * Ignored while an earlier one is being saved, while the photo is already out and only waits to leave the screen, for
+     * the second press of a double-click (which would take out the next photo too), and in the moment after a step while
+     * the photo before is still on screen.
      */
     fun notAPhoto() {
         val open = placed.value?.open ?: return
-        if (open != nav.photo.value || savingMark || !doublePress.accepts()) return
+        if (open != nav.photo.value || savingMark || leaving?.putBack == false || !doublePress.accepts()) return
         val nameShown = screenState.value?.takeIf { it.photo == open.photo }?.details?.fileName
-        leaving = open
+        leaving = Leaving(open)
         saveMark {
             val taken = savedOrReport("take a photo out", reportProblem) {
                 // The name first: were it to fail after the mark, there would be no message to undo it from.
@@ -235,12 +239,15 @@ class PhotoViewState(
 
     /**
      * **Undo** on [message]: the photo is put back and the message goes; the view stays where it is. When it can't be
-     * saved the message stays, so it can be tried again. Ignored while a mark or undo is being saved.
+     * saved the message stays, so it can be tried again. Ignored while a mark or undo is being saved, and for the second
+     * press of a double-click.
      */
     fun undo(message: ActionMessage.TakenOut) {
-        if (savingMark) return
+        if (savingMark || !doublePress.accepts()) return
         saveMark {
-            savedOrReport("undo taking a photo out", reportProblem) { marks.undo(message.mark) }?.let { messages.dismissAction(message) }
+            savedOrReport("undo taking a photo out", reportProblem) { marks.undo(message.mark) } ?: return@saveMark
+            messages.dismissAction(message)
+            leaving = leaving?.let { if (it.open.photo in message.mark.images) it.copy(putBack = true) else it }
         }
     }
 
@@ -273,8 +280,9 @@ class PhotoViewState(
     }
 
     private fun onPlaced(place: Placed?, open: OpenPhoto?) {
-        val takenOut = open != null && open == leaving
-        if (!takenOut || place == null) leaving = null
+        val takenOut = open != null && open == leaving?.open
+        // Moved on, about to, or put back and still here: nothing is leaving any more.
+        if (!takenOut || place == null || leaving?.putBack == true) leaving = null
         if (open != null && place == null) {
             // Taken out by the user: on to the photo beside it. Otherwise the photo, or its group, is no longer there:
             // back to the group (or the nearest level that still exists).

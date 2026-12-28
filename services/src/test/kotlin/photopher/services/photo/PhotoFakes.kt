@@ -90,6 +90,9 @@ class FakePhotoFiles : FileSystemPort {
     private val problems = HashMap<Path, FileResult<Nothing>>()
     val reads = HashMap<Path, Int>()
 
+    /** Files stored only online: listed as such, and never read. */
+    val onlineOnly = mutableSetOf<Path>()
+
     fun put(path: Path, bytes: ByteArray, modifiedAt: Long = 1) {
         problems.remove(path)
         files[path] = Stored(bytes, Fingerprint(bytes.size.toLong(), modifiedAt))
@@ -108,13 +111,14 @@ class FakePhotoFiles : FileSystemPort {
         problems[path]?.let { return it }
         val stored = files[path] ?: return FileResult.Absent
         return FileResult.Ok(
-            DirEntry(path.fileName.toString(), EntryKind.FILE, stored.fingerprint.sizeBytes, stored.fingerprint.modifiedAtMillis, false, false),
+            DirEntry(path.fileName.toString(), EntryKind.FILE, stored.fingerprint.sizeBytes, stored.fingerprint.modifiedAtMillis, false, false, path in onlineOnly),
         )
     }
 
     override suspend fun read(path: Path): FileResult<ByteArray> {
         reads[path] = readsOf(path) + 1
         problems[path]?.let { return it }
+        if (path in onlineOnly) return FileResult.Absent
         return files[path]?.let { FileResult.Ok(it.bytes) } ?: FileResult.Absent
     }
 }

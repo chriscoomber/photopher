@@ -218,6 +218,18 @@ class MarksTest {
     }
 
     @Test
+    fun `an image stored only online stays a photo, and is neither asked for, decoded nor given a preview`() = runTest {
+        waiting(1)
+        files.onlineOnly.add(photoPath("1.png"))
+        marks().markPhoto(PhotoId(1)).mark(); runCurrent()
+        assertEquals(Verdict.PHOTO, catalog.choiceOf(1))
+        assertEquals(0, files.readsOf(photoPath("1.png")))
+        assertEquals(emptyList(), maker.made)
+        assertEquals(emptySet(), store.byId.keys)
+        assertEquals(emptyList(), problems)
+    }
+
+    @Test
     fun `an unexpected failure while making a preview is reported and stops nothing else`() = runTest {
         waiting(1); waiting(2)
         val marks = marks()

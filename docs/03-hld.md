@@ -742,8 +742,9 @@ is what Undo gives back to the catalog. A full disk is a value and changes nothi
 
 An image that becomes a photo, by **It's a photo** or by Undo, gets its preview in the background, in the
 application's scope, straight after the save: read through C-Files, its orientation from those bytes, made
-and stored by C-ThumbMaker under the file's fingerprint as it is now. If it can't be made the choice stands
-and the next check makes it, because a photo without a preview is not "unchanged". After storing, the
+and stored by C-ThumbMaker under the file's fingerprint as it is now (a file changed since the last
+check is still read again as a changed one by the next, as its row has the old details). One stored only
+online is not read. If it can't be made the choice stands and the next check makes it, because a photo without a preview is not "unchanged". After storing, the
 catalog is asked again and a preview of an image that is no longer a photo is removed. Two previews of one
 image are never made side by side, so an old one's removal can't take a newer one with it.
 
@@ -1223,7 +1224,8 @@ search add their own sources later).
   there would do nothing; a departure from ux.md 3.5).
 - **A double-click counts once.** What sits under the pointer changes when a mark is made (the next photo, or
   **Undo** where **Not a photo** was), and rows can move, so for half a second after a mark or an Undo
-  another one on the same screen is ignored. One rule, used by the photo view's button and by S-12.
+  another one is ignored. One rule and one guard for the photo view's button, M-35's **Undo** (the message can
+  cover S-12's rows) and S-12's marks and Undos.
 - **A mark or Undo that can't be saved**, for a full disk or anything unexpected, changes nothing on screen
   and is reported on the error output until M-26 exists.
 - **C-Kit**: a row and a folder heading end in either buttons or a ticked status with an optional **Undo**. The

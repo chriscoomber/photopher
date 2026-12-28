@@ -7,8 +7,8 @@ import kotlinx.coroutines.launch
 /**
  * Tells the second press of a double-click from a press of its own, for buttons whose press puts something else in the
  * same place: the next photo, or an Undo. The non-technical user often double-clicks buttons, and the second click must
- * not act on what has just appeared under the pointer. One guard serves a whole screen, as a press can also move the
- * other buttons.
+ * not act on what has just appeared under the pointer. One guard serves the whole window, as a press can also move
+ * the other buttons, or take away a message that covered them.
  *
  * Main thread only: [scope] runs on the main thread.
  */

@@ -26,8 +26,8 @@ import java.nio.file.Path
  * Makes the preview of a single image that has just become a photo, outside any scan, in the background in [scope]. The
  * file is read as it is now, through the guarded file port.
  *
- * It is a best effort: when the file can't be read or decoded, or there is no room, the image stays a photo without a
- * preview, and the next check tries again (as it does when Photopher closes first). Only Photopher's own trouble is told
+ * It is a best effort: when the file can't be read or decoded, is stored only online, or there is no room, the image
+ * stays a photo without a preview, and the next check tries again (as it does when Photopher closes first). Only Photopher's own trouble is told
  * to [reportProblem]; nothing is ever thrown into [scope].
  *
  * Thread-safe.
@@ -86,10 +86,12 @@ class PhotoPreviews(
         val image = catalog.image(id)?.takeIf { it.verdict == Verdict.PHOTO } ?: return null
         val path = Path.of(image.location.folderPath, image.location.fileName)
         // Asked before the read, so a file changed in between looks changed to the next check and is read again.
-        val fingerprint = (files.attributes(path) as? FileResult.Ok)?.value?.fingerprint ?: return null
+        val file = (files.attributes(path) as? FileResult.Ok)?.value ?: return null
+        // Reading it would download it. The file port refuses that too; not asking makes it plain.
+        if (file.onlineOnly) return null
         val bytes = (files.read(path) as? FileResult.Ok)?.value ?: return null
         val orientation = (metadata.read(bytes) as? MetadataResult.Read)?.details?.orientation ?: Orientation.NORMAL
-        return PreviewSource(id, pathKeys.locationKeyOf(image.location), fingerprint, bytes, orientation)
+        return PreviewSource(id, pathKeys.locationKeyOf(image.location), file.fingerprint, bytes, orientation)
     }
 
     private suspend fun isPhoto(id: PhotoId): Boolean =

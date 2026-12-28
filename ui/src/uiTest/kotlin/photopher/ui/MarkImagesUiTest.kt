@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach
 import photopher.core.photo.PhotoId
 import photopher.core.photo.Verdict
 import photopher.core.work.LockState
+import photopher.ui.kit.MESSAGE_BAR_TAG
 import photopher.ui.kit.photoTileTag
 import photopher.ui.kit.reviewHeadingTag
 import photopher.ui.kit.reviewRowTag
@@ -94,6 +95,9 @@ class MarkImagesUiTest {
         onNode(hasTestTag(photoTileTag(PhotoId(id)))).performClick()
         awaitUntil("the photo") { shows("IMG_$id.JPG") }
     }
+
+    private fun DesktopComposeUiTest.messageButton(words: String) =
+        onNode(hasText(words).and(hasClickAction()).and(hasAnyAncestor(hasTestTag(MESSAGE_BAR_TAG))))
 
     private fun DesktopComposeUiTest.awaitMessage(file: String) = awaitUntil("the message about $file") { shows(takenOut(file)) }
 
@@ -275,12 +279,32 @@ class MarkImagesUiTest {
         pressLeftOut(reviewRowTag(101), itsAPhoto)
         assertTrue(shows(takenOut("IMG_2.JPG")), "another image's mark leaves the message")
         pressShow(2)
-        onNode(hasText("Undo").and(hasClickAction()).and(hasAnyAncestor(hasTestTag(photopher.ui.kit.MESSAGE_BAR_TAG)))).performClick()
+        messageButton("Undo").performClick()
         awaitUntil("the row to go") { !shows("IMG_2.JPG") && !shows("Pictures") }
         waitForIdle()
         assertTrue(shows("Press Show next to an image to see it here."))
         assertTrue(wordsIn(reviewRowTag(101), "Marked as a photo. It is now in My photos."))
         assertEquals(1, buttonsIn(reviewRowTag(101)))
+    }
+
+    @Test
+    fun `the second click of a double-click on the message's undo marks no image under it`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = start()
+        openPhoto(2)
+        press("Not a photo")
+        awaitMessage("IMG_2.JPG")
+        openLeftOut()
+        leftOutButton(reviewRowTag(101), notAPhoto).assertExists()
+        mainClock.autoAdvance = false
+        messageButton("Undo").performClick()
+        awaitUntil("the message to go") { !shows(takenOut("IMG_2.JPG")) }
+        val row = hasClickAction().and(hasAnyAncestor(hasTestTag(reviewRowTag(101))))
+        onAllNodes(row)[notAPhoto].performClick()
+        repeat(5) { mainClock.advanceTimeByFrame() }
+        assertEquals(emptyMap<PhotoId, Verdict>(), rig.marks.choices.toMap())
+        mainClock.advanceTimeBy(600)
+        onAllNodes(row)[notAPhoto].performClick()
+        awaitUntil("the mark") { wordsIn(reviewRowTag(101), "Marked as not a photo.") }
     }
 
     @Test
@@ -315,5 +339,33 @@ class MarkImagesUiTest {
         awaitMessage("IMG_2.JPG")
         onNode(hasTestTag(LEFT_OUT_TAG)).performClick()
         awaitUntil("the left-out images") { shows("Images left out") }
+    }
+
+    @Test
+    fun `the message about a photo taken out stays through a lock, with undo and OK greyed out until it ends`() {
+        for (button in listOf("Undo", "OK")) runDesktopComposeUiTest(1024, 640) {
+            mainClock.autoAdvance = false
+            val rig = rig().also { it.clock = virtualClock() }
+            start(rig)
+            awaitUntil("the tile") { shows("Pictures") }
+            onNode(hasText("Pictures").and(hasClickAction())).performClick()
+            awaitUntil("the photo's tile") { onAllNodes(hasTestTag(photoTileTag(PhotoId(2)))).fetchSemanticsNodes().isNotEmpty() }
+            onNode(hasTestTag(photoTileTag(PhotoId(2)))).performClick()
+            awaitUntil("the photo") { shows("IMG_2.JPG") }
+            onNode(hasText("Not a photo").and(hasClickAction())).performClick()
+            awaitMessage("IMG_2.JPG")
+            mainClock.advanceTimeBy(600)
+            rig.lock.value = lockedAt(mainClock.currentTime)
+            repeat(5) { mainClock.advanceTimeByFrame() }
+            for (words in listOf("Undo", "OK")) messageButton(words).assertIsNotEnabled().performMouseInput { click(center) }
+            mainClock.advanceTimeBy(600)
+            assertTrue(shows(takenOut("IMG_2.JPG")))
+            assertEquals(setOf(PhotoId(2)), rig.marks.choices.keys.toSet())
+            rig.lock.value = LockState.Idle
+            repeat(5) { mainClock.advanceTimeByFrame() }
+            messageButton(button).performClick()
+            awaitUntil("the message to go") { !shows(takenOut("IMG_2.JPG")) }
+            assertEquals(if (button == "Undo") emptySet() else setOf(PhotoId(2)), rig.marks.choices.keys.toSet())
+        }
     }
 }

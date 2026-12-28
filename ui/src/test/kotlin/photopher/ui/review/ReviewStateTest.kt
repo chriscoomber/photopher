@@ -31,6 +31,7 @@ import photopher.ui.nav.Section
 import photopher.ui.photo.PictureView
 import photopher.ui.previewBitmap
 import photopher.ui.shell.ActionMessage
+import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.MessagesState
 import photopher.ui.snapshotOf
 import kotlin.test.Test
@@ -109,7 +110,7 @@ class ReviewStateTest {
         review.notWaiting = { marks.saved.filterValues { it == Verdict.PHOTO || it == Verdict.NOT_PHOTO }.keys }
         val messages = MessagesState()
         val problems = mutableListOf<String>()
-        val state = ReviewState(section, snapshot, review, marks, messages, { previewBitmap(1) }, target, scope) { problems += it }
+        val state = ReviewState(section, snapshot, review, marks, messages, DoublePressGuard(backgroundScope), { previewBitmap(1) }, target, scope) { problems += it }
         runCurrent()
         return Rig(section, snapshot, review, marks, messages, problems, state).also { rig -> marks.onSaved = { rig.libraryChanged() } }
     }
