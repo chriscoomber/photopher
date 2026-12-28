@@ -4,14 +4,16 @@
 > slice gives the user (or, for F00 and F01, the owner) something they can see or use, and cuts
 > through UI, services and storage. It is built from `docs/01-requirements.md`, `docs/02-ux/`
 > (with `visual/`), `docs/changes.md` (CHG-01: no CI; CHG-02: performance checked on the owner's
-> development machine limited to 2 cores) and `docs/03-hld.md`, with the ADRs it cites.
+> development machine limited to 2 cores; CHG-03: **Not a photo** in the photo view) and
+> `docs/03-hld.md`, with the ADRs it cites.
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F06, all built and merged, and **this batch, F07
-> and F08**. Later batches are detailed two or three at a time, just before they
-> are built, using what the built ones showed (`docs/process.md` §5). The one-line list may be
-> re-planned then.
+> skeleton), F01 (performance baseline) and F02 to F08, all built and merged, and **this batch, F09 to
+> F14**. Batches are detailed two or three at a time, just before they are built, using what the built
+> ones showed (`docs/process.md` §5); this one is larger at the owner's request. The one-line list may
+> be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
+> Fnn is built".
 >
 > **Who reads a section.** From F03 on there are no LLDs: one feature builder builds each feature
 > from its section, the HLD sections it needs and the UX items it cites (`docs/process.md` §1). The
@@ -31,7 +33,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F06 (built); F07, F08 (this batch)
+5. Detailed features: F00 to F08 (built); F09 to F14 (this batch)
 
 ---
 
@@ -73,20 +75,20 @@ lists only direct dependencies.
 | **F03** | Browse by folder | She goes into her folders and back out, and sees the photos in each as previews. | REQ-GROUP-01 (p), 02 (p), 04 (p), 05, 09 (p), 11, 13; REQ-BROWSE-01 (p), 05 (p); REQ-SCAN-05 (p), 27 (p), 33 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p) | F02 | Must |
 | **F04** | Look at a photo large and copy it | She opens a photo large, steps through its folder, sees its details, and copies it to paste into an email. | REQ-BROWSE-02 (p), 04 (p), 06 (p), 07; REQ-SHARE-01 (p); REQ-SCAN-09 (p), 11 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p), 12 (p) | F03 | Must |
 | **F05** | Startup check | Photos added, changed or deleted while Photopher was closed are taken in each time it starts, and opening it twice never gives two windows. | REQ-SCAN-08, 10 (p), 18, 26 (p), 30 (p), 31 (p), 32 (p); REQ-ALBUM-06 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-06 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F02 | Must |
-| **F06** | Add a folder at any time | She adds another folder from My photos or the Welcome screen, names it, and its photos appear. (M-19's "only left-out images" wording and **Check them** can't occur until F08 adds the filter; F08 adds them. Picking the top of a drive adds nothing until F20 adds D-07.) | REQ-SCAN-01 (p), 03, 12 (p), 26 (p), 27 (p), 29 (p), 33 (p); REQ-GROUP-04 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-02 (p), 06 (p); REQ-NFR-SAFE-01 (p), 02 (p); REQ-NFR-PLAT-05 (p), 07 (p) | F03, F05 | Must |
+| **F06** | Add a folder at any time | She adds another folder from My photos or the Welcome screen, names it, and its photos appear. (M-19's "only left-out images" wording and **Check them** can't occur until F08 adds the filter; F08 adds them. Picking the top of a drive adds nothing until F20 adds D-07.) | REQ-SCAN-01 (p), 03 (p), 12 (p), 26 (p), 27 (p), 29 (p), 33 (p); REQ-GROUP-04 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-02 (p), 06 (p); REQ-NFR-SAFE-01 (p), 02 (p); REQ-NFR-PLAT-05 (p), 07 (p) | F03, F05 | Must |
 | **F07** | Show by date taken and camera | She switches between Folder, Date taken and Camera, and the choice is remembered. (M-19's **Show them** switching Show by to Folder comes here.) | REQ-BROWSE-03 (p), 04 (p), 05 (p), 06 (p); REQ-GROUP-01 (p), 02 (p), 03, 06, 07 (p), 09 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p) | F04, F06 | Must |
 | **F08** | Leave out images that aren't photos | Icons and screenshots no longer clutter her photos; the side bar says how many were left out, and she can look at them. (Correcting a mistake comes with F09.) | REQ-SCAN-07 (p), 20 (p), 29 (p), 30 (p), 31 (p); REQ-BROWSE-01 (p); REQ-GROUP-01 (p), 04 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07 | Must |
-| F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. From the photo view, she takes out an image that isn't a photo (CHG-03). | REQ-SCAN-07 (p), 20 (p), 25, 31 (p) | F08 | Must |
-| F10 | Make albums and add a photo | She makes an album, adds the photo she is looking at, and looks inside her albums. (To settle when detailed: a photo that is in an album and is marked **Not a photo** from My photos, CHG-03.) | REQ-ALBUM-01, 02, 03, 05, 06 (p); REQ-BROWSE-06 (p); REQ-NFR-USE-02 (p) | F04 | Must |
-| F11 | Take photos out of albums, rename and delete albums | She tidies her albums without any risk to her photos. | REQ-ALBUM-04, 09, 10 | F10 | Must |
-| F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. (To settle when detailed: **Not a photo** for several at once, CHG-03.) | REQ-ALBUM-07, 08, 11; REQ-SCAN-26 (p); REQ-NFR-USE-02 (p) | F07, F10 | Must |
-| F13 | Full window mode | She looks at photos filling the window, steps with the arrow keys, and is told how it works. | REQ-BROWSE-10 (p), 11, 12, 13; REQ-SETTINGS-02 (p), 04 | F04 | Must |
-| F14 | The Folders screen and changing a folder's name | She sees the folders Photopher looks in, with their photo counts, and can change how Photopher names them. | REQ-SCAN-01 (p), 33 (p) | F06 | Must |
-| F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. | REQ-SCAN-12 (p), 21, 27 (p) | F09, F10, F14 | Must |
-| F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; what she was doing survives. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p) | F05, F12 | Must |
+| F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. From the photo view, she takes out an image that isn't a photo (CHG-03). | REQ-SCAN-07 (p), 20 (p), 25, 31 (p), 32 (p); REQ-GROUP-04 (p); REQ-NFR-PERF-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F08 | Must |
+| F10 | Make albums and add a photo | She makes an album, adds the photo she is looking at, and looks inside her albums. | REQ-ALBUM-01, 02, 03, 05, 06 (p); REQ-SCAN-03 (p), 32 (p); REQ-BROWSE-06 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F09 | Must |
+| F11 | Take photos out of albums, rename and delete albums | She tidies her albums without any risk to her photos. | REQ-ALBUM-04, 09, 10; REQ-NFR-SAFE-01 (p), 02 (p) | F10 | Must |
+| F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. (**Not a photo** for several at once, CHG-03, is left out, subject to the owner.) | REQ-ALBUM-07 (p), 08, 11 (p); REQ-SCAN-03 (p), 26 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07, F11 | Must |
+| F13 | Full window mode | She looks at photos filling the window, steps with the arrow keys, and is told how it works. | REQ-BROWSE-10 (p), 11, 12, 13; REQ-SETTINGS-02 (p), 04 | F04, F07, F12 | Must |
+| F14 | The Folders screen and changing a folder's name | She sees the folders Photopher looks in, with their photo counts, and can change how Photopher names them. | REQ-SCAN-01 (p), 03 (p), 33 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F06, F12 | Must |
+| F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. | REQ-SCAN-12 (p), 21, 27 (p); REQ-ALBUM-06 (p) | F09, F10, F14 | Must |
+| F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; what she was doing survives. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-ALBUM-07 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p) | F05, F12 | Must |
 | F17 | A photo's file has gone | A photo deleted by another program since Photopher last looked disappears with a plain explanation when she tries to use it. | REQ-SCAN-09 (p), 26 (p), 32 (p) | F16 | Must |
 | F18 | Files and folders that couldn't be read | She is told, in plain words, when something couldn't be read, and can see what. | REQ-SCAN-11 (p), 19 | F05, F14 | Must |
-| F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p); REQ-NFR-PLAT-07 (p) | F14, F16 | Must |
+| F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F16 | Must |
 | F20 | Whole drives and the same place on another drive | She can add a whole drive after a warning, and two drives with the same folder are told apart. | REQ-SCAN-01 (p), 04 (p), 23 (p), 24, 33 (p) | F19 | Must |
 | F21 | Files kept only online | Photos kept only online are never downloaded or shown, and the Folders screen says so in one plain line. | REQ-SCAN-01 (p), 30 (p), 32 (p) | F14, F17 | Must |
 | F22 | Larger text and high contrast | She makes the text larger or the colours stronger, and Photopher follows her computer's own settings. **Owner check carried from F03:** with Windows high contrast on, a folder tile's hover text is a white box with black words and a black outline (style guide 7.13). | REQ-NFR-USE-07 (p), 08 (p), 11; REQ-SETTINGS-02 (p) | F13 | Must |
@@ -99,7 +101,7 @@ lists only direct dependencies.
 | F29 | Edit: turn, crop and save a copy | She turns or crops a photo and saves the result as a copy, which appears in **Photopher copies** and in the original's albums. | REQ-EDIT-01, 02, 03, 04, 06; REQ-SHARE-03, 05, 06; REQ-GROUP-12; REQ-SCAN-07 (p), 09 (p) | F10, F16 | Stretch |
 | F30 | Change the original | She applies an edit to her original after confirming, safely even if interrupted. | REQ-EDIT-05; REQ-NFR-USE-05; REQ-NFR-SAFE-03 | F29 | Stretch |
 | F31 | AI edition: work out what is in each photo | In the AI edition, each photo's contents are worked out during the scan, offline. | REQ-AI-01 (p), 02, 03; REQ-NFR-OFF-02 (p) | F05 | Stretch |
-| F32 | AI edition: search by what is in photos | She types "cat" and sees her photos of cats. | REQ-AI-04, 05; REQ-BROWSE-06 (p) | F12, F31 | Stretch |
+| F32 | AI edition: search by what is in photos | She types "cat" and sees her photos of cats. | REQ-AI-04, 05; REQ-BROWSE-06 (p); REQ-SCAN-03 (p); REQ-ALBUM-07 (p), 11 (p) | F12, F31 | Stretch |
 | F33 | A library of 50,000 photos | Photopher stays quick with 50,000 photos. | REQ-NFR-PERF-04, 05 | F24 | Stretch |
 | F34 | macOS and Linux | Photopher builds, passes its tests and installs on macOS and Linux. **Cannot be built or tested with the project's current equipment** (REQ-NFR-PLAT-06 note). | REQ-NFR-PLAT-06, 08, 10 | F24 | Stretch |
 
@@ -120,11 +122,11 @@ requirement is left without a feature.** Flagged:
 |---|---|---|
 | REQ-SCAN-01 | Must | F02 (suggested folders), F06 (added folders, naming), F14 (the list), F20 (same place on another drive), F21 (online-only line) |
 | REQ-SCAN-02 | Must | F02 |
-| REQ-SCAN-03 | Must | F06 |
+| REQ-SCAN-03 | Must | F06, F10 (from an album), F12 (while selecting), F14 (from Folders), F32 (search results, Stretch part) |
 | REQ-SCAN-04 | Must | F02 (no whole-drive option), F20 (user-picked drive top) |
 | REQ-SCAN-05 | Must | F02 (found at any depth), F03 (browsed) |
 | REQ-SCAN-06 | Must | F00 (decoding), F02 |
-| REQ-SCAN-07 | Must | F08 (the filter, reviewing), F09 (correcting mistakes), F29 (copies never left out, Stretch part) |
+| REQ-SCAN-07 | Must | F08 (the filter, reviewing), F09 (correcting mistakes, also from the photo view, CHG-03), F29 (copies never left out, Stretch part) |
 | REQ-SCAN-08 | Must | F05 |
 | REQ-SCAN-09 | Must | F04 (changed file opens as it is), F16 (looking for new photos), F17 (gone file), F19 (reachable again), F29 (own changes, Stretch part) |
 | REQ-SCAN-10 | Must | F05, F16 |
@@ -137,7 +139,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-17 | Must | F02 |
 | REQ-SCAN-18 | Must | F05 |
 | REQ-SCAN-19 | Must | F18 |
-| REQ-SCAN-20 | Must | F08 (the count, the list, looking at an image), F09 (marking, whole folder, undo) |
+| REQ-SCAN-20 | Must | F08 (the count, the list, looking at an image), F09 (marking, whole folder, undo, images she took out of My photos, CHG-03) |
 | REQ-SCAN-21 | Must | F15 |
 | REQ-SCAN-23 | Must | F19, F20 |
 | REQ-SCAN-24 | Must | F20 |
@@ -148,7 +150,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-29 | Must | F02, F06, F08 (never counted or listed as left out) |
 | REQ-SCAN-30 | Must | F02 (never opened or listed), F05 (a known photo that became stored only online goes missing and comes back), F08 (never counted or listed as left out), F21 |
 | REQ-SCAN-31 | Must | F05 (the identity rule at every check), F08 (a changed image with no choice judged afresh), F09 (choices follow identity) |
-| REQ-SCAN-32 | Must | F05, F17, F21 |
+| REQ-SCAN-32 | Must | F05, F09 (choices kept while missing), F10 (albums kept while missing), F17, F21 |
 | REQ-SCAN-33 | Must | F02, F03, F06, F14, F20 |
 | REQ-BROWSE-01 | Must | F00, F02, F03, F08 (no previews made for left-out images) |
 | REQ-BROWSE-02 | Must | F04, F16 (removed after a lock) |
@@ -159,14 +161,14 @@ requirement is left without a feature.** Flagged:
 | REQ-BROWSE-07 | Must | F04 |
 | REQ-BROWSE-08 | Stretch | F28 |
 | REQ-BROWSE-09 | Stretch | F28 |
-| REQ-BROWSE-10 | Must | F13, F28 (video part, Stretch) |
+| REQ-BROWSE-10 | Must | F13, F19 (a lock in full window mode), F28 (video part, Stretch) |
 | REQ-BROWSE-11 | Must | F13 |
 | REQ-BROWSE-12 | Must | F13 |
 | REQ-BROWSE-13 | Must | F13 |
 | REQ-GROUP-01 | Must | F02, F03, F07 (date and camera tiles), F08 (tiles say nothing about left-out images) |
 | REQ-GROUP-02 | Must | F03, F07 |
 | REQ-GROUP-03 | Must | F07 |
-| REQ-GROUP-04 | Must | F02, F03, F06 (nested tracked folders), F08 (left-out images), F19 (unreachable folders) |
+| REQ-GROUP-04 | Must | F02, F03, F06 (nested tracked folders), F08 (left-out images), F09 (images she said are not photos), F19 (unreachable folders) |
 | REQ-GROUP-05 | Must | F03 |
 | REQ-GROUP-06 | Must | F07 |
 | REQ-GROUP-07 | Must | F07, F25 (place not known, Should part) |
@@ -180,12 +182,12 @@ requirement is left without a feature.** Flagged:
 | REQ-ALBUM-03 | Must | F10 |
 | REQ-ALBUM-04 | Must | F11 |
 | REQ-ALBUM-05 | Must | F10 |
-| REQ-ALBUM-06 | Must | F05 (missing rows keep memberships), F10, F19 (unavailable stay shown) |
-| REQ-ALBUM-07 | Must | F12 |
+| REQ-ALBUM-06 | Must | F05 (missing rows keep memberships), F10, F15 (leaving albums when a folder is stopped), F19 (unavailable stay shown) |
+| REQ-ALBUM-07 | Must | F12, F16 (a selected photo removed, explained), F32 (search results, Stretch part) |
 | REQ-ALBUM-08 | Must | F12 |
 | REQ-ALBUM-09 | Must | F11 |
 | REQ-ALBUM-10 | Must | F11 |
-| REQ-ALBUM-11 | Must | F12 |
+| REQ-ALBUM-11 | Must | F12, F32 (search results, Stretch part) |
 | REQ-SHARE-01 | Must | F04, F28 (video part, Stretch) |
 | REQ-SHARE-03 | Stretch | F29 |
 | REQ-SHARE-05 | Stretch | F29 |
@@ -204,7 +206,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SETTINGS-02 | Must | F02 (tracked folders and names), F07 (Show by), F13 ("don't show again"), F22 (text size, high contrast) |
 | REQ-SETTINGS-04 | Must | F13 |
 | REQ-NFR-PERF-01 | Must | F01 (measured), F02 (first scan) |
-| REQ-NFR-PERF-02 | Must | F01 (measured), F03 (browsing, previews), F04 (photo open), F07 (changing Show by) |
+| REQ-NFR-PERF-02 | Must | F01 (measured), F03 (browsing, previews), F04 (photo open), F07 (changing Show by), F09 (the preview of an image marked as a photo) |
 | REQ-NFR-PERF-03 | Must | F01 (measured), F05 (startup check, warm file cache), F06 (owner's cold-cache startup check on the generated library), F16 (look for new photos) |
 | REQ-NFR-PERF-04 | Stretch | F33 |
 | REQ-NFR-PERF-05 | Stretch | F33 |
@@ -280,7 +282,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F06 are built and merged; their sections are kept as built. F07 and F08 are this batch.
+F00 to F08 are built and merged; their sections are kept as built. F09 to F14 are this batch.
 
 ### F00 Walking skeleton
 
@@ -1863,3 +1865,701 @@ picture loading, F05's checks and F06's M-19 and notices).
    like a photo.", with "You can check it." in the empty state, as F06 did with "1 photo found."
 3. **What M-19 counts as left out.** Suggested, to match F06's answer for photos: every left-out image
    now in the folder, including any Photopher already knew.
+
+---
+
+### F09 Check the images left out
+
+**Goal.** She puts right what the filter got wrong: in Images left out she says which images are photos
+and which are not, one at a time or a whole folder, and in the photo view she takes out an image that
+isn't a photo. Every mark can be undone.
+
+**Scope: in.**
+- **Her choice about an image, and the three states it gives** (C-CatalogDb). The HLD's `user_verdict`
+  (`PHOTO`, `NOT_PHOTO` or null) can't tell CHG-03's image, which waits to be checked, from one marked
+  in S-12, which doesn't. So it gains a third value, here called `LEFT_OUT`:
+
+  | Her choice | Set by | The image is |
+  |---|---|---|
+  | none | – | what the filter says: a photo, or waiting |
+  | `PHOTO` | **It's a photo** | a photo |
+  | `LEFT_OUT` (new) | **Not a photo** in the photo view | waiting: counted and listed in S-12 |
+  | `NOT_PHOTO` | **Not a photo** on a row, **None of these are photos** | neither shown, counted nor listed |
+
+  - Her choice always wins over the filter, camera details included. The filter still judges every file a
+    check reads, and its verdict is stored as now (HLD 2.3); her choice overrides it.
+  - **Whether an image gets a preview follows the result, her choice included.** Today the scanner
+    decides that from the filter's verdict alone.
+  - **Every count and list of left-out images means waiting ones only**: the side bar, S-12, M-19 and
+    the empty state. The two reads behind the side bar's count and S-12's list take only images with no
+    choice, so they must also take those whose choice is `LEFT_OUT`. The photo reads and M-19's counts
+    already use the effective verdict.
+  - Neither `NOT_PHOTO` nor waiting images have a preview, a place in any group or any effect on which
+    folder groups are shown. REQ-GROUP-04, quoted: "Left-out and ignored images make no difference to
+    which folder groups are shown, skipped or combined".
+  - **Earlier development libraries are reset once.** The column's `CHECK` allows only `PHOTO` and
+    `NOT_PHOTO`, so it is widened and the catalog's development generation goes from 3 to 4 (ADR 0020).
+    The owner sees Welcome again and chooses the folders again; Show by is kept, as it is in the
+    settings file. The Kotlin `Verdict` type already has all three values.
+- **It's a photo** (UX-10 step 4). The choice is saved, the row shows M-04, the count goes down, and the
+  image is in all its groups at once, placed by the details the scan recorded. No lock.
+  - **Its preview** is made in the background straight after the save, from the file, through C-Files'
+    guard. Until it is stored the tile is the usual grey block. REQ-NFR-PERF-02, quoted: "Thumbnails
+    appear within **5 seconds** of coming into view."
+  - **If the preview can't be made** (damaged, gone or stored only online, disk full), the choice stands:
+    UX-10 says of a damaged image "The buttons still work." The tile stays grey, and opening it shows
+    M-10 as for any unreadable photo. The next check reads the file again, because a photo without a
+    preview is not "unchanged" (F08). The same finishes the work if Photopher is closed first.
+  - A preview that finishes after the image has stopped being a photo, through **Undo** or any later
+    mark, must not be left in the store.
+- **Not a photo** on a row (UX-10 step 5), and **None of these are photos** on a heading (step 7). The
+  folder's mark is one write and one change set, covering only the images waiting directly in that
+  folder. Rows she already marked keep their marks and their own **Undo**.
+- **What S-12 shows while marks are made.**
+  - Marked rows stay in place with M-04 until she leaves S-12, then are not listed again.
+  - The count line counts waiting images and the folders that hold them. At none it reads "No images
+    left to check", and the marked rows stay.
+  - An image being shown stays in the picture area when its row is marked, so nothing jumps.
+  - **When the list is read again** (HLD 4.9 does so when a change set touches images), rows she marked
+    during this visit stay in their places with their status and Undo, though the catalog no longer
+    lists them. Unmarked rows follow the catalog. A heading left with no rows goes. If the image being
+    shown loses its row, the picture area goes back to its start line. If no rows are left at all,
+    S-12 shows its text for nothing waiting.
+  - The explanation gets its last two sentences (UX-10 step 1), replacing F08's interim wording.
+- **Not a photo in the photo view** (CHG-03), in both layouts:
+  - CHG-03, quoted: "it takes effect at once, with no "are you sure?", no scan lock and an **Undo**. The
+    file is not touched";
+  - an ordinary **Secondary** button (style guide 7.2; no new kind of button), last of the buttons that
+    act on the photo. Today that is after **Copy picture**. **Add to album…** (F10) and **Edit** (F29) will go
+    before it, and **Show in full window** (F13) after it, set apart (V-D32);
+  - it needs only the catalog, so it also works while the photo is loading or shows M-10. During a lock
+    it is greyed out like everything else;
+  - **what she sees next** follows **Take out of this album** (UX-15 step 3): the next photo in the set,
+    or the previous one if it was the last. If it was the only one, she goes back to the group or, if
+    that has gone too, to the nearest level that still exists. M-18 is not shown, because it blames
+    another program;
+  - an action message (ux.md 3.5) says where the image went, with **Undo** and **OK** (deferred
+    question 1). It is the first message with an **Undo**, so C-Messages and the message bar gain it;
+  - **a double-click marks one image, not two.** The view moves on under the pointer, so the second
+    click would take out the next photo. The builder chooses how to prevent it.
+- **Undo** puts each image back **exactly as it was before that mark, her earlier choice included**. The
+  HLD clears the choice, which would be wrong for an image she took out of My photos and then marked in
+  S-12: with no choice, the filter would make it a photo again.
+
+  | Mark | Undo gives | Undo lasts until |
+  |---|---|---|
+  | A row in S-12 | waiting again, out of My photos | she leaves S-12 |
+  | A whole folder | exactly those images waiting again, and the button back | she leaves S-12 |
+  | **Not a photo** in the photo view | a photo again in all its groups, its preview remade as above | **OK**, or the next action message (another **Not a photo**, or a copy) |
+
+  - Moving around doesn't remove the photo view's message (ux.md 3.5), and it stays through a lock with
+    its buttons greyed out. If she meanwhile marks that same image in S-12, alone or with its folder, the
+    message goes. This departs on purpose from ux.md 3.5, where only **OK** or the next action message
+    removes one: an **Undo** left there would silently do nothing.
+  - If she presses its **Undo** while in S-12, the image's row goes and the count drops, by the rules
+    above for reading the list again.
+  - An Undo changes only images that are still there and still have the choice that mark gave them.
+    The message goes either way.
+  - Once the photo view's Undo has gone, **It's a photo** in S-12 puts the image right. Once a
+    **Not a photo** in S-12 can no longer be undone, only F26 (Stretch) can.
+- **Choices follow the image's identity** (C-Scanner). REQ-SCAN-31, quoted: "left-out and ignored images
+  keep or lose the user's choices about them […] in the same way." For all three choices:
+
+  | At a later check | Her choice |
+  |---|---|
+  | Unchanged | Kept. The file is opened only if it is a photo without a preview. |
+  | Changed, same date taken and camera | Kept. Details are refreshed, and the preview too if it is a photo. |
+  | A different file in its place, or a changed file with no date taken (as many screenshots are) | Gone. It is a new image, and the filter judges it. |
+  | Missing, then the same file back | Kept, and applied when it returns. |
+  | Moved to another tracked place | Not passed on. It is a new image there. |
+  | A folder added inside or around its folder | Kept. It is one image with one choice. |
+- **A save that fails** because the disk is full changes nothing on screen, for a mark or an Undo, and is
+  logged (section 4 rule 8). In the photo view she stays on the photo. M-26 comes with F23.
+- **The safety-of-originals hash test** is extended to every mark and its Undo.
+- **HLD.** The builder records: the third choice, the three states and what the left-out count means
+  (3.2, 4.9, C-Library, change sets); in 4.2, the filter judging every file read and her choice then
+  winning (its diagram skips the filter where she has chosen); Undo restoring the earlier choice (2.3
+  C-Review, 4.9); the photo view's mark, its message and the move to the next photo (2.3, 3.5, 4.10).
+
+**Scope: out.**
+- Seeing the images she said are not photos (F26, Stretch). That list holds `NOT_PHOTO` images only;
+  those taken out in the photo view are already in S-12.
+- **Albums** (F10): **Not a photo** is not shown when the photo view was opened from an album, and what
+  happens to a photo that is in an album when it is taken out from My photos.
+- Several photos at once, and S-12's entry greyed out while selecting (F12). Full window mode has no such
+  button (F13).
+- Forgetting choices when a folder is stopped, and D-08's box about them, which must count all three
+  choices (F15).
+- S-12 while a lock runs, with its marked rows (F16): no lock can start there until then.
+- **Files gone or stored only online** (F17), and **folders that can't be reached** (F19). **Interim:**
+  every mark works, as it needs only the catalog. An image marked as a photo gets a grey tile that opens
+  to M-10. If its file is gone or online-only, the next check makes it missing; if its folder can't be
+  reached, it stays as it is. F17 settles what happens when the file is found gone while its
+  preview is being made; F19 shows the photo faded with "Can't reach".
+- M-26, and M-25 when the disk is full as a preview is saved in the background (F23). The button for
+  edited copies (F29: HLD 3.2 puts the copies folder before her choice, so there the button would do
+  nothing) and for videos (F28).
+
+**Requirements covered.**
+- REQ-SCAN-07 (p: correcting mistakes, as amended by CHG-03; with F08 this completes its Must part).
+- REQ-SCAN-20 (p: marking, a whole folder, undo, the count going down at once, and images she took out of
+  My photos listed too, CHG-03; with F08 this completes it, apart from its Stretch pointer to F26).
+- REQ-SCAN-25 (all, as amended by CHG-03; forgetting on stopping a folder is F15).
+- REQ-SCAN-31 (p) and REQ-SCAN-32 (p): choices follow identity, and are kept while an image is missing.
+- REQ-GROUP-04 (p: ignored images make no difference to folder groups).
+- REQ-NFR-PERF-02 (p: the preview of an image marked as a photo).
+- REQ-NFR-SAFE-01 (p), 02 (p): the hash test extended.
+
+**UX items covered.**
+- **CHG-03**: all but the album rule (F10).
+- **UX-10**: step 1's full explanation; step 2's **It's a photo** and **Not a photo**; steps 4 to 7; the
+  rest of step 8. Variations: "The user marks the last image"; "The image can't be shown", its last
+  sentence; both "Disk full" variations (nothing changes; M-26 is F23). Not: "The image's folder can't be
+  reached right now" (F19), "The image's file has gone" (F17), "A scan lock while on S-12" (F16), "The
+  user stops using a folder" (F15).
+- **UX-08** (p: the **Not a photo** button, both layouts, CHG-03).
+- **UX-15** step 3, only as the pattern for what is shown next (the step itself is F11).
+- **S-12** (p: marking and Undo; the Stretch part is F26). **S-03** (p: the new button).
+- **M-04** (all). The photo view's message has no `M-` number yet (deferred question 1).
+- **ux.md 3.5** (p: action messages with **Undo**).
+- **Visual items**: style guide 7.16 (heading button and status, marked rows, the count line at none),
+  7.2 (Secondary), 7.10 (message bar with two buttons; M-04), 7.14 (button row, both layouts), section 9
+  (marking is never animated); V-D28, V-D53 (marked rows), V-D57.
+
+**Components touched.** C-CatalogDb (p: choices, undo, reads by state, change sets), C-Domain (p),
+C-Scanner (p: choices win and follow identity), C-Library (p: waiting count), C-Review (p: marks, undo,
+previews), C-ReviewUi (p), C-ThumbMaker (p: from a path), C-ThumbStore (p), C-ThumbCache, C-PhotoUi (p),
+C-Nav (p: the next photo after a mark), C-Messages (p: **Undo**), C-Shell (p: message bar), C-Kit (p: row
+and heading status, heading button), C-Strings, C-Root.
+
+**Acceptance criteria.**
+1. **It's a photo** on a row shows "Marked as a photo. It is now in My photos." with **Undo**. The count
+   drops by one at once with no lock, and the photo is in its folder, date and camera groups. A folder
+   that had no photos gains a tile. Its preview is stored soon after and fills the grey tile.
+2. **Not a photo** on a row shows "Marked as not a photo." with **Undo**, asks nothing, and lowers the
+   count. The image is in no group, and is neither counted nor listed when S-12 is next opened or after a
+   restart.
+3. **None of these are photos** marks exactly the images waiting directly in that folder, in one catalog
+   write and one change set. Rows already marked, and sub-folders, are untouched. The heading reads "4
+   images marked as not photos." or "1 image marked as not a photo." with one **Undo**, and the rows have
+   none. Its Undo restores exactly those images and the button. The button is not shown once every row
+   was marked one by one.
+4. After the last image is marked, the count line reads "No images left to check", the side bar "No
+   images left out", and the marked rows keep their **Undo**. After leaving and coming back they are gone,
+   and S-12 shows its text for nothing waiting.
+5. In the photo view, **Not a photo** on an image **with camera details** opens no dialog, starts no lock
+   and at once takes it out of every group in all three groupings, deletes its preview, and lists and
+   counts it in S-12. It is still there after a restart and another check. **It's a photo** there puts
+   it back.
+6. After **Not a photo** the photo view shows the next photo; after the last, the previous one; after the
+   only one, the group or the nearest level that still exists, or the empty state if there are no photos
+   left, never with M-18. This holds in a folder, a month, a camera model and a loose set. A double-click
+   marks one image.
+7. The photo view's **Undo** makes the image a photo again in its old place, with a preview. The message
+   survives moving to a group and to S-12, and goes on **OK**, on another action message, and when that
+   image is marked in S-12. A second **Not a photo** replaces it, and its Undo affects only the second
+   image. Pressed in S-12 with other rows marked, it removes only its own row (and a heading left empty),
+   the marked rows keep their Undo, and a picture whose row went is replaced by the start line.
+8. Undo restores the earlier choice: an image taken out in the photo view, then marked **It's a photo**,
+   **Not a photo** or with its whole folder in S-12, is waiting again after Undo, not a photo.
+9. Scanner tests cover every row of the identity table for all three choices. With a recording
+   `FileSystemPort`, an unchanged image marked not a photo or taken out is never opened by a check. After
+   a check of a changed file that is still the same image, one marked as a photo has a fresh preview,
+   whatever the filter says, and the next check doesn't open it; the other two choices have none, even
+   with camera details in the file.
+10. A damaged image marked as a photo stays a photo with a grey tile and opens to M-10, before and after
+    the next check. One the fake probe marks as stored only online is never opened. If Photopher is closed
+    before a preview is stored, the next check makes it. An Undo, or a **Not a photo** in the photo view,
+    while the preview is being made leaves none stored.
+11. After any mix of marks and Undos, the snapshot from change sets, count included, equals one loaded
+    from the catalog. M-19 and the empty state count waiting images only, and a folder holding only
+    images marked as not photos has no tile.
+12. With a save that reports a full disk, no mark, folder mark or Undo changes the screen or the catalog.
+13. **Not a photo** works while a photo is loading or damaged, and does nothing during a lock.
+14. A catalog made by the F08 build opens empty and Welcome shows; the Show by choice is kept.
+15. The hash test passes with every kind of mark and Undo.
+16. S-12 with normal, marked and folder-marked rows (long names included), and S-03 in both layouts with
+    the new button and its message, fit at 1024 × 640 in all four appearance combinations, with the photo
+    view's button row in view. The wide layouts are checked at the narrowest width that shows them.
+17. The build, all automated tests and the build checks pass on the development machine.
+18. **Owner check** in the running app, on a temp app-data copy, with a folder of photos, some
+    screenshots and a sub-folder of a few hundred small icons:
+    - mark one image each way in Images left out and undo each; mark the icons' folder in one press, with
+      no wait the owner can notice, and undo it;
+    - mark an image as a photo and find it, with its preview within 5 seconds, in all three groupings;
+    - open a photo, press **Not a photo**, undo it, press it again, and put it back from Images left out;
+    - close and reopen Photopher: every choice still holds.
+
+No `perfReport` run is needed: a scan does no new work for images without a choice.
+
+**Depends on.** F08 (through it F04's photo view and message bar, F05's identity rule and F07's groupings).
+
+**Priority.** Must.
+
+**Deferred questions** (for the feature builder).
+1. **The photo view's message.** CHG-03 asks for an **Undo** but gives no words. Suggested:
+   "*IMG_1234.PNG* has been taken out of My photos. It is now in Images left out, and is still on your
+   computer." with **Undo** and **OK**. Once the owner agrees the words, they go in `changes.md` with a
+   message number (M-35 is suggested).
+2. **Where the photo view's Undo leaves her.** The inputs don't say. Suggested: where she is. The photo
+   returns to its place in the set, but the view doesn't jump to it, because she may be in another group
+   or in S-12 by then. This is also the simplest to build.
+3. **Words that no longer fit every image.** S-12's explanation and the empty state say Photopher left
+   images out "because they don't look like photos", which isn't true of one she took out herself.
+   Suggested: keep the words; a second wording would make the screen harder to read for little gain.
+4. **M-19 for a folder whose only images she said are not photos** (possible when a folder is added around
+   one she already uses). It would say "No photos or images were found in it." Suggested: accept it, as it
+   is rare and harmless.
+
+---
+
+### F10 Make albums and add a photo
+
+**Goal.** She makes an album, adds the photo she is looking at to it, and looks through the photos in any
+of her albums.
+
+**Scope: in.**
+- **Albums in the catalog** (C-CatalogDb, C-Albums): F10 adds the tables `ALBUM` and `ALBUM_PHOTO` as in
+  HLD 3.2, and raises the catalog's development generation from 4 to 5. Development data is reset, so
+  the owner sees Welcome and chooses the folders again. The snapshot (C-Library) carries the albums and
+  their present photos, kept up to date by change sets.
+- **The side bar's album list** (S-05), between **My photos** and the pinned group: "Albums", every album A
+  to Z (F03's name order), **+ New album**, or "No albums yet." It scrolls by itself when long (V-D47).
+- **New album** (UX-12): D-02, with **Make album** greyed out while the name is empty or already used
+  (M-21, in the table's full wording), and the 40-letter limit (deferred question 1). C-NameRules checks
+  only folder names so far, so F10 adds its album name check. The new album appears in the list and
+  opens.
+- **The album screen** (S-04): "Album: *Holiday*", "24 photos" and the photos in the same order as
+  everywhere ("newest taken first", undated last). Its top bar has only **+ Add a folder**, which F06
+  passed on. An album opens at its top; going to another place and back to **My photos** returns to where
+  she was, as with S-12.
+- **An empty album** (UX-12 step 3). **Interim until F12**, which adds **Select**: "**This album is empty.**
+  To add photos: go to My photos, click a photo, then press **Add to album…**."
+- **Add to album…** in the photo view (UX-13), between **Copy picture** and **Not a photo**. It needs only
+  the catalog, so it also works while the photo is loading or can't be shown.
+  - D-01, "**Add this photo to which album?**": **+ New album…** first, then every album with its photo
+    count. One that already holds the photo is greyed out: "Already in this album".
+  - Choosing one closes the dialog and shows M-02, "Added to *Holiday*.", with **Undo** and **OK**.
+  - **New album…** leads to D-02. Making the album and adding the photo is one save; she stays on the
+    photo and sees M-02. **Undo** takes the photo out and leaves the new album, empty.
+- **Photos opened from an album** (UX-15 step 2): the path reads "Albums › Holiday", **‹ Back to Holiday**
+  returns to the same scroll position, and **Previous**, **Next** and the arrow keys stay within the album.
+  If the open photo leaves the album some other way (M-02's **Undo**), the view closes to the album.
+- **CHG-03 in albums:**
+  - **Not a photo** is not shown when the photo view was opened from an album;
+  - **a photo that is in albums and stops being a photo** (marked from My photos, or judged again by the
+    filter) keeps its places in them but is not shown or counted there. If it becomes a photo again
+    (**Undo**, **It's a photo**), it is back in them. REQ-ALBUM-06 allows nothing else, quoted: "Photos
+    leave their albums only when: their folder stops being tracked […]; or a different file takes their
+    place at the same location".
+- **Albums are kept** (REQ-ALBUM-06). Restarts change nothing. A missing photo stays in its albums, unseen,
+  and is back when the same file returns. A photo edited by another program stays if it is still the same
+  photo (F05's rule). A different file in its place, or the photo moved elsewhere, is in no album.
+- **A save that fails** changes nothing on screen (section 4 rule 8; M-26 is F23).
+- **The hash test** is extended to making albums, adding and Undo. **HLD:** the builder records what it
+  builds of C-Albums, C-AlbumUi, the snapshot's albums and the album as a side bar place and photo set.
+
+**Scope: out.**
+- Taking a photo out, renaming, deleting (F11). **Select**, long-click and adding several photos (F12).
+- An open photo removed by a lock, with M-06 (F16). Gone files and "It is no longer shown in your album"
+  in M-32 (F17). Faded photos in albums, and dialogs frozen by a lock (F19).
+- Albums lost when a folder is stopped (F15). Copies joining their original's albums (F29).
+
+**Requirements covered.** REQ-ALBUM-01, 02, 03 and 05; REQ-ALBUM-06 (p: all but unavailable photos, F19, and
+stopping a folder, F15); REQ-SCAN-03 (p: from an album); REQ-SCAN-32 (p: albums kept while a photo is
+missing); REQ-BROWSE-06 (p: album sets); REQ-NFR-USE-02 (p: "make an album and add a photo to it");
+REQ-NFR-SAFE-01 (p), 02 (p).
+
+**UX items covered.**
+- **UX-12** (the empty state's **Select** sentence is F12). **UX-13**. **UX-15** steps 1 (without **Select**,
+  F12, or **Rename album** and **Delete album**, F11) and 2, and variations "Empty album", "Photos deleted from
+  the computer", "A photo replaced by a different file" (not "Unavailable photos", F19).
+- **UX-08** step 4 (p: **Add to album…**), step 5 for an album. **UX-28** rows "Side bar", "Album" and "Add to
+  album dialog". **CHG-03**'s album rule.
+- **S-05**; **S-04** (p); **S-03** (p: the button, album sets); **D-01** (p: one photo); **D-02**; **M-02** (p: one
+  photo); **M-21** (p: D-02).
+- **ux.md 3.1** row "Album" (p: **+ Add a folder**); **4.1** and **4.2** rules 1, 2, 6 and 9 for albums; **T-01**.
+- **Visual items**: style guide 7.3 (D-01 album list), 7.4 (name boxes), 7.5 (albums part), 7.9, 7.10, 7.12
+  (Album, empty states), 7.14 (button row); V-D28, V-D47, V-D48.
+
+**Components touched.** C-Albums (p), C-AlbumUi (p), C-CatalogDb (p), C-Library (p), C-NameRules (p: album
+names), C-Nav (p), C-PhotoUi (p), C-Grouping (p: photo order), C-Shell (p), C-Dialogs (p), C-Messages (p),
+C-Kit (p), C-Strings, C-Domain (p), C-Root.
+
+**Acceptance criteria.**
+1. **New album** opens D-02. An empty or spaces-only name, and one already used (ignoring capitals and end
+   spaces, with M-21), can't be made. A good name makes the album, lists it in its A to Z place and opens it
+   with "0 photos" and the interim text.
+2. In the photo view, **Add to album…** lists the albums with their counts, and greys out those that already
+   hold the photo. Choosing one adds it and shows M-02. The photo is still in all its groups and in its other
+   albums. **Undo** takes it out of that album only, also after she has moved elsewhere. **Cancel** and
+   Escape in D-01 add nothing and show no message.
+3. With no albums, D-01 says "You don't have any albums yet."; **New album…** makes one and adds the photo in
+   one catalog write.
+4. An album shows exactly its present photos, in the usual order. Opened from there, a photo steps within
+   the album, "photo N of M" counts it, and Back returns to the same scroll position. When M-02's **Undo**
+   takes the open photo out of the album it was opened from, the photo view closes to the album. After
+   visiting an album, **My photos** returns to the same group and scroll position.
+5. **Not a photo** shows for a photo opened from My photos and not for one opened from an album.
+6. A photo in two albums that is marked **Not a photo** from My photos leaves both and their counts; **Undo**
+   and **It's a photo** each bring it back to both, also after a restart.
+7. After a restart, albums and photos are as left. After startup checks: a deleted photo has gone from its
+   album and is back when restored unchanged; one edited with the same date and camera stays; one replaced
+   by a different file, or moved, is in none.
+8. The snapshot from change sets equals one loaded from the catalog, albums included. A full disk changes
+   nothing.
+9. During a lock every album control is greyed out and does nothing. A folder can be added from an album;
+   the album stays on screen, and **Show them** goes to My photos.
+10. The hash test passes for the actions in scope.
+11. The side bar with 30 albums (the pinned group in view), D-01 with a long list and with none, D-02 with each
+    reason, S-04 full and empty, and S-03 with its three buttons fit at 1024 × 640 in all four appearance
+    combinations, with 40-letter names.
+12. The build, all automated tests and the build checks pass on the development machine.
+13. **Owner check** in the running app: make an album, add three photos from different folders, undo one, and
+    step through the album. Delete one of its photos on the computer and restart: it has gone. Restore it from
+    the Recycle Bin and restart: it is back in the album.
+
+**Depends on.** F09 (messages with **Undo**, **Not a photo**; through it F07's sets and F08's side bar places).
+Check when F09 is built: how a message's Undo and the photo view's button row were made.
+
+**Priority.** Must.
+
+**Deferred questions.**
+1. **Album names over 40 letters.** The HLD limits both kinds of name to 40, but the UX gives a reason line only
+   for folder names. Suggested: the box stops at 40, with M-30's words "A name can't be longer than 40 letters."
+2. **Cancel in D-02 when it was opened from D-01.** The UX doesn't say. Suggested: it closes both, and nothing is
+   added; it is the simplest, and **Add to album…** is one press away.
+3. **Telling her a photo also leaves her albums** when she marks it **Not a photo** from My photos. F09's message
+   doesn't mention albums, and a photo vanishing from one could surprise her. Suggested: when it is in any
+   album, the message adds "It is no longer shown in your albums either.", as M-06 and M-32 do for one album.
+   The owner approves the words with F09's.
+
+---
+
+### F11 Take photos out of albums, rename and delete albums
+
+**Goal.** She takes a photo out of an album, gives an album another name, or deletes it, without any risk to her
+photos.
+
+**Scope: in.**
+- **Take out of this album** (UX-15 step 3), in the photo view when it was opened from an album, after **Add to
+  album…**. No "are you sure?". The view moves to the next photo, or the previous one after the last, or back
+  to the album if it was the only one, by the rule F09 built. A double-click takes out one photo, not two.
+- **M-03** with **Undo** and **OK**. **Undo** puts the photo back in that album. She stays where she is, as
+  suggested for F09's Undo (check when F09 is built).
+- **Rename album** (UX-16) in the album's top bar: D-03 with the current name filled in and selected, under
+  D-02's rules (M-21 in the table's full wording), except that the album's own name is not "already used". So a
+  change of capitals alone works. The new name shows at once in the side bar, in its new place, and in the heading. There is no message.
+- **Delete album** (UX-17): D-04, a risky dialog (**Cancel** emphasised, **Delete album** as a caution, ux.md 2.2).
+  After deleting, she is in My photos where she last was, and sees M-15. It has no **Undo**, which is why
+  D-04 asks first.
+- **Enter never presses Delete album.** The dialogs so far press their main button on Enter (C-KeyRouting);
+  in D-04 that would delete the album on a stray key press. The later risky dialogs (F15, F29, F30) follow
+  the same rule.
+- **What deleting removes:** the album and its list of photos, including those not shown now (missing, or marked
+  not a photo). The photos stay in their groups and other albums. D-04 counts only what is shown (UX-15).
+- **A save that fails** changes nothing on screen (section 4 rule 8). **The hash test** is extended to all three
+  actions. **HLD:** the builder records what it builds of C-Albums and C-AlbumUi.
+
+**Scope: out.** Taking out several photos at once: ux.md has no such action (UX-15). Hiding **Rename album** and
+**Delete album** while selecting (F12). Dialogs frozen by a lock (F19). M-26 (F23).
+
+**Requirements covered.** REQ-ALBUM-04, 09 and 10; REQ-NFR-SAFE-01 (p), 02 (p).
+
+**UX items covered.** **UX-15** step 1 (**Rename album**, **Delete album**) and step 3; **UX-16**; **UX-17**; **UX-08**
+step 4 (p: **Take out of this album**); **S-04** (p); **S-03** (p); **D-03**; **D-04**; **M-03**; **M-15**; **M-21** (p: D-03).
+**Visual items**: style guide 7.2 (Caution), 7.4, 7.9 (risky dialogs), 7.12 (Album), 7.14 (the album's button row,
+which wraps at some widths); V-D04, V-T05.
+
+**Components touched.** C-Albums (p), C-AlbumUi (p), C-CatalogDb (p), C-Library (p), C-NameRules (p), C-Nav (p),
+C-PhotoUi (p), C-Dialogs (p), C-KeyRouting (p: Enter in D-04), C-Messages (p), C-Shell (p), C-Kit (p:
+Caution button), C-Strings.
+
+**Acceptance criteria.**
+1. **Take out of this album** shows only for a photo opened from an album. It takes the photo out of that album
+   only, shows M-03, and moves on as described: from the first, a middle, the last and the only photo. A
+   double-click takes out one.
+2. M-03's **Undo** puts the photo back in its place in the album, also after she has moved elsewhere. A second
+   take-out replaces the message, and its Undo affects only the second photo.
+3. D-03 refuses an empty name and another album's name (M-21), and accepts the same name in other capitals.
+   After renaming, the side bar, the heading, D-01 and the photo view's Back button show the new name, and the
+   photos are the same.
+4. D-04's emphasised button is **Cancel**; Escape cancels, and Enter never presses **Delete album**. Deleting
+   removes the album from the side bar and D-01, shows My photos at the group and scroll position she left, and shows M-15. Every photo is still in its
+   groups and other albums. An album made later with the same name is empty.
+5. After a restart, all three changes hold. With a full disk nothing changes.
+6. The hash test passes for the three actions.
+7. S-04 with its buttons, S-03 opened from an album in both layouts, D-03 and D-04 fit at 1024 × 640 in all four
+   appearance combinations, with 40-letter names and the photo view's button row in view.
+8. The build, all automated tests and the build checks pass on the development machine.
+9. **Owner check** in the running app: take a photo out and undo it; rename an album so that it moves in the
+   list; delete an album and find its photos still in their folders.
+
+**Depends on.** F10.
+
+**Priority.** Must.
+
+**Deferred questions.**
+1. **D-04 for an album with one photo or none.** The UX gives only "The 24 photos in it will **not** be deleted."
+   Suggested: "The photo in it will **not** be deleted. It stays on your computer and in My photos. Only the
+   album goes."; and for none, "There are no photos in it." M-15 for none: "Album *Holiday* deleted."
+
+---
+
+### F12 Select several photos and add them to an album
+
+**Goal.** She picks photos from as many groups and albums as she likes, sees how many she has, and adds them all to
+an album at once.
+
+**Scope: in.**
+- **Starting** (UX-14 step 1): **Select** in the top bar of My photos and of albums, or a long-click on a photo,
+  which starts with that photo ticked.
+- **The selection bar** (ux.md 3.3) in place of the top bar: the count, **Add to album…** (greyed out at 0), **Stop
+  selecting**, **+ Add a folder** and the helper line. In My photos, Show by moves to the path row.
+- **While selecting** (C-Selection), by ux.md 3.3's rules:
+  - clicking a photo, or Enter or Space on it, ticks or unticks it. Group tiles still open;
+  - the selection is kept through groups, **Up**, Show by and albums. A photo is ticked wherever it is shown;
+  - **New album**, the left-out entry, **Folders** and **Settings** are greyed out, with "Not available while
+    selecting" (the last two arrive with F14 and F13, and follow the same rule then). **Rename album** and
+    **Delete album** are hidden;
+  - Escape is **Stop selecting**. The mouse's back button only moves (ux.md 4.2 rule 9).
+- **Add to album…** (UX-14 steps 5 and 6): D-01, "**Add 12 photos to which album?**". An album is greyed out as
+  "Already in this album" only when it holds every selected photo. The add is one catalog write. Selecting stops,
+  and M-02 says how many were added and how many were already there. **New album…** works as in F10.
+- **M-02's Undo** takes out only the photos this action added, and brings the selection back. **M-17**, after
+  stopping with photos selected, brings it back too. Pressed on any screen that has no selecting, either
+  Undo first goes to My photos, where she last was. Today those are the photo view and Images left out;
+  Settings (F13) and Folders (F14) join them when they arrive.
+- **A lock while selecting** can only come from **+ Add a folder** for now. The bar stays, greyed out, and the
+  selection is unchanged afterwards. **Interim until F16:** if the check found a selected photo gone, it drops
+  out of the selection and the count without M-07.
+- **The empty album's full text** (UX-12 step 3), replacing F10's interim.
+- **The hash test** is extended to adding a selection and its Undo. **HLD:** the builder records what it builds of
+  C-Selection, the selection bar and the input rules.
+
+**Scope: out.**
+- **Not a photo for several photos at once** (CHG-03 left it to be considered here). **Left out, subject to the owner**
+  (deferred question 1).
+- M-07 and the other after-lock messages, and **Look for new photos** while selecting (F16). "It is no longer
+  selected." in M-32 (F17). Selecting faded photos (F19). Search results (F32).
+- "Select all" and selecting a range: nothing asks for them.
+
+**Requirements covered.** REQ-ALBUM-07 (p: all but the explanation when a selected photo is removed, F16, and search
+results, F32), REQ-ALBUM-08, REQ-ALBUM-11 (p: groups and albums; search results F32); REQ-SCAN-03 (p: while
+selecting); REQ-SCAN-26 (p: a selection survives a lock); REQ-NFR-USE-02 (p: "select several photos from different
+groups and add them to an album"); REQ-NFR-SAFE-01 (p), 02 (p).
+
+**UX items covered.**
+- **UX-14**, except M-07 (F16) and search (F32). **UX-12** step 3's **Select** sentence. **UX-15** step 1's **Select**.
+  **UX-07** and **UX-04**, variations "While selecting". **UX-10** "The way in", greyed out while selecting.
+- **ux.md 3.3** (all but search and **Look for new photos**); **3.1** column "Select" and row "While selecting"; **4.2** rule 9
+  (Escape step 2, the mouse's back button, long-click).
+- **S-02** and **S-04** (p: selecting); **D-01** (p: several photos); **M-02** (p: several); **M-17**; **T-08**.
+- **Visual items**: style guide 7.8, 7.6 (photo tile while selecting, selected), 7.5 (while selecting), 7.3, 7.7; section
+  9 (never animated); V-D07, V-D08, V-D18; V-T12.
+
+**Components touched.** C-Selection, C-Shell (p), C-BrowseUi (p), C-AlbumUi (p), C-Albums (p: several), C-CatalogDb (p),
+C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialogs (p), C-Kit (p), C-Strings.
+
+**Acceptance criteria.**
+1. **Select** is in view in My photos at every level and in albums. It starts with "0 photos selected"; a long-click
+   on a photo starts with 1 and doesn't open it.
+2. Ticks made in a folder, a month and an album are all counted, once each, and still show after moving between
+   them and changing Show by. Clicking a ticked photo unticks it. No click opens the photo view.
+3. The greyed-out and hidden controls are as listed. Escape stops selecting; the mouse's back button goes up and
+   keeps the selection.
+4. Adding 12 photos of which 3 are already in the album says "Added 9 photos to *Holiday*. 3 were already in it.",
+   in one catalog write. **Undo** takes out the 9, leaves the 3, and brings back all 12 as selected.
+5. **New album…** puts the selection straight into the new album. Cancelling D-01 keeps the selection.
+6. **Stop selecting** with photos ticked shows M-17, and its **Undo** brings them back. With none ticked there is no
+   message. Each Undo pressed from the photo view or Images left out goes to My photos, selecting.
+7. Adding a folder while selecting keeps the selection; the bar is greyed out during the lock. A selected photo
+   the check finds gone leaves the selection and the count.
+8. With a full disk, nothing is added, and she is still selecting.
+9. The hash test passes for the actions in scope.
+10. The selection bar, Show by in the path row, selected tiles, the side bar's extra line and D-01 for several
+    photos fit at 1024 × 640 in all four appearance combinations.
+11. The build, all automated tests and the build checks pass on the development machine.
+12. **Owner check**, limited to 2 cores (CHG-02), with the generated 10,000-photo library: select photos from several
+    folders and months, with no lag the owner can notice when ticking or moving; add them to an album, undo, and
+    add them again.
+
+**Depends on.** F07, F11 (through it F10).
+
+**Priority.** Must.
+
+**Deferred questions.**
+1. **Not a photo for several at once (for the owner).** The filter lets whole runs of phone screenshots through, so
+   taking them out one by one could be slow. Against it: REQ-ALBUM-08 says "Adding to an album is the only action
+   offered for a selection", and a second button makes the selection bar harder. Suggested: leave it out, and
+   decide after using F09 on real photos. Adding it needs a `CHG-…`; it would be a small feature of its own.
+2. **An old Undo and a new selection.** M-02 or M-17 may still be showing when she starts selecting again, and its
+   **Undo** would then replace the new selection. Suggested: starting to select removes either message, a second
+   small departure from ux.md 3.5.
+3. **Check them on M-19 while selecting.** It opens Images left out, which can't be used while selecting. Suggested:
+   it is greyed out until she stops; **Show them** works, as moving around does.
+4. **M-02 for one photo of a selection.** The UX gives only plurals for a selection. Suggested: "Added 1 photo to
+   *Holiday*." and "1 was already in it.", each half singular or plural on its own ("Added 1 photo to *Holiday*. 3
+   were already in it."). A selection of one that isn't in the album yet uses "Added to *Holiday*.", as in F10.
+
+---
+
+### F13 Full window mode
+
+**Goal.** She sees a photo as large as Photopher's window allows with nothing else around it, steps through the photos
+there, and is told how it works.
+
+**Scope: in.**
+- **Show in full window** (UX-29 step 1), last in the photo view's button row and 24 from the others (V-D32), however the
+  photo was opened, also while it is loading or damaged.
+- **Full window mode** (S-11, C-FullWindowUi): the whole photo on the dark Stage, edge to edge, and **Leave full window**
+  always at the top right. REQ-BROWSE-10, quoted: "Full window mode fills only the app's window. It does not cover the
+  rest of the screen". Everything else is hidden. Loading and damaged photos show the photo view's boxes.
+- **Stepping** (UX-29 steps 4 and 5): the arrow keys, and **‹ Previous** or **Next ›** sliding in when the pointer is
+  near that edge, within the set the photo was opened from. Sizes and timings are in style guide 7.15.
+- **The explanation** (D-14) on every entry unless she chose **Don't show this again**, which is saved in the settings
+  file (C-Prefs). Each key and click does what UX-29 step 3 says. If the choice can't be saved, D-14 closes as with
+  **OK** and shows again next time.
+- **The first and last notice** (M-23), going as UX-29 step 6 says.
+- **Leaving**: the button, Escape or the mouse's back button returns to the photo view at the photo she had reached.
+- **Messages wait** (ux.md 3.5). A message showing on entry, or raised meanwhile (a copy that finishes), shows again
+  on leaving. F06 passed this rule to C-Messages here.
+- **Settings** (S-07), its first version, opened by **Settings** at the bottom of the side bar. It has the **Full
+  window** section (UX-30), with **Show the explanation again** when she has turned it off, and "About Photopher":
+  "Photopher works entirely on your computer. It never uses the internet." Text size and High contrast come with
+  F22. The entry is greyed out while selecting (F12). Settings has no selecting, so F12's rule
+  applies: M-02's or M-17's **Undo** pressed here goes to My photos first, then brings the selection back.
+- **HLD:** the builder records what it builds of C-FullWindowUi, C-SettingsUi, C-Nav and the waiting messages.
+
+**Scope: out.**
+- **A lock in full window mode**, with its veil, panel and frozen D-14 (F19): only a plug-in check can start one there.
+- Photos that can't be reached, M-09 (F19). A gone file taking her out of the mode, M-32 (F17); **interim:** the
+  damaged box. Videos (F28).
+- Following the computer's "fewer animations" setting: it comes with C-SystemLook (F22). **Interim:** the edge
+  controls always slide.
+- **Not a photo**, copying and every other action: the mode has none (UX-29).
+
+**Requirements covered.** REQ-BROWSE-10 (p: photos; videos F28; the lock F19), REQ-BROWSE-11, 12 and 13; REQ-SETTINGS-02 (p:
+the "don't show again" choice), REQ-SETTINGS-04.
+
+**UX items covered.**
+- **UX-29** steps 1 to 7; variations "Unavailable or damaged photo" (damaged only), "The photo is still loading", "Other
+  keys and shortcuts", "Narrow window or resizing", "Closing the window". Not: "Video" (F28), "Edits not yet saved" (F29),
+  "A scan lock starts" (F19), "Stepping to a photo whose file has gone" (F17).
+- **UX-30**, except editing (F29). **UX-08** step 4 (p: **Show in full window**).
+- **S-11** (p); **S-07** (p); **D-14**; **M-23**; **ux.md 3.1** rows "Full window mode" and "Settings"; **3.5** "In full window
+  mode" (p); **4.2** rules 1, 6 and 9 for S-11 and Settings; **T-14**, **T-15**.
+- **Visual items**: style guide 7.15 (all but video, the lock and M-09), 7.12 (Settings page, Full window section), 7.14
+  (**Show in full window**), section 9; V-D32 to V-D39; V-T21, V-T22.
+
+**Components touched.** C-FullWindowUi, C-SettingsUi (p), C-Prefs (p), C-SettingsFile (p), C-Nav (p), C-KeyRouting (p),
+C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p: Stage), C-Strings.
+
+**Acceptance criteria.**
+1. **Show in full window** fills the window's content with the photo: whole, upright, centred, touching two edges. The
+   window's size and frame don't change, and only the listed controls are on screen. Resizing refits the photo.
+2. D-14 appears on every entry until **Don't show this again**, and after that not at all, also after a restart. It
+   doesn't come back while stepping in one visit. **OK**, Escape, the back button, the arrows (which also step),
+   **Previous** / **Next** and **Leave full window** each do as UX-29 step 3 says; other keys and clicks do nothing to it.
+3. The arrow keys step through the same set in the same order as the photo view, from a folder, a month, a loose set
+   and an album.
+4. With the pointer in an edge strip only that side's control slides in, and it goes 300 ms after the pointer leaves
+   (virtual time). It is greyed out at that end of the set, and clicking it then does nothing.
+5. The arrow past an end shows the right M-23 wording, also for a set of one, and doesn't change the photo. The same
+   arrow again keeps it; another key or a click removes it and also does its own job; it never goes by itself.
+6. Leaving by each way shows the photo view at the photo reached, with its "photo N of M"; **‹ Back to …** still
+   returns to the same scroll position.
+7. A message showing on entry is hidden and shows again on leaving; one raised during the mode waits.
+8. A damaged photo and one still loading show their boxes, and stepping and leaving still work.
+9. **Settings** shows the right Full window text for each choice. **Show the explanation again** is replaced by its "Done."
+   line, and D-14 appears from the next entry on, also after a restart. An older settings file still loads.
+   M-02's and M-17's **Undo**, pressed in Settings, each go to My photos, selecting.
+10. S-11 with D-14, M-23 and both edge controls, S-07, and the photo view's button row (from My photos and from an album)
+    fit at 1024 × 640 in all four appearance combinations. **Leave full window** is never covered.
+11. The build, all automated tests and the build checks pass on the development machine.
+12. **Owner check** in the running app: enter full window mode from a folder and from an album, step with the keys and the
+    edge controls, on light and dark photos; the taskbar stays visible. Turn the explanation off, restart, and turn
+    it back on in Settings.
+
+**Depends on.** F04, F07 (the settings file), F12 (the side bar while selecting; through it F10's album sets).
+
+**Priority.** Must.
+
+**Deferred questions.** None.
+
+---
+
+### F14 The Folders screen and changing a folder's name
+
+**Goal.** She sees every folder Photopher looks in, with how many photos each holds, and can change what Photopher calls
+them.
+
+**Scope: in.**
+- **Folders** (S-06, C-FoldersUi), opened by **Folders** in the side bar, above **Settings**. The entry is greyed out while
+  selecting (F12). Folders has no selecting, so F12's rule applies: M-02's or M-17's **Undo** pressed here goes to My
+  photos first, then brings the selection back.
+- **One row per chosen folder**, A to Z by its name in Photopher: the name, its full place, and "6,920 photos", "1 photo"
+  or "0 photos". The count is what the folder covers in the snapshot: photos only, with its sub-folders, and without
+  those of a chosen folder inside a hidden folder of it, which has its own row. A folder inside another has a row
+  too (deferred question 1). Rows never mention left-out images (ux.md S-06).
+- **The two lines at the top.** **Interim until F16:** the second is only "Photopher checks these folders each time it
+  starts." The rest names **Look for new photos**, which F16 adds.
+- **+ Add a folder** on the screen, and in its empty state: "Photopher isn't looking in any folders yet." F06 passed both
+  on. The lock runs over this screen: the new row appears and its count goes up as photos are found, then M-19.
+- **Change name** (UX-32): D-17, with D-16's rules and M-30, except that the folder's own name is not "already used".
+  REQ-SCAN-33, quoted: "Changing it changes nothing else: the same photos, albums and choices, and no scan lock." The
+  new name shows at once in the row, the top-level tile, the path, S-12's headings and later messages. A message
+  already showing keeps the old name. Photo details keep the real folder name.
+- **A save that fails** changes nothing (section 4 rule 8). **The hash test** is extended to changing a name. **HLD:** the
+  builder records what it builds of C-FoldersUi and `C-Tracking.rename`.
+
+**Scope: out.**
+- **Stop using this folder** and D-08 (F15). The skipped-items note and **See which** (F18).
+- "Can't be reached right now", the banner M-08 and its **Go to Folders**, and D-17 frozen by a lock (F19).
+- The drive's name on two rows with the same place (F20). The online-only line M-34 (F21). M-26 (F23). The Photopher
+  copies row (F29).
+
+**Requirements covered.** REQ-SCAN-01 (p: the list of folders by name; the online-only line is F21), REQ-SCAN-03 (p: from
+Folders), REQ-SCAN-33 (p: changing the name, and the name in the list); REQ-NFR-SAFE-01 (p), 02 (p).
+
+**UX items covered.**
+- **UX-32**; not "The folder can't be reached right now" (F19), "Photopher copies" (F29), the frozen dialog (F19), M-26 (F23).
+- **UX-04**: the Folders rows of its variations, and adding from the Folders screen. **UX-06**: the sentence on changing the
+  name in "A chosen folder inside a hidden or system folder of another". **UX-28** row "Folders".
+- **S-06** (p); **S-10** (p: ux.md 3.4, counts going up on Folders); **D-17**; **M-30** (p: D-17); **ux.md 3.1** row "Folders"; **4.2**
+  rules 1 and 9 for Folders; **T-19** (p: the Folders line).
+- **Visual items**: style guide 7.12 (Folders), 7.4 (name boxes), 7.5, 7.9; V-D48, V-D49.
+
+**Components touched.** C-FoldersUi (p), C-Tracking (p: `rename`), C-NameRules (p), C-CatalogDb (p), C-Library (p), C-Nav (p),
+C-Shell (p), C-BrowseUi (p: the add-a-folder flow used from here), C-Dialogs (p), C-Kit (p: row card), C-Strings.
+
+**Acceptance criteria.**
+1. **Folders** lists every chosen folder A to Z by its name in Photopher, with its place and count. The count equals its
+   tile's for a top-level folder. A folder with no photos, or only left-out images, says "0 photos".
+2. A folder inside another, and one inside a hidden folder of another, each have a row with their own count.
+3. With no folders, the empty state shows. **+ Add a folder** there and on the screen works as in My photos; its row
+   appears during the lock, its count goes up, and the screen stays. M-19's **Show them** goes to My photos.
+4. D-17 opens with the current name selected and the place under it, and follows M-30 for an empty name, one used by
+   another folder, and 40 letters. The unchanged name, or one changed only in capitals or end spaces, saves and closes.
+   **Cancel** and Escape change nothing.
+5. After a change, the row and the top-level tile are in their new A to Z places, and the path, **Up**, a combined chain's
+   first part and S-12's headings use the new name, with no lock and no message. For a folder inside another, My
+   photos doesn't change. Photos, albums and choices are the same, and the name holds after a restart.
+6. A photo's details still show the real folder name, and the folder on the computer keeps its name (hash test).
+7. With a full disk the name doesn't change. During a lock nothing here can be used, and while selecting the screen
+   can't be opened. M-02's and M-17's **Undo**, pressed in Folders, each go to My photos, selecting.
+8. S-06 (long names and places, and empty) and D-17 with each reason line fit at 1024 × 640 in all four appearance
+   combinations.
+9. The build, all automated tests and the build checks pass on the development machine.
+10. **Owner check** in the running app: the counts match the tiles in My photos; add a folder from this screen; change a
+    folder's name and see it change in My photos.
+
+**Depends on.** F06, F12 (the side bar while selecting; through it F09's choices and F10's albums, which a new name must
+leave alone).
+
+**Priority.** Must.
+
+**Deferred questions.**
+1. **The row of a folder inside another.** ux.md S-06 gives every row its photo count; the wireframe shows "Inside
+   *Pictures*, so its photos are already shown there." instead. Suggested: both, the count first: it follows ux.md, and
+   the sentence explains why the folder has no tile of its own. Not for one inside a hidden folder, which has a tile.
