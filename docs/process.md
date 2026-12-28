@@ -31,7 +31,7 @@ The "Reads" column is the clean-room contract. An agent reads **only** those doc
 | 2b | Visual design | `visual-designer` | `01-requirements.md`, `02-ux/` | `docs/02-ux/visual/` (style guide + polished mockups) |
 | 3a | High-level design | `architect` | `01`, `02-ux/`, `docs/adr/` | `docs/03-hld.md`, new ADRs |
 | 3b | Test strategy | `architect` | as 3a | section of `03-hld.md` |
-| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `changes.md`, `03-hld.md`, `docs/adr/` | `docs/04-features.md` |
+| 4 | Define feature slices | `feature-planner` | `01`, `02-ux/`, `changes.md`, `03-hld.md`, `docs/adr/`, the database schema files (`*.sq`) | `docs/04-features.md` |
 | 4a | Build feature *Fnn*: HLD additions, code, all automated tests | `feature-builder` | *Fnn* in `04-features.md`, the `03-hld.md` sections it needs, `02-ux/` items by ID (see below), `changes.md`, `docs/adr/`, `docs/perf/`, existing code | `03-hld.md`, `src/…`, tests |
 | 5 | Developer docs | `tech-writer` | `03-hld.md`, code | `README.md`, `CONTRIBUTING.md`, `docs/dev/` |
 | 6 | User docs | `tech-writer` | `02-ux/`, `changes.md`, the running app | `docs/user/` |
@@ -191,7 +191,9 @@ delegates steps, relays questions and keeps the process moving, and it has two s
 - **Frozen baseline; later changes recorded once.** Since Step 3 merged, `01-requirements.md`
   and `02-ux/` (with `visual/` and the mockups) are a frozen baseline. When a later step changes
   something they say (e.g. a requirement found too onerous at design time), the owner approves
-  a short entry in `docs/changes.md` (`CHG-nn`) and the baseline is not edited. `changes.md`
+  a short entry in `docs/changes.md` (`CHG-nn`) and the baseline is not edited. An entry that adds
+  a control also gives the words of any message it shows (with an `M-nn`) and what the user sees
+  after pressing it, or says "left to the feature planner". `changes.md`
   wins over the frozen documents and is an input wherever they are. `03-hld.md` is not frozen:
   the architect keeps updating it as features land. A revision brief lists the `CHG-…` entries
   that touch the IDs the step uses. Steps 1, 2 and 2b run again only for a **re-baseline**: the
@@ -235,6 +237,12 @@ per feature (so every requirement is still covered) but details only F00 and the
 three features. F00 and F01 are built and merged before any more features are detailed; after that,
 the feature planner details the next two or three just before they are built, using what the
 built ones showed.
+
+**Planned ahead of the build.** Where a section relies on a feature that isn't built yet, the
+planner marks it "check when Fnn is built". After each merge, before the next feature starts, the
+main session checks only those lines and the next section's scope against what was built. It makes
+small corrections itself and sends anything larger to the feature planner. The sections are not
+detailed again.
 
 **Design up front only what is costly to change later**: the data model, photo identity, the
 "originals are sacred" guarantee and module boundaries (already in the HLD and ADRs). Edge

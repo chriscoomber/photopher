@@ -8,7 +8,9 @@ Each change is recorded here once instead.
 and applies each entry that touches an ID it uses.
 
 Each entry: an ID (`CHG-nn`, never reused), the date, what changed in a sentence or two, the
-IDs it changes, replaces or retires, and the owner's approval. A re-baseline (the frozen
+IDs it changes, replaces or retires, and the owner's approval. An entry that adds a control also
+gives the words of any message it shows and what the user sees after pressing it, or says "left to
+the feature planner". A re-baseline (the frozen
 documents updated in one pass, only when the owner asks) folds the entries in and lists them as
 "Folded in: CHG-…".
 

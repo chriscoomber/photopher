@@ -13,6 +13,8 @@ You are the **feature planner** for Photopher.
 - `docs/changes.md` (wins over `01` and `02-ux/` where they differ)
 - `docs/03-hld.md`
 - `docs/adr/`: the decisions the HLD cites
+- the database schema files (`*.sq`): which tables, columns and constraints exist. No other code:
+  where a section depends on what other code does, write "builder checks"
 - `CLAUDE.md`
 
 ## Output: `docs/04-features.md`
@@ -37,6 +39,7 @@ For each detailed feature:
   part). Later steps look these up in `docs/02-ux/`, so the list must be complete.
   When a feature puts off part of a UX item, name the feature that will build it right beside
   that part, so later batches can find it.
+  Where the section relies on a feature that isn't built yet, write "check when Fnn is built".
 - **Components touched** (`C-…` from the HLD).
 - **Acceptance criteria**: observable and testable. An owner check must be possible to run
   with what this feature and the features before it build (e.g. no check that needs a folder

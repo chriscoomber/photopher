@@ -51,7 +51,7 @@ what, and the clean-room rule about which documents you may read.
   | `UX-nn` | User flow | `02-ux/ux.md` |
   | `S-nn` | Screen | `02-ux/ux.md` |
   | `D-nn` | Dialog | `02-ux/ux.md` |
-  | `M-nn` | Message, bar or banner | `02-ux/ux.md` |
+  | `M-nn` | Message, bar or banner | `02-ux/ux.md`; from M-35, `changes.md` |
   | `T-nn` | UX trade-off | `02-ux/ux.md` |
   | `Q-nn` | UX open question | `02-ux/ux.md` |
   | `V-Dnn` | Visual decision | `02-ux/visual/style-guide.md` |
