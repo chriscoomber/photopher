@@ -500,4 +500,62 @@ class NavStateTest {
         assertEquals(listOf(GroupKey.Top(ShowBy.CAMERA), key(10)), seen)
         assertEquals(ShowBy.FOLDER, r.nav.showBy)
     }
+
+    // ---- My photos and Images left out ----
+
+    @Test
+    fun `starts in My photos`() = runTest {
+        assertEquals(Section.MY_PHOTOS, rig().nav.section.value)
+    }
+
+    @Test
+    fun `coming back from the left-out images shows the same group at the same scroll position, in each Show by`() = runTest {
+        val places = mapOf(ShowBy.FOLDER to key(10), ShowBy.DATE_TAKEN to year2019, ShowBy.CAMERA to GroupKey.Top(ShowBy.CAMERA))
+        for ((showBy, group) in places) {
+            val r = rig(datedLibrary(), showBy)
+            if (group !is GroupKey.Top) { r.nav.open(group); runCurrent() }
+            r.nav.scrolled(group, ScrollSpot(3, 12))
+            r.nav.goToLeftOut(); runCurrent()
+            assertEquals(Section.LEFT_OUT, r.nav.section.value)
+            r.nav.goToMyPhotos(); runCurrent()
+            assertEquals(Section.MY_PHOTOS, r.nav.section.value)
+            assertEquals(group, r.nav.shown.value!!.level.key, "$showBy")
+            assertEquals(ScrollSpot(3, 12), r.nav.scrollFor(group), "$showBy")
+        }
+    }
+
+    @Test
+    fun `going to the left-out images from the photo view comes back to the photo's group`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.openPhoto(PhotoId(1))
+        r.nav.goToLeftOut()
+        r.nav.goToMyPhotos(); runCurrent()
+        assertNull(r.nav.photo.value)
+        assertEquals(key(10), r.nav.shown.value!!.level.key)
+    }
+
+    @Test
+    fun `showing a top-level folder group from the left-out images goes to My photos`() = runTest {
+        val r = rig()
+        r.nav.goToLeftOut()
+        r.nav.showTopLevelFolder(key(10)); runCurrent()
+        assertEquals(Section.MY_PHOTOS, r.nav.section.value)
+        assertEquals(key(10), r.nav.shown.value!!.level.key)
+    }
+
+    @Test
+    fun `a Show by that is saved only after she went to the left-out images leaves her there`() = runTest {
+        val r = rig(datedLibrary())
+        r.nav.goToLeftOut()
+        r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
+        assertEquals(Section.LEFT_OUT, r.nav.section.value)
+        assertEquals(byDate, r.nav.shown.value!!.level.key)
+    }
+
+    @Test
+    fun `says how many images were left out`() = runTest {
+        val r = rig(library(1).copy(leftOutCount = 4))
+        assertEquals(4, assertNotNull(r.nav.shown.value).leftOut)
+    }
 }

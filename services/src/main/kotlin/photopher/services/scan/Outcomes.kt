@@ -25,21 +25,27 @@ internal class FileBytes(val file: PendingFile, val bytes: ByteArray)
 internal sealed interface FileOutcome {
     val file: PendingFile
 
-    /**
-     * Row and preview are ready. [picture] is kept only until the analyzers have seen it. [replacing] is the row a
-     * different file is taking the place of.
-     */
+    /** An outcome that gives the file a row. [replacing] is the row a different file is taking the place of. */
+    sealed interface WithRow : FileOutcome {
+        val record: ImageRecord
+        val replacing: PhotoId?
+    }
+
+    /** A photo: row and preview are ready. [picture] is kept only until the analyzers have seen it. */
     class Processed(
         override val file: PendingFile,
-        val record: ImageRecord,
+        override val record: ImageRecord,
         val jpeg: ByteArray,
         val route: DecodeRoute,
         val picture: RgbaPicture?,
         val analyzerFailures: Int = 0,
-        val replacing: PhotoId? = null,
-    ) : FileOutcome {
+        override val replacing: PhotoId? = null,
+    ) : WithRow {
         val format: ImageFormat get() = record.format
     }
+
+    /** Not a photo: it gets a row and nothing else, so its picture was never decoded. */
+    class LeftOut(override val file: PendingFile, override val record: ImageRecord, override val replacing: PhotoId?) : WithRow
 
     /** The bytes could not be read, for [why]. */
     class ReadProblem(override val file: PendingFile, val why: ReadFailure) : FileOutcome

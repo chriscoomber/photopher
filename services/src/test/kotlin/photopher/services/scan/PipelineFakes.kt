@@ -17,10 +17,12 @@ import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.ImageFormat
 import photopher.core.photo.Orientation
+import photopher.core.photo.PixelSize
 import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
 import photopher.core.photo.IdentityDetails
 import photopher.core.photo.Presence
+import photopher.core.photo.RecordedSigns
 import photopher.core.photo.Verdict
 import photopher.core.library.PhotoSummary
 import photopher.core.place.FolderId
@@ -45,8 +47,10 @@ import photopher.core.ports.FileSystemPort
 import photopher.core.ports.ImageAtLocation
 import photopher.core.ports.ImageDecoder
 import photopher.core.ports.ImageRecord
+import photopher.core.ports.ImageCounts
 import photopher.core.ports.KnownFolder
 import photopher.core.ports.KnownFolders
+import photopher.core.ports.LeftOutImage
 import photopher.core.ports.MetadataReader
 import photopher.core.ports.MetadataResult
 import photopher.core.ports.PhotoAnalyzer
@@ -54,6 +58,8 @@ import photopher.core.ports.PreviewSource
 import photopher.core.ports.RenderResult
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
+import photopher.core.ports.SeeThroughCheck
+import photopher.core.ports.SeeThroughLook
 import photopher.core.ports.StoredFile
 import photopher.core.ports.StoredPreview
 import photopher.core.ports.TargetSize
@@ -72,13 +78,22 @@ import java.util.Collections
 /**
  * Content markers the fake readers and decoder react to. A file's identity details can be set in its content
  * with `date=<ISO local date-time>`, `make=<text>` and `model=<text>` parts separated by ';', or [UNDATED] for no
- * date; anything not set is 2020-01-01T00:00, "M" and "N".
+ * date; anything not set is 2020-01-01T00:00, "M" and "N", and an empty make or model is none.
  */
 object Content {
     const val DAMAGED = "DAMAGED"
     const val UNDECODABLE = "UNDECODABLE"
     const val HEIC = "HEIC"
     const val UNDATED = "UNDATED"
+
+    /** A part that says the image marks itself as a screenshot; it is left out when it also has no make or model. */
+    const val SCREENSHOT = "SCREENSHOT"
+
+    /** A part that makes the image a 128 pixel square whose header says it may be see-through. */
+    const val MAY_BE_SEE_THROUGH = "MAY_BE_SEE_THROUGH"
+
+    /** A part that says a look at such an image finds no see-through pixel. */
+    const val SOLID = "SOLID"
 
     /** Content whose recorded details are [date] (null: none), [make] and [model], made distinct by [tag]. */
     fun withDetails(tag: String, date: String? = "2020-01-01T00:00", make: String = "M", model: String = "N"): String =
@@ -196,8 +211,26 @@ class FakeMetadata : MetadataReader {
         val format = if (content.startsWith(Content.HEIC)) ImageFormat.HEIC else ImageFormat.JPEG
         val parts = content.split(';').associate { part -> part.substringBefore('=') to part.substringAfter('=', "") }
         val date = if (Content.UNDATED in parts) null else parts["date"]?.let(LocalDateTime::parse) ?: LocalDateTime.of(2020, 1, 1, 0, 0)
-        val camera = Camera(parts["make"] ?: "M", parts["model"] ?: "N")
-        return MetadataResult.Read(format, PhotoDetails(date, camera, Orientation.NORMAL, null))
+        val camera = Camera((parts["make"] ?: "M").ifEmpty { null }, (parts["model"] ?: "N").ifEmpty { null })
+        val mayBeSeeThrough = Content.MAY_BE_SEE_THROUGH in parts
+        val signs = RecordedSigns(markedAsScreenshot = Content.SCREENSHOT in parts, hasTransparency = mayBeSeeThrough)
+        val size = if (mayBeSeeThrough) PixelSize(128, 128) else null
+        return MetadataResult.Read(format, PhotoDetails(date, camera, Orientation.NORMAL, size), signs)
+    }
+}
+
+/** Finds an image see-through unless its content says otherwise; records what it was asked to look at. */
+class FakeSeeThroughCheck : SeeThroughCheck {
+    val looked: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    override suspend fun look(bytes: ByteArray): SeeThroughLook {
+        val content = text(bytes)
+        looked.add(content)
+        return when {
+            content.startsWith(Content.UNDECODABLE) -> SeeThroughLook.UNREADABLE
+            Content.SOLID in content.split(';') -> SeeThroughLook.SOLID
+            else -> SeeThroughLook.SEE_THROUGH
+        }
     }
 }
 
@@ -338,9 +371,10 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
                 PhotoId(nextId++).also { rows[key] = Row(it, item.record, item.location.folderPath, item.location.fileName); added += it }
             }
         }
+        val leftOut = ids.filter { checkNotNull(rowById(it)).record.autoVerdict == Verdict.LEFT_OUT }.distinct()
         changeSets += ChangeSet(
-            photosAdded = added.map { summaryOf(it) }, photosChanged = changed.map { summaryOf(it) },
-            photosReturned = returned.map { summaryOf(it) }, photosReplaced = replaced,
+            photosAdded = (added - leftOut).map { summaryOf(it) }, photosChanged = (changed - leftOut).map { summaryOf(it) },
+            photosReturned = (returned - leftOut).map { summaryOf(it) }, photosReplaced = replaced, imagesLeftOut = leftOut,
         )
         afterCommit(number)
         return SaveResult.Ok(ids)
@@ -385,14 +419,19 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         if (changed.isNotEmpty()) changeSets += ChangeSet(trackedFoldersChanged = changed.map { it.copy(reachedByOuter = changes.getValue(it.id)) })
     }
 
-    override suspend fun photoCountUnder(drive: DriveIdentity, root: String, except: List<String>): Int {
+    override suspend fun leftOutImages(): List<LeftOutImage> = error("the scanner never lists left-out images")
+
+    override suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts {
         val rootKey = pathKeys.keyOf(root)
         val exceptKeys = except.map { pathKeys.keyOf(it) }
-        return rows.values.count { row ->
+        val covered = rows.values.filter { row ->
             val key = pathKeys.keyOf(row.folder)
-            row.presence == Presence.PRESENT && row.record.autoVerdict == Verdict.PHOTO &&
-                rootKey.covers(key) && exceptKeys.none { it.covers(key) }
+            row.presence == Presence.PRESENT && rootKey.covers(key) && exceptKeys.none { it.covers(key) }
         }
+        return ImageCounts(
+            photos = covered.count { it.record.autoVerdict == Verdict.PHOTO },
+            leftOut = covered.count { it.record.autoVerdict == Verdict.LEFT_OUT },
+        )
     }
 
     override suspend fun completeWelcome(): SaveResult<Unit> {
@@ -439,7 +478,7 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         queriedFolders.add(folderPath)
         val folderKey = pathKeys.keyOf(folderPath).value
         return rows.filterKeys { it.first == folderKey }.values.map {
-            StoredFile(it.id, PathKey(pathKeys.keyOf(it.name).value), it.record.fingerprint, it.presence, IdentityDetails.of(it.record.details))
+            StoredFile(it.id, PathKey(pathKeys.keyOf(it.name).value), it.record.fingerprint, it.presence, IdentityDetails.of(it.record.details), it.record.autoVerdict)
         }
     }
 

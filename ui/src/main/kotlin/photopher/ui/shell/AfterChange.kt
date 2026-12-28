@@ -18,8 +18,8 @@ import photopher.ui.nav.NavState
 
 /**
  * What the user is told after a lock's work, and where its messages take them. For now: the end of an added
- * folder's first look raises its notice (photos found, nothing found, or already inside another folder), and
- * **Show them** goes to that folder's group at the top level of My photos (a combined chain's group included).
+ * folder's first look raises its notice (photos found, only left-out images, nothing found, or already inside another
+ * folder), **Check them** goes to the left-out images, and **Show them** goes to that folder's group at the top level of My photos (a combined chain's group included).
  * Other jobs, and a look that stopped early, raise nothing yet.
  *
  * It collects [outcomes] in [scope] from the start, for the whole window, so no outcome is missed while the user
@@ -46,6 +46,7 @@ class AfterChange(
         val found = when {
             outer != null -> FolderAddedNotice.AlreadyInside(outer)
             summary.photos > 0 -> FolderAddedNotice.Found(summary.photos)
+            summary.leftOut > 0 -> FolderAddedNotice.OnlyLeftOut(summary.leftOut)
             else -> FolderAddedNotice.NothingFound
         }
         messages.addNotice(FolderAddedNotice(job.folder, job.name, found))
@@ -62,6 +63,9 @@ class AfterChange(
     fun showThem(notice: FolderAddedNotice) {
         showBy.chooseThen(ShowBy.FOLDER) { nav.showTopLevelFolder(topLevelGroupOf(notice.folder)) }
     }
+
+    /** **Check them**: leaves the photo view and shows the left-out images. The notice stays: only its **OK** removes it. */
+    fun checkThem() = nav.goToLeftOut()
 
     /** The key of [folder]'s top-level group in the snapshot current when this returns; null when it has none. */
     private suspend fun topLevelGroupOf(folder: TrackedFolderId): GroupKey? {

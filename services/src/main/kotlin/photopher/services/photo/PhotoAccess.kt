@@ -8,23 +8,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import photopher.core.files.FileResult
-import photopher.core.photo.Fingerprint
-import photopher.core.photo.Orientation
 import photopher.core.photo.PhotoId
-import photopher.core.ports.CatalogReader
-import photopher.core.ports.DecodeResult
 import photopher.core.ports.FileSystemPort
-import photopher.core.ports.ImageDecoder
-import photopher.core.ports.MetadataReader
-import photopher.core.ports.MetadataResult
 import photopher.core.ports.TargetSize
-import java.nio.file.Path
 
 /**
- * Loads photos' pictures for the photo view and the clipboard. Each load finds the file through the catalog, reads
- * it through the file gateway (so the allowed-places and online-only guards apply), reads its orientation from
- * those bytes and decodes them: **the file is shown as it is now**, even when another program changed it since the
- * last check.
+ * Loads photos' pictures for the photo view and the clipboard. Each load reads the file through [PictureReader], so
+ * **the file is shown as it is now**, even when another program changed it since the last check.
  *
  * Prefetching keeps the picture last loaded and those of the photos last named as neighbours, so at most three
  * pictures, and only at one target: the first one loaded, or the last one prefetched (the view's size). A kept
@@ -36,17 +26,12 @@ import java.nio.file.Path
  * a [load] that waits for them.
  */
 class PhotoAccess(
-    private val catalog: CatalogReader,
+    private val reader: PictureReader,
     private val files: FileSystemPort,
-    private val metadata: MetadataReader,
-    private val decoder: ImageDecoder,
     scope: CoroutineScope,
 ) : PhotoPictures {
-    /** A picture read at one moment, with the fingerprint its file had then (null when that was unknown). */
-    private class Read(val result: ImageResult, val fingerprint: Fingerprint?, val path: Path?)
-
     /** A kept picture (finished or still being decoded) and the target it is for. */
-    private class Kept(val target: TargetSize, val read: Deferred<Read>)
+    private class Kept(val target: TargetSize, val read: Deferred<PictureRead>)
 
     private val prefetchScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
     private val lock = Any()
@@ -67,7 +52,7 @@ class PhotoAccess(
         if (waiting != null) {
             reuse(waiting)?.let { return it.result }
         }
-        val read = readNow(id, target)
+        val read = reader.read(id, target)
         if (target == keptTarget) keep(id, Kept(target, CompletableDeferred(read)))
         return read.result
     }
@@ -85,7 +70,7 @@ class PhotoAccess(
             for (id in gone) kept.remove(id)?.read?.cancel()
             for (id in ids) {
                 if (id in kept) continue
-                kept[id] = Kept(target, prefetchScope.async { readNow(id, target) })
+                kept[id] = Kept(target, prefetchScope.async { reader.read(id, target) })
             }
         }
     }
@@ -95,7 +80,7 @@ class PhotoAccess(
      * when it was stopped or the file changed. A failure inside the prefetch is thrown here.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun reuse(entry: Kept): Read? {
+    private suspend fun reuse(entry: Kept): PictureRead? {
         entry.read.join()
         if (entry.read.isCancelled) return null
         val read = entry.read.getCompleted()
@@ -115,28 +100,6 @@ class PhotoAccess(
                 kept.remove(oldest)?.read?.cancel()
             }
         }
-    }
-
-    private suspend fun readNow(id: PhotoId, target: TargetSize): Read {
-        // A photo the catalog no longer has: until the gone-file feature, shown like a damaged one.
-        val image = catalog.image(id) ?: return Read(ImageResult.Damaged, null, null)
-        val path = Path.of(image.location.folderPath, image.location.fileName)
-        val fingerprint = (files.attributes(path) as? FileResult.Ok)?.value?.fingerprint
-        val bytes = when (val result = files.read(path)) {
-            is FileResult.Ok -> result.value
-            // Not there, not allowed, online only, refused or failed: all "can't be shown" for now.
-            else -> return Read(ImageResult.Damaged, fingerprint, path)
-        }
-        // Details that can't be read now don't stop the picture: it is shown as stored.
-        val orientation = when (val details = metadata.read(bytes)) {
-            is MetadataResult.Read -> details.details.orientation
-            MetadataResult.Damaged -> Orientation.NORMAL
-        }
-        val result = when (val decoded = decoder.decode(bytes, orientation, target)) {
-            is DecodeResult.Decoded -> ImageResult.Loaded(decoded.picture)
-            DecodeResult.Damaged -> ImageResult.Damaged
-        }
-        return Read(result, fingerprint, path)
     }
 
     private companion object {

@@ -2,6 +2,8 @@
 
 - **Status:** Accepted (owner, F00 gate, 2026-12-15)
 - **Date:** 2026-12-15
+- **Amended:** 2026-12-28 (owner, Step 4 review of the left-out images feature): the generation may also
+  be raised when stored judgements must be made again
 
 ## Context
 ADR 0005 uses forward-only SQLDelight migrations, and HLD 7.2 tests every migration from every
@@ -16,7 +18,10 @@ unmistakable, because after it the catalog holds a user's albums and choices (RE
 - **Before the first release** (the first installer the owner gives anyone to use; the owner
   marks it), schemas are edited in place. There are no migration files.
 - **Each store records a development generation** in its file, apart from SQLDelight's own schema
-  version. An LLD that changes a schema raises that store's generation.
+  version. A feature that changes a schema raises that store's generation.
+- **It may also be raised with no schema change when stored judgements must be made again**, before
+  the first release only: when the photo filter first arrives, or its rules change. Unchanged files
+  are never opened again, so the rows an earlier build judged would otherwise keep its verdicts.
 - **A file with a different generation is replaced by an empty one** by the component that owns it
   (C-CatalogDb, C-ThumbStore, C-EmbeddingDb), before C-Repair's checks. It is not treated as
   damage: no started-again flag, no message.

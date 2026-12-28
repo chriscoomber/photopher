@@ -39,7 +39,9 @@ import photopher.core.work.LockState
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
+import photopher.services.review.LeftOutReview
 import photopher.services.settings.Prefs
+import photopher.ui.review.ReviewState
 import kotlinx.coroutines.flow.Flow
 import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.FolderPicker
@@ -65,6 +67,7 @@ import photopher.ui.nav.BackInput
 import photopher.ui.nav.KeyRouting
 import photopher.ui.nav.NavState
 import photopher.ui.nav.PhotoKey
+import photopher.ui.nav.Section
 import photopher.ui.nav.Where
 import photopher.ui.photo.PhotoViewState
 import photopher.ui.photo.SkiaPictureConverter
@@ -82,6 +85,7 @@ import java.util.Locale
  * Everything the window content needs, built by the composition root. [viewTarget] is the size the photo view
  * decodes pictures to: the screen's size in pixels, so a picture never needs decoding again when the window changes.
  * [prefs] are the settings, already loaded: My photos opens by the Show by in them.
+ * [review] lists and shows the images left out of the photos.
  * [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
  */
 data class UiParts(
@@ -102,10 +106,11 @@ data class UiParts(
     val sharing: PhotoSharing,
     val viewTarget: TargetSize,
     val prefs: Prefs,
+    val review: LeftOutReview,
 )
 
 /**
- * The window content: Welcome or My photos, in the theme for [appearance], with the open dialog over either. It makes
+ * The window content: Welcome, or My photos and Images left out with the side bar between them, in the theme for [appearance], with the open dialog over either. It makes
  * the state holders of the screens, feeds the focus-ring rule from key and pointer events, keeps input out while the
  * app is locked, and sends Escape, the mouse's back button, and in the photo view the arrows and Ctrl+C, to where the
  * user is. While a dialog is open, Escape and Enter are the dialog's and no other key or back button acts behind it.
@@ -142,6 +147,9 @@ private fun AppContent(parts: UiParts) {
             SkiaPictureConverter(parts.dispatchers.cpu), messages, parts.viewTarget, parts.dispatchers.cpu, scope,
         )
     }
+    val review = remember(parts) {
+        ReviewState(nav.section, parts.review, SkiaPictureConverter(parts.dispatchers.cpu), parts.viewTarget, scope)
+    }
     val focus = remember { FocusVisibility() }
     val rootFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
@@ -154,6 +162,8 @@ private fun AppContent(parts: UiParts) {
     LaunchedEffect(nav) {
         nav.photo.map { it != null }.distinctUntilChanged().collect { rootFocus.requestFocus() }
     }
+    // And when the side bar's other place shows.
+    LaunchedEffect(nav) { nav.section.collect { rootFocus.requestFocus() } }
     val screen by screens.screen.collectAsState()
     val locked by shell.locked.collectAsState()
     val focusVisible by focus.visible.collectAsState()
@@ -217,7 +227,7 @@ private fun AppContent(parts: UiParts) {
                         ThumbCache(parts.previews, SkiaPreviewDecoder(parts.dispatchers.cpu), parts.dispatchers.io)
                     }
                     LaunchedEffect(cache) { cache.followStored() }
-                    MyPhotosScreen(shell, browse, nav, showBy, cache, photoView, messages, addFolder, after)
+                    MyPhotosScreen(shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot)
                     addFolderDialog?.let { open ->
                         DialogHost(open) { FolderDialogView(open, addFolder::confirm, addFolder::dismiss) }
                     }
@@ -246,14 +256,15 @@ private fun routeDialogKey(event: KeyEvent, dialog: FolderDialog, actions: Dialo
     return true
 }
 
-/** Where the user is in My photos, for routing keys. */
+/** Where the user is, for routing keys. */
 private fun whereIn(nav: NavState): Where = when {
+    nav.section.value == Section.LEFT_OUT -> Where.LEFT_OUT_IMAGES
     nav.photo.value != null -> Where.PHOTO_VIEW
     nav.atTopLevel -> Where.TOP_LEVEL
     else -> Where.INSIDE_A_GROUP
 }
 
-/** Routes a key press in My photos; true when it did something (the key is then used up). */
+/** Routes a key press after Welcome; true when it did something (the key is then used up). */
 private fun routeKey(event: KeyEvent, nav: NavState, photoView: PhotoViewState, locked: Boolean): Boolean {
     val where = whereIn(nav)
     val action = when {

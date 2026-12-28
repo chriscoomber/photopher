@@ -3,6 +3,7 @@ package photopher.ui.shell
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.flow.StateFlow
+import photopher.core.library.LibrarySnapshot
 import photopher.core.work.LockKind
 import photopher.ui.browse.BrowseContent
 import photopher.core.grouping.GroupLevel
@@ -38,6 +41,10 @@ import photopher.ui.kit.MessageButton
 import photopher.ui.kit.TopBar
 import photopher.ui.strings.Emphasis
 import photopher.ui.strings.add_a_folder
+import photopher.ui.strings.check_them
+import photopher.ui.strings.folder_added_only_left_out
+import photopher.ui.strings.left_out_entry
+import photopher.ui.strings.left_out_entry_none
 import photopher.ui.strings.folder_added_already_inside
 import photopher.ui.strings.folder_added_found
 import photopher.ui.strings.folder_added_heading
@@ -54,6 +61,9 @@ import photopher.ui.kit.PathRow
 import photopher.ui.kit.PathRowPart
 import photopher.ui.kit.PathRowUp
 import photopher.ui.nav.NavState
+import photopher.ui.nav.Section
+import photopher.ui.review.ReviewScreen
+import photopher.ui.review.ReviewState
 import photopher.ui.kit.PlaceItem
 import photopher.ui.kit.PlainBackground
 import photopher.ui.kit.ProgressPanel
@@ -85,15 +95,23 @@ import photopher.ui.theme.Theme
 /** The test tag of the top bar's **+ Add a folder**. */
 const val ADD_FOLDER_TAG = "addFolder"
 
+/** The test tag of the side bar's way to My photos. */
+const val MY_PHOTOS_TAG = "sideBarMyPhotos"
+
+/** The test tag of the side bar's way to the left-out images. */
+const val LEFT_OUT_TAG = "sideBarLeftOut"
+
 /**
- * My photos: the side bar, the path row and the content, with the scan lock over them. While locked a veil covers
+ * The window after Welcome: the side bar and the place it shows, My photos (the path row and the content) or Images
+ * left out ([review]), with the scan lock over them. While locked a veil covers
  * the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
  * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. The top bar,
  * over the path row at every level and over the empty states, holds Show by ([showBy]) and **+ Add a folder**
  * ([addFolder], as do the empty states). While a photo
  * is open ([photoView]) the photo view takes the place of the top bar, the path row and the grid. The message bar
  * from [messages] sits at the bottom of the main column, over either, and they keep room for it: its notices in
- * their order, then the action message; **Show them** goes through [after].
+ * their order, then the action message; **Show them** and **Check them** go through [after]. The side bar's entry for
+ * the left-out images counts those of the library [snapshot], also while a scan is still finding them.
  */
 @Composable
 fun MyPhotosScreen(
@@ -106,7 +124,10 @@ fun MyPhotosScreen(
     messages: MessagesState,
     addFolder: AddFolderFlow,
     after: AfterChange,
+    review: ReviewState,
+    snapshot: StateFlow<LibrarySnapshot>,
 ) {
+    val section by nav.section.collectAsState()
     val locked by shell.locked.collectAsState()
     val overlay by shell.overlay.collectAsState()
     val view by browse.view.collectAsState()
@@ -118,11 +139,17 @@ fun MyPhotosScreen(
     PlainBackground {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxHeight()) {
-                SideBarFrame { PlaceItem(title, current = true) { } }
+                SideBar(title, section, nav, snapshot)
                 if (locked) Veil(Modifier.matchParentSize())
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                if (openPhoto != null) {
+                if (section == Section.LEFT_OUT) {
+                    Box(Modifier.fillMaxSize()) {
+                        ReviewScreen(review, barHeight)
+                        if (locked) Veil(Modifier.matchParentSize())
+                        if (overlay == LockOverlay.BusySign) BusySign()
+                    }
+                } else if (openPhoto != null) {
                     Box(Modifier.fillMaxSize()) {
                         PhotoView(photoView, photoViewMessageRoom(barHeight), barShowing = action != null || notices.isNotEmpty())
                         if (locked) Veil(Modifier.matchParentSize())
@@ -143,7 +170,7 @@ fun MyPhotosScreen(
                             if (locked) Veil(Modifier.matchParentSize())
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            BrowseContent(browse, nav, cache, gridMessageRoom(barHeight), addFolder::start)
+                            BrowseContent(browse, nav, cache, gridMessageRoom(barHeight), addFolder::start, nav::goToLeftOut)
                             if (locked) Veil(Modifier.matchParentSize())
                             if (overlay == LockOverlay.BusySign) BusySign()
                         }
@@ -161,6 +188,25 @@ fun MyPhotosScreen(
                 }
             }
         }
+    }
+}
+
+/** The side bar: My photos at the top, and pinned at the bottom the way to the left-out images, whose words are the count. */
+@Composable
+private fun SideBar(myPhotos: String, section: Section, nav: NavState, snapshot: StateFlow<LibrarySnapshot>) {
+    val library by snapshot.collectAsState()
+    val leftOut = library.leftOutCount
+    SideBarFrame {
+        PlaceItem(myPhotos, current = section == Section.MY_PHOTOS, Modifier.testTag(MY_PHOTOS_TAG), onClick = nav::goToMyPhotos)
+        Spacer(Modifier.weight(1f))
+        PlaceItem(
+            if (leftOut == 0) stringResource(Res.string.left_out_entry_none) else pluralStringResource(Res.plurals.left_out_entry, leftOut, Formats.count(leftOut)),
+            current = section == Section.LEFT_OUT,
+            modifier = Modifier.testTag(LEFT_OUT_TAG),
+            warning = leftOut > 0,
+            // Already there: nothing to do.
+            onClick = { if (section != Section.LEFT_OUT) nav.goToLeftOut() },
+        )
     }
 }
 
@@ -242,6 +288,14 @@ private fun folderAddedRow(notice: FolderAddedNotice, ok: MessageButton, after: 
                 Emphasis.plain(Formats.count(outcome.photos)),
             ),
             listOf(MessageButton(stringResource(Res.string.message_show_them), main = false) { after.showThem(notice) }, ok),
+        )
+        is FolderAddedNotice.OnlyLeftOut -> MessageRow(
+            Emphasis.fill(
+                pluralStringResource(Res.plurals.folder_added_only_left_out, outcome.images),
+                Emphasis.name(notice.name),
+                Emphasis.plain(Formats.count(outcome.images)),
+            ),
+            listOf(MessageButton(stringResource(Res.string.check_them), main = false, after::checkThem), ok),
         )
         FolderAddedNotice.NothingFound -> MessageRow(
             Emphasis.fill(stringResource(Res.string.folder_added_nothing_found), Emphasis.name(notice.name)),

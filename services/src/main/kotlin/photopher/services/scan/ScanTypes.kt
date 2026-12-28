@@ -64,13 +64,13 @@ enum class PendingReason {
     /** Its fingerprint differs from its row's: read, and judged by the identity rule. */
     CHANGED,
 
-    /** Its row is present with the same fingerprint, but it has no preview. */
+    /** Its row is present with the same fingerprint, but it is a photo with no preview. */
     NO_PREVIEW,
 
     /** Its row is present with the same fingerprint, but its preview was made for another one. */
     STALE_PREVIEW,
 
-    /** Its row is missing and the file is back with the same fingerprint: the same photo, its preview remade. */
+    /** Its row is missing and the file is back with the same fingerprint: the same image, judged again and its preview remade. */
     RETURNED,
 }
 
@@ -130,6 +130,8 @@ data class ProcessSummary(
     /** Read gave Absent, NotAllowed or Failed. */
     val readProblems: Int,
     val analyzerFailures: Int,
+    /** Files judged not to be photos: they produced a row only. */
+    val leftOut: Int = 0,
 )
 
 /** Everything a full run did. */
@@ -158,7 +160,7 @@ sealed interface PipelineResult {
      * @property skipped the items that could not be read, as the OS gave their paths
      * @property goneRoots the roots that became unreachable part-way and were stopped
      * @property refused reads or listings the guard refused (a bug if not zero)
-     * @property inserted rows actually inserted by committed batches, a different file at a known place included
+     * @property newPhotos rows judged photos that committed batches inserted, a different file at a known place included
      *   (a NEW file later found damaged is not counted)
      * @property replaced rows deleted because a different file took their place
      * @property findings what each root's walk found, for missing marking (keyed by tracked folder; a root that
@@ -169,7 +171,7 @@ sealed interface PipelineResult {
         val skipped: List<SkippedItem> = emptyList(),
         val goneRoots: Set<TrackedFolderId> = emptySet(),
         val refused: Int = 0,
-        val inserted: Int = 0,
+        val newPhotos: Int = 0,
         val replaced: Int = 0,
         val findings: Map<TrackedFolderId, WalkFindings> = emptyMap(),
     ) : PipelineResult

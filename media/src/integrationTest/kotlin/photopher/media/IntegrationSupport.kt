@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import photopher.media.heif.HeicDecoder
 import photopher.media.heif.HeifLoadResult
 import photopher.media.heif.LibheifLoader
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertIs
 
@@ -11,6 +12,14 @@ import kotlin.test.assertIs
 object Fixtures {
     fun bytes(path: String): ByteArray =
         checkNotNull(Fixtures::class.java.getResourceAsStream("/fixtures/$path")) { "fixture $path is missing" }.use { it.readAllBytes() }
+
+    /** The paths of every fixture in [folder] and below it. */
+    fun names(folder: String): List<String> {
+        val root = Path.of(checkNotNull(Fixtures::class.java.getResource("/fixtures")) { "the fixtures are missing" }.toURI())
+        return Files.walk(root.resolve(folder)).use { paths ->
+            paths.filter(Files::isRegularFile).map { root.relativize(it).joinToString("/") }.toList()
+        }
+    }
 }
 
 /** The real libheif from the prepared natives folder, loaded once for the whole test JVM. */

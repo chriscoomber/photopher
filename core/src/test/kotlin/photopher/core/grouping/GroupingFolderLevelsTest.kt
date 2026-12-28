@@ -147,6 +147,40 @@ class GroupingFolderLevelsTest {
         assertNull(grouping.folderNames(pictures().snapshot(), FolderId(999)))
     }
 
+    // ---- A folder's heading in the list of left-out images ----
+
+    @Test
+    fun `a folder's heading starts with the friendly name, then the real names below it`() {
+        assertEquals(listOf("My pictures", "Holidays", "2019"), grouping.folderHeading(pictures().snapshot(), FolderId(12)))
+        assertEquals(listOf("My pictures"), grouping.folderHeading(pictures().snapshot(), FolderId(10)))
+    }
+
+    @Test
+    fun `a folder with no photos at any depth still has a heading`() {
+        assertEquals(listOf("My pictures", "Empty", "Deeper"), grouping.folderHeading(pictures().snapshot(), FolderId(18)))
+    }
+
+    @Test
+    fun `a folder inside a hidden folder of another tracked folder has a heading starting with its own name`() {
+        val lib = pictures().apply {
+            folder(60, testPath("Pictures", "Private", "Wedding"))
+            folder(61, testPath("Pictures", "Private", "Wedding", "Sent"))
+            tracked(2, testPath("Pictures", "Private", "Wedding"), "Our wedding", reachedByOuter = false)
+        }
+        assertEquals(listOf("Our wedding", "Sent"), grouping.folderHeading(lib.snapshot(), FolderId(61)))
+    }
+
+    @Test
+    fun `a tracked folder reached by an outer one has a heading starting with the outer folder's name`() {
+        val lib = pictures().apply { tracked(2, testPath("Pictures", "Holidays"), "Trips", reachedByOuter = true) }
+        assertEquals(listOf("My pictures", "Holidays"), grouping.folderHeading(lib.snapshot(), FolderId(11)))
+    }
+
+    @Test
+    fun `a folder under no top-level group has no heading`() {
+        assertNull(grouping.folderHeading(pictures().snapshot(), FolderId(999)))
+    }
+
     // ---- The hide rule ----
 
     @Test

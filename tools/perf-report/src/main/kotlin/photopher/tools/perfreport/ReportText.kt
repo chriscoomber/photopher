@@ -21,10 +21,9 @@ object ReportText {
         return lines
     }
 
-    /** What the run does not cover; always the same four notes. */
+    /** What the run does not cover; always the same three notes. */
     fun leavesOutLines(): List<String> = listOf(
         "Deleting the previews of photos found missing or replaced is not timed: the app does it after each rescan's writes, outside the scan.",
-        "Non-photo images got previews too, because nothing sorts them out yet.",
         "Damaged files are read again at every rescan, because nothing records them yet.",
         "\"Cold\" previews: Photopher's own caches were empty; the operating system's file cache may still hold the file.",
     )

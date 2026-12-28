@@ -31,7 +31,7 @@ class ScannerFolderAddedTest {
         val tree = FakeTree()
         val catalog = FakeCatalog()
         val pipeline = ScanPipeline(
-            tree, FakeMetadata(), FakeDecoder(), FakeThumbnails(), catalog, catalog, FakePreviews(), emptyList(),
+            tree, FakeMetadata(), FakeSeeThroughCheck(), FakeDecoder(), FakeThumbnails(), catalog, catalog, FakePreviews(), emptyList(),
             UpperCaseUtf16PathKeys, dispatchersOf(dispatcher),
             PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1),
         )

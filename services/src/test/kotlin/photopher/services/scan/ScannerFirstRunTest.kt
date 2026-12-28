@@ -60,7 +60,7 @@ class ScannerFirstRunTest {
         val drives = FakeDrives()
         val problems: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val pipeline = ScanPipeline(
-            tree, FakeMetadata(), FakeDecoder(), FakeThumbnails(), catalog, catalog, previews, emptyList(),
+            tree, FakeMetadata(), FakeSeeThroughCheck(), FakeDecoder(), FakeThumbnails(), catalog, catalog, previews, emptyList(),
             UpperCaseUtf16PathKeys, dispatchersOf(dispatcher), settings,
         )
         val scanner = Scanner(pipeline, Reachability(tree, drives), catalog, catalog, clockAt(nowMillis), ReachedByOuter(tree)) { problems += it }
@@ -427,7 +427,7 @@ class ScannerFirstRunTest {
     // --- what is written -----------------------------------------------------------------------
 
     @Test
-    fun `writes every row as a photo`() = runTest {
+    fun `writes the rows of images with a camera recorded as photos`() = runTest {
         val rig = rig()
         rig.photos(root, "a.jpg", "b.jpg")
         finished(rig.scanner.reconcile(rig.scope, LockProgress { _, _ -> }))

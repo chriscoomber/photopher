@@ -43,7 +43,7 @@ class ScannerStartupCheckTest {
         val previews = FakePreviews()
         val drives = FakeDrives()
         val pipeline = ScanPipeline(
-            tree, FakeMetadata(), FakeDecoder(), FakeThumbnails(), catalog, catalog, previews, emptyList(),
+            tree, FakeMetadata(), FakeSeeThroughCheck(), FakeDecoder(), FakeThumbnails(), catalog, catalog, previews, emptyList(),
             UpperCaseUtf16PathKeys, dispatchersOf(dispatcher),
             PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = batchSize),
         )

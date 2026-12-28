@@ -132,8 +132,9 @@ fun PhotoArea(content: PhotoAreaContent) {
     }
 }
 
+/** The dashed box that stands where a picture would be: "there is no picture here". */
 @Composable
-private fun PhotoMessageBox(content: @Composable () -> Unit) {
+internal fun PhotoMessageBox(content: @Composable () -> Unit) {
     val spacing = Theme.spacing
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

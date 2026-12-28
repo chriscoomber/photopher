@@ -14,6 +14,7 @@ import photopher.core.ports.TargetSize
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoAccess
+import photopher.services.photo.PictureReader
 import photopher.services.photo.Share
 import java.nio.file.Files
 import java.nio.file.Path
@@ -63,7 +64,7 @@ class PhotoAccessWiredTest {
             val ids = runBlocking {
                 library.photos.associate { summary -> checkNotNull(rig.catalog.image(summary.id)).location.fileName to summary.id }
             }
-            body(rig, PhotoAccess(rig.catalog, rig.files, rig.assembly.metadata, rig.assembly.decoder, scope), ids)
+            body(rig, PhotoAccess(PictureReader(rig.catalog, rig.files, rig.assembly.metadata, rig.assembly.decoder), rig.files, scope), ids)
         }
 
     private fun RgbaPicture.rgbAt(x: Int, y: Int): Triple<Int, Int, Int> {

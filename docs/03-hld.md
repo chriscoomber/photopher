@@ -284,7 +284,7 @@ Each component has one responsibility. Interfaces are indicative and settled in 
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-Domain** | The shared vocabulary. | Value classes: `PhotoId`, `FolderId`, `TrackedFolderId`, `DriveId`, `AlbumId`, `PathKey` (3.2). `Location`. `PhotoSummary`. `FolderNode`. `ShowBy`. `GroupKey` (sealed). `Settings`. `Verdict` (Photo, LeftOut, NotPhoto). `Presence` (Present, Missing). `RootState` (Reachable, Unreachable). `ReadResult` problems (sealed: Unreachable, Damaged, NotAllowed, Absent). `Appearance`. `LockKind`. `LockJob` (sealed). `LockState`, `LockOutcome`. `ChangeSet`. `LibrarySnapshot`. `SkippedItem`. `KnownFolder`, `Suggestion`. `SaveResult` (Ok, DiskFull). `AppFailure` (sealed). File-gateway values (2.3, C-Files): `DirEntry`, `ListResult`, `FileResult` | — |
-| **C-Classifier** | Decide whether an image file is a photo or a non-photo image (REQ-SCAN-07). Pure, best effort. | `classify(facts: ImageFacts): Verdict` | C-Domain |
+| **C-Classifier** | Decide whether an image file is a photo or a non-photo image (REQ-SCAN-07). Pure, best effort (its rule is below the table). | `classify(facts: ImageFacts): Judgement` (photo, left out, or left out if see-through, which the caller looks at) | C-Domain |
 | **C-IdentityRule** | Decide whether a changed file at a known location is **the same photo, edited** or **a different photo** (REQ-SCAN-31, ADR 0007). It compares the stored and new date taken, camera make and camera model. An unrecorded date on either side means different. Pure. | `judge(before: IdentityDetails, now: IdentityDetails): SameOrDifferent` | C-Domain |
 | **C-NameRules** | The name rules for albums (REQ-ALBUM-01, 09) and tracked folders' friendly names (REQ-SCAN-33): drop end spaces, not empty, at most 40 characters, unique ignoring case and end spaces, not the copies group's name (Stretch). Gives each name its comparison key. Pure. | `checkFolderName(text, others, self?)`, `checkAlbumName(...)`: `NameCheck` (Ok, Empty, Taken, TooLong, Reserved); `nameKey(text)` | C-Domain |
 | **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)`; `folderNames(snapshot, folder)` | C-Domain |
@@ -374,12 +374,33 @@ compares runs of digits by their value, so "Trip 2" comes before "Trip 10". Name
 are then ordered by the exact text, and folder tiles then by the full path key and the folder
 row's ID, so the order never changes between runs.
 
+C-Classifier's rule, in order:
+1. **Camera details recorded in the image: always a photo.** A camera make or model, or anything else
+   only a camera or phone records (exposure time, aperture, focal length, ISO, lens, GPS position).
+   A recorded date alone is not one: phones date their screenshots too.
+2. **Otherwise left out only on a clear sign:**
+   - a screenshot: the image's own comment says "Screenshot", or its file name starts with
+     "Screenshot" or "Screen Shot";
+   - a tiny image (a short side of at most 64 pixels), in any format;
+   - an icon: at most 256 pixels a side, with a small palette or with see-through parts;
+   - a messaging app's sticker: a square WebP of at most 512 pixels with see-through parts.
+3. **In doubt, a photo.** Leaving out a real photo is the worse mistake, so larger pictures with
+   see-through parts or few colours (edited pictures, scans) are photos. So a PNG over 256 pixels is
+   shown unless it is marked as a screenshot, and larger app icons get through (owner decision).
+
+It judges what C-Metadata reads from the file's header and recorded details, and the file's name.
+The folder's name is never a sign. **Nothing is decoded to judge it, with one narrow exception:** a
+header says only that a picture *may* have see-through parts, and many programs save solid photos that
+way. So when that is the only thing that would leave an image out (rule 2's last two signs), C-Classifier
+answers "left out if see-through" and the scan looks at the pixels (`SeeThroughCheck`, C-Decoder). All
+solid, or not decodable, means a photo.
+
 #### services
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-WorkQueue** | The **scan lock** (ADR 0012). It takes lock jobs from the lock-job channel and runs them **one at a time** through the matching `JobRunner`. Queued ReachableAgain jobs merge into one. It publishes the lock state, and emits what changed when a job ends. It knows nothing of how a job does its work. | `lockState: StateFlow<LockState>`; `outcomes: SharedFlow<LockOutcome>` | lock-job channel (receive side), `List<JobRunner>` |
-| **C-Scanner** | Bring the catalog in line with the reachable tracked folders in a scope, applying ADR 0007's identity rule (details below the table). Idempotent and resumable. It is the `JobRunner` for FirstScan, StartupCheck, FolderAdded, LookForNewPhotos and ReachableAgain. | `reconcile(scope, progress): ScanResult`; its pipeline (below the table) | ports: `FileSystemPort`, `MetadataReader`, `ImageDecoder`, `ThumbnailMaker`, `ThumbnailStore`, `CountryLocator`, `CatalogReader`, `CatalogWriter`, `List<PhotoAnalyzer>`; C-Classifier, C-IdentityRule, C-Reachability (probe) |
+| **C-Scanner** | Bring the catalog in line with the reachable tracked folders in a scope, applying ADR 0007's identity rule (details below the table). Idempotent and resumable. It is the `JobRunner` for FirstScan, StartupCheck, FolderAdded, LookForNewPhotos and ReachableAgain. | `reconcile(scope, progress): ScanResult`; its pipeline (below the table) | ports: `FileSystemPort`, `MetadataReader`, `SeeThroughCheck`, `ImageDecoder`, `ThumbnailMaker`, `ThumbnailStore`, `CountryLocator`, `CatalogReader`, `CatalogWriter`, `List<PhotoAnalyzer>`; C-Classifier, C-IdentityRule, C-Reachability (probe) |
 | **C-Reachability** | The **one owner of whether each tracked folder can be reached** (ADR 0008). Every 3 seconds it probes each tracked folder: the folder exists, and the drive there has the identity recorded when it was tracked. It publishes each tracked folder's `RootState`. When a folder goes from unreachable to reachable it sends ReachableAgain, unless a running job found the change. It also offers an on-demand probe, built first (with the completed scanner, which needs it) and used alone until polling arrives. | `states: StateFlow<Map<TrackedFolderId, RootState>>`; `probe(root): RootState` | `FileSystemPort`, `DriveInfo` ports; `LockJobs`; `Clock` |
 | **C-GoneFile** | When a user action finds a photo's (or left-out image's) file gone or stored only online, it probes the tracked folder (details below the table). No lock, and no other file is checked (REQ-SCAN-09, UX-33). | `markGone(photoId): GoneResult` (MarkedMissing, FolderUnreachable) | C-Reachability, `CatalogWriter` |
 | **C-Library** | The in-memory, read-only **library snapshot**: every **present** photo's summary, the folder tree with per-folder photo counts, album memberships, the tracked folders with their friendly names, reachability and "holds files stored only online" flag, and the count of left-out images waiting for review. Missing photos are not in it. It is built from the catalog at startup, then changed only by applying the catalog writer's change sets and C-Reachability's states. It republishes at most every 300 ms during a lock, and at once otherwise. | `snapshot: StateFlow<LibrarySnapshot>` | `CatalogReader`, catalog change sets, C-Reachability |
@@ -491,7 +512,7 @@ the existing stages and keeps their channels and contexts. What the first-run st
   gets no catalog row, only its skipped item. When a tracked folder's walk finishes, its skipped items
   replace the ones recorded for it, in one transaction; a walk that is stopped part-way leaves the
   earlier list as it was. Nothing shows them until the skipped-items feature.
-- **Every row is a photo** (`auto_verdict = PHOTO`) until the classifier arrives.
+- **Every row is a photo** (`auto_verdict = PHOTO`) until the classifier arrives (its step is below).
 - **Change sets.** Every catalog transaction the scanner causes emits its change set (2.3,
   C-CatalogDb), which C-Library follows.
 - **Progress.** The pipeline's counts feed the lock state (`done` and `aboutTotal`, ADR 0012):
@@ -560,6 +581,21 @@ What the add-a-folder step adds:
   number of present photos it covers, less those of tracked folders inside it that are not reached
   (the number its tile shows), or, when a containing tracked folder's walk reaches it, that folder's
   friendly name ("already in Photopher").
+
+What the left-out images step adds:
+- **Judging.** A processor judges each file it reads (new, changed or returned) with C-Classifier as
+  soon as its details are read and **before decoding for the preview**. Only for the small images
+  C-Classifier can't settle does it first look at the pixels, from the bytes already read (one that is
+  a photo is then decoded again for its preview). A left-out image gets no preview and is not analysed; only its row is written. So a broken image that is left out
+  is not noticed as damaged, but one that needed the look is a damaged photo.
+- **The verdict is judged afresh on every read.** The user's own choice joins with its feature, and
+  then wins.
+- **The walker's "unchanged" rule** is now: present, the same fingerprint, and **a preview if it is a
+  photo**. The stored files of a folder carry each row's effective verdict, so an unchanged left-out
+  image is never opened again.
+- **Counts.** `ScanResult.newPhotos` counts only new rows judged photos. M-19's figures also carry the
+  number of left-out images the added folder covers, counted the same way as its photos, so images
+  Photopher already knew are included.
 
 C-Scanner itself stays free of UI and of the work queue: it reports progress through the
 `ProgressSink` its runner is given, and its result through `ScanResult`.
@@ -656,7 +692,9 @@ C-Library:
   ordering needs), the folder rows with their parent links, and the tracked folders with their
   friendly names and `reached_by_outer`. The startup check adds the presence kinds of change set:
   photos made missing, replaced or removed leave the snapshot, and returned photos come back with
-  their summaries. Album memberships, reachability, the left-out count and the online-only flag join
+  their summaries. The left-out images step adds the **left-out count**: the working model keeps the
+  IDs of the present left-out images, loaded with the snapshot and then kept by the change sets, so
+  the count never needs the catalog. Album memberships, reachability and the online-only flag join
   with their features.
 
 C-WorkQueue:
@@ -683,6 +721,13 @@ C-Review:
   records exactly which images it changed, so its Undo puts back only those;
 - offers undo of each mark (single or whole folder) while S-12 is open;
 - shows an image on request. Its file being gone goes to C-GoneFile.
+
+What the left-out images step builds of it: the list and showing an image. Folder headings come from
+C-Grouping (`folderHeading`), which knows the top-level groups. Showing reads and decodes exactly as
+C-PhotoAccess does (one shared reader: guarded read, orientation from the bytes, decode to fit), but
+keeps nothing in memory afterwards. Until the gone-file and unreachable features, every problem gives
+`Damaged` and the row stays. The list is read each time S-12 opens; re-reading it on change sets comes
+with marking, as nothing can change it while S-12 is open before then.
 
 C-Failures shows:
 - disk full during a lock (M-25), on a user action (M-26), or on its own work outside a lock (M-25
@@ -773,9 +818,17 @@ transaction, emitting the IDs **made missing**. **Removed** (a row deleted with 
 place) is in the change set's shape for the stop-tracking feature; nothing emits it yet. Kinds the
 snapshot only drops (made missing, replaced, removed) carry IDs only.
 
+**What the left-out images step adds to the catalog.** No schema change: the verdict columns are
+already there. The batch write stores each row's verdict. A row it leaves present and left out is
+listed by ID in the change set (**left out**), whether it is new or was a photo before; a row judged a
+photo is listed as added, changed or returned, with its summary. Reads: the left-out images with their
+folders for S-12, the IDs of the present ones for the snapshot's load, and a tracked folder's counts
+of photos and left-out images. The development generation is raised once, so that every image is
+judged (3.6).
+
 **C-ThumbStore follows the change sets.** C-Root starts its follower right after C-Library has
 subscribed and before anything can write (4.17). For each change set with photos made missing,
-replaced or removed, it deletes their previews in one transaction of its own on the writer context
+replaced or removed, or images left out, it deletes their previews in one transaction of its own on the writer context
 (section 5, "Notifications"). A preview deleted late, after the same photo's returned preview was
 already stored, is found missing by the next check and made again. A deletion that fails (disk
 full, or anything else SQLite throws) is written to the error output and following goes on: a
@@ -786,7 +839,7 @@ preview left behind is only an unused row, and the walker never trusts a missing
 | ID | Responsibility | Public interface (indicative) | Depends on |
 |---|---|---|---|
 | **C-Metadata** | Read a photo's own recorded details from bytes given by C-Files: date taken, camera, GPS, orientation, pixel size, classifier facts (REQ-BROWSE-04). It never uses file dates for the photo's date. | `read(source): MetadataResult` | metadata-extractor |
-| **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. Its core works on bytes already read; its path form reads only through C-Files. A JPEG is decoded at a reduced scale when the target allows it and Skiko offers it (6.5). | `decode(bytes, orientation, target): DecodeResult`, where the target is a cover size (previews), a fit-within size (views; it may arrive with the performance baseline's photo-open timing) or a most-pixels size (the clipboard copy's 24 megapixels; never scaled up); `decode(path, target)` (reads through `FileSystemPort`, from the performance baseline) | Skia (Skiko), C-Heif, `FileSystemPort` |
+| **C-Decoder** | Decode a supported image to pixels, the right way up, optionally scaled down. JPEG, PNG and WebP through Skia; HEIC through C-Heif (ADR 0009). The format is detected from the bytes. Its core works on bytes already read; its path form reads only through C-Files. A JPEG is decoded at a reduced scale when the target allows it and Skiko offers it (6.5). | `decode(bytes, orientation, target): DecodeResult`, where the target is a cover size (previews), a fit-within size (views; it may arrive with the performance baseline's photo-open timing) or a most-pixels size (the clipboard copy's 24 megapixels; never scaled up); `SeeThroughCheck.look(bytes)`: see-through, solid or unreadable (a pixel counts when it is more see-through than solid); `decode(path, target)` (reads through `FileSystemPort`, from the performance baseline) | Skia (Skiko), C-Heif, `FileSystemPort` |
 | **C-Heif** | The HEIC boundary. It decodes HEIC **from bytes** (read by C-Files; it never opens the path itself) through the bundled libheif, via the FFM API. It uses the file's embedded thumbnail when that is large enough. | `decode(bytes, maxSize)` | libheif + libde265 (native, decode only), JDK FFM |
 | **C-ThumbMaker** | Make one preview: decode at reduced size, orient, centre-crop to a 240 × 240 square, encode JPEG at the one fixed quality (6.6), and store it. It takes the bytes its caller already read, or a path when it has none (C-Review). The scanner uses only its **render** step (crop and encode a picture already decoded) and stores previews in its writer's batches (C-Scanner's pipeline), so a file is read and decoded once. | `make(id, source): ThumbResult`; `render(picture): preview JPEG or Damaged` | C-Decoder, C-ThumbStore |
 | **C-Country** (Should) | Country from a GPS position, offline: the containing country, else the closest (REQ-GROUP-08). | `countryAt(lat, lon)` | JTS, bundled Natural Earth data (ADR 0014) |
@@ -1120,6 +1173,23 @@ search add their own sources later).
 - **C-Kit**: joined choices (one of a set, shared edges, a tick on the chosen one), and a section
   heading with an optional reason line.
 
+**What the left-out images step builds of the UI.**
+- **C-Nav**: which side bar place is showing (4.9). **Show them** goes back to My photos; a Show by
+  change that is saved late leaves the user in Images left out.
+- **C-Shell**: the side bar's entry, pinned at the bottom, reads its count straight from the snapshot,
+  so it follows the images found during a lock while it is greyed out.
+- **C-ReviewUi** (`ReviewState`): reads the list each time S-12 opens, and drops the list and the image
+  shown, and cancels their reads, when it closes. The list draws only the rows in view, in both layouts; the
+  layout follows from the content width alone. In the wide layout the picture card is drawn over the
+  scrolling page, so it stays in view and the wheel still scrolls the page. An image that can't be
+  read shows as damaged; an unexpected failure is not caught, as in the photo view.
+- **C-BrowseUi**: the "nothing found" state carries the left-out count and **Check them**. Empty
+  states scroll when the window is too short for them.
+- **C-AfterChange**: M-19 has a fourth outcome, "only left-out images", chosen when the folder has no
+  photos and is not already inside another; **Check them** only moves, and the notice stays.
+- **C-Kit**: a place item with a warning triangle, the review page (heading, rows in one card per
+  folder, picture area in both layouts), and one more line in the empty-state block.
+
 #### ai (AI edition only)
 
 | ID | Responsibility | Public interface (indicative) | Depends on |
@@ -1417,8 +1487,10 @@ app. The owner marks it; until then, the only app data in existence is on the de
   that needs a table or column changes the SQLDelight schema files directly. There are no
   migration files.
 - **Each store records a development generation** in its file (`catalog.db`, `previews.db`, later
-  `embeddings.db`), kept apart from SQLDelight's own schema version. Any LLD that changes a schema
-  raises that store's generation.
+  `embeddings.db`), kept apart from SQLDelight's own schema version. Any feature that changes a schema
+  raises that store's generation. So may one that changes no schema but needs **stored judgements
+  made again** (for example when the photo filter first arrives, or its rules change): unchanged files
+  are never opened again, so only a fresh catalog has every image judged.
 - **A file whose generation differs is replaced by an empty one** when its owner (C-CatalogDb,
   C-ThumbStore, C-EmbeddingDb) opens it. This happens before C-Repair's checks, is not damage,
   sets no started-again flag and shows nothing. It only ever meets the owner's own development
@@ -1602,8 +1674,9 @@ Notes:
 - **The diagram follows one file.** In the running pipeline (2.3, C-Scanner's pipeline) the file is
   decoded once. The processor renders its preview, and the analyzers get the same decoded picture.
   The writer then stores the row, and after it the preview (and embedding), in batches.
-- **Unchanged files are not opened.** Unchanged means the same fingerprint, a present preview and,
-  in the AI edition, a present embedding. A missing row whose file is back with the same
+- **Unchanged files are not opened.** Unchanged means the same fingerprint and, for a photo, a present
+  preview and, in the AI edition, a present embedding. A left-out image has neither, so for it the
+  fingerprint is enough. A missing row whose file is back with the same
   fingerprint becomes present again; its preview and embedding are remade.
 - **Every listed file's online-only flag is read on every walk.** This is an attribute read, never
   an open.
@@ -1860,6 +1933,12 @@ sequenceDiagram
   set touches images (during a lock, at most as often as the snapshot is republished).
 - **During a lock** the screen is greyed out like any other. Rows with **Undo** keep it, and the
   list follows the change sets.
+- **Built first** (with the filter): the way in, the list, and Show. Showing one image cancels the one
+  still loading. The picture is held only by the screen's state and goes when another is shown or S-12
+  closes.
+- **C-Nav holds which side bar section is showing** (My photos or Images left out). Going to Images
+  left out closes an open photo and keeps My photos' place and scroll positions, so My photos returns
+  to the same group.
 
 ### 4.10 Opening a photo, stepping, full window mode, and a file that has gone
 
@@ -2565,11 +2644,16 @@ at the set times (REQ-SCAN-09, REQ-NFR-PERF-02).
   usage. Process memory is the committed memory, sampled while the scan runs.
 - **What the baseline's scan leaves out.** Since the startup check, rescans run the scanner's
   identity and presence rules: the rescan after `--mutate` marks its deleted files missing and
-  replaces the files whose identity changed, and the report says how many of each. Non-photos still
-  get previews, because nothing classifies yet, and damaged files are still read again at every
-  rescan (a damaged file has no row, so nothing tells the walker it was found damaged before; the cost
-  grows only with the number of damaged files, and reading again is what finds a repaired file). The
-  report says both.
+  replaces the files whose identity changed, and the report says how many of each. Damaged files are
+  still read again at every rescan (a damaged file has no row, so nothing tells the walker it was found damaged before; the cost
+  grows only with the number of damaged files, and reading again is what finds a repaired file), and
+  the report says so.
+- **The photo filter in the baseline.** The first scan judges every image, so left-out images are read
+  but get no preview, and only small ones that may be see-through are decoded. The figures per
+  file count every file read, those included.
+  From the manifest, the report says how many photos were left out by mistake and how many non-photos
+  were shown as photos. The library's web graphics (800 × 600 PNG with no sign) and its icons
+  (256 × 256 PNG, drawn on solid white) are expected among the latter.
 
 **Scaled JPEG decoding.** libjpeg-turbo inside Skia can decode at 1/8 steps of full size. C-Decoder
 uses this for any reduced-size JPEG decode if both hold:
@@ -2892,7 +2976,7 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 
 | Area | Unit (fakes, virtual time) | Integration (real parts) |
 |---|---|---|
-| C-Classifier | Each rule, with facts tables | Expected verdicts on the fixture corpus |
+| C-Classifier | Each rule, with facts tables | Expected verdicts on the fixture corpus, read through C-Metadata and, where needed, the look at the pixels: those that must pass, and those in doubt, whose verdicts are written down so a change of rule shows |
 | C-Instance | With the lock held (a temp app data folder), a second start touches `wake`, hands the foreground right over first, and opens nothing else; the running one emits one activation request within about a second of `wake` changing (virtual time), also during a lock, and none while it does not change; a lock file that can't be made gives Unavailable; the window rule keeps a maximised window maximised when it is shown again | Two real processes: the second finds the lock held while the first runs, and takes it once the first has ended |
 | C-IdentityRule | Same date and camera gives Same; changed date, make or model gives Different; make or model unrecorded on both sides counts as a match; no date before, now or both gives Different | — (pure) |
 | C-NameRules | End spaces dropped; empty and spaces-only; 40 characters; taken, ignoring case and end spaces; a folder's own current name is not "taken"; the copies group's name is reserved; album rules | — (pure) |
@@ -2917,11 +3001,11 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | C-ThumbStore, C-EmbeddingDb | Follow change sets: delete on removed, missing, replaced or no longer a photo (C-ThumbStore's follower runs against real SQLite, so its test is an integration test); C-ThumbStore's `stored` names exactly the photos of each committed transaction, after the commit | Real files; a store filled for another catalog identity, or with another development generation, opens empty (3.6) |
 | C-Metadata, C-Decoder, C-Heif, C-ThumbMaker | Orientation and crop maths | Every fixture; all 8 EXIF orientations; HEIC rotation applied once; damaged gives Damaged; C-Heif decodes from bytes; C-PhotoAccess decodes a changed file as it is now; with scaled JPEG decoding in use, every orientation fixture still comes out upright with a short side at least the target; the render step gives a 240 × 240 JPEG from an already-decoded picture |
 | C-PerfData | The same seed and count give the same names, folders, details and modified times; each file depends only on its index, so one can be made again alone; refusals (a target inside the repository or containing it, a folder holding anything else, a folder that can't be listed, not enough free space for the worked-out size); reuse, and restoring after a mutation; each kind of mutation, and a restored file has its old fingerprint; the mix and tree shape of 7.4 within tolerance | Generated JPEGs' Exif (date, make, model, orientation, GPS) read back with C-Metadata; a patched HEIC copy reads back its date, make and model (and no date for an undated copy) with C-Metadata, and decodes with C-Decoder |
-| C-PerfReport | The words for each margin; scaling from 10,000 to 50,000; choosing the highest quality whose average is at most 19 KB; the run-conditions header, including a run that is not limited to 2 cores | — (it is the performance run itself) |
+| C-PerfReport | The photo filter's counts against the manifest; the words for each margin; scaling from 10,000 to 50,000; choosing the highest quality whose average is at most 19 KB; the run-conditions header, including a run that is not limited to 2 cores | — (it is the performance run itself) |
 | Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
-| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard), then startup checks after files are added, changed in place, replaced, deleted, put back and moved, then adding folders inside a tracked folder, around tracked folders and inside a hidden folder of one |
+| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard), then startup checks after files are added, changed in place, replaced, deleted, put back and moved, then adding folders inside a tracked folder, around tracked folders and inside a hidden folder of one, and opening Images left out and showing every image |
 | Theme | Contrast ratios recomputed from tokens; all four combinations complete | — |
 | Source rules (C-SourceRules) | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement, UX or feature IDs in code or test names; file opening outside C-Files (scope below the table). "First-party" means the project's own source folders, including tests and build logic, but not jextract's generated bindings | — |
 
@@ -3095,7 +3179,10 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   start, under the startup check's lock.
 - **Folder naming**: D-16, D-17 and D-07 with M-30's reasons; a drive with and without a label.
   Renaming updates the Folders row, the top-level tile and the breadcrumb at once.
-- **S-12**: the count in the side bar; marks and Undo on the row; "None of these are photos" per
+- **S-12**: the way in and its count, also during a lock; the list, singular and empty; **Show** in both
+  layouts (the wide one at the narrowest width that shows it), the picture staying in view while the
+  list scrolls, a damaged image; back to the same group and scroll position; Escape and the back
+  button doing nothing; **Check them** from M-19 and the empty state. With marking: marks and Undo on the row; "None of these are photos" per
   folder, with its Undo; greyed out during a lock and while selecting.
 - **Gone file** (UX-33): from the photo view, full window mode, Copy and Edit, the user returns to
   the set the photo was opened from, with M-32 (and M-18 when the group empties).
@@ -3127,7 +3214,7 @@ place is the folder path, which has no limit.
 |---|---|---|
 | Format fixtures | One of each format with known details; upper and lower case extensions; a PNG named `.jpg` | `media/src/test/resources` |
 | Orientation fixtures | JPEG with each EXIF orientation; HEIC with rotation in the container | same |
-| Classifier fixtures | Camera photos with and without details; messaging-app photos; icons; UI graphics; screenshots | `core`, `media` test resources |
+| Classifier fixtures | Three folders: `camera` (camera details, so always photos), `clear` (icons, interface graphics, marked screenshots) and `doubt` (messaging-app photos, scans, edited pictures, unmarked screenshots). All drawn by the fixture maker | `media` test resources |
 | Identity fixtures | A photo and the same photo re-saved rotated (same date and camera); the same photo with a changed date; with a changed model; an undated PNG and an edited copy of it | `media`, `services` test resources |
 | Problem fixtures | Truncated JPEG, zero-byte file, random bytes with an image extension, broken HEIC | `media` test resources |
 | Details fixtures | GPS in several countries and at sea; make without model; no date; equal date-times | `media` test resources |

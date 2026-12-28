@@ -17,6 +17,7 @@ import photopher.core.photo.Camera
 import photopher.core.photo.Fingerprint
 import photopher.core.photo.IdentityDetails
 import photopher.core.photo.Presence
+import photopher.core.photo.Verdict
 import photopher.core.photo.Orientation
 import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
@@ -37,6 +38,8 @@ import photopher.core.ports.CatalogReader
 import photopher.core.ports.CatalogWriter
 import photopher.core.ports.ImageAtLocation
 import photopher.core.ports.ImageRecord
+import photopher.core.ports.ImageCounts
+import photopher.core.ports.LeftOutImage
 import photopher.core.ports.StoredFile
 import photopher.core.ports.SaveResult
 import photopher.data.StoreOpenResult
@@ -100,6 +103,7 @@ class CatalogDb private constructor(
             val changed = mutableListOf<PhotoSummary>()
             val returned = mutableListOf<PhotoSummary>()
             val replaced = mutableListOf<PhotoId>()
+            val leftOut = mutableListOf<PhotoId>()
             val ids = items.map { item ->
                 queries.insertDriveIfAbsent(item.location.drive.value, null)
                 val driveId = queries.driveIdByIdentity(item.location.drive.value).executeAsOne()
@@ -116,7 +120,11 @@ class CatalogDb private constructor(
                 val summary = PhotoSummary(
                     PhotoId(id), FolderId(folderId), nameKey, details.takenAt?.truncatedTo(ChronoUnit.SECONDS), details.camera,
                 )
+                val verdict = effectiveVerdict(before?.user_verdict, item.record.autoVerdict)
                 when {
+                    verdict == Verdict.LEFT_OUT -> leftOut += summary.id
+                    // The user said it is no photo: it is already out of everything the snapshot holds.
+                    verdict == Verdict.NOT_PHOTO -> Unit
                     before == null -> added += summary
                     before.presence == Presence.MISSING -> returned += summary
                     else -> changed += summary
@@ -127,7 +135,7 @@ class CatalogDb private constructor(
                 ids,
                 ChangeSet(
                     photosAdded = added, photosChanged = changed, photosReturned = returned, photosReplaced = replaced,
-                    foldersPut = chains.foldersPut(),
+                    imagesLeftOut = leftOut, foldersPut = chains.foldersPut(),
                 ),
             )
         }
@@ -308,22 +316,33 @@ class CatalogDb private constructor(
                 FolderNode(FolderId(it.id), DriveIdentity(it.drive_identity), it.path, PathKey(it.path_key), it.parent_id?.let { id -> FolderId(id) })
             },
             trackedFolders = readTrackedFolders(),
+            leftOut = queries.leftOutIds().executeAsList().mapTo(HashSet()) { PhotoId(it) },
         )
     }
 
+    override suspend fun leftOutImages(): List<LeftOutImage> = withContext(dispatchers.io) {
+        queries.leftOutImages().executeAsList().map {
+            LeftOutImage(PhotoId(it.id), FolderId(it.folder_id), ImageLocation(DriveIdentity(it.drive_identity), it.folder_path, it.name))
+        }
+    }
+
+    /** What an image counts as: the user's choice, or the app's verdict when there is none. */
+    private fun effectiveVerdict(user: Verdict?, auto: Verdict): Verdict = user ?: auto
+
     override suspend fun trackedFolders(): List<TrackedFolder> = withContext(dispatchers.io) { readTrackedFolders() }
 
-    override suspend fun photoCountUnder(drive: DriveIdentity, root: String, except: List<String>): Int = withContext(dispatchers.io) {
-        val driveId = queries.driveIdByIdentity(drive.value).executeAsOneOrNull() ?: return@withContext 0
+    override suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts = withContext(dispatchers.io) {
+        val driveId = queries.driveIdByIdentity(drive.value).executeAsOneOrNull() ?: return@withContext ImageCounts(0, 0)
         val separator = PathText.separatorOf(root)
         val rootKey = pathKeys.keyOf(root)
         val exceptKeys = except.map { pathKeys.keyOf(it) }
-        queries.foldersOnDrive(driveId).executeAsList()
+        val counts = queries.foldersOnDrive(driveId).executeAsList()
             .filter { folder ->
                 val key = PathKey(folder.path_key)
                 rootKey.covers(key, separator) && exceptKeys.none { it.covers(key, separator) }
             }
-            .sumOf { queries.presentPhotoCountIn(it.id).executeAsOne().toInt() }
+            .map { queries.presentImageCountsIn(it.id).executeAsOne() }
+        ImageCounts(counts.sumOf { it.photos }.toInt(), counts.sumOf { it.left_out }.toInt())
     }
 
     private fun readTrackedFolders(): List<TrackedFolder> = queries.allTrackedFolders().executeAsList().map {
@@ -344,6 +363,7 @@ class CatalogDb private constructor(
                 StoredFile(
                     PhotoId(it.id), PathKey(it.name_key), Fingerprint(it.size_bytes, it.modified_at), it.presence,
                     IdentityDetails(it.taken_at?.let(::parseTakenAt), it.camera_make, it.camera_model),
+                    effectiveVerdict(it.user_verdict, it.auto_verdict),
                 )
             }
         }
@@ -416,8 +436,12 @@ class CatalogDb private constructor(
     companion object {
         private const val CHANGE_BUFFER = 64
 
-        /** The development generation of `catalog.db`: raise it whenever the schema changes before the first release. */
-        const val GENERATION: Long = 2
+        /**
+         * The development generation of `catalog.db`. Before the first release, raise it whenever the schema changes, or
+         * when what is stored must be judged again although no table changed (unchanged files are never opened again, so
+         * their rows would keep the old verdicts).
+         */
+        const val GENERATION: Long = 3
 
         /** Blocking. A new or replaced file gets a new random identity. */
         fun open(

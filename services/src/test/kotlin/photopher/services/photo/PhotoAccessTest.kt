@@ -22,7 +22,7 @@ class PhotoAccessTest {
     private val decoder = FakePhotoDecoder()
     private val view = TargetSize.FitWithin(1920, 1080)
 
-    private fun TestScope.access() = PhotoAccess(catalog, files, FakePhotoMetadata(), decoder, backgroundScope)
+    private fun TestScope.access() = PhotoAccess(PictureReader(catalog, files, FakePhotoMetadata(), decoder), files, backgroundScope)
 
     /** Photo [id] is "p[id].jpg", its bytes upright and marked with [marker]. */
     private fun photo(id: Long, marker: Int = id.toInt(), orientationCode: Int = 1, modifiedAt: Long = 1) {

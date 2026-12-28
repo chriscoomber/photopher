@@ -76,10 +76,10 @@ lists only direct dependencies.
 | **F06** | Add a folder at any time | She adds another folder from My photos or the Welcome screen, names it, and its photos appear. (M-19's "only left-out images" wording and **Check them** can't occur until F08 adds the filter; F08 adds them. Picking the top of a drive adds nothing until F20 adds D-07.) | REQ-SCAN-01 (p), 03, 12 (p), 26 (p), 27 (p), 29 (p), 33 (p); REQ-GROUP-04 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-02 (p), 06 (p); REQ-NFR-SAFE-01 (p), 02 (p); REQ-NFR-PLAT-05 (p), 07 (p) | F03, F05 | Must |
 | **F07** | Show by date taken and camera | She switches between Folder, Date taken and Camera, and the choice is remembered. (M-19's **Show them** switching Show by to Folder comes here.) | REQ-BROWSE-03 (p), 04 (p), 05 (p), 06 (p); REQ-GROUP-01 (p), 02 (p), 03, 06, 07 (p), 09 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-02 (p); REQ-NFR-USE-02 (p) | F04, F06 | Must |
 | **F08** | Leave out images that aren't photos | Icons and screenshots no longer clutter her photos; the side bar says how many were left out, and she can look at them. (Correcting a mistake comes with F09.) | REQ-SCAN-07 (p), 20 (p), 29 (p), 30 (p), 31 (p); REQ-BROWSE-01 (p); REQ-GROUP-01 (p), 04 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07 | Must |
-| F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. | REQ-SCAN-07 (p), 20 (p), 25, 31 (p) | F08 | Must |
-| F10 | Make albums and add a photo | She makes an album, adds the photo she is looking at, and looks inside her albums. | REQ-ALBUM-01, 02, 03, 05, 06 (p); REQ-BROWSE-06 (p); REQ-NFR-USE-02 (p) | F04 | Must |
+| F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. From the photo view, she takes out an image that isn't a photo (CHG-03). | REQ-SCAN-07 (p), 20 (p), 25, 31 (p) | F08 | Must |
+| F10 | Make albums and add a photo | She makes an album, adds the photo she is looking at, and looks inside her albums. (To settle when detailed: a photo that is in an album and is marked **Not a photo** from My photos, CHG-03.) | REQ-ALBUM-01, 02, 03, 05, 06 (p); REQ-BROWSE-06 (p); REQ-NFR-USE-02 (p) | F04 | Must |
 | F11 | Take photos out of albums, rename and delete albums | She tidies her albums without any risk to her photos. | REQ-ALBUM-04, 09, 10 | F10 | Must |
-| F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. | REQ-ALBUM-07, 08, 11; REQ-SCAN-26 (p); REQ-NFR-USE-02 (p) | F07, F10 | Must |
+| F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. (To settle when detailed: **Not a photo** for several at once, CHG-03.) | REQ-ALBUM-07, 08, 11; REQ-SCAN-26 (p); REQ-NFR-USE-02 (p) | F07, F10 | Must |
 | F13 | Full window mode | She looks at photos filling the window, steps with the arrow keys, and is told how it works. | REQ-BROWSE-10 (p), 11, 12, 13; REQ-SETTINGS-02 (p), 04 | F04 | Must |
 | F14 | The Folders screen and changing a folder's name | She sees the folders Photopher looks in, with their photo counts, and can change how Photopher names them. | REQ-SCAN-01 (p), 33 (p) | F06 | Must |
 | F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. | REQ-SCAN-12 (p), 21, 27 (p) | F09, F10, F14 | Must |
@@ -1645,7 +1645,9 @@ nothing ships before the Musts are complete, and it is a reason to build F09 str
 - **What happens to a left-out image.** It has a catalog row, and is in no group, collage or count of
   photos in any Show by. It gets no preview (REQ-BROWSE-01, quoted: "No thumbnails are made for
   filtered-out images.") and, in the AI edition, no analysis. The details are read before the picture
-  is decoded, so a left-out image is not decoded at all in a scan.
+  is decoded, so a left-out image is not decoded in a scan. The one exception (owner decision, F08
+  review): a small image that would be left out only because its header allows transparency is decoded
+  to check that it really has see-through parts. If it is solid, it is a photo.
 - **Later checks** (C-Scanner):
   - **an unchanged left-out image is not opened again.** Today the walker reads again any file with
     no preview (HLD 2.3, 4.2). A left-out image never has one, so the rule must become "unchanged,

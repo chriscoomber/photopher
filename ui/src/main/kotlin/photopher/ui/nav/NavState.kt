@@ -19,6 +19,9 @@ import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 
+/** The places of the side bar: what the main part of the window shows. */
+enum class Section { MY_PHOTOS, LEFT_OUT }
+
 /** Where a level's grid was scrolled to: its first visible item and how far past that item's top, in pixels. */
 data class ScrollSpot(val index: Int, val offset: Int) {
     companion object {
@@ -31,12 +34,15 @@ data class ScrollSpot(val index: Int, val offset: Int) {
 data class OpenPhoto(val from: GroupKey, val photo: PhotoId)
 
 /**
- * Where the user is in My photos: how the photos are shown ([ShowBy]), the place in it (the keys of the path parts
+ * Where the user is: which side bar place is showing ([section]), and in My photos how the photos are shown ([ShowBy]), the place in it (the keys of the path parts
  * after "My photos"; empty at the top level) and the scroll position of each level on the way down to it.
  *
  * It works out the level shown from the library snapshot and the place, on [cpu], and keeps the place valid as the
  * snapshot changes: a place that is no longer a level gives way to the nearest level above it that still exists,
  * and a path that changed shape (a chain that split or formed) is taken from the level worked out.
+ *
+ * Images left out keeps nothing here: going there closes an open photo and leaves the place in My photos and its
+ * scroll positions alone, so coming back shows the same group where it was.
  *
  * It also holds the open photo, if any ([photo]): opening one leaves the place and the scroll positions alone, so
  * closing it shows the same level at the same position.
@@ -61,8 +67,8 @@ class NavState(
     scope: CoroutineScope,
     startShowBy: ShowBy,
 ) {
-    /** The level on screen, and whether the snapshot it came from has any tracked folder. */
-    data class Shown(val level: GroupLevel, val anyTracked: Boolean)
+    /** The level on screen, whether the snapshot it came from has any tracked folder, and how many images it has left out. */
+    data class Shown(val level: GroupLevel, val anyTracked: Boolean, val leftOut: Int = 0)
 
     /** A place in My photos: the [path] of keys under the top level of [showBy]. */
     private data class Place(val showBy: ShowBy, val path: List<GroupKey>) {
@@ -74,9 +80,13 @@ class NavState(
     private class Worked(val asked: Place, val shown: Shown)
 
     private val place = MutableStateFlow(Place(startShowBy, emptyList()))
+    private val sectionState = MutableStateFlow(Section.MY_PHOTOS)
     private val shownState = MutableStateFlow<Shown?>(null)
     private val spots = HashMap<GroupKey, ScrollSpot>()
     private val photoState = MutableStateFlow<OpenPhoto?>(null)
+
+    /** The side bar place showing now. */
+    val section: StateFlow<Section> get() = sectionState
 
     /** The level on screen; null until the first real snapshot has been worked out. */
     val shown: StateFlow<Shown?> get() = shownState
@@ -99,11 +109,23 @@ class NavState(
             // A newer snapshot or place cancels an older computation that is still running.
             .mapLatest { (current, asked) ->
                 withContext(cpu) {
-                    Worked(asked, Shown(grouping.levelOrNearest(current, asked.showBy, asked.path), current.trackedFolders.isNotEmpty()))
+                    val level = grouping.levelOrNearest(current, asked.showBy, asked.path)
+                    Worked(asked, Shown(level, current.trackedFolders.isNotEmpty(), current.leftOutCount))
                 }
             }
             .onEach(::show)
             .launchIn(scope)
+    }
+
+    /** Shows My photos, at the group and scroll position it was left at. */
+    fun goToMyPhotos() {
+        sectionState.value = Section.MY_PHOTOS
+    }
+
+    /** Shows Images left out. An open photo closes, so My photos comes back to its group. */
+    fun goToLeftOut() {
+        closePhoto()
+        sectionState.value = Section.LEFT_OUT
     }
 
     /** Goes into the group of a tile on the shown level. The new level starts at the top. */
@@ -128,7 +150,10 @@ class NavState(
         if (index >= 0) moveTo(here.copy(path = here.path.subList(0, index + 1)))
     }
 
-    /** Goes to the top level of [showBy], scrolled to the top, from wherever the user is. Nothing leads back to the place she left. */
+    /**
+     * Goes to the top level of [showBy], scrolled to the top, from wherever the user is in My photos. Nothing leads back
+     * to the place she left. If she has gone to Images left out meanwhile she stays there.
+     */
     fun changeShowBy(showBy: ShowBy) {
         closePhoto()
         spots.clear()
@@ -136,12 +161,13 @@ class NavState(
     }
 
     /**
-     * Leaves the photo view, if open, and shows the top-level group [key] by folder, from its top; null shows the top
+     * Leaves the photo view or Images left out, and shows the top-level group [key] by folder, from its top; null shows the top
      * level by folder. Used to go straight to a folder from a message, from wherever the user is and however the
      * photos are shown.
      */
     fun showTopLevelFolder(key: GroupKey?) {
         closePhoto()
+        goToMyPhotos()
         if (key != null) spots.remove(key)
         moveTo(Place(ShowBy.FOLDER, listOfNotNull(key)))
     }

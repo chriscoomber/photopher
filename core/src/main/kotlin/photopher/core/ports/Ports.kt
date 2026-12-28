@@ -7,8 +7,10 @@ import photopher.core.photo.Orientation
 import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
 import photopher.core.photo.Presence
+import photopher.core.photo.RecordedSigns
 import photopher.core.photo.Verdict
 import photopher.core.place.DriveIdentity
+import photopher.core.place.FolderId
 import photopher.core.place.ImageLocation
 import photopher.core.place.LocationKey
 import photopher.core.place.PathKey
@@ -43,8 +45,11 @@ interface MetadataReader {
 
 /** What reading a photo's bytes gave: its format and details, or damage. */
 sealed interface MetadataResult {
-    /** The bytes were a known format; [details] holds whatever could be read from them. */
-    data class Read(val format: ImageFormat, val details: PhotoDetails) : MetadataResult
+    /**
+     * The bytes were a known format; [details] holds whatever could be read from them, and [signs] what the
+     * classifier needs to tell a photo from other images.
+     */
+    data class Read(val format: ImageFormat, val details: PhotoDetails, val signs: RecordedSigns = RecordedSigns.NONE) : MetadataResult
 
     /** Not one of the four formats, empty, or unparseable. */
     data object Damaged : MetadataResult
@@ -72,14 +77,24 @@ data class CatalogImage(val id: PhotoId, val location: ImageLocation, val presen
  */
 data class ImageAtLocation(val location: ImageLocation, val record: ImageRecord, val replacing: PhotoId? = null)
 
-/** What the catalog holds for one file of a folder, for the walker's comparison and the identity rule. */
+/**
+ * What the catalog holds for one file of a folder, for the walker's comparison and the identity rule. [verdict] is
+ * the effective one: the user's choice, or the app's when there is none.
+ */
 data class StoredFile(
     val id: PhotoId,
     val nameKey: PathKey,
     val fingerprint: Fingerprint,
     val presence: Presence,
     val identity: IdentityDetails,
+    val verdict: Verdict,
 )
+
+/** How many present images some folders hold: [photos], and [leftOut] of the photos. */
+data class ImageCounts(val photos: Int, val leftOut: Int)
+
+/** One present image left out of the photos and waiting for the user to look at, with the row of the [folder] that holds it. */
+data class LeftOutImage(val id: PhotoId, val folder: FolderId, val location: ImageLocation)
 
 /** The catalog's write side. The single writer: every call runs on the writer context. */
 interface CatalogWriter {
@@ -94,7 +109,8 @@ interface CatalogWriter {
      * drive) down to the item's folder, with parent links, then the row: inserted; updated in place keeping
      * ID and choice (and made present again if it was missing); or, when the item names a row it is
      * [ImageAtLocation.replacing], that row deleted and a new one inserted. Photo IDs in the items' order.
-     * The change set says which rows were added, changed, returned and replaced. DiskFull changes nothing.
+     * The change set says which photos were added, changed, returned and replaced, and which rows are now left out.
+     * DiskFull changes nothing.
      * @throws IllegalArgumentException when an item's folder is not [chainFrom] or inside it
      */
     suspend fun putImagesAt(chainFrom: String, items: List<ImageAtLocation>): SaveResult<List<PhotoId>>
@@ -166,10 +182,13 @@ interface CatalogReader {
     suspend fun trackedFolders(): List<TrackedFolder>
 
     /**
-     * How many present photos (effective verdict photo) on [drive] are in folders covered by [root] and by none of
-     * [except] (raw paths; the catalog keys them with its own policy).
+     * How many present photos and left-out images (by effective verdict) on [drive] are in folders covered by [root]
+     * and by none of [except] (raw paths; the catalog keys them with its own policy).
      */
-    suspend fun photoCountUnder(drive: DriveIdentity, root: String, except: List<String>): Int
+    suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts
+
+    /** Every present image the app left out and the user has made no choice about, in no particular order. */
+    suspend fun leftOutImages(): List<LeftOutImage>
 
     /** The app-wide flags. */
     suspend fun appState(): AppState
@@ -287,6 +306,28 @@ sealed interface TargetSize {
 
 /** Which decoding path made a picture (for the timing report and the tests). */
 enum class DecodeRoute { JPEG_SCALED, JPEG_FULL, SKIA_FULL, HEIC_THUMBNAIL, HEIC_PRIMARY }
+
+/** What an image's pixels say about see-through parts. */
+enum class SeeThroughLook {
+    /** At least one pixel is more see-through than solid. */
+    SEE_THROUGH,
+
+    /** Every pixel is solid, or nearly. */
+    SOLID,
+
+    /** The bytes are damaged, cut off or not a supported picture. */
+    UNREADABLE,
+}
+
+/**
+ * Port for looking whether an image really has see-through parts, which its header can't tell. It decodes the whole
+ * picture, so it is for the small ones the classifier can't settle. Never throws for bad input; switches to its own
+ * context.
+ */
+interface SeeThroughCheck {
+    /** Decodes [bytes] at full size and looks at every pixel. For an animated picture, at its first frame. */
+    suspend fun look(bytes: ByteArray): SeeThroughLook
+}
 
 /** What decoding a photo's bytes gave. */
 sealed interface DecodeResult {

@@ -1,5 +1,8 @@
 package photopher.ui.browse
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
@@ -11,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
@@ -40,12 +44,14 @@ import photopher.ui.strings.add_a_folder
 import photopher.ui.strings.add_another_folder
 import photopher.ui.strings.camera_not_known
 import photopher.ui.strings.camera_not_known_reason
+import photopher.ui.strings.check_them
 import photopher.ui.strings.date_not_known
 import photopher.ui.strings.date_not_known_reason
 import photopher.ui.strings.empty_no_folders_body
 import photopher.ui.strings.empty_no_folders_heading
 import photopher.ui.strings.empty_nothing_found_body
 import photopher.ui.strings.empty_nothing_found_heading
+import photopher.ui.strings.empty_nothing_found_left_out
 import photopher.ui.strings.model_not_known
 import photopher.ui.strings.model_not_known_reason_a
 import photopher.ui.strings.model_not_known_reason_an
@@ -62,20 +68,38 @@ import photopher.ui.theme.Theme
  * the level on screen: its group tiles, then a heading and its photos (its own, or loose ones with the reason). Tiles open their group
  * through [nav], which also keeps each level's scroll position; a photo tile opens the photo view. Previews come from
  * [cache]. [bottomRoom] is extra space under the last row, so a message bar never hides it. The two empty states
- * carry **+ Add a folder** and **+ Add another folder**, which call [onAddFolder].
+ * carry **+ Add a folder** and **+ Add another folder**, which call [onAddFolder]; with images left out, the second also
+ * has **Check them**, which calls [onCheckLeftOut].
  */
 @Composable
-fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache, bottomRoom: Dp, onAddFolder: () -> Unit) {
+fun BrowseContent(state: BrowseState, nav: NavState, cache: ThumbCache, bottomRoom: Dp, onAddFolder: () -> Unit, onCheckLeftOut: () -> Unit) {
     val view by state.view.collectAsState()
     when (val current = view) {
         BrowseView.Loading, BrowseView.StillLooking -> Unit
         BrowseView.NoFolders -> EmptyStateBlock(
             stringResource(Res.string.empty_no_folders_heading), stringResource(Res.string.empty_no_folders_body),
         ) { KitButton(stringResource(Res.string.add_a_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS, onClick = onAddFolder) }
-        BrowseView.NothingFound -> EmptyStateBlock(
-            stringResource(Res.string.empty_nothing_found_heading), stringResource(Res.string.empty_nothing_found_body),
-        ) { KitButton(stringResource(Res.string.add_another_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS, onClick = onAddFolder) }
+        is BrowseView.NothingFound -> NothingFound(current.leftOut, onAddFolder, onCheckLeftOut)
         is BrowseView.Level -> LevelGrid(current, nav, cache, bottomRoom)
+    }
+}
+
+/** Folders are tracked but hold no photos. With [leftOut] images left out it says so and offers to check them. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NothingFound(leftOut: Int, onAddFolder: () -> Unit, onCheckLeftOut: () -> Unit) {
+    EmptyStateBlock(
+        stringResource(Res.string.empty_nothing_found_heading),
+        stringResource(Res.string.empty_nothing_found_body),
+        more = if (leftOut > 0) pluralStringResource(Res.plurals.empty_nothing_found_left_out, leftOut, Formats.count(leftOut)) else null,
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Theme.spacing.s3, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(Theme.spacing.s2),
+        ) {
+            KitButton(stringResource(Res.string.add_another_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS, onClick = onAddFolder)
+            if (leftOut > 0) KitButton(stringResource(Res.string.check_them), ButtonKind.SECONDARY, onTint = true, onClick = onCheckLeftOut)
+        }
     }
 }
 

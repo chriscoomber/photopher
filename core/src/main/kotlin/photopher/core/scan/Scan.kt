@@ -36,10 +36,11 @@ data class WalkFindings(
 
 /**
  * What the first look in an added folder found, for the message after it: [photos] is the number of present photos
- * the folder covers (the number its tile shows); [alreadyInsideOf] is the friendly name of the tracked folder whose
+ * the folder covers (the number its tile shows) and [leftOut] the number of present left-out images among the same
+ * folders, both counting what Photopher already knew; [alreadyInsideOf] is the friendly name of the tracked folder whose
  * walk already reaches it, or null when none does.
  */
-data class AddedFolderSummary(val photos: Int, val alreadyInsideOf: String?)
+data class AddedFolderSummary(val photos: Int, val alreadyInsideOf: String?, val leftOut: Int = 0)
 
 /** How a scan ended. */
 sealed interface ScanResult {
@@ -49,7 +50,7 @@ sealed interface ScanResult {
         val unreachable: List<TrackedFolderId>,
         /** Became unreachable part-way: stopped. */
         val goneDuringScan: List<TrackedFolderId>,
-        /** New rows, a different file at a known place included. */
+        /** New rows judged photos, a different file at a known place included. New left-out images are not counted. */
         val newPhotos: Int,
         val skippedItems: Int,
         /** Present rows marked missing. */

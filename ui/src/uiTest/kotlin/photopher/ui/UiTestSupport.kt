@@ -51,6 +51,9 @@ import photopher.core.work.LockState
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoFacts
+import photopher.services.review.LeftOutFolder
+import photopher.services.review.LeftOutItem
+import photopher.services.review.LeftOutReview
 import photopher.services.settings.Prefs
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
@@ -224,6 +227,25 @@ class FakeSettings(showBy: ShowBy) : SettingsFile {
     }
 }
 
+/**
+ * Left-out images for the review screen: [folders] is the list, and each image's picture is what [pictures] gives for its
+ * id. [shown] records the images opened.
+ */
+class FakeReview(@Volatile var folders: List<LeftOutFolder>, private val pictures: FakePictures) : LeftOutReview {
+    val shown: MutableList<PhotoId> = java.util.Collections.synchronizedList(mutableListOf())
+
+    override suspend fun leftOut(): List<LeftOutFolder> = folders
+
+    override suspend fun show(id: PhotoId, target: TargetSize): ImageResult {
+        shown += id
+        return pictures.load(id, target)
+    }
+}
+
+/** A folder of the left-out list holding images with the given ids and file names. */
+fun leftOutFolder(id: Long, heading: String, place: String, vararg images: Pair<Long, String>) =
+    LeftOutFolder(FolderId(id), heading, place, images.map { (image, name) -> LeftOutItem(PhotoId(image), name) })
+
 /** Everything a test wants to drive the whole window content. */
 class Rig(
     val tracking: FakeTracking = FakeTracking(),
@@ -238,13 +260,15 @@ class Rig(
     val adding: FakeAdding = FakeAdding(),
     val outcomes: MutableSharedFlow<LockOutcome> = MutableSharedFlow(extraBufferCapacity = 16),
     showBy: ShowBy = ShowBy.FOLDER,
+    leftOut: List<LeftOutFolder> = emptyList(),
 ) {
+    val review = FakeReview(leftOut, pictures)
     val settingsFile = FakeSettings(showBy)
 
     fun parts(startOnWelcome: Boolean) = UiParts(
         tracking, adding, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
         Clock { clock.now() }, startOnWelcome, pictures, FakeFacts { snapshot.value }, sharing, TargetSize.FitWithin(1920, 1080),
-        runBlocking { Prefs.load(settingsFile) },
+        runBlocking { Prefs.load(settingsFile) }, review,
     )
 }
 
@@ -273,7 +297,8 @@ fun snapshotOf(
     tracked: List<TrackedFolder> = emptyList(),
     folders: List<FolderNode> = emptyList(),
     photos: List<PhotoSummary> = emptyList(),
-) = LibrarySnapshot(version, photos.associateBy { it.id }, folders.associateBy { it.id }, tracked)
+    leftOut: Int = 0,
+) = LibrarySnapshot(version, photos.associateBy { it.id }, folders.associateBy { it.id }, tracked, leftOut)
 
 // ---- Driving the window content ----
 

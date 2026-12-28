@@ -111,9 +111,9 @@ class CatalogDbAddFolderTest {
             DriverManager.getConnection("jdbc:sqlite:$file").use {
                 it.createStatement().executeUpdate("UPDATE image_file SET presence = 'MISSING' WHERE name = 'd.jpg'")
             }
-            assertEquals(2, catalog.photoCountUnder(drive, "C:\\Pics", listOf("C:\\Pics\\Hidden\\Wedding")))
-            assertEquals(3, catalog.photoCountUnder(drive, "C:\\Pics", emptyList()))
-            assertEquals(0, catalog.photoCountUnder(DriveIdentity("other"), "C:\\Pics", emptyList()))
+            assertEquals(2, catalog.imageCountsUnder(drive, "C:\\Pics", listOf("C:\\Pics\\Hidden\\Wedding")).photos)
+            assertEquals(3, catalog.imageCountsUnder(drive, "C:\\Pics", emptyList()).photos)
+            assertEquals(0, catalog.imageCountsUnder(DriveIdentity("other"), "C:\\Pics", emptyList()).photos)
         }
     }
 

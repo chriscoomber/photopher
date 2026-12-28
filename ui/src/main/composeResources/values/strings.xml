@@ -40,6 +40,10 @@
     <string name="empty_no_folders_body">Tell Photopher which folder your photos are in.</string>
     <string name="empty_nothing_found_heading">We didn&#39;t find any photos in your folders.</string>
     <string name="empty_nothing_found_body">Photopher only shows photos (JPEG, PNG and some other kinds), not icons or screenshots.</string>
+    <plurals name="empty_nothing_found_left_out">
+        <item quantity="one">%1$s image was left out because it doesn&#39;t look like a photo. You can check it.</item>
+        <item quantity="other">%1$s images were left out because they don&#39;t look like photos. You can check them.</item>
+    </plurals>
     <plurals name="tile_photo_count">
         <item quantity="one">%1$s photo</item>
         <item quantity="other">%1$s photos</item>
@@ -103,6 +107,34 @@
     <string name="folder_added_nothing_found">Finished looking in %1$s. No photos or images were found in it.</string>
     <string name="folder_added_already_inside">%1$s has been added. Its photos were already in Photopher, inside %2$s.</string>
     <string name="message_show_them">Show them</string>
+    <plurals name="folder_added_only_left_out">
+        <item quantity="one">Finished looking in %1$s. No photos were found, but %2$s image was left out because it doesn&#39;t look like a photo.</item>
+        <item quantity="other">Finished looking in %1$s. No photos were found, but %2$s images were left out because they don&#39;t look like photos.</item>
+    </plurals>
+    <string name="check_them">Check them</string>
+
+    <!-- The side bar's way to the left-out images: the count itself. -->
+    <plurals name="left_out_entry">
+        <item quantity="one">%1$s image left out</item>
+        <item quantity="other">%1$s images left out</item>
+    </plurals>
+    <string name="left_out_entry_none">No images left out</string>
+    <string name="left_out_title">Images left out</string>
+    <string name="left_out_explanation">Photopher left these images out of My photos because they don&#39;t look like photos, for example icons, pictures saved from websites, or screenshots.</string>
+    <plurals name="left_out_images">
+        <item quantity="one">%1$s image</item>
+        <item quantity="other">%1$s images</item>
+    </plurals>
+    <!-- The number of images (from left_out_images), then of folders: 12 images, in 3 folders. -->
+    <plurals name="left_out_in_folders">
+        <item quantity="one">%1$s, in %2$s folder</item>
+        <item quantity="other">%1$s, in %2$s folders</item>
+    </plurals>
+    <string name="left_out_show">Show</string>
+    <!-- The word in the place is the button's own (left_out_show). -->
+    <string name="left_out_nothing_shown">Press %1$s next to an image to see it here.</string>
+    <string name="left_out_damaged_heading">This image can&#39;t be shown.</string>
+    <string name="left_out_none_waiting">There are no images waiting to be checked. When Photopher leaves out an image because it doesn&#39;t look like a photo, you&#39;ll find it here.</string>
 
     <string name="start_failed">Photopher couldn&#39;t start, because %1$s</string>
     <string name="start_app_data">it couldn&#39;t find the folder where it keeps its own information.</string>
