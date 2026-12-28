@@ -51,4 +51,12 @@ class PortableStubsTest {
     fun `a path with no root has no drive`() = runBlocking<Unit> {
         assertNull(PlatformPorts.drives(OsFamily.LINUX, Dispatchers.IO).driveAt(Paths.get("relative", "folder")))
     }
+
+    @Test
+    fun `the portable drives call a path with no name parts a drive top`() = runBlocking<Unit> {
+        val drives = PlatformPorts.drives(OsFamily.LINUX, Dispatchers.IO)
+        val top = Paths.get("").toAbsolutePath().root
+        assertEquals(true, drives.isDriveTop(top))
+        assertEquals(false, drives.isDriveTop(top.resolve("photos")))
+    }
 }

@@ -34,6 +34,13 @@ data class WalkFindings(
     val keep: List<String>,
 )
 
+/**
+ * What the first look in an added folder found, for the message after it: [photos] is the number of present photos
+ * the folder covers (the number its tile shows); [alreadyInsideOf] is the friendly name of the tracked folder whose
+ * walk already reaches it, or null when none does.
+ */
+data class AddedFolderSummary(val photos: Int, val alreadyInsideOf: String?)
+
 /** How a scan ended. */
 sealed interface ScanResult {
     /** The scan ran to its end. */
@@ -49,6 +56,8 @@ sealed interface ScanResult {
         val madeMissing: Int = 0,
         /** Rows deleted because a different file took their place. */
         val replaced: Int = 0,
+        /** For the first look in an added folder, what it found; null for every other job. */
+        val addedFolder: AddedFolderSummary? = null,
     ) : ScanResult
 
     /** The scan stopped because there was no room to write. */

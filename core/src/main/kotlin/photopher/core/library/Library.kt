@@ -50,6 +50,8 @@ data class ChangeSet(
     /** New rows and rows whose parent link changed. */
     val foldersPut: List<FolderNode> = emptyList(),
     val trackedFoldersAdded: List<TrackedFolder> = emptyList(),
+    /** Tracked folders whose row changed (for now, only their reached-by-outer flag), as they are now. */
+    val trackedFoldersChanged: List<TrackedFolder> = emptyList(),
     val skippedItemsReplaced: Boolean = false,
     /** Set when the transaction changed it. */
     val appState: AppState? = null,

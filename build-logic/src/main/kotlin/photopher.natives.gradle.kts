@@ -4,7 +4,8 @@ import photopher.build.VcpkgInstallTask
 /*
  * Native libraries the app loads from its own folder (root project).
  *
- * - The SQLite library is taken out of the pinned sqlite-jdbc jar.
+ * - The SQLite library is taken out of the pinned sqlite-jdbc jar, and JNA's (which the folder picker uses) out
+ *   of the pinned JNA jar.
  * - libheif and libde265 (decode only) are built by vcpkg from native/vcpkg into a cache folder
  *   outside build/, so `clean` keeps them.
  * - The AI edition adds ONNX Runtime's files, taken out of the pinned onnxruntime jar.
@@ -31,6 +32,7 @@ fun jarOf(library: String): Configuration =
         .apply { isTransitive = false }
 
 val sqliteJdbcJar = jarOf("sqlite-jdbc")
+val jnaJar = jarOf("jna")
 val onnxRuntimeJar = jarOf("onnxruntime")
 
 /** Registers a vcpkg build of [folder] ("native/vcpkg" or "native/heic-maker") into `<cache>/<kind>/<key>/installed`. */
@@ -83,6 +85,11 @@ fun CopySpec.standardNatives() {
     from(provider { zipTree(sqliteJdbcJar.singleFile) }) {
         include("org/sqlite/native/Windows/x86_64/sqlitejdbc.dll")
         eachFile { path = name } // flatten
+        includeEmptyDirs = false
+    }
+    from(provider { zipTree(jnaJar.singleFile) }) {
+        include("com/sun/jna/win32-x86-64/jnidispatch.dll")
+        eachFile { path = name }
         includeEmptyDirs = false
     }
     // Every DLL vcpkg built, not a fixed pair: an encoder or codec DLL that crept in must show up

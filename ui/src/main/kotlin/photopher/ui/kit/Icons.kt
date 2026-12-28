@@ -35,7 +35,7 @@ internal fun TickIcon(color: Color) {
 }
 
 /** The icons that sit beside or above a button's words. */
-enum class KitIcon { CHEVRON_LEFT, CHEVRON_RIGHT }
+enum class KitIcon { CHEVRON_LEFT, CHEVRON_RIGHT, PLUS }
 
 /** [icon] at the icon size, in [color] (the colour of the words beside it). */
 @Composable
@@ -43,6 +43,33 @@ internal fun KitIconView(icon: KitIcon, color: Color) {
     when (icon) {
         KitIcon.CHEVRON_LEFT -> ChevronIcon(color, pointsLeft = true)
         KitIcon.CHEVRON_RIGHT -> ChevronIcon(color, pointsLeft = false)
+        KitIcon.PLUS -> PlusIcon(color)
+    }
+}
+
+/** A plus (**+ Add a folder**): 2 px strokes with round ends, drawn on a 24 grid scaled to the icon size. */
+@Composable
+private fun PlusIcon(color: Color) {
+    Canvas(Modifier.size(Theme.sizes.icon)) {
+        val unit = size.width / 24f
+        val stroke = 2f * unit
+        drawLine(color, Offset(12f * unit, 5f * unit), Offset(12f * unit, 19f * unit), stroke, StrokeCap.Round)
+        drawLine(color, Offset(5f * unit, 12f * unit), Offset(19f * unit, 12f * unit), stroke, StrokeCap.Round)
+    }
+}
+
+/**
+ * The alert circle, beside a name that can't be used: a ring with an upright stroke and a dot, 2 px strokes with
+ * round ends, drawn on a 24 grid scaled to the icon size.
+ */
+@Composable
+internal fun AlertIcon(color: Color) {
+    Canvas(Modifier.size(Theme.sizes.icon)) {
+        val unit = size.width / 24f
+        val stroke = 2f * unit
+        drawCircle(color, radius = 9f * unit, center = Offset(12f * unit, 12f * unit), style = Stroke(stroke))
+        drawLine(color, Offset(12f * unit, 7.5f * unit), Offset(12f * unit, 13f * unit), stroke, StrokeCap.Round)
+        drawCircle(color, radius = 1.25f * unit, center = Offset(12f * unit, 16.5f * unit))
     }
 }
 

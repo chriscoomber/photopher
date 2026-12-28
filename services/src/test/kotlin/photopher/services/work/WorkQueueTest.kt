@@ -33,7 +33,7 @@ class WorkQueueTest {
     private val finishedScan = ScanResult.Finished(emptyList(), emptyList(), newPhotos = 4, skippedItems = 1)
 
     private class Runner(var body: suspend (LockJob, LockProgress) -> JobResult) : JobRunner {
-        override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN)
+        override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN, LockKind.FOLDER_ADDED)
         override suspend fun run(job: LockJob, progress: LockProgress): JobResult = body(job, progress)
     }
 
@@ -90,6 +90,33 @@ class WorkQueueTest {
         queue.start(backgroundScope)
         advanceUntilIdle()
         assertEquals(LockState.Locked(LockKind.FIRST_SCAN, 0, 0, Instant.ofEpochMilli(5_000)), seen)
+    }
+
+    @Test
+    fun `an added folder's lock carries the folder's name, from the moment it is accepted`() = runTest {
+        var seen: LockState? = null
+        lateinit var queue: WorkQueue
+        queue = newQueue(Runner { _, _ -> seen = queue.lockState.value; JobResult.Done(finishedScan) })
+        queue.send(LockJob.FolderAdded(TrackedFolderId(7), "Holidays"))
+        assertEquals("Holidays", (queue.lockState.value as LockState.Locked).folderName)
+        queue.start(backgroundScope)
+        advanceUntilIdle()
+        assertEquals(LockState.Locked(LockKind.FOLDER_ADDED, 0, 0, Instant.ofEpochMilli(0), "Holidays"), seen)
+    }
+
+    @Test
+    fun `progress keeps the added folder's name`() = runTest {
+        var seen: LockState? = null
+        lateinit var queue: WorkQueue
+        queue = newQueue(Runner { _, progress ->
+            progress.update(3, 10)
+            seen = queue.lockState.value
+            JobResult.Done(finishedScan)
+        })
+        queue.send(LockJob.FolderAdded(TrackedFolderId(7), "Holidays"))
+        queue.start(backgroundScope)
+        advanceUntilIdle()
+        assertEquals("Holidays", (seen as LockState.Locked).folderName)
     }
 
     @Test

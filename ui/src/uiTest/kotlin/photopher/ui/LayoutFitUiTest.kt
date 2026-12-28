@@ -35,6 +35,7 @@ class LayoutFitUiTest {
             val rig = case.build(this)
             showApp(rig, case.startOnWelcome, appearance)
             enterLevels(case)
+            case.act(this, rig)
             awaitDrawn(case)
             assertRequiredControlsInView(case, includeUiTexts = true)
             assertNoTextClipped()

@@ -25,9 +25,9 @@ sealed interface LockOverlay {
 
     /**
      * The progress panel. [fraction] is in 0 to 1 (0 when nothing has been found yet); [count] is null while
-     * nothing has been found yet.
+     * nothing has been found yet. [folderName] is the added folder's name for an added folder's lock, else null.
      */
-    data class Panel(val kind: LockKind, val fraction: Float, val count: ProgressCount?) : LockOverlay
+    data class Panel(val kind: LockKind, val fraction: Float, val count: ProgressCount?, val folderName: String? = null) : LockOverlay
 }
 
 /**
@@ -74,7 +74,7 @@ class ShellState(private val lockState: StateFlow<LockState>, private val clock:
         }
         val startedAt = lockStartedAt ?: lock.startedAt.also { lockStartedAt = it }
         if (!panelReached && Duration.between(startedAt, clock.now()) >= PANEL_AFTER) panelReached = true
-        return if (panelReached) LockOverlay.Panel(lock.kind, fractionOf(lock), countOf(lock)) else LockOverlay.BusySign
+        return if (panelReached) LockOverlay.Panel(lock.kind, fractionOf(lock), countOf(lock), lock.folderName) else LockOverlay.BusySign
     }
 
     private fun fractionOf(lock: LockState.Locked): Float =

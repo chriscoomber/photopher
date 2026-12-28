@@ -113,6 +113,17 @@ class NavState(
         if (index >= 0) moveTo(here.subList(0, index + 1))
     }
 
+    /**
+     * Leaves the photo view, if open, and shows the top-level group [key] from its top; null shows the top level.
+     * Used to go straight to a group from a message, from wherever the user is.
+     */
+    fun showTopLevelGroup(key: GroupKey?) {
+        closePhoto()
+        if (key == null) return moveTo(emptyList())
+        spots.remove(key)
+        moveTo(listOf(key))
+    }
+
     /** Opens photo [id] of the shown level in the photo view. Does nothing at the top level, which has no photos of its own. */
     fun openPhoto(id: PhotoId) {
         val from = shownState.value?.level?.key ?: return
@@ -130,9 +141,11 @@ class NavState(
         photoState.value = null
     }
 
-    /** Records where the grid of level [key] (null: the top level) is scrolled to. Ignored for a level not on the path. */
+    /** Records where the grid of level [key] (null: the top level) is scrolled to. Ignored for any level but the one shown. */
     fun scrolled(key: GroupKey?, spot: ScrollSpot) {
-        if (key == null || key in place.value) spots[key] = spot
+        // Only the level being shown: a level just left (for one above or inside it) may still report for a frame,
+        // moved by the layout changing round it, and that is not where the user left it.
+        if (key == place.value.lastOrNull()) spots[key] = spot
     }
 
     /** Where the grid of level [key] (null: the top level) should start: its remembered position, or the top. */

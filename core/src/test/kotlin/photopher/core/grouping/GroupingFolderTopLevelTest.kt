@@ -85,6 +85,22 @@ class GroupingFolderTopLevelTest {
     }
 
     @Test
+    fun `a tracked folder no longer reached by the outer walk never counts inside the outer tile, even when a folder row links it there`() {
+        val lib = TestLibrary()
+        lib.tracked(1, path("lib", "Pictures"), "Pictures")
+        // The folder between them became hidden after it was walked: its row is still there, linking the inner one in.
+        lib.tracked(2, path("lib", "Pictures", "Family", "Wedding"), "Wedding", reachedByOuter = false)
+        lib.folder(10, path("lib", "Pictures"))
+        lib.folder(11, path("lib", "Pictures", "Family"))
+        lib.folder(12, path("lib", "Pictures", "Family", "Wedding"))
+        lib.photo(100, 10, "a.jpg")
+        lib.photo(101, 12, "w.jpg")
+        val tiles = lib.top().tiles
+        assertEquals(listOf("Pictures", "Wedding"), tiles.map { it.name })
+        assertEquals(listOf(1, 1), tiles.map { it.photoCount })
+    }
+
+    @Test
     fun `a tracked folder flagged as reached but with no folder around it is a tile of its own`() {
         val lib = TestLibrary()
         lib.tracked(2, path("lib", "Pictures", "Trip"), "Trip", reachedByOuter = true)

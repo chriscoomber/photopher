@@ -35,7 +35,12 @@ import photopher.core.ports.SaveResult
 import photopher.core.ports.StoredPreview
 import photopher.core.ports.TargetSize
 import photopher.core.ports.ThumbnailStore
+import photopher.core.ports.FolderPicker
+import photopher.core.tracking.AddCheck
+import photopher.core.tracking.NameRules
+import photopher.core.tracking.PickedFolder
 import photopher.core.tracking.Suggestion
+import photopher.core.work.LockOutcome
 import photopher.core.work.LockKind
 import photopher.core.work.LockState
 import photopher.services.photo.CopyResult
@@ -44,6 +49,7 @@ import photopher.services.photo.PhotoFacts
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
+import photopher.services.tracking.FolderAdding
 import photopher.services.tracking.FolderTracking
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.app.UiParts
@@ -165,6 +171,38 @@ class FakeSharing(var answer: CopyResult = CopyResult.Copied) : PhotoSharing {
     }
 }
 
+/** A folder picker that gives [next] each time (null: the user cancelled) and counts the opens. */
+class FakePicker(@Volatile var next: Path? = null) : FolderPicker {
+    @Volatile var opens = 0
+        private set
+
+    override suspend fun pickFolder(): Path? {
+        opens++
+        return next
+    }
+}
+
+/** A picked folder at [path] on the test drive, filled in with its own name (cut to 40 letters), among [namesInUse]. */
+fun pickedFolder(path: String, namesInUse: List<String> = emptyList()): PickedFolder =
+    PickedFolder(Path.of(path), UpperCaseUtf16PathKeys.keyOf(path), DriveDetails(snapshotDrive, "Windows"), NameRules.fit(Path.of(path).fileName.toString()), namesInUse)
+
+/**
+ * An adding fake: each picked path is answered from [checks], else can be added among [namesInUse]; [added] records
+ * what was added. Adding answers [addAnswer].
+ */
+class FakeAdding(@Volatile var namesInUse: List<String> = emptyList()) : FolderAdding {
+    val checks = ConcurrentHashMap<Path, AddCheck>()
+    val added: MutableList<Pair<PickedFolder, String>> = java.util.Collections.synchronizedList(mutableListOf())
+    @Volatile var addAnswer: SaveResult<TrackedFolderId> = SaveResult.Ok(TrackedFolderId(99))
+
+    override suspend fun checkAdd(path: Path): AddCheck = checks[path] ?: AddCheck.CanAdd(pickedFolder(path.toString(), namesInUse))
+
+    override suspend fun add(picked: PickedFolder, name: String): SaveResult<TrackedFolderId> {
+        added += picked to name
+        return addAnswer
+    }
+}
+
 /** Everything a test wants to drive the whole window content. */
 class Rig(
     val tracking: FakeTracking = FakeTracking(),
@@ -175,10 +213,13 @@ class Rig(
     var clock: Clock = Clock { Instant.EPOCH },
     val pictures: FakePictures = FakePictures(),
     val sharing: FakeSharing = FakeSharing(),
+    val picker: FakePicker = FakePicker(),
+    val adding: FakeAdding = FakeAdding(),
+    val outcomes: MutableSharedFlow<LockOutcome> = MutableSharedFlow(extraBufferCapacity = 16),
 ) {
     fun parts(startOnWelcome: Boolean) = UiParts(
-        tracking, welcome, lock, snapshot, store, testDispatchers(), Clock { clock.now() }, startOnWelcome,
-        pictures, FakeFacts { snapshot.value }, sharing, TargetSize.FitWithin(1920, 1080),
+        tracking, adding, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
+        Clock { clock.now() }, startOnWelcome, pictures, FakeFacts { snapshot.value }, sharing, TargetSize.FitWithin(1920, 1080),
     )
 }
 

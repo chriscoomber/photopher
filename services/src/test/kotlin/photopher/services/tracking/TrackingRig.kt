@@ -4,7 +4,10 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import photopher.core.place.DriveIdentity
 import photopher.core.place.UpperCaseUtf16PathKeys
+import photopher.core.ports.AllowedPlaces
 import photopher.core.ports.DriveDetails
+import photopher.core.ports.LockJobs
+import photopher.core.work.LockJob
 import photopher.core.ports.KnownFolder
 import photopher.core.ports.KnownFolderKind
 import photopher.services.scan.FakeCatalog
@@ -24,9 +27,10 @@ internal class TrackingRig(scope: TestScope) {
     val catalog = FakeCatalog()
     val allowed = AllowedPlaceSet(UpperCaseUtf16PathKeys)
     val nowMillis = 1_700_000_000_000L
+    val jobs = RecordingJobs(allowed, catalog)
     val tracking = Tracking(
         known, tree, drives, catalog, catalog, allowed, UpperCaseUtf16PathKeys, clockAt(nowMillis),
-        StandardTestDispatcher(scope.testScheduler),
+        StandardTestDispatcher(scope.testScheduler), jobs,
     )
 
     /** A folder that exists, as a known folder at [relativePath] under the test's base folder. */
@@ -38,5 +42,19 @@ internal class TrackingRig(scope: TestScope) {
 
     companion object {
         val DEFAULT_DRIVE = DriveDetails(DriveIdentity("test-drive"), "Label")
+    }
+}
+
+/** Records the jobs sent, and for each added folder's look whether its folder was already allowed when it was sent. */
+internal class RecordingJobs(private val allowed: AllowedPlaces, private val catalog: FakeCatalog) : LockJobs {
+    val sent = mutableListOf<LockJob>()
+    val allowedWhenSent = mutableListOf<Boolean>()
+
+    override suspend fun send(job: LockJob) {
+        sent += job
+        if (job is LockJob.FolderAdded) {
+            val folder = catalog.trackedFolders().single { it.id == job.folder }
+            allowedWhenSent += allowed.allows(Path.of(folder.path))
+        }
     }
 }

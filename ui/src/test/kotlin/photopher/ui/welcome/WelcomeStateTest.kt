@@ -13,7 +13,18 @@ import kotlinx.coroutines.test.runTest
 import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.SaveResult
 import photopher.core.tracking.Suggestion
+import photopher.core.place.UpperCaseUtf16PathKeys
+import photopher.ui.FakeFolderAdding
+import photopher.ui.FakeFolderPicker
 import photopher.ui.FakeFolderTracking
+import photopher.ui.dialogs.FolderDialog
+import photopher.ui.dialogs.FolderPickStep
+import photopher.ui.dialogs.NamePurpose
+import photopher.ui.dialogs.NameReason
+import androidx.compose.ui.text.input.TextFieldValue
+import java.nio.file.Path
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import photopher.ui.FakeWelcomeActions
 import photopher.ui.suggestion
 import kotlin.test.Test
@@ -30,6 +41,8 @@ class WelcomeStateTest {
     private class Rig(
         val tracking: FakeFolderTracking,
         val actions: FakeWelcomeActions,
+        val picker: FakeFolderPicker,
+        val adding: FakeFolderAdding,
         val state: WelcomeState,
         val problems: MutableList<String>,
     ) {
@@ -39,11 +52,21 @@ class WelcomeStateTest {
     private fun TestScope.rig(suggestions: List<Suggestion>, scope: CoroutineScope = backgroundScope): Rig {
         val tracking = FakeFolderTracking(suggestions)
         val actions = FakeWelcomeActions()
+        val picker = FakeFolderPicker()
+        val adding = FakeFolderAdding()
         val problems = mutableListOf<String>()
         lateinit var rig: Rig
-        val state = WelcomeState(tracking, actions, { rig.finished++ }, scope) { problems += it }
-        rig = Rig(tracking, actions, state, problems)
+        val pickStep = FolderPickStep(picker, adding) { problems += it }
+        val state = WelcomeState(tracking, actions, pickStep, UpperCaseUtf16PathKeys, { rig.finished++ }, scope) { problems += it }
+        rig = Rig(tracking, actions, picker, adding, state, problems)
         return rig
+    }
+
+    /** Picks [path] with the folder picker, as **Choose a different folder…** does. */
+    private fun TestScope.choose(r: Rig, path: String) {
+        r.picker.answer = { Path.of(path) }
+        r.state.chooseFolder()
+        runCurrent()
     }
 
     private fun Rig.ready(): WelcomeView.Ready = state.view.value as WelcomeView.Ready
@@ -322,5 +345,121 @@ class WelcomeStateTest {
         assertEquals(listOf<Throwable>(oom), handled)
         assertEquals(WelcomeView.Loading, r.state.view.value)
         assertTrue(r.problems.isEmpty())
+    }
+
+    // ---- A folder of her own choosing ----
+
+    @Test
+    fun `choosing a different folder opens the naming dialog with Add to the list`() = runTest {
+        val r = loaded()
+        choose(r, "C:/Users/Mum/Holidays")
+        val dialog = assertIs<FolderDialog.NameIt>(r.state.dialog.value)
+        assertEquals(NamePurpose.ADD_TO_LIST, dialog.purpose)
+        assertEquals("Holidays", dialog.name.field.text)
+    }
+
+    @Test
+    fun `the name is checked against every row, ticked or not`() = runTest {
+        val r = loaded()
+        choose(r, "C:/Users/Mum/Holidays")
+        val dialog = assertIs<FolderDialog.NameIt>(r.state.dialog.value)
+        dialog.name.edit(TextFieldValue("desktop"))
+        assertEquals(NameReason.Taken("Desktop"), dialog.name.reason)
+    }
+
+    @Test
+    fun `the named folder becomes a new ticked row under that name, and the main button counts it`() = runTest {
+        val r = loaded()
+        choose(r, "C:/Users/Mum/Holidays")
+        assertIs<FolderDialog.NameIt>(r.state.dialog.value).name.edit(TextFieldValue("Summer"))
+        r.state.confirmDialog()
+        runCurrent()
+        assertNull(r.state.dialog.value)
+        val last = r.ready().rows.last()
+        assertEquals(Suggestion(null, Path.of("C:/Users/Mum/Holidays"), "Summer", photopher.ui.testDrive), last.suggestion)
+        assertTrue(last.ticked)
+        assertEquals(1, r.ready().tickedCount)
+    }
+
+    @Test
+    fun `a picked row is passed on with the ticked suggestions`() = runTest {
+        val r = loaded()
+        choose(r, "C:/Users/Mum/Holidays")
+        r.state.confirmDialog()
+        runCurrent()
+        r.state.lookForPhotos()
+        runCurrent()
+        assertEquals(listOf("Holidays"), r.actions.completeCalls.single().map { it.name })
+    }
+
+    @Test
+    fun `cancelling the naming dialog adds no row`() = runTest {
+        val r = loaded()
+        choose(r, "C:/Users/Mum/Holidays")
+        r.state.dismissDialog()
+        runCurrent()
+        assertEquals(3, r.ready().rows.size)
+    }
+
+    @Test
+    fun `picking a suggested folder ticks its row, with no new row and no dialog`() = runTest {
+        val r = loaded()
+        choose(r, desktop.path.toString().uppercase())
+        assertNull(r.state.dialog.value)
+        assertEquals(listOf(false, true, false), r.ready().rows.map { it.ticked })
+    }
+
+    @Test
+    fun `picking an already ticked row keeps it ticked`() = runTest {
+        val r = loaded()
+        r.state.toggle(desktop.path)
+        choose(r, desktop.path.toString())
+        assertEquals(listOf(false, true, false), r.ready().rows.map { it.ticked })
+    }
+
+    @Test
+    fun `picking a folder picked before ticks its row again`() = runTest {
+        val r = loaded()
+        choose(r, "C:/Users/Mum/Holidays")
+        r.state.confirmDialog()
+        runCurrent()
+        r.state.toggle(Path.of("C:/Users/Mum/Holidays"))
+        choose(r, "C:/Users/Mum/Holidays")
+        assertNull(r.state.dialog.value)
+        assertEquals(4, r.ready().rows.size)
+        assertTrue(r.ready().rows.last().ticked)
+    }
+
+    @Test
+    fun `picking the top of a drive adds nothing and opens no dialog`() = runTest {
+        val r = loaded()
+        r.adding.checkAnswer = { photopher.core.tracking.AddCheck.DriveTop }
+        choose(r, "E:/")
+        assertNull(r.state.dialog.value)
+        assertEquals(3, r.ready().rows.size)
+    }
+
+    @Test
+    fun `with nothing to suggest, a picked folder shows as a ticked row with the main button, and the screen says none were found`() = runTest {
+        val r = loaded(emptyList())
+        assertFalse(r.ready().foundAny)
+        choose(r, "C:/Users/Mum/Holidays")
+        r.state.confirmDialog()
+        runCurrent()
+        assertTrue(r.ready().hasSuggestions)
+        assertTrue(r.ready().mainButtonEnabled)
+        assertFalse(r.ready().foundAny)
+    }
+
+    @Test
+    fun `nothing is picked while a save runs`() = runTest {
+        val r = loaded()
+        val gate = CompletableDeferred<SaveResult<Unit>>()
+        r.actions.skipAnswer = { gate.await() }
+        r.state.notNow()
+        runCurrent()
+        choose(r, "C:/Users/Mum/Holidays")
+        assertEquals(0, r.picker.opens)
+        gate.complete(SaveResult.DiskFull)
     }
 }

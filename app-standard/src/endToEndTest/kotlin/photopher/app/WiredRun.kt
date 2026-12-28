@@ -1,6 +1,7 @@
 package photopher.app
 
 import kotlinx.coroutines.CoroutineScope
+import photopher.platform.picker.NoFolderPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -81,6 +82,7 @@ class WiredRun(
             knownFolders = FixedKnownFolders(knownFolders),
             clipboard = clipboard,
             viewTarget = TargetSize.FitWithin(1920, 1080),
+            picker = NoFolderPicker,
         )
         val root = AppRoot(dirs, dispatchers, UpperCaseUtf16PathKeys, ProductionOpeners(UpperCaseUtf16PathKeys, dispatchers), platform)
         try {

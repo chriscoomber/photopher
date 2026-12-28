@@ -151,14 +151,15 @@ class FlowsUiTest {
     }
 
     @Test
-    fun `with no suggestions the welcome screen offers only not now`() = runDesktopComposeUiTest(1024, 640) {
+    fun `with no suggestions the welcome screen asks for a folder, with Not now`() = runDesktopComposeUiTest(1024, 640) {
         val rig = Rig(tracking = FakeTracking(emptyList()))
         showApp(rig, startOnWelcome = true)
         waitForIdle()
 
         onNodeWithText("Welcome to Photopher").assertExists()
+        onNodeWithText("Choose a folder where your photos are").assertExists()
+        onNodeWithText("Choose a folder…").assertExists()
         onNodeWithText("Not now").assertExists()
-        onAllNodesWithText("Where are your photos?").assertCountEquals(0)
         onAllNodes(androidx.compose.ui.test.hasText("Look for photos", substring = true)).assertCountEquals(0)
     }
 

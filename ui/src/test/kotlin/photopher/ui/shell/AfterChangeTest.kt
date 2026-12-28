@@ -1,0 +1,120 @@
+package photopher.ui.shell
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import photopher.core.grouping.GroupKey
+import photopher.core.grouping.Grouping
+import photopher.core.grouping.NameOrder
+import photopher.core.library.LibrarySnapshot
+import photopher.core.photo.PhotoId
+import photopher.core.place.FolderId
+import photopher.core.place.TrackedFolderId
+import photopher.core.scan.AddedFolderSummary
+import photopher.core.scan.ScanResult
+import photopher.core.work.LockJob
+import photopher.core.work.LockOutcome
+import photopher.core.work.StopReason
+import photopher.ui.folderNode
+import photopher.ui.nav.NavState
+import photopher.ui.photoSummary
+import photopher.ui.snapshotOf
+import photopher.ui.trackedFolder
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AfterChangeTest {
+    private val holidaysId = TrackedFolderId(2)
+
+    /** Pictures (tracked 1, folder 10, a photo) and Holidays (tracked 2, folder 20) › 2020 (21, a photo): a chain. */
+    private val library: LibrarySnapshot = snapshotOf(
+        1,
+        listOf(trackedFolder(1, "C:\\Pictures", "Pictures"), trackedFolder(2, "C:\\Holidays", "Holidays")),
+        listOf(folderNode(10, "C:\\Pictures"), folderNode(20, "C:\\Holidays"), folderNode(21, "C:\\Holidays\\2020", parent = 20)),
+        listOf(photoSummary(1, 10, "a.jpg"), photoSummary(2, 21, "b.jpg")),
+    )
+
+    private class Rig(val outcomes: MutableSharedFlow<LockOutcome>, val messages: MessagesState, val nav: NavState, val after: AfterChange)
+
+    private fun TestScope.rig(): Rig {
+        val outcomes = MutableSharedFlow<LockOutcome>(extraBufferCapacity = 8)
+        val snapshot = MutableStateFlow(library)
+        val grouping = Grouping(NameOrder.forLocale(Locale.ROOT))
+        val nav = NavState(snapshot, grouping, StandardTestDispatcher(testScheduler), backgroundScope)
+        val messages = MessagesState()
+        val after = AfterChange(outcomes, messages, nav, snapshot, grouping, backgroundScope)
+        runCurrent()
+        return Rig(outcomes, messages, nav, after)
+    }
+
+    private fun finished(photos: Int, alreadyInsideOf: String? = null, newPhotos: Int = photos) =
+        LockOutcome.Finished(
+            LockJob.FolderAdded(holidaysId, "Holidays"),
+            ScanResult.Finished(emptyList(), emptyList(), newPhotos, 0, addedFolder = AddedFolderSummary(photos, alreadyInsideOf)),
+        )
+
+    @Test
+    fun `an added folder with photos raises the found notice with its name and count`() = runTest {
+        val r = rig()
+        r.outcomes.emit(finished(340)); runCurrent()
+        assertEquals(listOf<Notice>(FolderAddedNotice(holidaysId, "Holidays", FolderAddedNotice.Found(340))), r.messages.notices.value)
+    }
+
+    @Test
+    fun `an added folder with nothing in it raises the nothing-found notice`() = runTest {
+        val r = rig()
+        r.outcomes.emit(finished(0)); runCurrent()
+        assertEquals(FolderAddedNotice.NothingFound, (r.messages.notices.value.single() as FolderAddedNotice).outcome)
+    }
+
+    @Test
+    fun `a folder whose photos were already in Photopher raises the already-inside notice naming the outer folder`() = runTest {
+        val r = rig()
+        r.outcomes.emit(finished(0, alreadyInsideOf = "Pictures", newPhotos = 0)); runCurrent()
+        assertEquals(FolderAddedNotice.AlreadyInside("Pictures"), (r.messages.notices.value.single() as FolderAddedNotice).outcome)
+    }
+
+    @Test
+    fun `other jobs, and an added folder's look that stopped, raise no notice`() = runTest {
+        val r = rig()
+        r.outcomes.emit(LockOutcome.Finished(LockJob.StartupCheck, ScanResult.Finished(emptyList(), emptyList(), 3, 0)))
+        r.outcomes.emit(LockOutcome.JobStopped(LockJob.FolderAdded(holidaysId, "Holidays"), StopReason.DISK_FULL))
+        runCurrent()
+        assertEquals(emptyList(), r.messages.notices.value)
+    }
+
+    @Test
+    fun `show them goes to the folder's top-level group, a chain's included, out of the photo view`() = runTest {
+        val r = rig()
+        r.nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
+        r.nav.openPhoto(PhotoId(1))
+        val notice = FolderAddedNotice(holidaysId, "Holidays", FolderAddedNotice.Found(1))
+        r.after.showThem(notice); runCurrent()
+        assertNull(r.nav.photo.value)
+        assertEquals(listOf("Holidays › 2020"), r.nav.shown.value!!.level.path.map { it.name })
+    }
+
+    @Test
+    fun `show them leaves the notice in place, only OK removes it`() = runTest {
+        val r = rig()
+        r.outcomes.emit(finished(1)); runCurrent()
+        val notice = r.messages.notices.value.single() as FolderAddedNotice
+        r.after.showThem(notice); runCurrent()
+        assertEquals(listOf<Notice>(notice), r.messages.notices.value)
+    }
+
+    @Test
+    fun `show them for a folder with no group goes to the top level`() = runTest {
+        val r = rig()
+        r.nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
+        r.after.showThem(FolderAddedNotice(TrackedFolderId(77), "Gone", FolderAddedNotice.Found(1))); runCurrent()
+        assertEquals(true, r.nav.atTopLevel)
+    }
+}

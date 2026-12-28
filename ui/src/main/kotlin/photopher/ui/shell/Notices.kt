@@ -1,0 +1,66 @@
+package photopher.ui.shell
+
+import photopher.core.place.TrackedFolderId
+
+/**
+ * Every kind of notice, in the fixed order notices stack in, top to bottom: problems in Photopher itself, then what
+ * happened to what the user was doing, then what the user asked for, then problems found in the user's files. The
+ * first ones can explain everything below them. Most kinds arrive with later screens; the order is one rule, so it
+ * is complete here.
+ */
+enum class NoticeKind {
+    INFORMATION_REPAIRED,
+    STOPPED_LAST_TIME,
+    DISK_FULL,
+    WORK_STOPPED,
+    OPEN_PHOTO_REMOVED,
+    PHOTO_FILE_GONE,
+    GROUP_GONE,
+    FOLDER_GONE,
+    SELECTION_CHANGED,
+    FOLDER_ADDED,
+    LOOKED_FOR_NEW_PHOTOS,
+    ITEMS_SKIPPED,
+    ORIGINAL_NOT_CHANGED,
+}
+
+/**
+ * A notice: news the user didn't cause, or the end of work that took a while. It stays until its **OK**. Two equal
+ * notices are the same notice, which is never shown twice at once, so implementations are data classes.
+ */
+interface Notice {
+    /** Where it goes in the stack. */
+    val kind: NoticeKind
+}
+
+/** The end of an added folder's first look: [name] is its name in Photopher, [outcome] what was found. */
+data class FolderAddedNotice(val folder: TrackedFolderId, val name: String, val outcome: Outcome) : Notice {
+    override val kind: NoticeKind get() = NoticeKind.FOLDER_ADDED
+
+    /** What the look found, which decides the words and whether **Show them** is offered. */
+    sealed interface Outcome
+
+    /** [photos] photos (more than none) are in the folder now: every photo its group shows. */
+    data class Found(val photos: Int) : Outcome
+
+    /** No photos or images at all. */
+    data object NothingFound : Outcome
+
+    /** The folder lies inside the tracked folder [outer] (its name), whose walk already reaches it. */
+    data class AlreadyInside(val outer: String) : Outcome
+}
+
+/** One row of the message bar, in stacking order: a notice, or the action message, which always comes last. */
+sealed interface MessageSlot {
+    /** A notice's row. */
+    data class OfNotice(val notice: Notice) : MessageSlot
+
+    /** The action message's row. */
+    data class OfAction(val message: ActionMessage) : MessageSlot
+
+    companion object {
+        /** The rows to show: the [notices] in their order, then the [action] message if there is one. */
+        fun stackOf(notices: List<Notice>, action: ActionMessage?): List<MessageSlot> =
+            notices.map(::OfNotice) + listOfNotNull(action?.let(::OfAction))
+    }
+}

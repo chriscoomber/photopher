@@ -27,4 +27,24 @@ class WindowsDrivesTest {
     fun `an empty label is no label`() {
         assertEquals(null, WindowsDrives.detailsOf(VolumeInformation(1, "")).label)
     }
+
+    @Test
+    fun `a path that is its own volume path is a drive top`() {
+        assertEquals(true, WindowsDrives.isVolumeTop("E:\\", "E:\\"))
+    }
+
+    @Test
+    fun `a drive top without its last backslash is still a drive top`() {
+        assertEquals(true, WindowsDrives.isVolumeTop("E:", "E:\\"))
+    }
+
+    @Test
+    fun `a volume mounted in a folder is a drive top there, ignoring capitals`() {
+        assertEquals(true, WindowsDrives.isVolumeTop("C:\\Mnt\\Usb", "C:\\mnt\\usb\\"))
+    }
+
+    @Test
+    fun `a folder below a volume's top is not a drive top`() {
+        assertEquals(false, WindowsDrives.isVolumeTop("E:\\Photos", "E:\\"))
+    }
 }

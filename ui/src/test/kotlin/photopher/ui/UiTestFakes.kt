@@ -23,8 +23,12 @@ import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.SaveResult
 import photopher.core.ports.StoredPreview
 import photopher.core.ports.ThumbnailStore
+import photopher.core.ports.FolderPicker
+import photopher.core.tracking.AddCheck
+import photopher.core.tracking.PickedFolder
 import photopher.core.tracking.Suggestion
 import photopher.core.place.TrackedFolderId
+import photopher.services.tracking.FolderAdding
 import photopher.services.tracking.FolderTracking
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.browse.PreviewDecoder
@@ -210,3 +214,41 @@ fun snapshotOf(
     photos: List<PhotoSummary> = emptyList(),
 ) = LibrarySnapshot(version, photos.associateBy { it.id }, folders.associateBy { it.id }, tracked)
 
+
+/** A folder picker that gives the next answer from [answers] (null: the user cancelled) and counts the opens. */
+class FakeFolderPicker(vararg answers: Path?) : FolderPicker {
+    private val queue = ArrayDeque(answers.toList())
+    var opens = 0
+        private set
+
+    /** Replaceable so a test can make the picker throw or wait. */
+    var answer: suspend () -> Path? = { queue.removeFirstOrNull() }
+
+    override suspend fun pickFolder(): Path? {
+        opens++
+        return answer()
+    }
+}
+
+/** A picked folder at [path], filled in with its own name, among [namesInUse]. */
+fun pickedFolder(path: String, namesInUse: List<String> = emptyList(), filledName: String = Path.of(path).fileName.toString()): PickedFolder =
+    PickedFolder(Path.of(path), UpperCaseUtf16PathKeys.keyOf(path), testDrive, filledName, namesInUse)
+
+/** An adding fake: [checks] answers each picked path; [add] records what was added and answers [addAnswer]. */
+class FakeFolderAdding : FolderAdding {
+    val checks = mutableMapOf<Path, AddCheck>()
+    val checked = mutableListOf<Path>()
+    val added = mutableListOf<Pair<PickedFolder, String>>()
+    var checkAnswer: suspend (Path) -> AddCheck = { path -> checks[path] ?: AddCheck.CanAdd(pickedFolder(path.toString())) }
+    var addAnswer: suspend (PickedFolder, String) -> SaveResult<TrackedFolderId> = { _, _ -> SaveResult.Ok(TrackedFolderId(99)) }
+
+    override suspend fun checkAdd(path: Path): AddCheck {
+        checked.add(path)
+        return checkAnswer(path)
+    }
+
+    override suspend fun add(picked: PickedFolder, name: String): SaveResult<TrackedFolderId> {
+        added += picked to name
+        return addAnswer(picked, name)
+    }
+}

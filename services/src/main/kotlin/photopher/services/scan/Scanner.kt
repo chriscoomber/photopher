@@ -1,5 +1,6 @@
 package photopher.services.scan
 
+import photopher.core.library.TrackedFolder
 import photopher.core.place.TrackedFolderId
 import photopher.core.place.covers
 import photopher.core.ports.CatalogReader
@@ -8,17 +9,25 @@ import photopher.core.ports.Clock
 import photopher.core.ports.JobRunner
 import photopher.core.ports.LockProgress
 import photopher.core.ports.SaveResult
+import photopher.core.scan.AddedFolderSummary
 import photopher.core.scan.RootState
 import photopher.core.scan.ScanResult
 import photopher.core.work.JobResult
 import photopher.core.work.LockJob
 import photopher.core.work.LockKind
+import photopher.services.tracking.InnermostOuter
+import photopher.services.tracking.OuterCandidate
+import photopher.services.tracking.ReachedByOuter
 import java.nio.file.Path
 
 /**
- * Runs the scan lock's work: takes the roots of a first-scan or startup-check job, checks each is reachable,
- * runs the pipeline over it one root at a time, then (once the root is probed again and still reachable on its
- * own drive) marks missing the rows the walk did not find and writes what could not be read. Progress runs on
+ * Runs the scan lock's work: takes the roots of a first-scan, startup-check or folder-added job, checks each is
+ * reachable, runs the pipeline over it one root at a time, then (once the root is probed again and still reachable
+ * on its own drive) brings up to date the reached-by-outer flags of the tracked folders it is the innermost outer
+ * folder of, marks missing the rows the walk did not find and writes what could not be read. The flags go first,
+ * so a folder that has just become unreached keeps its rows.
+ *
+ * An added folder's look walks that folder alone and ends with its [AddedFolderSummary], for the message after it. Progress runs on
  * through the monotonic merge, so the lock only ever sees a total that grows and a done count that does too.
  *
  * A root that can't be reached at the start is left exactly as it is; one that goes part-way has nothing
@@ -33,20 +42,76 @@ class Scanner(
     private val catalogReader: CatalogReader,
     private val catalogWriter: CatalogWriter,
     private val clock: Clock,
+    private val reachedByOuter: ReachedByOuter,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
 ) : JobRunner {
-    override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN, LockKind.STARTUP_CHECK)
+    override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN, LockKind.STARTUP_CHECK, LockKind.FOLDER_ADDED)
 
     override suspend fun run(job: LockJob, progress: LockProgress): JobResult {
         val roots = when (job) {
             is LockJob.FirstScan -> rootsOf(job.folders)
             LockJob.StartupCheck -> startupRoots()
+            is LockJob.FolderAdded -> rootsOf(listOf(job.folder))
         }
         return when (val result = reconcile(ScanScope(roots), progress)) {
-            is ScanResult.Finished -> JobResult.Done(result)
+            is ScanResult.Finished -> JobResult.Done(
+                if (job is LockJob.FolderAdded) result.copy(addedFolder = summaryOf(job.folder)) else result,
+            )
             ScanResult.StoppedDiskFull -> JobResult.DiskFull
         }
     }
+
+    /**
+     * What an added folder's look found: the name of the tracked folder whose walk reaches it, or else the photos it
+     * covers, less those of tracked folders inside it that are not reached (the number its tile shows). Null when
+     * the folder is no longer tracked.
+     */
+    private suspend fun summaryOf(id: TrackedFolderId): AddedFolderSummary? {
+        val tracked = catalogReader.trackedFolders()
+        val folder = tracked.firstOrNull { it.id == id } ?: return null
+        val own = candidateOf(folder)
+        if (folder.reachedByOuter) {
+            InnermostOuter.of(own, tracked.map(::candidateOf))?.let { outer ->
+                return AddedFolderSummary(photos = 0, alreadyInsideOf = tracked.first { it.pathKey == outer.key && it.drive == outer.drive }.name)
+            }
+        }
+        val apart = tracked
+            .filter { it.id != id && it.drive == folder.drive && !it.reachedByOuter && it.pathKey != folder.pathKey && folder.pathKey.covers(it.pathKey) }
+            .map { it.path }
+        return AddedFolderSummary(catalogReader.photoCountUnder(folder.drive, folder.path, apart), alreadyInsideOf = null)
+    }
+
+    /**
+     * Works out again, from the folders' attributes, the flag of every tracked folder whose innermost outer folder is
+     * [root], and writes those that changed in one transaction. A tracked folder that is no longer there keeps its
+     * flag. Then links each reached one into [root]'s folder tree: a folder added around known folders finds their
+     * rows already there, unchanged, so nothing else would link them under it. False when the disk is full.
+     */
+    private suspend fun refreshInnerFolders(root: ScanRoot): Boolean {
+        val tracked = catalogReader.trackedFolders()
+        val outer = tracked.firstOrNull { it.id == root.trackedFolder } ?: return true
+        val candidates = tracked.map(::candidateOf)
+        val inners = tracked.filter { inner ->
+            InnermostOuter.of(candidateOf(inner), candidates)?.let { it.key == outer.pathKey && it.drive == outer.drive } == true
+        }
+        val reachedNow = mutableListOf<TrackedFolder>()
+        val changes = HashMap<TrackedFolderId, Boolean>()
+        for (inner in inners) {
+            val reached = when (reachedByOuter.check(root.path, Path.of(inner.path))) {
+                ReachedByOuter.Reach.REACHED -> true
+                ReachedByOuter.Reach.NOT_REACHED -> false
+                // A tracked folder that has gone keeps its flag, so the walk still marks its rows missing.
+                ReachedByOuter.Reach.GONE -> continue
+            }
+            if (reached != inner.reachedByOuter) changes[inner.id] = reached
+            if (reached) reachedNow += inner
+        }
+        if (changes.isNotEmpty() && catalogWriter.setReachedByOuter(changes) !is SaveResult.Ok) return false
+        if (reachedNow.isEmpty()) return true
+        return catalogWriter.linkInnerFolders(outer.drive, outer.path, reachedNow.map { it.path }) is SaveResult.Ok
+    }
+
+    private fun candidateOf(folder: TrackedFolder) = OuterCandidate(folder.drive, folder.pathKey, Path.of(folder.path))
 
     /**
      * Every tracked folder, by ID, less each one another tracked folder's walk reaches: that walk already covers
@@ -108,6 +173,7 @@ class Scanner(
                 goneDuringScan += root.trackedFolder
                 continue
             }
+            if (!refreshInnerFolders(root)) return ScanResult.StoppedDiskFull
             val unreached = exceptionsFor(root)
             val walked = finished.findings[root.trackedFolder]
             if (walked != null) {

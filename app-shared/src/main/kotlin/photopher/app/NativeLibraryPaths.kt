@@ -20,7 +20,7 @@ object NativeLibraryPaths {
         setProperty("org.sqlite.lib.name", "sqlitejdbc.dll")
         setProperty("onnxruntime.native.path", folder)
         setProperty("jna.boot.library.path", folder)
-        // JNA is not a dependency yet; set now so nothing changes when it comes.
+        // JNA (under the folder picker) loads its native part from here and never unpacks a copy to the temp folder.
         setProperty("jna.nounpack", "true")
     }
 }

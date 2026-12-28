@@ -1,6 +1,7 @@
 package photopher.app
 
 import io.mockk.coEvery
+import photopher.platform.picker.NoFolderPicker
 import io.mockk.spyk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -127,6 +128,7 @@ class AppRootStartupOrderTest {
             knownFolders = FixedKnownFolders(knownFolders),
             clipboard = TakingClipboard,
             viewTarget = TargetSize.FitWithin(1920, 1080),
+            picker = NoFolderPicker,
         )
         Files.createDirectories(appDataDir)
         val dirs = AppDirs(appDataDir, temp.resolve("resources"))

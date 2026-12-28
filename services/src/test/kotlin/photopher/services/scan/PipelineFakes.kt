@@ -21,6 +21,7 @@ import photopher.core.photo.PhotoDetails
 import photopher.core.photo.PhotoId
 import photopher.core.photo.IdentityDetails
 import photopher.core.photo.Presence
+import photopher.core.photo.Verdict
 import photopher.core.library.PhotoSummary
 import photopher.core.place.FolderId
 import photopher.core.place.covers
@@ -128,6 +129,7 @@ class FakeTree(private val allowed: AllowedPlaces? = null) : FileSystemPort {
     fun remove(path: Path) { nodes.remove(path) }
 
     fun hidden(path: Path): Path = path.also { nodes.getValue(it).hidden = true }
+    fun visible(path: Path): Path = path.also { nodes.getValue(it).apply { hidden = false; system = false } }
     fun system(path: Path): Path = path.also { nodes.getValue(it).system = true }
     fun onlineOnly(path: Path): Path = path.also { nodes.getValue(it).onlineOnly = true }
 
@@ -256,7 +258,11 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
     )
 
     /** One call of addTrackedFolders. */
-    data class TrackedWrite(val folders: List<NewTrackedFolder>, val completingWelcome: Boolean)
+    data class TrackedWrite(
+        val folders: List<NewTrackedFolder>,
+        val completingWelcome: Boolean,
+        val reachedByOuterChanges: Map<TrackedFolderId, Boolean> = emptyMap(),
+    )
 
     private val rows = linkedMapOf<Pair<String, String>, Row>()
     private var nextId = 1L
@@ -268,6 +274,9 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
     val queriedFolders: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val skippedWrites: MutableList<SkippedWrite> = Collections.synchronizedList(mutableListOf())
     val trackedWrites: MutableList<TrackedWrite> = Collections.synchronizedList(mutableListOf())
+    /** The changes of each setReachedByOuter call, in order. */
+    val reachedWrites: MutableList<Map<TrackedFolderId, Boolean>> = Collections.synchronizedList(mutableListOf())
+    var diskFullOnReached = false
     /** The findings of each markMissing call, in order. */
     val missingWrites: MutableList<WalkFindings> = Collections.synchronizedList(mutableListOf())
     /** What each committed write changed, as the real catalog would announce it. */
@@ -338,11 +347,12 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
     }
 
     override suspend fun addTrackedFolders(
-        folders: List<NewTrackedFolder>, completingWelcome: Boolean,
+        folders: List<NewTrackedFolder>, completingWelcome: Boolean, reachedByOuterChanges: Map<TrackedFolderId, Boolean>,
     ): SaveResult<List<TrackedFolderId>> {
         onAddTrackedFolders(folders)
         if (diskFullOnTrackedFolders) return SaveResult.DiskFull
-        trackedWrites.add(TrackedWrite(folders, completingWelcome))
+        trackedWrites.add(TrackedWrite(folders, completingWelcome, reachedByOuterChanges))
+        applyReached(reachedByOuterChanges)
         val ids = folders.map { new ->
             TrackedFolderId(nextTrackedId++).also {
                 tracked.add(TrackedFolder(it, new.drive.identity, new.path, pathKeys.keyOf(new.path), new.name, new.reachedByOuter))
@@ -350,6 +360,39 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         }
         if (completingWelcome) appState = AppState(welcomeCompleted = true, startedAgain = false)
         return SaveResult.Ok(ids)
+    }
+
+    override suspend fun setReachedByOuter(changes: Map<TrackedFolderId, Boolean>): SaveResult<Unit> {
+        yield()
+        if (diskFullOnReached) return SaveResult.DiskFull
+        reachedWrites.add(changes)
+        applyReached(changes)
+        return SaveResult.Ok(Unit)
+    }
+
+    /** Each call of [linkInnerFolders]: the outer folder's path and the inner ones linked under it. */
+    val links = java.util.concurrent.ConcurrentLinkedQueue<Pair<String, List<String>>>()
+
+    override suspend fun linkInnerFolders(drive: DriveIdentity, outer: String, inners: List<String>): SaveResult<Unit> {
+        yield()
+        links.add(outer to inners)
+        return SaveResult.Ok(Unit)
+    }
+
+    private fun applyReached(changes: Map<TrackedFolderId, Boolean>) {
+        val changed = tracked.filter { folder -> changes[folder.id]?.let { it != folder.reachedByOuter } == true }
+        changed.forEach { folder -> tracked[tracked.indexOf(folder)] = folder.copy(reachedByOuter = changes.getValue(folder.id)) }
+        if (changed.isNotEmpty()) changeSets += ChangeSet(trackedFoldersChanged = changed.map { it.copy(reachedByOuter = changes.getValue(it.id)) })
+    }
+
+    override suspend fun photoCountUnder(drive: DriveIdentity, root: String, except: List<String>): Int {
+        val rootKey = pathKeys.keyOf(root)
+        val exceptKeys = except.map { pathKeys.keyOf(it) }
+        return rows.values.count { row ->
+            val key = pathKeys.keyOf(row.folder)
+            row.presence == Presence.PRESENT && row.record.autoVerdict == Verdict.PHOTO &&
+                rootKey.covers(key) && exceptKeys.none { it.covers(key) }
+        }
     }
 
     override suspend fun completeWelcome(): SaveResult<Unit> {
@@ -461,6 +504,10 @@ fun clockAt(millis: Long) = Clock { Instant.ofEpochMilli(millis) }
 class FakeDrives(var answer: (Path) -> DriveDetails? = { DriveDetails(DriveIdentity("test-drive"), "Label") }) : DriveInfo {
     val asked: MutableList<Path> = Collections.synchronizedList(mutableListOf())
     var onDriveAt: suspend (Path) -> Unit = {}
+    /** The paths this fake calls drive tops. */
+    var driveTops: Set<Path> = emptySet()
+
+    override suspend fun isDriveTop(path: Path): Boolean = path in driveTops
 
     override suspend fun driveAt(path: Path): DriveDetails? {
         asked.add(path)

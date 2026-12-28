@@ -39,6 +39,7 @@ class PseudoLanguageUiTest {
                 val rig = case.build(this)
                 showApp(rig, case.startOnWelcome, appearance)
                 enterLevels(case)
+                case.act(this, rig)
                 awaitDrawn(case)
 
                 val texts = visibleTexts()

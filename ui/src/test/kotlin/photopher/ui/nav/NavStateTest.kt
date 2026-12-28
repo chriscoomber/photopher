@@ -125,6 +125,27 @@ class NavStateTest {
     }
 
     @Test
+    fun `showing a top-level group from deep inside another closes the photo and starts the group at the top`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.nav.openPhoto(PhotoId(2))
+        r.nav.scrolled(key(10), ScrollSpot(3, 40))
+        r.nav.showTopLevelGroup(key(10)); runCurrent()
+        assertEquals(listOf("Pictures"), r.pathNames)
+        assertNull(r.nav.photo.value)
+        assertEquals(ScrollSpot.TOP, r.nav.scrollFor(key(10)))
+    }
+
+    @Test
+    fun `showing no group goes to the top level`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.showTopLevelGroup(null); runCurrent()
+        assertEquals(true, r.nav.atTopLevel)
+    }
+
+    @Test
     fun `up goes to the level above, and from a chain to the level above the chain`() = runTest {
         val r = rig()
         r.nav.open(key(10)); runCurrent()
@@ -250,6 +271,18 @@ class NavStateTest {
         val r = rig()
         r.nav.open(key(10)); runCurrent()
         assertEquals(ScrollSpot.TOP, r.nav.scrollFor(key(10)))
+    }
+
+    @Test
+    fun `a level left for one inside it ignores what its grid reports as it goes`() = runTest {
+        val r = rig()
+        r.nav.scrolled(null, ScrollSpot(3, 40))
+        r.nav.open(key(10))
+        // The top level's grid is still on screen for a frame, and may move as the path row above it grows.
+        r.nav.scrolled(null, ScrollSpot(3, 21))
+        runCurrent()
+        r.nav.up(); runCurrent()
+        assertEquals(ScrollSpot(3, 40), r.nav.scrollFor(null))
     }
 
     @Test

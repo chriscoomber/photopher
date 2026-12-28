@@ -2,12 +2,15 @@ package photopher.platform
 
 import kotlinx.coroutines.CoroutineDispatcher
 import photopher.core.ports.DriveInfo
+import photopher.core.ports.FolderPicker
 import photopher.core.ports.KnownFolders
 import photopher.platform.instance.ForegroundHandover
 import photopher.platform.instance.NoForegroundHandover
+import photopher.platform.picker.FileKitFolderPicker
 import photopher.platform.windows.WindowsDrives
 import photopher.platform.windows.WindowsForegroundHandover
 import photopher.platform.windows.WindowsKnownFolders
+import java.awt.Window
 
 /** Builds the platform's drive, known-folder and foreground-handover ports. */
 object PlatformPorts {
@@ -25,4 +28,10 @@ object PlatformPorts {
     /** Windows: `AllowSetForegroundWindow` from `user32`; other systems: a handover that does nothing. */
     fun foregroundHandover(os: OsFamily): ForegroundHandover =
         if (os == OsFamily.WINDOWS) WindowsForegroundHandover() else NoForegroundHandover
+
+    /**
+     * The computer's own folder picker, owned by the window [window] gives (FileKit supports Windows, macOS and
+     * Linux, so every system gets the same class).
+     */
+    fun folderPicker(window: () -> Window?): FolderPicker = FileKitFolderPicker(window)
 }

@@ -194,6 +194,7 @@ testing {
                     systemProperty("compose.application.resources.dir", resources.absolutePath)
                     systemProperty("org.sqlite.lib.path", resources.resolve("natives").absolutePath)
                     systemProperty("onnxruntime.native.path", resources.resolve("natives").absolutePath)
+                    systemProperty("jna.boot.library.path", resources.resolve("natives").absolutePath)
                     systemProperty("skiko.library.path", e2eSkiko.get().asFile.absolutePath)
                     val tmp = e2eTmp.get().asFile
                     systemProperty("java.io.tmpdir", tmp.absolutePath)

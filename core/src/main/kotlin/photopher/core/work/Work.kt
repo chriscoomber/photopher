@@ -11,12 +11,18 @@ enum class LockKind {
 
     /** The check of every tracked folder each time the app starts. */
     STARTUP_CHECK,
+
+    /** The first look in a folder the user has just added. */
+    FOLDER_ADDED,
 }
 
 /** A piece of work that locks the app. */
 sealed interface LockJob {
     /** Which kind of lock this job puts on. */
     val kind: LockKind
+
+    /** The friendly name of the folder the lock is about, for kinds whose heading names one; null otherwise. */
+    val folderName: String? get() = null
 
     /** The first look for photos in the [folders] the user just chose. */
     data class FirstScan(val folders: List<TrackedFolderId>) : LockJob {
@@ -30,6 +36,12 @@ sealed interface LockJob {
     data object StartupCheck : LockJob {
         override val kind: LockKind get() = LockKind.STARTUP_CHECK
     }
+
+    /** The first look in [folder], just added by the user under the friendly name [name]. */
+    data class FolderAdded(val folder: TrackedFolderId, val name: String) : LockJob {
+        override val kind: LockKind get() = LockKind.FOLDER_ADDED
+        override val folderName: String get() = name
+    }
 }
 
 /** Whether the app is locked, and how far the locking job has got. */
@@ -39,9 +51,16 @@ sealed interface LockState {
 
     /**
      * [done] never exceeds [aboutTotal]; neither decreases within one job. [startedAt] is when the
-     * job was accepted (the lock goes on at once, before the job runs).
+     * job was accepted (the lock goes on at once, before the job runs). [folderName] is the running job's
+     * [LockJob.folderName], for the panel's heading.
      */
-    data class Locked(val kind: LockKind, val done: Int, val aboutTotal: Int, val startedAt: Instant) : LockState
+    data class Locked(
+        val kind: LockKind,
+        val done: Int,
+        val aboutTotal: Int,
+        val startedAt: Instant,
+        val folderName: String? = null,
+    ) : LockState
 }
 
 /** What a runner gives back for a job. */

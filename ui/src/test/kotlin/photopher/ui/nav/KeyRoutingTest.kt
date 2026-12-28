@@ -48,3 +48,26 @@ class KeyRoutingTest {
         }
     }
 }
+
+class DialogKeyRoutingTest {
+    @Test
+    fun `Escape in a dialog is its safe button`() {
+        assertEquals(RoutedAction.DialogSafe, KeyRouting.routeInDialog(DialogKey.ESCAPE, mainEnabled = false, locked = false))
+    }
+
+    @Test
+    fun `Enter in a dialog is its main button when that works`() {
+        assertEquals(RoutedAction.DialogMain, KeyRouting.routeInDialog(DialogKey.ENTER, mainEnabled = true, locked = false))
+    }
+
+    @Test
+    fun `Enter does nothing while the main button is greyed out`() {
+        assertEquals(null, KeyRouting.routeInDialog(DialogKey.ENTER, mainEnabled = false, locked = false))
+    }
+
+    @Test
+    fun `during a lock Escape and Enter do nothing`() {
+        assertEquals(null, KeyRouting.routeInDialog(DialogKey.ESCAPE, mainEnabled = true, locked = true))
+        assertEquals(null, KeyRouting.routeInDialog(DialogKey.ENTER, mainEnabled = true, locked = true))
+    }
+}

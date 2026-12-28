@@ -1,6 +1,7 @@
 package photopher.app
 
 import io.mockk.coEvery
+import photopher.platform.picker.NoFolderPicker
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -113,6 +114,7 @@ class AppRootTest {
 
     private class OneDrive : DriveInfo {
         override suspend fun driveAt(path: Path): DriveDetails = DriveDetails(DriveIdentity("fake-drive"), "Fake")
+        override suspend fun isDriveTop(path: Path): Boolean = false
     }
 
     private class FixedKnownFolders(private val folders: List<KnownFolder>) : KnownFolders {
@@ -136,6 +138,7 @@ class AppRootTest {
         knownFolders = FixedKnownFolders(known),
         clipboard = TakingClipboard,
         viewTarget = TargetSize.FitWithin(1920, 1080),
+        picker = NoFolderPicker,
     )
 
     private fun root(openers: RootOpeners, known: List<KnownFolder> = emptyList(), files: FileSystemPort = EveryPathIsAFolder()) =

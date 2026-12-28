@@ -1,5 +1,6 @@
 package photopher.services.scan
 
+import photopher.services.tracking.ReachedByOuter
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -46,7 +47,7 @@ class ScannerStartupCheckTest {
             UpperCaseUtf16PathKeys, dispatchersOf(dispatcher),
             PipelineSettings(previewEdgePx = 240, readers = 1, processors = 1, batchSize = batchSize),
         )
-        val scanner = Scanner(pipeline, Reachability(tree, drives), catalog, catalog, clockAt(1_700_000_000_000L)) { }
+        val scanner = Scanner(pipeline, Reachability(tree, drives), catalog, catalog, clockAt(1_700_000_000_000L), ReachedByOuter(tree)) { }
 
         init {
             track(one, root)

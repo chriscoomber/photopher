@@ -34,8 +34,10 @@ internal class WorkingModel(contents: LibraryContents) {
         change.photosReturned.forEach { photos[it.id] = it }
         change.foldersPut.forEach { folders[it.id] = it }
         change.trackedFoldersAdded.forEach { trackedFolders[it.id] = it }
+        change.trackedFoldersChanged.forEach { trackedFolders[it.id] = it }
         return removedAny || change.photosAdded.isNotEmpty() || change.photosChanged.isNotEmpty() ||
-            change.photosReturned.isNotEmpty() || change.foldersPut.isNotEmpty() || change.trackedFoldersAdded.isNotEmpty()
+            change.photosReturned.isNotEmpty() || change.foldersPut.isNotEmpty() || change.trackedFoldersAdded.isNotEmpty() ||
+            change.trackedFoldersChanged.isNotEmpty()
     }
 
     /** A copy of the model as a snapshot of the given [version], tracked folders ordered by ID. */

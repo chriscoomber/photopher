@@ -158,7 +158,9 @@ class CatalogDb private constructor(
     override suspend fun addTrackedFolders(
         folders: List<NewTrackedFolder>,
         completingWelcome: Boolean,
+        reachedByOuterChanges: Map<TrackedFolderId, Boolean>,
     ): SaveResult<List<TrackedFolderId>> = write {
+        val changed = applyReachedByOuter(reachedByOuterChanges)
         val added = folders.map { folder ->
             queries.upsertDrive(folder.drive.identity.value, folder.drive.label)
             val driveId = queries.driveIdByIdentity(folder.drive.identity.value).executeAsOne()
@@ -173,8 +175,37 @@ class CatalogDb private constructor(
         if (completingWelcome) queries.completeWelcome()
         Written(
             added.map { it.id },
-            ChangeSet(trackedFoldersAdded = added, appState = if (completingWelcome) AppState(true, false) else null),
+            ChangeSet(
+                trackedFoldersAdded = added,
+                trackedFoldersChanged = changed,
+                appState = if (completingWelcome) AppState(true, false) else null,
+            ),
         )
+    }
+
+    override suspend fun setReachedByOuter(changes: Map<TrackedFolderId, Boolean>): SaveResult<Unit> = write {
+        val changed = applyReachedByOuter(changes)
+        Written(Unit, if (changed.isEmpty()) null else ChangeSet(trackedFoldersChanged = changed))
+    }
+
+    override suspend fun linkInnerFolders(drive: DriveIdentity, outer: String, inners: List<String>): SaveResult<Unit> = write {
+        val driveId = queries.driveIdByIdentity(drive.value).executeAsOneOrNull() ?: return@write Written(Unit, null)
+        val chains = FolderChains(queries, pathKeys)
+        for (inner in inners) chains.ensure(drive, driveId, outer, inner)
+        val put = chains.foldersPut()
+        Written(Unit, if (put.isEmpty()) null else ChangeSet(foldersPut = put))
+    }
+
+    /** Inside the caller's transaction: sets the flags in [changes] that differ; gives those folders as they now are. */
+    private fun applyReachedByOuter(changes: Map<TrackedFolderId, Boolean>): List<TrackedFolder> {
+        if (changes.isEmpty()) return emptyList()
+        return readTrackedFolders()
+            .filter { folder -> changes[folder.id]?.let { it != folder.reachedByOuter } == true }
+            .map { folder ->
+                val reached = changes.getValue(folder.id)
+                queries.setReachedByOuter(if (reached) 1 else 0, folder.id.value)
+                folder.copy(reachedByOuter = reached)
+            }
     }
 
     override suspend fun completeWelcome(): SaveResult<Unit> = write {
@@ -275,6 +306,19 @@ class CatalogDb private constructor(
     }
 
     override suspend fun trackedFolders(): List<TrackedFolder> = withContext(dispatchers.io) { readTrackedFolders() }
+
+    override suspend fun photoCountUnder(drive: DriveIdentity, root: String, except: List<String>): Int = withContext(dispatchers.io) {
+        val driveId = queries.driveIdByIdentity(drive.value).executeAsOneOrNull() ?: return@withContext 0
+        val separator = PathText.separatorOf(root)
+        val rootKey = pathKeys.keyOf(root)
+        val exceptKeys = except.map { pathKeys.keyOf(it) }
+        queries.foldersOnDrive(driveId).executeAsList()
+            .filter { folder ->
+                val key = PathKey(folder.path_key)
+                rootKey.covers(key, separator) && exceptKeys.none { it.covers(key, separator) }
+            }
+            .sumOf { queries.presentPhotoCountIn(it.id).executeAsOne().toInt() }
+    }
 
     private fun readTrackedFolders(): List<TrackedFolder> = queries.allTrackedFolders().executeAsList().map {
         TrackedFolder(
