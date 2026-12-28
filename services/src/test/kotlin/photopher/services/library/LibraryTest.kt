@@ -22,6 +22,7 @@ import photopher.core.library.FolderNode
 import photopher.core.library.LibraryContents
 import photopher.core.library.PhotoSummary
 import photopher.core.library.TrackedFolder
+import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
 import photopher.core.place.FolderId
@@ -43,7 +44,7 @@ class LibraryTest {
     private val locked = LockState.Locked(LockKind.FIRST_SCAN, 0, 0, Instant.EPOCH)
 
     private fun photo(id: Long, folder: Long = 1, name: String = "p$id.jpg", takenAt: LocalDateTime? = null) =
-        PhotoSummary(PhotoId(id), FolderId(folder), PathKey(name.uppercase()), takenAt)
+        PhotoSummary(PhotoId(id), FolderId(folder), PathKey(name.uppercase()), takenAt, Camera.NOT_RECORDED)
 
     private fun folder(id: Long, path: String, parent: Long? = null) =
         FolderNode(FolderId(id), drive, path, PathKey(path.uppercase()), parent?.let { FolderId(it) })

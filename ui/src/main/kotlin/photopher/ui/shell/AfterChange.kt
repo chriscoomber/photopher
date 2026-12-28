@@ -5,9 +5,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import photopher.core.grouping.Grouping
+import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.work.LockJob
 import photopher.core.work.LockOutcome
+import photopher.ui.browse.ShowByChoice
 import photopher.ui.nav.NavState
 
 /**
@@ -25,6 +27,7 @@ class AfterChange(
     private val nav: NavState,
     private val snapshot: StateFlow<LibrarySnapshot>,
     private val grouping: Grouping,
+    private val showBy: ShowByChoice,
     scope: CoroutineScope,
 ) {
     init {
@@ -45,9 +48,10 @@ class AfterChange(
 
     /**
      * **Show them** on [notice]: leaves the photo view and shows the folder's top-level group; the top level when it
-     * has none (yet). The notice stays: only its **OK** removes it.
+     * has none (yet). However the photos were shown, they are by folder from then on, and that is saved first: if it
+     * can't be, the user stays where she is. The notice stays: only its **OK** removes it.
      */
     fun showThem(notice: FolderAddedNotice) {
-        nav.showTopLevelGroup(grouping.topLevelKeyOf(snapshot.value, notice.folder))
+        showBy.chooseThen(ShowBy.FOLDER) { nav.showTopLevelFolder(grouping.topLevelKeyOf(snapshot.value, notice.folder)) }
     }
 }

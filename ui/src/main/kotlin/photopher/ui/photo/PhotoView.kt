@@ -53,12 +53,13 @@ import photopher.ui.theme.Theme
 fun PhotoView(state: PhotoViewState, messageRoom: Dp, barShowing: Boolean) {
     val screen by state.screen.collectAsState()
     val shown = screen ?: return
+    val myPhotos = stringResource(Res.string.my_photos)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val narrow = PhotoViewLayoutRule.isNarrow(maxWidth, Theme.sizes.photoViewSwitchContentWidth)
         Column(Modifier.fillMaxSize()) {
             PhotoPathRow(
-                back = PathRowUp(stringResource(Res.string.back_to, shown.groupName), state::back),
-                parts = listOf(PhotoPathPart(stringResource(Res.string.my_photos), userData = false)) +
+                back = PathRowUp(stringResource(Res.string.back_to, shown.groupName ?: myPhotos), state::back),
+                parts = listOf(PhotoPathPart(myPhotos, userData = false)) +
                     shown.path.map { PhotoPathPart(it, userData = true) },
                 separator = stringResource(Res.string.path_separator),
                 position = stringResource(Res.string.photo_position, Formats.count(shown.position), Formats.count(shown.count)),

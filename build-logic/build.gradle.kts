@@ -5,6 +5,7 @@ plugins {
 dependencies {
     implementation(libs.kotlin.gradle.plugin)
     implementation(libs.kotlin.compose.compiler.plugin)
+    implementation(libs.kotlin.serialization.compiler.plugin)
     implementation(libs.compose.gradle.plugin)
     implementation(libs.sqldelight.gradle.plugin)
     implementation(libs.license.report.plugin)

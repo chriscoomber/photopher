@@ -1,5 +1,6 @@
 package photopher.core.library
 
+import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.core.place.DriveIdentity
 import photopher.core.place.FolderId
@@ -7,8 +8,11 @@ import photopher.core.place.PathKey
 import photopher.core.place.TrackedFolderId
 import java.time.LocalDateTime
 
-/** What the browse screens need of a photo. [nameKey] is the file name's path key; with the folder's path key it gives the full path key used by the photo order. */
-data class PhotoSummary(val id: PhotoId, val folder: FolderId, val nameKey: PathKey, val takenAt: LocalDateTime?)
+/**
+ * What the browse screens need of a photo. [nameKey] is the file name's path key; with the folder's path key it gives
+ * the full path key used by the photo order. [takenAt] and [camera] are as recorded in the photo.
+ */
+data class PhotoSummary(val id: PhotoId, val folder: FolderId, val nameKey: PathKey, val takenAt: LocalDateTime?, val camera: Camera)
 
 /** A folder row of the catalog. */
 data class FolderNode(val id: FolderId, val drive: DriveIdentity, val path: String, val pathKey: PathKey, val parent: FolderId?)

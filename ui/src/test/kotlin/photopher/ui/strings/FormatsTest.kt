@@ -2,10 +2,13 @@ package photopher.ui.strings
 
 import photopher.core.photo.Camera
 import java.time.LocalDateTime
+import java.time.Month
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FormatsTest {
     @Test
@@ -40,8 +43,27 @@ class FormatsTest {
     fun `a camera is its make and model, without the make twice when the model already starts with it`() {
         assertEquals("Canon EOS 450D", Formats.camera(Camera("Canon", "Canon EOS 450D")))
         assertEquals("Apple iPhone 12", Formats.camera(Camera("Apple", "iPhone 12")))
-        assertEquals("NIKON CORPORATION NIKON D3200", Formats.camera(Camera("NIKON CORPORATION", "NIKON D3200")))
         assertEquals("Canon EOS 450D", Formats.camera(Camera("CANON", "Canon EOS 450D")))
+    }
+
+    @Test
+    fun `the make is also left out when the model starts with the make's first word`() {
+        assertEquals("NIKON D750", Formats.camera(Camera("NIKON CORPORATION", "NIKON D750")))
+        assertEquals("Olympus E-M10", Formats.camera(Camera("OLYMPUS IMAGING CORP.", "Olympus E-M10")))
+        assertEquals("LG Electronics LGM-V300", Formats.camera(Camera("LG Electronics", "LGM-V300")), "only a whole word counts")
+        assertEquals("NIKON CORPORATION COOLPIX P900", Formats.camera(Camera("NIKON CORPORATION", "COOLPIX P900")))
+    }
+
+    @Test
+    fun `an is said before a name that starts with a vowel letter`() {
+        for (name in listOf("Apple iPhone 12", "EOS", "iPhone", "Olympus", "ulefone")) assertTrue(Formats.takesAn(name), name)
+        for (name in listOf("Canon EOS 450D", "NIKON D750", "7artisans", "")) assertFalse(Formats.takesAn(name), name)
+    }
+
+    @Test
+    fun `a month's name is in the language's words`() {
+        assertEquals("December", Formats.month(Month.DECEMBER, Locale.UK))
+        assertEquals("Dezember", Formats.month(Month.DECEMBER, Locale.GERMANY))
     }
 
     @Test

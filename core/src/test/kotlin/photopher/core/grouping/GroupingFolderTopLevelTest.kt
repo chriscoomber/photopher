@@ -10,11 +10,11 @@ import kotlin.test.assertTrue
 class GroupingFolderTopLevelTest {
     private val driveA = testDriveA
     private val driveB = testDriveB
-    private val grouping = Grouping(NameOrder.forLocale(Locale.ENGLISH))
+    private val grouping = Grouping(Locale.ENGLISH)
 
     private fun path(vararg parts: String) = testPath(*parts)
 
-    private fun TestLibrary.top(): GroupLevel = grouping.topLevel(snapshot())
+    private fun TestLibrary.top(): GroupLevel = grouping.topLevel(snapshot(), ShowBy.FOLDER)
 
     private fun at(day: Int, hour: Int = 12, second: Int = 0) = takenOn(day, hour, second)
 
@@ -280,7 +280,7 @@ class GroupingFolderTopLevelTest {
 
     @Test
     fun `a snapshot with nothing in it gives no tiles`() {
-        val level = grouping.topLevel(LibrarySnapshot.EMPTY)
+        val level = grouping.topLevel(LibrarySnapshot.EMPTY, ShowBy.FOLDER)
         assertTrue(level.tiles.isEmpty())
         assertTrue(level.photos.isEmpty())
     }

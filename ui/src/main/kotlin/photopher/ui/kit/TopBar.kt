@@ -22,13 +22,13 @@ const val TOP_BAR_TAG = "topBar"
 
 /**
  * The top bar over a browsing view: Surface fill, an Edge line below, at least the theme's height. It has two groups:
- * [leading] (Show by, when it exists) at the left of the first row, and [tools] (search, Select, **+ Add a folder**),
+ * [leading] (Show by) at the left of the first row, and [tools] (search, Select, **+ Add a folder**),
  * always right-aligned. The tools move to a row of their own when they don't fit beside [leading], and wrap inside
  * themselves last item first. Items are 12 apart.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TopBar(leading: @Composable () -> Unit = {}, tools: @Composable () -> Unit) {
+fun TopBar(leading: @Composable () -> Unit, tools: @Composable () -> Unit) {
     val spacing = Theme.spacing
     val colors = Theme.colors
     Column(Modifier.fillMaxWidth().background(colors.surface).testTag(TOP_BAR_TAG)) {

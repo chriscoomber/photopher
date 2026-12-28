@@ -3,6 +3,7 @@ package photopher.ui.strings
 import photopher.core.photo.Camera
 import java.text.NumberFormat
 import java.time.LocalDateTime
+import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -27,14 +28,15 @@ object Formats {
     fun dateTaken(taken: LocalDateTime, locale: Locale = Locale.getDefault()) = DateTakenParts(
         weekday = taken.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
         day = taken.dayOfMonth.toString(),
-        month = taken.month.getDisplayName(TextStyle.FULL, locale),
+        month = month(taken.month, locale),
         year = taken.year.toString(),
         time = time24.format(taken),
     )
 
     /**
      * The camera as make and model ("Canon EOS 450D"), or null when neither is recorded. Many cameras repeat the
-     * make at the start of the model ("Canon" / "Canon EOS 450D"); the make is then left out so it isn't said twice.
+     * make, or its first word, at the start of the model ("Canon" / "Canon EOS 450D", "NIKON CORPORATION" / "NIKON
+     * D750"); the make is then left out so it isn't said twice.
      */
     fun camera(camera: Camera): String? {
         val make = camera.make
@@ -42,8 +44,21 @@ object Formats {
         return when {
             make == null -> model
             model == null -> make
-            model.startsWith(make, ignoreCase = true) -> model
+            model.startsWith(make, ignoreCase = true) || startsWithWord(model, make.substringBefore(' ')) -> model
             else -> "$make $model"
         }
     }
+
+    /** True when [text] starts with [word] as a whole word: "NIKON D750" with "NIKON", but not "LGM-V300" with "LG". */
+    private fun startsWithWord(text: String, word: String): Boolean =
+        text.startsWith(word, ignoreCase = true) && text.getOrNull(word.length)?.isLetterOrDigit() != true
+
+    /** [month]'s name as it is written within a date in [locale]'s words, for example "December". */
+    fun month(month: Month, locale: Locale = Locale.getDefault()): String = month.getDisplayName(TextStyle.FULL, locale)
+
+    /**
+     * Whether English says "an" before [name] rather than "a": judged by its first letter, so a few names said letter
+     * by letter ("HTC") come out slightly wrong.
+     */
+    fun takesAn(name: String): Boolean = name.firstOrNull()?.lowercaseChar() in setOf('a', 'e', 'i', 'o', 'u')
 }

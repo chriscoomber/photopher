@@ -60,13 +60,13 @@ data class PhotoDetailsView(
 )
 
 /**
- * Everything the photo view shows for one photo. [path] is the names of the group's path parts after "My photos"
- * and [groupName] the last of them (for **‹ Back to …**); [position] counts from 1 among the group's own [count]
- * photos. [details] is null until read.
+ * Everything the photo view shows for one photo. [path] is the names of the path parts after "My photos" of the level
+ * it was opened from, and [groupName] the last of them (for **‹ Back to …**; null at the top level, which is "My
+ * photos"); [position] counts from 1 among that level's own or loose [count] photos. [details] is null until read.
  */
 data class PhotoScreen(
     val photo: PhotoId,
-    val groupName: String,
+    val groupName: String?,
     val path: List<String>,
     val position: Int,
     val count: Int,
@@ -99,7 +99,7 @@ class SkiaPictureConverter(private val cpu: CoroutineDispatcher) : PictureConver
 
 /**
  * The photo view's state holder. From the library [snapshot] and the open photo in [nav] it works out, on [cpu], the
- * group's sequence (its own photos, in the order shown), the photo's position and the folder's real names; it asks
+ * group's sequence (its own or its loose photos, in the order shown), the photo's position and the folder's real names; it asks
  * [pictures] for the picture at [viewTarget] and prefetches the neighbours, and [facts] for the details. A load or
  * read for a photo the user has already left is cancelled, so its result never shows. When a new snapshot no longer
  * has the open photo in its group, the view closes back to the group.
@@ -128,7 +128,7 @@ class PhotoViewState(
     private data class Placed(
         val open: OpenPhoto,
         val sequence: List<PhotoId>,
-        val groupName: String,
+        val groupName: String?,
         val path: List<String>,
         val folderNames: List<String>,
     )
@@ -209,7 +209,7 @@ class PhotoViewState(
         val folder = snapshot.photos[open.photo]?.folder
         val names = folder?.let { grouping.folderNames(snapshot, it) }.orEmpty()
         val path = level.path.map { it.name }
-        return Placed(open, sequence, path.lastOrNull().orEmpty(), path, names)
+        return Placed(open, sequence, path.lastOrNull(), path, names)
     }
 
     private fun onPlaced(place: Placed?, open: OpenPhoto?) {

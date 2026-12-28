@@ -1,5 +1,7 @@
 package photopher.ui.kit
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,6 +70,19 @@ fun KitText(
     }
     val base = styleOf(kind)
     ThemedText(text, if (tabularDigits) tabular(base) else base, color, align, userData, modifier)
+}
+
+/**
+ * The heading over a level's photos, with room above it, and under it a line saying why the photos are there
+ * ([reason], for loose photos) when there is one.
+ */
+@Composable
+fun SectionHeading(text: String, reason: String?) {
+    // The grid's gap gives the 8 below and part of the 24 above.
+    Column(Modifier.padding(top = Theme.spacing.s4)) {
+        KitText(text, TextKind.HEADING)
+        if (reason != null) KitText(reason, TextKind.BODY, TextTone.MUTED)
+    }
 }
 
 /** The theme's style for [kind]. */

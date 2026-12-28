@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.map
 import photopher.core.appearance.Appearance
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.grouping.Grouping
-import photopher.core.grouping.NameOrder
 import photopher.core.library.LibrarySnapshot
 import photopher.core.ports.Clock
 import photopher.core.ports.TargetSize
@@ -40,6 +39,7 @@ import photopher.core.work.LockState
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
+import photopher.services.settings.Prefs
 import kotlinx.coroutines.flow.Flow
 import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.FolderPicker
@@ -55,6 +55,7 @@ import photopher.ui.nav.DialogKey
 import photopher.ui.shell.AfterChange
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.browse.BrowseState
+import photopher.ui.browse.ShowByChoice
 import photopher.ui.browse.SkiaPreviewDecoder
 import photopher.ui.browse.ThumbCache
 import photopher.ui.kit.FocusVisibility
@@ -80,6 +81,7 @@ import java.util.Locale
 /**
  * Everything the window content needs, built by the composition root. [viewTarget] is the size the photo view
  * decodes pictures to: the screen's size in pixels, so a picture never needs decoding again when the window changes.
+ * [prefs] are the settings, already loaded: My photos opens by the Show by in them.
  * [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
  */
 data class UiParts(
@@ -99,6 +101,7 @@ data class UiParts(
     val facts: PhotoFactsSource,
     val sharing: PhotoSharing,
     val viewTarget: TargetSize,
+    val prefs: Prefs,
 )
 
 /**
@@ -120,15 +123,16 @@ private fun AppContent(parts: UiParts) {
     val screens = remember(parts) { WindowScreenState(parts.startOnWelcome) }
     val shell = remember(parts) { ShellState(parts.lockState, parts.clock, scope) }
     // Made here rather than with My photos, so Escape and the back button, handled at the window root, can reach it.
-    val grouping = remember { Grouping(NameOrder.forLocale(Locale.getDefault())) }
-    val nav = remember(parts) { NavState(parts.snapshot, grouping, parts.dispatchers.cpu, scope) }
+    val grouping = remember { Grouping(Locale.getDefault()) }
+    val nav = remember(parts) { NavState(parts.snapshot, grouping, parts.dispatchers.cpu, scope, parts.prefs.settings.value.showBy) }
+    val showBy = remember(parts) { ShowByChoice(parts.prefs, nav, parts.lockState, scope) }
     // The message area and the photo view live for the whole window: a message stays when the user moves on, and
     // the photo view's keys are handled here at the root.
     val messages = remember(parts) { MessagesState() }
     // The add-a-folder flow and the messages after a lock live for the whole window too: an outcome can arrive while
     // the user is anywhere, and the dialog is drawn over the whole window.
     val addFolder = remember(parts) { AddFolderFlow(parts.picker, parts.adding, parts.lockState, scope) }
-    val after = remember(parts) { AfterChange(parts.outcomes, messages, nav, parts.snapshot, grouping, scope) }
+    val after = remember(parts) { AfterChange(parts.outcomes, messages, nav, parts.snapshot, grouping, showBy, scope) }
     val welcome = remember(parts) {
         WelcomeState(parts.tracking, parts.welcome, FolderPickStep(parts.picker, parts.adding), parts.pathKeys, screens::leaveWelcome, scope)
     }
@@ -213,7 +217,7 @@ private fun AppContent(parts: UiParts) {
                         ThumbCache(parts.previews, SkiaPreviewDecoder(parts.dispatchers.cpu), parts.dispatchers.io)
                     }
                     LaunchedEffect(cache) { cache.followStored() }
-                    MyPhotosScreen(shell, browse, nav, cache, photoView, messages, addFolder, after)
+                    MyPhotosScreen(shell, browse, nav, showBy, cache, photoView, messages, addFolder, after)
                     addFolderDialog?.let { open ->
                         DialogHost(open) { FolderDialogView(open, addFolder::confirm, addFolder::dismiss) }
                     }

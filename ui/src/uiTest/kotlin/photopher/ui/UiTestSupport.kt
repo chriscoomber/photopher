@@ -11,10 +11,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import photopher.core.appearance.Appearance
 import photopher.core.concurrency.AppDispatchers
+import photopher.core.grouping.ShowBy
 import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
 import photopher.core.library.PhotoSummary
@@ -32,10 +34,13 @@ import photopher.core.ports.DriveDetails
 import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
+import photopher.core.ports.SettingsFile
+import photopher.core.ports.SettingsLoad
 import photopher.core.ports.StoredPreview
 import photopher.core.ports.TargetSize
 import photopher.core.ports.ThumbnailStore
 import photopher.core.ports.FolderPicker
+import photopher.core.settings.Settings
 import photopher.core.tracking.AddCheck
 import photopher.core.tracking.NameRules
 import photopher.core.tracking.PickedFolder
@@ -46,6 +51,7 @@ import photopher.core.work.LockState
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoFacts
+import photopher.services.settings.Prefs
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
@@ -203,6 +209,21 @@ class FakeAdding(@Volatile var namesInUse: List<String> = emptyList()) : FolderA
     }
 }
 
+/** A settings file in memory that starts with [showBy]; while [full], no save works. */
+class FakeSettings(showBy: ShowBy) : SettingsFile {
+    @Volatile var content = Settings(showBy)
+        private set
+    @Volatile var full = false
+
+    override suspend fun load(): SettingsLoad = SettingsLoad.Ok(content)
+
+    override suspend fun save(settings: Settings): SaveResult<Unit> {
+        if (full) return SaveResult.DiskFull
+        content = settings
+        return SaveResult.Ok(Unit)
+    }
+}
+
 /** Everything a test wants to drive the whole window content. */
 class Rig(
     val tracking: FakeTracking = FakeTracking(),
@@ -216,10 +237,14 @@ class Rig(
     val picker: FakePicker = FakePicker(),
     val adding: FakeAdding = FakeAdding(),
     val outcomes: MutableSharedFlow<LockOutcome> = MutableSharedFlow(extraBufferCapacity = 16),
+    showBy: ShowBy = ShowBy.FOLDER,
 ) {
+    val settingsFile = FakeSettings(showBy)
+
     fun parts(startOnWelcome: Boolean) = UiParts(
         tracking, adding, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
         Clock { clock.now() }, startOnWelcome, pictures, FakeFacts { snapshot.value }, sharing, TargetSize.FitWithin(1920, 1080),
+        runBlocking { Prefs.load(settingsFile) },
     )
 }
 
@@ -240,8 +265,8 @@ fun trackedFolder(id: Long, path: String, name: String, reachedByOuter: Boolean 
 fun folderNode(id: Long, path: String, parent: Long? = null) =
     FolderNode(FolderId(id), snapshotDrive, path, UpperCaseUtf16PathKeys.keyOf(path), parent?.let { FolderId(it) })
 
-fun photoSummary(id: Long, folder: Long, fileName: String, takenAt: LocalDateTime? = null) =
-    PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(fileName), takenAt)
+fun photoSummary(id: Long, folder: Long, fileName: String, takenAt: LocalDateTime? = null, camera: Camera = Camera.NOT_RECORDED) =
+    PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(fileName), takenAt, camera)
 
 fun snapshotOf(
     version: Long,

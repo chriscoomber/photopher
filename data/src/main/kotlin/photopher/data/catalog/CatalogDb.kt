@@ -112,7 +112,10 @@ class CatalogDb private constructor(
                 }
                 val before = queries.imagePresenceAt(folderId, nameKey.value).executeAsOneOrNull()
                 val id = upsert(folderId, nameKey, item.location, item.record)
-                val summary = PhotoSummary(PhotoId(id), FolderId(folderId), nameKey, item.record.details.takenAt?.truncatedTo(ChronoUnit.SECONDS))
+                val details = item.record.details
+                val summary = PhotoSummary(
+                    PhotoId(id), FolderId(folderId), nameKey, details.takenAt?.truncatedTo(ChronoUnit.SECONDS), details.camera,
+                )
                 when {
                     before == null -> added += summary
                     before.presence == Presence.MISSING -> returned += summary
@@ -291,11 +294,14 @@ class CatalogDb private constructor(
     }
 
     override suspend fun loadLibrary(): LibraryContents = withContext(dispatchers.io) {
+        // A library has few cameras and many photos: photos of one camera share one value, which saves memory.
+        val cameras = HashMap<Camera, Camera>()
         LibraryContents(
             photos = queries.libraryPhotos().executeAsList().map {
                 PhotoSummary(
                     PhotoId(it.id), FolderId(it.folder_id), PathKey(it.name_key),
                     it.taken_at?.let(::parseTakenAt),
+                    Camera(it.camera_make, it.camera_model).let { camera -> cameras.getOrPut(camera) { camera } },
                 )
             },
             folders = queries.libraryFolders().executeAsList().map {

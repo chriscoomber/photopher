@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GroupingFolderLevelsTest {
-    private val grouping = Grouping(NameOrder.forLocale(Locale.ENGLISH))
+    private val grouping = Grouping(Locale.ENGLISH)
 
     private fun key(folder: Long) = GroupKey.Folder(FolderId(folder))
 
@@ -205,7 +205,7 @@ class GroupingFolderLevelsTest {
             folder(12, testPath("Phone", "DCIM", "Camera"))
             photo(100, 12, "a.jpg")
         }
-        val tile = grouping.topLevel(lib.snapshot()).tiles.single()
+        val tile = grouping.topLevel(lib.snapshot(), ShowBy.FOLDER).tiles.single()
         assertEquals("Phone backup › DCIM › Camera", tile.name)
         assertEquals(key(12), tile.key)
         assertEquals(testPath("Phone", "DCIM", "Camera"), tile.place)
@@ -228,7 +228,7 @@ class GroupingFolderLevelsTest {
             folder(30, testPath("Zed"))
             photo(300, 30, "c.jpg")
         }
-        assertEquals(listOf("Phone", "Phone backup › DCIM", "Photos"), grouping.topLevel(lib.snapshot()).tiles.map { it.name })
+        assertEquals(listOf("Phone", "Phone backup › DCIM", "Photos"), grouping.topLevel(lib.snapshot(), ShowBy.FOLDER).tiles.map { it.name })
     }
 
     @Test
@@ -261,14 +261,14 @@ class GroupingFolderLevelsTest {
     @Test
     fun `the friendly name is used only at the top level and in the first path part`() {
         val lib = pictures()
-        assertEquals("My pictures", grouping.topLevel(lib.snapshot()).tiles.single().name)
+        assertEquals("My pictures", grouping.topLevel(lib.snapshot(), ShowBy.FOLDER).tiles.single().name)
         assertEquals(listOf("My pictures", "Holidays", "2019"), assertNotNull(lib.level(12)).path.map { it.name })
     }
 
     @Test
     fun `a tracked folder inside another and reached by its walk shows inside it under its real name`() {
         val lib = pictures().apply { tracked(2, testPath("Pictures", "Holidays"), "Trips", reachedByOuter = true) }
-        assertEquals(listOf("My pictures"), grouping.topLevel(lib.snapshot()).tiles.map { it.name })
+        assertEquals(listOf("My pictures"), grouping.topLevel(lib.snapshot(), ShowBy.FOLDER).tiles.map { it.name })
         assertTrue("Holidays" in assertNotNull(lib.level(10)).tiles.map { it.name })
         assertEquals(listOf("My pictures", "Holidays"), assertNotNull(lib.level(11)).path.map { it.name })
     }
@@ -282,7 +282,7 @@ class GroupingFolderLevelsTest {
             photo(300, 30, "w.jpg")
             photo(310, 31, "p.jpg")
         }
-        assertEquals(listOf("My pictures", "Wedding"), grouping.topLevel(lib.snapshot()).tiles.map { it.name })
+        assertEquals(listOf("My pictures", "Wedding"), grouping.topLevel(lib.snapshot(), ShowBy.FOLDER).tiles.map { it.name })
         assertTrue(assertNotNull(lib.level(10)).tiles.none { it.name.contains("Wedding") })
         assertEquals(listOf("Wedding", "Party"), assertNotNull(lib.level(31)).path.map { it.name })
     }
@@ -305,7 +305,7 @@ class GroupingFolderLevelsTest {
 
     @Test
     fun `the top level has an empty path and no place`() {
-        val top = grouping.topLevel(pictures().snapshot())
+        val top = grouping.topLevel(pictures().snapshot(), ShowBy.FOLDER)
         assertEquals(emptyList(), top.path)
         assertNull(top.place)
         assertEquals(emptyList(), top.photos)
@@ -356,13 +356,13 @@ class GroupingFolderLevelsTest {
         val lib = pictures()
         val place = listOf(key(10), key(11), key(12))
         lib.removeFolder(12)
-        val level = grouping.levelOrNearest(lib.snapshot(), place)
+        val level = grouping.levelOrNearest(lib.snapshot(), ShowBy.FOLDER, place)
         assertEquals(listOf(key(10), key(11)), level.path.map { it.key })
     }
 
     @Test
     fun `the level or its nearest of an empty place is the top level`() {
-        val level = grouping.levelOrNearest(pictures().snapshot(), emptyList())
+        val level = grouping.levelOrNearest(pictures().snapshot(), ShowBy.FOLDER, emptyList())
         assertEquals(emptyList(), level.path)
         assertEquals(listOf("My pictures"), level.tiles.map { it.name })
     }

@@ -9,16 +9,22 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import photopher.core.grouping.GroupKey
 import photopher.core.grouping.Grouping
-import photopher.core.grouping.NameOrder
+import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.core.place.TrackedFolderId
+import photopher.core.ports.SaveResult
 import photopher.core.scan.AddedFolderSummary
 import photopher.core.scan.ScanResult
+import photopher.core.settings.Settings
 import photopher.core.work.LockJob
 import photopher.core.work.LockOutcome
+import photopher.core.work.LockState
 import photopher.core.work.StopReason
+import photopher.services.settings.Prefs
+import photopher.ui.FakeSettingsFile
+import photopher.ui.browse.ShowByChoice
 import photopher.ui.folderNode
 import photopher.ui.nav.NavState
 import photopher.ui.photoSummary
@@ -41,17 +47,26 @@ class AfterChangeTest {
         listOf(photoSummary(1, 10, "a.jpg"), photoSummary(2, 21, "b.jpg")),
     )
 
-    private class Rig(val outcomes: MutableSharedFlow<LockOutcome>, val messages: MessagesState, val nav: NavState, val after: AfterChange)
+    private class Rig(
+        val outcomes: MutableSharedFlow<LockOutcome>,
+        val messages: MessagesState,
+        val nav: NavState,
+        val after: AfterChange,
+        val file: FakeSettingsFile,
+        val prefs: Prefs,
+    )
 
-    private fun TestScope.rig(): Rig {
+    private suspend fun TestScope.rig(showBy: ShowBy = ShowBy.FOLDER): Rig {
         val outcomes = MutableSharedFlow<LockOutcome>(extraBufferCapacity = 8)
         val snapshot = MutableStateFlow(library)
-        val grouping = Grouping(NameOrder.forLocale(Locale.ROOT))
-        val nav = NavState(snapshot, grouping, StandardTestDispatcher(testScheduler), backgroundScope)
+        val grouping = Grouping(Locale.ROOT)
+        val nav = NavState(snapshot, grouping, StandardTestDispatcher(testScheduler), backgroundScope, showBy)
         val messages = MessagesState()
-        val after = AfterChange(outcomes, messages, nav, snapshot, grouping, backgroundScope)
+        val file = FakeSettingsFile(Settings(showBy))
+        val prefs = Prefs.load(file)
+        val after = AfterChange(outcomes, messages, nav, snapshot, grouping, ShowByChoice(prefs, nav, MutableStateFlow(LockState.Idle), backgroundScope) {}, backgroundScope)
         runCurrent()
-        return Rig(outcomes, messages, nav, after)
+        return Rig(outcomes, messages, nav, after, file, prefs)
     }
 
     private fun finished(photos: Int, alreadyInsideOf: String? = null, newPhotos: Int = photos) =
@@ -116,5 +131,25 @@ class AfterChangeTest {
         r.nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
         r.after.showThem(FolderAddedNotice(TrackedFolderId(77), "Gone", FolderAddedNotice.Found(1))); runCurrent()
         assertEquals(true, r.nav.atTopLevel)
+    }
+
+    @Test
+    fun `show them from another Show by saves Folder and then shows the folder's group`() = runTest {
+        val r = rig(ShowBy.CAMERA)
+        r.after.showThem(FolderAddedNotice(holidaysId, "Holidays", FolderAddedNotice.Found(1))); runCurrent()
+        assertEquals(listOf(Settings(ShowBy.FOLDER)), r.file.saved)
+        assertEquals(ShowBy.FOLDER, r.nav.showBy)
+        assertEquals(listOf("Holidays › 2020"), r.nav.shown.value!!.level.path.map { it.name })
+    }
+
+    @Test
+    fun `show them when the choice can't be saved leaves her where she is, an open photo included`() = runTest {
+        val r = rig(ShowBy.CAMERA)
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.file.answer = { SaveResult.DiskFull }
+        r.after.showThem(FolderAddedNotice(holidaysId, "Holidays", FolderAddedNotice.Found(1))); runCurrent()
+        assertEquals(PhotoId(1), r.nav.photo.value?.photo)
+        assertEquals(GroupKey.Top(ShowBy.CAMERA), r.nav.shown.value!!.level.key)
+        assertEquals(ShowBy.CAMERA, r.prefs.settings.value.showBy)
     }
 }

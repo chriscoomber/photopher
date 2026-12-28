@@ -1,7 +1,6 @@
 package photopher.ui.browse
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -18,6 +17,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import photopher.core.grouping.GroupKey
+import photopher.core.grouping.ShowBy
+import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.ui.kit.CollageCell
 import photopher.ui.kit.ButtonKind
@@ -26,9 +28,8 @@ import photopher.ui.kit.KitButton
 import photopher.ui.kit.KitIcon
 import photopher.ui.kit.GroupTileView
 import photopher.ui.kit.KitScrollingGrid
-import photopher.ui.kit.KitText
 import photopher.ui.kit.PhotoTile
-import photopher.ui.kit.TextKind
+import photopher.ui.kit.SectionHeading
 import photopher.ui.kit.TileFlow
 import photopher.ui.kit.photoTileTag
 import photopher.ui.nav.NavState
@@ -37,18 +38,28 @@ import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
 import photopher.ui.strings.add_a_folder
 import photopher.ui.strings.add_another_folder
+import photopher.ui.strings.camera_not_known
+import photopher.ui.strings.camera_not_known_reason
+import photopher.ui.strings.date_not_known
+import photopher.ui.strings.date_not_known_reason
 import photopher.ui.strings.empty_no_folders_body
 import photopher.ui.strings.empty_no_folders_heading
 import photopher.ui.strings.empty_nothing_found_body
 import photopher.ui.strings.empty_nothing_found_heading
+import photopher.ui.strings.model_not_known
+import photopher.ui.strings.model_not_known_reason_a
+import photopher.ui.strings.model_not_known_reason_an
 import photopher.ui.strings.photos_in_this_folder
+import photopher.ui.strings.photos_taken_in
+import photopher.ui.strings.photos_taken_with_a
+import photopher.ui.strings.photos_taken_with_an
 import photopher.ui.strings.tile_photo_count
 import photopher.ui.strings.tile_photo_count_so_far
 import photopher.ui.theme.Theme
 
 /**
  * What the content area of My photos shows for [state]: an empty state, nothing (while the scan is still looking), or
- * the level on screen: its group tiles, then "Photos in this folder" and its own photos. Tiles open their group
+ * the level on screen: its group tiles, then a heading and its photos (its own, or loose ones with the reason). Tiles open their group
  * through [nav], which also keeps each level's scroll position; a photo tile opens the photo view. Previews come from
  * [cache]. [bottomRoom] is extra space under the last row, so a message bar never hides it. The two empty states
  * carry **+ Add a folder** and **+ Add another folder**, which call [onAddFolder].
@@ -106,15 +117,38 @@ private fun LevelGrid(view: BrowseView.Level, nav: NavState, cache: ThumbCache, 
                     }
                 }
             }
-            // The top level, shown by Folder, never has photos of its own; inside a group the photos get their heading.
-            if (levelKey != null && level.photos.isNotEmpty()) {
-                item(key = HEADING_ITEM, span = { GridItemSpan(maxLineSpan) }) {
-                    // The grid's gap gives the 8 below and part of the 24 above.
-                    KitText(stringResource(Res.string.photos_in_this_folder), TextKind.HEADING, modifier = Modifier.padding(top = spacing.s4))
-                }
+            if (level.photos.isNotEmpty()) {
+                item(key = HEADING_ITEM, span = { GridItemSpan(maxLineSpan) }) { PhotosHeading(levelKey) }
             }
             items(level.photos, key = { it.value }) { id -> PhotoTile(rememberPreview(id, cache), onOpen = { nav.openPhoto(id) }, Modifier.testTag(photoTileTag(id))) }
         }
+    }
+}
+
+/** What the photos of the level [key] are, over them: the group's own, or loose ones with the reason they are loose. */
+@Composable
+private fun PhotosHeading(key: GroupKey) {
+    when (key) {
+        is GroupKey.Folder -> SectionHeading(stringResource(Res.string.photos_in_this_folder), reason = null)
+        is GroupKey.Month ->
+            SectionHeading(stringResource(Res.string.photos_taken_in, Formats.month(key.month), key.year.toString()), reason = null)
+        is GroupKey.CameraModel -> {
+            val camera = Formats.camera(Camera(key.make, key.model)).orEmpty()
+            val words = if (Formats.takesAn(camera)) Res.string.photos_taken_with_an else Res.string.photos_taken_with_a
+            SectionHeading(stringResource(words, camera), reason = null)
+        }
+        is GroupKey.CameraMake -> {
+            val reason = if (Formats.takesAn(key.make)) Res.string.model_not_known_reason_an else Res.string.model_not_known_reason_a
+            SectionHeading(stringResource(Res.string.model_not_known), stringResource(reason, key.make))
+        }
+        is GroupKey.Top -> when (key.showBy) {
+            ShowBy.DATE_TAKEN -> SectionHeading(stringResource(Res.string.date_not_known), stringResource(Res.string.date_not_known_reason))
+            ShowBy.CAMERA -> SectionHeading(stringResource(Res.string.camera_not_known), stringResource(Res.string.camera_not_known_reason))
+            // By folder every photo is in a folder's group, so the top level has none to head.
+            ShowBy.FOLDER -> Unit
+        }
+        // Every dated photo has a month, so a year has none of its own to head.
+        is GroupKey.Year -> Unit
     }
 }
 

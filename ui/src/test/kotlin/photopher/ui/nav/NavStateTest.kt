@@ -9,16 +9,18 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import photopher.core.grouping.GroupKey
 import photopher.core.grouping.Grouping
-import photopher.core.grouping.NameOrder
+import photopher.core.grouping.ShowBy
 import photopher.core.library.FolderNode
 import photopher.core.library.LibrarySnapshot
 import photopher.core.library.PhotoSummary
+import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.ui.RecordingDispatcher
@@ -26,6 +28,8 @@ import photopher.ui.folderNode
 import photopher.ui.photoSummary
 import photopher.ui.snapshotOf
 import photopher.ui.trackedFolder
+import java.time.LocalDateTime
+import java.time.Month
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +38,8 @@ import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavStateTest {
+    private val top = GroupKey.Top(ShowBy.FOLDER)
+
     private fun key(folder: Long) = GroupKey.Folder(FolderId(folder))
 
     /**
@@ -69,11 +75,11 @@ class NavStateTest {
         val pathNames: List<String> get() = assertNotNull(nav.shown.value).level.path.map { it.name }
     }
 
-    private fun TestScope.rig(first: LibrarySnapshot = library(1)): Rig {
+    private fun TestScope.rig(first: LibrarySnapshot = library(1), showBy: ShowBy = ShowBy.FOLDER): Rig {
         val snapshot = MutableStateFlow(first)
         val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
-        val grouping = spyk(Grouping(NameOrder.forLocale(Locale.ROOT)))
-        val nav = NavState(snapshot, grouping, cpu, backgroundScope)
+        val grouping = spyk(Grouping(Locale.ENGLISH))
+        val nav = NavState(snapshot, grouping, cpu, backgroundScope, showBy)
         runCurrent()
         return Rig(snapshot, grouping, cpu, nav)
     }
@@ -131,7 +137,7 @@ class NavStateTest {
         r.nav.open(key(11)); runCurrent()
         r.nav.openPhoto(PhotoId(2))
         r.nav.scrolled(key(10), ScrollSpot(3, 40))
-        r.nav.showTopLevelGroup(key(10)); runCurrent()
+        r.nav.showTopLevelFolder(key(10)); runCurrent()
         assertEquals(listOf("Pictures"), r.pathNames)
         assertNull(r.nav.photo.value)
         assertEquals(ScrollSpot.TOP, r.nav.scrollFor(key(10)))
@@ -141,7 +147,7 @@ class NavStateTest {
     fun `showing no group goes to the top level`() = runTest {
         val r = rig()
         r.nav.open(key(10)); runCurrent()
-        r.nav.showTopLevelGroup(null); runCurrent()
+        r.nav.showTopLevelFolder(null); runCurrent()
         assertEquals(true, r.nav.atTopLevel)
     }
 
@@ -227,12 +233,12 @@ class NavStateTest {
     fun `works out the level on the CPU dispatcher`() = runTest {
         val onCpu = mutableListOf<Boolean>()
         val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
-        val grouping = spyk(Grouping(NameOrder.forLocale(Locale.ROOT)))
-        every { grouping.levelOrNearest(any(), any()) } answers {
+        val grouping = spyk(Grouping(Locale.ENGLISH))
+        every { grouping.levelOrNearest(any(), any(), any()) } answers {
             onCpu += cpu.isRunningOnIt
             callOriginal()
         }
-        NavState(MutableStateFlow(library(1)), grouping, cpu, backgroundScope)
+        NavState(MutableStateFlow(library(1)), grouping, cpu, backgroundScope, ShowBy.FOLDER)
         runCurrent()
         assertEquals(listOf(true), onCpu)
     }
@@ -241,9 +247,9 @@ class NavStateTest {
     fun `a failure working out a level is not hidden`() = runTest {
         val failures = mutableListOf<Throwable>()
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob() + CoroutineExceptionHandler { _, e -> failures += e })
-        val grouping = spyk(Grouping(NameOrder.forLocale(Locale.ROOT)))
-        every { grouping.levelOrNearest(any(), any()) } throws IllegalStateException("broken grouping")
-        val nav = NavState(MutableStateFlow(library(1)), grouping, RecordingDispatcher(StandardTestDispatcher(testScheduler)), scope)
+        val grouping = spyk(Grouping(Locale.ENGLISH))
+        every { grouping.levelOrNearest(any(), any(), any()) } throws IllegalStateException("broken grouping")
+        val nav = NavState(MutableStateFlow(library(1)), grouping, RecordingDispatcher(StandardTestDispatcher(testScheduler)), scope, ShowBy.FOLDER)
         runCurrent()
         assertEquals(listOf("broken grouping"), failures.map { it.message })
         assertNull(nav.shown.value)
@@ -253,15 +259,15 @@ class NavStateTest {
     @Test
     fun `works out the level again only when the snapshot's version or the place changes`() = runTest {
         val r = rig()
-        verify(exactly = 1) { r.grouping.levelOrNearest(any(), any()) }
+        verify(exactly = 1) { r.grouping.levelOrNearest(any(), any(), any()) }
         r.snapshot.value = r.snapshot.value.copy()
         runCurrent()
-        verify(exactly = 1) { r.grouping.levelOrNearest(any(), any()) }
+        verify(exactly = 1) { r.grouping.levelOrNearest(any(), any(), any()) }
         r.snapshot.value = library(2)
         runCurrent()
-        verify(exactly = 2) { r.grouping.levelOrNearest(any(), any()) }
+        verify(exactly = 2) { r.grouping.levelOrNearest(any(), any(), any()) }
         r.nav.open(key(10)); runCurrent()
-        verify(exactly = 3) { r.grouping.levelOrNearest(any(), any()) }
+        verify(exactly = 3) { r.grouping.levelOrNearest(any(), any(), any()) }
     }
 
     // ---- Scroll positions ----
@@ -276,19 +282,19 @@ class NavStateTest {
     @Test
     fun `a level left for one inside it ignores what its grid reports as it goes`() = runTest {
         val r = rig()
-        r.nav.scrolled(null, ScrollSpot(3, 40))
+        r.nav.scrolled(top, ScrollSpot(3, 40))
         r.nav.open(key(10))
         // The top level's grid is still on screen for a frame, and may move as the path row above it grows.
-        r.nav.scrolled(null, ScrollSpot(3, 21))
+        r.nav.scrolled(top, ScrollSpot(3, 21))
         runCurrent()
         r.nav.up(); runCurrent()
-        assertEquals(ScrollSpot(3, 40), r.nav.scrollFor(null))
+        assertEquals(ScrollSpot(3, 40), r.nav.scrollFor(top))
     }
 
     @Test
     fun `going up returns to the scroll position the level above had`() = runTest {
         val r = rig()
-        r.nav.scrolled(null, ScrollSpot(3, 40))
+        r.nav.scrolled(top, ScrollSpot(3, 40))
         r.nav.open(key(10)); runCurrent()
         r.nav.scrolled(key(10), ScrollSpot(7, 12))
         r.nav.open(key(11)); runCurrent()
@@ -296,7 +302,7 @@ class NavStateTest {
         r.nav.up(); runCurrent()
         assertEquals(ScrollSpot(7, 12), r.nav.scrollFor(key(10)))
         r.nav.up(); runCurrent()
-        assertEquals(ScrollSpot(3, 40), r.nav.scrollFor(null))
+        assertEquals(ScrollSpot(3, 40), r.nav.scrollFor(top))
     }
 
     @Test
@@ -382,11 +388,116 @@ class NavStateTest {
     }
 
     @Test
-    fun `nothing opens from the top level, which has no photos of its own, and stepping with no photo open does nothing`() = runTest {
+    fun `stepping with no photo open does nothing`() = runTest {
         val r = rig()
-        r.nav.openPhoto(PhotoId(1))
         r.nav.stepTo(PhotoId(2))
         assertNull(r.nav.photo.value)
     }
-}
 
+    // ---- Changing Show by ----
+
+    /** Two dated photos in different years and one with no date, all in Pictures and all by one Canon. */
+    private fun datedLibrary(version: Long = 1, years: List<Int> = listOf(2019, 2021)) = library(
+        version,
+        photos = years.map { photoSummary(it.toLong(), 10, "$it.jpg", LocalDateTime.of(it, 12, 25, 10, 0), Camera("Canon", "EOS")) } +
+            photoSummary(9, 11, "undated.jpg", camera = Camera("Canon", null)),
+    )
+
+    private val byDate = GroupKey.Top(ShowBy.DATE_TAKEN)
+    private val year2019 = GroupKey.Year(2019)
+    private val december2019 = GroupKey.Month(2019, Month.DECEMBER)
+
+    @Test
+    fun `starts at the top level of the Show by it is given, and never shows another first`() = runTest {
+        val seen = mutableListOf<GroupKey>()
+        val snapshot = MutableStateFlow(snapshotOf(0))
+        val nav = NavState(snapshot, Grouping(Locale.ENGLISH), StandardTestDispatcher(testScheduler), backgroundScope, ShowBy.DATE_TAKEN)
+        backgroundScope.launch { nav.shown.collect { if (it != null) seen += it.level.key } }
+        assertEquals(ShowBy.DATE_TAKEN, nav.showBy)
+        runCurrent()
+        snapshot.value = datedLibrary(); runCurrent()
+        assertEquals(listOf<GroupKey>(byDate), seen)
+    }
+
+    @Test
+    fun `changing Show by from deep inside a group goes to the top level of the new one`() = runTest {
+        val r = rig(datedLibrary())
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
+        assertEquals(byDate, r.nav.shown.value!!.level.key)
+        assertEquals(ShowBy.DATE_TAKEN, r.nav.showBy)
+        assertEquals(true, r.nav.atTopLevel)
+        r.nav.up(); runCurrent()
+        assertEquals(byDate, r.nav.shown.value!!.level.key, "nothing leads back to the group she left")
+    }
+
+    @Test
+    fun `the top level of a Show by starts at the top each time, whatever was scrolled before`() = runTest {
+        val r = rig(datedLibrary())
+        r.nav.scrolled(top, ScrollSpot(4, 2))
+        r.nav.changeShowBy(ShowBy.CAMERA); runCurrent()
+        r.nav.scrolled(GroupKey.Top(ShowBy.CAMERA), ScrollSpot(1, 1))
+        r.nav.changeShowBy(ShowBy.FOLDER); runCurrent()
+        assertEquals(ScrollSpot.TOP, r.nav.scrollFor(top))
+        r.nav.changeShowBy(ShowBy.CAMERA); runCurrent()
+        assertEquals(ScrollSpot.TOP, r.nav.scrollFor(GroupKey.Top(ShowBy.CAMERA)))
+    }
+
+    @Test
+    fun `years and months open, go up and keep their scroll positions like folders`() = runTest {
+        val r = rig(datedLibrary(), ShowBy.DATE_TAKEN)
+        r.nav.scrolled(byDate, ScrollSpot(1, 5))
+        r.nav.open(year2019); runCurrent()
+        r.nav.scrolled(year2019, ScrollSpot(0, 7))
+        r.nav.open(december2019); runCurrent()
+        assertEquals(listOf("2019", "December"), r.pathNames)
+        r.nav.up(); runCurrent()
+        assertEquals(listOf("2019"), r.pathNames)
+        assertEquals(ScrollSpot(0, 7), r.nav.scrollFor(year2019))
+        r.nav.goTo(null); runCurrent()
+        assertEquals(byDate, r.nav.shown.value!!.level.key)
+        assertEquals(ScrollSpot(1, 5), r.nav.scrollFor(byDate))
+    }
+
+    @Test
+    fun `when the last photo of a month goes the nearest level of the same Show by shows`() = runTest {
+        val r = rig(datedLibrary(), ShowBy.DATE_TAKEN)
+        r.nav.open(year2019); runCurrent()
+        r.nav.open(december2019); runCurrent()
+        r.snapshot.value = datedLibrary(2, years = listOf(2021)); runCurrent()
+        assertEquals(byDate, r.nav.shown.value!!.level.key)
+    }
+
+    @Test
+    fun `a click on the old level while the new Show by is being worked out is ignored`() = runTest {
+        val r = rig(datedLibrary())
+        r.nav.changeShowBy(ShowBy.DATE_TAKEN)
+        r.nav.open(key(10))
+        r.nav.openPhoto(PhotoId(2019))
+        runCurrent()
+        assertEquals(byDate, r.nav.shown.value!!.level.key)
+        assertNull(r.nav.photo.value)
+    }
+
+    @Test
+    fun `a loose photo opens from its level, the top level included`() = runTest {
+        val r = rig(datedLibrary(), ShowBy.DATE_TAKEN)
+        r.nav.scrolled(byDate, ScrollSpot(3, 3))
+        r.nav.openPhoto(PhotoId(9))
+        assertEquals(OpenPhoto(byDate, PhotoId(9)), r.nav.photo.value)
+        r.nav.closePhoto(); runCurrent()
+        assertEquals(ScrollSpot(3, 3), r.nav.scrollFor(byDate))
+    }
+
+    @Test
+    fun `showing a top-level folder group from another Show by goes to it in one move`() = runTest {
+        val r = rig(datedLibrary(), ShowBy.CAMERA)
+        val seen = mutableListOf<GroupKey>()
+        backgroundScope.launch { r.nav.shown.collect { seen += it!!.level.key } }
+        runCurrent()
+        r.nav.showTopLevelFolder(key(10)); runCurrent()
+        assertEquals(listOf(GroupKey.Top(ShowBy.CAMERA), key(10)), seen)
+        assertEquals(ShowBy.FOLDER, r.nav.showBy)
+    }
+}

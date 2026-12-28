@@ -37,7 +37,7 @@ import photopher.ui.theme.Theme
  * One group tile of My photos: a 2 by 2 collage of up to four photos, the group's name (which wraps, never cut off)
  * and a count line. [countText] is the finished words, for example "12 photos so far"; [cell] draws one collage
  * position for a photo (a position with no photo draws nothing, so it shows the plain tile). [hoverText] (the
- * folder's full place) shows about half a second after the pointer stops over the tile.
+ * folder's full place) shows about half a second after the pointer stops over the tile; null shows none.
  *
  * The whole tile is one button that calls [onOpen]: hovered, its edge darkens and its shadow grows; pressed, it
  * takes the hover fill; focused by the keyboard, it gets the focus ring, and Enter or Space opens it. During a lock
@@ -45,7 +45,7 @@ import photopher.ui.theme.Theme
  * row of tiles lines up.
  */
 @Composable
-fun GroupTileView(tile: GroupTile, countText: String, hoverText: String, onOpen: () -> Unit, cell: @Composable (PhotoId) -> Unit) {
+fun GroupTileView(tile: GroupTile, countText: String, hoverText: String?, onOpen: () -> Unit, cell: @Composable (PhotoId) -> Unit) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val sizes = Theme.sizes

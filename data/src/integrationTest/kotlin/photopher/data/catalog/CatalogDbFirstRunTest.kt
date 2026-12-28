@@ -7,6 +7,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
@@ -15,6 +18,7 @@ import photopher.core.library.ChangeSet
 import photopher.core.library.FolderNode
 import photopher.core.library.LibraryContents
 import photopher.core.library.TrackedFolder
+import photopher.core.photo.Camera
 import photopher.core.photo.PhotoId
 import photopher.core.photo.Verdict
 import photopher.core.place.DriveIdentity
@@ -286,6 +290,20 @@ class CatalogDbFirstRunTest {
         assertEquals(PathKey("P1.JPG"), photos.getValue(ids[0]).nameKey)
         assertEquals(PathKey("SECOND.JPG"), photos.getValue(ids[1]).nameKey)
         assertEquals(LocalDateTime.of(2021, 6, 15, 14, 30, 0), photos.getValue(ids[0]).takenAt)
+        catalog.close()
+    }
+
+    @Test
+    fun `a photo's camera is in the change set that adds it and in the loaded library, as recorded`() = runBlocking<Unit> {
+        val cameras = listOf(Camera("Canon", "Canon EOS 450D"), Camera("Canon", null), Camera(null, "EOS"), Camera.NOT_RECORDED)
+        val catalog = open()
+        val added = async(start = CoroutineStart.UNDISPATCHED) { catalog.changes.first() }
+        val items = cameras.mapIndexed { i, camera -> ImageAtLocation(location("p$i.jpg", fotos), record(camera = camera)) }
+        val ids = photoIds(catalog.putImagesAt(fotos, items))
+
+        assertEquals(cameras, added.await().photosAdded.map { it.camera })
+        val loaded = catalog.loadLibrary().photos.associateBy { it.id }
+        assertEquals(cameras, ids.map { loaded.getValue(it).camera })
         catalog.close()
     }
 

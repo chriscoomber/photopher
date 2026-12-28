@@ -31,7 +31,7 @@ import photopher.core.scan.ScanResult
 import photopher.core.ports.JobRunner
 import photopher.core.ports.LockProgress
 import photopher.core.grouping.Grouping
-import photopher.core.grouping.NameOrder
+import photopher.core.grouping.ShowBy
 import photopher.services.work.WorkQueue
 import photopher.ui.browse.BrowseState
 import photopher.ui.browse.BrowseView
@@ -253,5 +253,5 @@ class FlowsUiTest {
 
     /** A place in My photos of its own over [snapshot], working out levels on the default context. */
     private fun navOver(snapshot: kotlinx.coroutines.flow.StateFlow<photopher.core.library.LibrarySnapshot>, scope: CoroutineScope) =
-        photopher.ui.nav.NavState(snapshot, Grouping(NameOrder.forLocale(Locale.getDefault())), kotlinx.coroutines.Dispatchers.Default, scope)
+        photopher.ui.nav.NavState(snapshot, Grouping(Locale.getDefault()), kotlinx.coroutines.Dispatchers.Default, scope, ShowBy.FOLDER)
 }
