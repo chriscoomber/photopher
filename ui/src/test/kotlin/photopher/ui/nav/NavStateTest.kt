@@ -639,15 +639,17 @@ class NavStateTest {
     // ---- Settings and full window mode ----
 
     @Test
-    fun `going to Settings closes an open photo, and My photos comes back to its group`() = runTest {
-        val r = rig()
-        r.nav.open(key(10)); runCurrent()
-        r.nav.openPhoto(PhotoId(1))
-        r.nav.goToSettings()
-        assertEquals(Section.Settings, r.nav.section.value)
-        assertNull(r.nav.photo.value)
-        r.nav.goToMyPhotos()
-        assertEquals(listOf("Pictures"), r.pathNames)
+    fun `going to Settings or to Folders closes an open photo, and My photos comes back to its group`() = runTest {
+        for ((section, go) in listOf<Pair<Section, NavState.() -> Unit>>(Section.Settings to { goToSettings() }, Section.Folders to { goToFolders() })) {
+            val r = rig()
+            r.nav.open(key(10)); runCurrent()
+            r.nav.openPhoto(PhotoId(1))
+            r.nav.go()
+            assertEquals(section, r.nav.section.value)
+            assertNull(r.nav.photo.value)
+            r.nav.goToMyPhotos()
+            assertEquals(listOf("Pictures"), r.pathNames)
+        }
     }
 
     @Test

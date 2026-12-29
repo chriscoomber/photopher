@@ -336,6 +336,16 @@ class LibraryTest {
     }
 
     @Test
+    fun `a tracked folder's new name is published at once, with everything else as it was`() = runTest {
+        val rig = rig()
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(trackedFoldersAdded = listOf(tracked(1, "/a", "Alpha"), tracked(2, "/b", "Beta")), photosAdded = listOf(photo(1))))
+        val before = rig.snapshot
+        send(rig, ChangeSet(trackedFoldersChanged = listOf(tracked(1, "/a", "Zulu"))))
+        assertEquals(before.copy(version = before.version + 1, trackedFolders = listOf(tracked(1, "/a", "Zulu"), tracked(2, "/b", "Beta"))), rig.snapshot)
+    }
+
+    @Test
     fun `publishes at once when no lock is on`() = runTest {
         val rig = rig()
         rig.library.start(backgroundScope)

@@ -74,7 +74,7 @@ data class ChangeSet(
     /** New rows and rows whose parent link changed. */
     val foldersPut: List<FolderNode> = emptyList(),
     val trackedFoldersAdded: List<TrackedFolder> = emptyList(),
-    /** Tracked folders whose row changed (for now, only their reached-by-outer flag), as they are now. */
+    /** Tracked folders whose row changed (their name, or their reached-by-outer flag), as they are now. */
     val trackedFoldersChanged: List<TrackedFolder> = emptyList(),
     /** New albums, each with the photo put in as it was made, if there was one. */
     val albumsAdded: List<Album> = emptyList(),

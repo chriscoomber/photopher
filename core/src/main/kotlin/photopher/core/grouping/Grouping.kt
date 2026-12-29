@@ -3,6 +3,7 @@ package photopher.core.grouping
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.library.LibrarySnapshot
+import photopher.core.library.TrackedFolder
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.core.place.TrackedFolderId
@@ -25,6 +26,14 @@ data class GroupTile(
     val collage: List<PhotoId>,
     val place: String?,
 )
+
+/**
+ * A folder she chose, as the list of folders shows it. [photoCount] is how many photos it holds, sub-folders included, but
+ * not those of another chosen folder that it doesn't reach (one inside a hidden folder of it): the same number as on its
+ * tile, when it has one. [insideOf] is the name in Photopher of the nearest chosen folder around it, when its photos are
+ * shown inside that one already; null when it is a top-level group of its own.
+ */
+data class ChosenFolder(val folder: TrackedFolder, val photoCount: Int, val insideOf: String?)
 
 /**
  * What one level of My photos shows: its group [tiles] in their order, then its [photos] in the fixed photo order.
@@ -165,6 +174,9 @@ class Grouping(private val locale: Locale) {
      * tracked folder.
      */
     fun folderHeading(snapshot: LibrarySnapshot, folder: FolderId): List<String>? = indexesOf(snapshot).folders.headingOf(folder)
+
+    /** Every folder she chose, A to Z by its name in Photopher, also those with no photos. Names that compare equal are in the order of their exact text. */
+    fun chosenFolders(snapshot: LibrarySnapshot): List<ChosenFolder> = indexesOf(snapshot).folders.chosenFolders()
 
     /** Every album, A to Z. Names that compare equal are in the order of their exact text. */
     fun albums(snapshot: LibrarySnapshot): List<Album> =

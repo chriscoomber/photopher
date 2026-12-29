@@ -29,6 +29,8 @@ internal class FolderIndex(
     private val photoCount = HashMap<FolderId, Int>()
     private val collage = HashMap<FolderId, List<OrderedPhoto>>()
 
+    private val rowByPlace: Map<Pair<DriveIdentity, PathKey>, FolderNode> = folders.values.associateBy { it.drive to it.pathKey }
+
     /** The root folder row of each top-level tracked folder, with that tracked folder. */
     private val topLevelRoots: Map<FolderId, TrackedFolder>
 
@@ -60,6 +62,11 @@ internal class FolderIndex(
         val root = folders.getValue(rootId)
         return if (countOf(root) == 0) null else tileFrom(root, folder.name).tile.key
     }
+
+    /** Every tracked folder, A to Z by its friendly name (see [Grouping.chosenFolders]). */
+    fun chosenFolders(): List<ChosenFolder> = snapshot.trackedFolders
+        .sortedWith(compareBy(nameOrder, TrackedFolder::name).thenBy(TrackedFolder::name))
+        .map { ChosenFolder(it, rowOf(it)?.let(::countOf) ?: 0, reachedFrom(it, snapshot.trackedFolders)?.name) }
 
     /** The level of [folderId], or null when it is not a level (see [Grouping.level]). */
     fun folderLevel(folderId: FolderId): GroupLevel? {
@@ -200,12 +207,10 @@ internal class FolderIndex(
 
     private fun findTopLevelRoots(): Map<FolderId, TrackedFolder> {
         val tracked = snapshot.trackedFolders
-        val rowByPlace = HashMap<Pair<DriveIdentity, PathKey>, FolderNode>()
-        for (node in folders.values) rowByPlace[node.drive to node.pathKey] = node
         val roots = LinkedHashMap<FolderId, TrackedFolder>()
         for (folder in tracked) {
             if (!isTopLevel(folder, tracked)) continue
-            val root = rowByPlace[folder.drive to folder.pathKey] ?: continue
+            val root = rowOf(folder) ?: continue
             roots[root.id] = folder
         }
         return roots
@@ -215,10 +220,18 @@ internal class FolderIndex(
      * A tracked folder is a top-level tile unless another tracked folder surrounds it and the outer one's walk
      * reaches it. A flag saying "reached by the outer walk" only counts while a tracked folder still surrounds it.
      */
-    private fun isTopLevel(folder: TrackedFolder, tracked: List<TrackedFolder>): Boolean =
-        !folder.reachedByOuter || tracked.none {
-            it.id != folder.id && it.drive == folder.drive && it.pathKey != folder.pathKey && it.pathKey.covers(folder.pathKey)
-        }
+    private fun isTopLevel(folder: TrackedFolder, tracked: List<TrackedFolder>): Boolean = reachedFrom(folder, tracked) == null
+
+    /** The nearest of [tracked] around [folder], when its walk goes into [folder]; null when none does. */
+    private fun reachedFrom(folder: TrackedFolder, tracked: List<TrackedFolder>): TrackedFolder? {
+        if (!folder.reachedByOuter) return null
+        return tracked
+            .filter { it.id != folder.id && it.drive == folder.drive && it.pathKey != folder.pathKey && it.pathKey.covers(folder.pathKey) }
+            .maxByOrNull { it.pathKey.value.length }
+    }
+
+    /** The row of tracked folder [folder] itself; null while nothing has been found in it. */
+    private fun rowOf(folder: TrackedFolder): FolderNode? = rowByPlace[folder.drive to folder.pathKey]
 
     private companion object {
         /** A folder's own name: the last part of its path. */

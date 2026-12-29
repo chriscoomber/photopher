@@ -98,6 +98,17 @@ class SameSpotGuardTest {
     }
 
     @Test
+    fun `the second press after one that opened or closed a folder's dialog is ignored everywhere, but not one elsewhere`() {
+        for (open in listOf(false, true)) {
+            val guard = SameSpotGuard()
+            assertFalse(guard.ignoresPress(here, 0, selecting = false, 8f, folderDialog = open))
+            assertTrue(guard.ignoresPress(here, 200, selecting = false, 8f, folderDialog = !open))
+            assertFalse(guard.ignoresPress(here + Offset(50f, 0f), 250, selecting = false, 8f, folderDialog = !open))
+            assertFalse(guard.ignoresPress(here, 600, selecting = false, 8f, folderDialog = !open))
+        }
+    }
+
+    @Test
     fun `quick presses on Next in full window mode all count`() {
         for (millis in 0L..1000L step 100) assertFalse(guard.ignoresPress(here, millis, selecting = false, 8f, fullWindow = true))
     }

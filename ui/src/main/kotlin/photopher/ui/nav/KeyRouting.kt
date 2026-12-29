@@ -10,7 +10,7 @@ enum class PhotoKey { LEFT_ARROW, RIGHT_ARROW, CTRL_C }
 enum class DialogInput { ESCAPE, MOUSE_BACK, ENTER, LEFT_ARROW, RIGHT_ARROW }
 
 /** Where the user is, as far as keys and the mouse's back button are concerned. */
-enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW, FULL_WINDOW, LEFT_OUT_IMAGES, ALBUM, SETTINGS }
+enum class Where { TOP_LEVEL, INSIDE_A_GROUP, PHOTO_VIEW, FULL_WINDOW, LEFT_OUT_IMAGES, ALBUM, FOLDERS, SETTINGS }
 
 /** What a routed input does. */
 sealed interface RoutedAction {
@@ -57,7 +57,7 @@ object KeyRouting {
         locked -> null
         selecting && input == BackInput.ESCAPE -> RoutedAction.StopSelecting
         else -> when (where) {
-            Where.TOP_LEVEL, Where.LEFT_OUT_IMAGES, Where.ALBUM, Where.SETTINGS -> null
+            Where.TOP_LEVEL, Where.LEFT_OUT_IMAGES, Where.ALBUM, Where.FOLDERS, Where.SETTINGS -> null
             Where.INSIDE_A_GROUP -> RoutedAction.Up
             Where.PHOTO_VIEW -> RoutedAction.Back
             Where.FULL_WINDOW -> RoutedAction.LeaveFullWindow

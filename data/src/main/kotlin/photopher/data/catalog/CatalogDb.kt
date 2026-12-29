@@ -205,6 +205,12 @@ class CatalogDb private constructor(
         Written(Unit, if (changed.isEmpty()) null else ChangeSet(trackedFoldersChanged = changed))
     }
 
+    override suspend fun renameTrackedFolder(id: TrackedFolderId, name: String, nameKey: String): SaveResult<Boolean> = write {
+        val renamed = readTrackedFolders().find { it.id == id }?.copy(name = name)
+        if (renamed != null) queries.renameTrackedFolder(name, nameKey, id.value)
+        Written(renamed != null, renamed?.let { ChangeSet(trackedFoldersChanged = listOf(it)) })
+    }
+
     override suspend fun linkInnerFolders(drive: DriveIdentity, outer: String, inners: List<String>): SaveResult<Unit> = write {
         val driveId = queries.driveIdByIdentity(drive.value).executeAsOneOrNull() ?: return@write Written(Unit, null)
         val chains = FolderChains(queries, pathKeys)

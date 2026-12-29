@@ -150,6 +150,13 @@ interface CatalogWriter {
     suspend fun setReachedByOuter(changes: Map<TrackedFolderId, Boolean>): SaveResult<Unit>
 
     /**
+     * Gives a tracked folder another [name] in Photopher, and changes nothing else about it. [nameKey] is the key names are
+     * compared by, and may be the folder's own; one that another tracked folder has is a mistake of the caller, and thrown.
+     * False when there is no such folder. The change set lists the folder as it now is. DiskFull changes nothing.
+     */
+    suspend fun renameTrackedFolder(id: TrackedFolderId, name: String, nameKey: String): SaveResult<Boolean>
+
+    /**
      * One transaction: links each folder in [inners] (tracked folders the walk of [outer] reaches) into the folder
      * tree under [outer] on [drive], writing any missing folder rows between them and correcting parent links, so
      * the outer folder's group holds the inner folders' photos. Rows already linked are left alone; the change set

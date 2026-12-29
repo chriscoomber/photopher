@@ -315,6 +315,8 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
     /** The changes of each setReachedByOuter call, in order. */
     val reachedWrites: MutableList<Map<TrackedFolderId, Boolean>> = Collections.synchronizedList(mutableListOf())
     var diskFullOnReached = false
+    /** Each renameTrackedFolder call that found its folder: the folder, its new name and that name's key. */
+    val folderRenames: MutableList<Triple<TrackedFolderId, String, String>> = Collections.synchronizedList(mutableListOf())
     /** The findings of each markMissing call, in order. */
     val missingWrites: MutableList<WalkFindings> = Collections.synchronizedList(mutableListOf())
     /** What each committed write changed, as the real catalog would announce it. */
@@ -408,6 +410,16 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         reachedWrites.add(changes)
         applyReached(changes)
         return SaveResult.Ok(Unit)
+    }
+
+    override suspend fun renameTrackedFolder(id: TrackedFolderId, name: String, nameKey: String): SaveResult<Boolean> {
+        yield()
+        if (diskFullOnTrackedFolders) return SaveResult.DiskFull
+        val index = tracked.indexOfFirst { it.id == id }
+        if (index < 0) return SaveResult.Ok(false)
+        tracked[index] = tracked[index].copy(name = name)
+        folderRenames.add(Triple(id, name, nameKey))
+        return SaveResult.Ok(true)
     }
 
     /** Each call of [linkInnerFolders]: the outer folder's path and the inner ones linked under it. */

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import photopher.core.tracking.AddCheck
 import photopher.ui.kit.DIALOG_TAG
+import photopher.ui.kit.FOLDERS_PAGE_TAG
 import photopher.ui.kit.NAME_BOX_TAG
 import photopher.ui.photo.SHOW_IN_FULL_WINDOW_TAG
 import photopher.ui.shell.ADD_SELECTION_TAG
@@ -80,6 +81,7 @@ class DialogBackButtonUiTest {
         Case("the album's new name", stillThere = { shows("Album: Holiday") }) { openAlbum(1); openRenameAlbum("Pets") },
         Case("deleting the album", stillThere = { shows("Album: Holiday") }) { openAlbum(1); openDeleteAlbum() },
         Case("the folder's name", stillThere = { shows("Photos in this folder") }) { openPictures(); openAddFolder() },
+        Case("a folder's new name", stillThere = { isThere(FOLDERS_PAGE_TAG) && shows("Pictures") }) { openFolders(); openChangeName(1, "Zoo") },
         Case("the folder's name on Welcome", onWelcome = true, stillThere = { isThere(CHOOSE_FOLDER_TAG) && !shows("Holidays") }) {
             awaitUntil("the choose button") { isThere(CHOOSE_FOLDER_TAG) }
             onNode(hasTestTag(CHOOSE_FOLDER_TAG)).performClick()
@@ -100,6 +102,7 @@ class DialogBackButtonUiTest {
             assertTrue(case.stillThere(this), "${case.name}, over $pointer")
             assertEquals(emptyList(), rig.albums.calls.toList())
             assertEquals(emptyList(), rig.adding.added.toList())
+            assertEquals(emptyList(), rig.naming.calls.toList())
         }
     }
 
