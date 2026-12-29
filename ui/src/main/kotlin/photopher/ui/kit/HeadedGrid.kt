@@ -70,17 +70,20 @@ internal fun <T : Any> KitHeadedGrid(
         val width = with(density) {
             constraints.maxWidth - padding.calculateStartPadding(direction).roundToPx() - padding.calculateEndPadding(direction).roundToPx()
         }.coerceAtLeast(0)
+        // The grid's own way of choosing its columns, asked with the same width.
+        val columnWidths = remember(columns, width, density, gap) {
+            with(density) { with(columns) { calculateCrossAxisCellSizes(width, gap.roundToPx()) } }
+        }
+        // A heading is as wide as the columns and the gaps between them, which is less than the grid's width when that isn't
+        // a whole number of columns.
+        val lineWidth = columnWidths.sum() + with(density) { gap.roundToPx() } * (columnWidths.size - 1)
         val reasons = parts.map(reasonOf)
-        val headingHeights = remember(reasons, width, density, styles) {
-            val byReason = reasons.distinct().associateWith { styles.heightOf(it, width, measurer, density) }
+        val headingHeights = remember(reasons, lineWidth, density, styles) {
+            val byReason = reasons.distinct().associateWith { styles.heightOf(it, lineWidth, measurer, density) }
             IntArray(reasons.size) { byReason.getValue(reasons[it]) }
         }
-        val sums = remember(items, headingHeights, width, density, columns, gap) {
-            with(density) {
-                // The grid's own way of choosing its columns, asked with the same width.
-                val perRow = with(columns) { calculateCrossAxisCellSizes(width, gap.roundToPx()) }.size
-                HeadedGridSums(items, perRow, headingHeights, cellSize.roundToPx(), gap.roundToPx())
-            }
+        val sums = remember(items, headingHeights, columnWidths, density, cellSize, gap) {
+            with(density) { HeadedGridSums(items, columnWidths.size, headingHeights, cellSize.roundToPx(), gap.roundToPx()) }
         }
         val around = with(density) { padding.calculateTopPadding().roundToPx() + padding.calculateBottomPadding().roundToPx() }
         SideEffect { bar.layout = HeadedGridScrollbarAdapter.Layout(sums, around, viewport) }

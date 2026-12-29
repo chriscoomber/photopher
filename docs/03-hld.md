@@ -1253,7 +1253,7 @@ search add their own sources later).
   heading. In a level with both group tiles and about a thousand photos or more of its own they are a little out, and the bar can slip
   from under the pointer, though it stays on its track; known, and left as it was.
   - **One source for the heights.** The grid works out its columns and the height of each heading (measured from
-    the theme's type, the reason wrapped at the real width) before it is laid out, gives the headings and cells exactly those heights,
+    the theme's type, the reason wrapped at the width its columns take up) before it is laid out, gives the headings and cells exactly those heights,
     and the sums add up the same numbers. A UI test compares the sums with the laid-out grid.
   - **When the sums are made.** Once per list, width and appearance, in time that grows with the number of
     headings. Scrolling only looks a position up.

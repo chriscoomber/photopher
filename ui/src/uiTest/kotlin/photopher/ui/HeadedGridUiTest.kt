@@ -110,13 +110,33 @@ class HeadedGridUiTest {
                 shown.width = width.dp
                 waitForIdle()
                 assertRightAllTheWay(shown, "$name, $width wide")
-                val undated = shown.state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == LAST }
-                if (undated == null) { runOnIdle { kotlinx.coroutines.runBlocking { shown.state.scrollToItem(shown.parts.dropLast(1).sumOf { it.cells + 1 }) } }; waitForIdle() }
-                heights += shown.state.layoutInfo.visibleItemsInfo.first { it.key == LAST }.size.height
+                heights += heightOfLastHeading(shown)
+                assertNoTextClipped()
             }
             assertTrue(heights.size > 1, "$name: the reason wraps when narrow: $heights")
-            assertNoTextClipped()
         }
+    }
+
+    /** Scrolls to the heading with the reason, and gives its height. */
+    private fun DesktopComposeUiTest.heightOfLastHeading(shown: Shown): Int {
+        runOnIdle { kotlinx.coroutines.runBlocking { shown.state.scrollToItem(shown.parts.dropLast(1).sumOf { it.cells + 1 }) } }
+        waitForIdle()
+        return shown.state.layoutInfo.visibleItemsInfo.first { it.key == LAST }.size.height
+    }
+
+    @Test
+    fun `the reason is never cut off, also where the columns leave much of the width unused`() {
+        val cutOff = mutableListOf<String>()
+        for ((name, appearance) in appearanceCombinations) runDesktopComposeUiTest(800, 640) {
+            val shown = show(Shown(UNEVEN), appearance)
+            for (width in 280..800 step 8) {
+                shown.width = width.dp
+                waitForIdle()
+                heightOfLastHeading(shown)
+                if (runCatching { assertNoTextClipped() }.isFailure) cutOff += "$name, $width wide"
+            }
+        }
+        assertEquals(emptyList(), cutOff, "where a text is cut off")
     }
 
     @ParameterizedTest

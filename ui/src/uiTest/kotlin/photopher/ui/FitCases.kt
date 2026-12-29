@@ -1,5 +1,6 @@
 package photopher.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DesktopComposeUiTest
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.Camera
@@ -760,14 +762,15 @@ fun DesktopComposeUiTest.assertInsideWindow(
         if (!inside() && !tallerThanItsGridButShown(node)) node.performScrollTo()
     }
     node.assertIsDisplayed()
+    if (!inside() && tallerThanItsGridButShown(node)) assertTopCanBeShown(description, node)
     assertTrue(inside() || tallerThanItsGridButShown(node), "$description is not inside the $FIT_WIDTH x $FIT_HEIGHT window: ${node.getUnclippedBoundsInRoot()}")
 }
 
 /**
  * True when [node] sits in the tile grid, is taller than the grid's visible height (so no layout of the bars above
  * could show it whole), and is scrolled so that it fills the grid down to the window's bottom, from its own top or from
- * further down: as much of it as can be shown is shown. Only extreme cases reach this: a very long folder name on a tile
- * with larger text, under a long path.
+ * further down: as much of it as can be shown is shown. [assertTopCanBeShown] checks its top. Only extreme cases reach
+ * this: a very long folder name on a tile with larger text, under a long path.
  */
 @OptIn(ExperimentalTestApi::class)
 private fun DesktopComposeUiTest.tallerThanItsGridButShown(node: androidx.compose.ui.test.SemanticsNodeInteraction): Boolean {
@@ -778,6 +781,21 @@ private fun DesktopComposeUiTest.tallerThanItsGridButShown(node: androidx.compos
     val bounds = with(density) { node.getUnclippedBoundsInRoot().let { androidx.compose.ui.geometry.Rect(it.left.toPx(), it.top.toPx(), it.right.toPx(), it.bottom.toPx()) } }
     val insideGridSideways = bounds.left >= grid.left && bounds.right <= grid.right
     return insideGridSideways && bounds.height > grid.height && bounds.top < grid.bottom && bounds.bottom >= grid.bottom
+}
+
+/** The top of [node], which is taller than the grid it is in, is in view, or comes into view when the grid is scrolled to it. */
+@OptIn(ExperimentalTestApi::class)
+private fun DesktopComposeUiTest.assertTopCanBeShown(description: String, node: androidx.compose.ui.test.SemanticsNodeInteraction) {
+    val grid = onAllNodes(hasScrollToIndexAction())[0]
+    fun belowGridTop() = node.fetchSemanticsNode().positionInRoot.y - grid.fetchSemanticsNode().positionInRoot.y
+    if (belowGridTop() < 0) {
+        assertTrue(mainClock.autoAdvance, "the top of $description needs scrolling into view in a case with a stopped clock")
+        val up = belowGridTop()
+        grid.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> check(scrollBy(0f, up)) { "the grid took no scroll" } }
+        waitForIdle()
+    }
+    // Half a pixel of room: a scroll goes by whole pixels.
+    assertTrue(belowGridTop() >= -0.5f && belowGridTop() < grid.fetchSemanticsNode().size.height, "the top of $description can't be scrolled into view")
 }
 
 /** No text of the window is cut off: every text node reports that its layout did not overflow. */

@@ -106,7 +106,8 @@ class ShowByEndToEndTest {
         start { app ->
             assertEquals(LockKind.STARTUP_CHECK, assertIs<LockState.Locked>(app.parts.lockState.value).kind)
             Window(app).use { window ->
-                window.await { it.tiles.isNotEmpty() || it.photos.isNotEmpty() }
+                // The list of all photos has no groups; every other choice opens at its groups.
+                if (showBy == ShowBy.ALL_PHOTOS) window.await { it.tiles.isEmpty() && it.photos.isNotEmpty() } else window.await { it.tiles.isNotEmpty() }
                 app.awaitScanEnd()
                 assertEquals(setOf<GroupKey>(GroupKey.Top(showBy)), window.levels.map { it.key }.toSet())
             }
