@@ -5,13 +5,14 @@
 > through UI, services and storage. It is built from `docs/01-requirements.md`, `docs/02-ux/`
 > (with `visual/`), `docs/changes.md` (CHG-01: no CI; CHG-02: performance checked on the owner's
 > development machine limited to 2 cores; CHG-03 and CHG-04: **Not a photo** in the
-> photo view and its message; CHG-05: the row of a folder inside another) and
+> photo view and its message; CHG-05: the row of a folder inside another; CHG-06 to
+> CHG-08: the full window explanation, and selecting; CHG-09: all photos in one list) and
 > `docs/03-hld.md`, with the ADRs it cites.
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F11, all built and merged, and **the rest of this
-> batch, F12 to F14**. Batches are detailed two or three at a time, just before they are built, using what the built
+> skeleton), F01 (performance baseline) and F02 to F12, all built and merged, and **the rest of this
+> batch, F13, F14 and F35**, in that order. Batches are detailed two or three at a time, just before they are built, using what the built
 > ones showed (`docs/process.md` §5); this one is larger at the owner's request. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
 > Fnn is built".
@@ -34,7 +35,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F11 (built); F12 to F14 (the rest of this batch)
+5. Detailed features: F00 to F12 (built); F13, F14 and F35 (the rest of this batch)
 
 ---
 
@@ -53,7 +54,10 @@
 - **Then the less common paths**: the Folders screen and stopping a folder, looking for new
   photos, gone files, skipped items, unreachable and swapped drives, files kept only online,
   larger text and high contrast, and Photopher's own failures and repair (F14 to F24).
-- **Should and Stretch last**, each its own low-priority feature: country (Should), seeing
+- **All photos in one list (F35) comes straight after F14**, although it is a Should: the owner asked for it after using F12,
+  and all it builds on exists by then. IDs are never renumbered, so the order of the rows in section 2 is the
+  build order, not the numbers.
+- **The other Should and the Stretch features last**, each its own low-priority feature: country (Should), seeing
   ignored images again, RAW, video, editing, AI, 50,000 photos and macOS/Linux.
 - **Small slices.** A slice is meant to be reviewable in one sitting. Where a UX flow is large, it
   is split by variation, and each part names the feature that finishes it.
@@ -85,9 +89,10 @@ lists only direct dependencies.
 | F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. (**Not a photo** for several at once, CHG-03, is left out for now: CHG-04.) | REQ-ALBUM-07 (p), 08, 11 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07, F11 | Must |
 | F13 | Full window mode | She looks at photos filling the window, steps with the arrow keys, and is told how it works. | REQ-BROWSE-10 (p), 11, 12, 13; REQ-SETTINGS-02 (p), 04 | F04, F07, F12 | Must |
 | F14 | The Folders screen and changing a folder's name | She sees the folders Photopher looks in, with their photo counts, and can change how Photopher names them. | REQ-SCAN-01 (p), 03 (p), 33 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F06, F12 | Must |
+| F35 | All photos in one list | She scrolls through all her photos in one list, newest first, with a heading for each month (CHG-09). | REQ-BROWSE-03 (p), 05 (p), 06 (p); REQ-GROUP-07 (p), 09 (p); REQ-ALBUM-07 (p), 11 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-02 (p) | F07, F12, F13 | Should |
 | F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. | REQ-SCAN-12 (p), 21, 27 (p); REQ-ALBUM-06 (p) | F09, F10, F14 | Must |
-| F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; what she was doing survives. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-ALBUM-07 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p) | F05, F12 | Must |
-| F17 | A photo's file has gone | A photo deleted by another program since Photopher last looked disappears with a plain explanation when she tries to use it. | REQ-SCAN-09 (p), 26 (p), 32 (p) | F16 | Must |
+| F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; what she was doing survives. **To settle when detailed (suggested, not decided):** hide **Look for new photos** while selecting, as **+ Add a folder** is (CHG-07; needs a `CHG-…`). Then only a plug-in check (F19) can start a lock while selecting, so M-07 and taking a gone photo out of the selection could move to F19. They are still needed. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-ALBUM-07 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p) | F05, F12 | Must |
+| F17 | A photo's file has gone | A photo deleted by another program since Photopher last looked disappears with a plain explanation when she tries to use it. **To settle when detailed (not decided):** M-32's "It is no longer selected." is probably not needed, because no photo can be opened while selecting. | REQ-SCAN-09 (p), 26 (p), 32 (p) | F16 | Must |
 | F18 | Files and folders that couldn't be read | She is told, in plain words, when something couldn't be read, and can see what. | REQ-SCAN-11 (p), 19 | F05, F14 | Must |
 | F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F16 | Must |
 | F20 | Whole drives and the same place on another drive | She can add a whole drive after a warning, and two drives with the same folder are told apart. | REQ-SCAN-01 (p), 04 (p), 23 (p), 24, 33 (p) | F19 | Must |
@@ -95,7 +100,7 @@ lists only direct dependencies.
 | F22 | Larger text and high contrast | She makes the text larger or the colours stronger, and Photopher follows her computer's own settings. **Owner check carried from F03:** with Windows high contrast on, a folder tile's hover text is a white box with black words and a black outline (style guide 7.13). | REQ-NFR-USE-07 (p), 08 (p), 11; REQ-SETTINGS-02 (p) | F13 | Must |
 | F23 | When Photopher itself goes wrong | A full disk, a stopped scan or a crash is explained in plain words, and nothing of hers is affected. | REQ-NFR-REL-01; REQ-NFR-USE-03 (p) | F16 | Must |
 | F24 | Backup and automatic repair | If Photopher's own information is damaged, it repairs itself from a backup, or starts again safely. | REQ-NFR-REL-02 | F23 | Must |
-| F25 | Show by country | She groups photos by the country they were taken in. | REQ-GROUP-07 (p), 08, 09 (p); REQ-BROWSE-03 (p), 05 (p); REQ-NFR-OFF-02 (p) | F07 | Should |
+| F25 | Show by country | She groups photos by the country they were taken in. **To settle when detailed:** it makes five choices in Show by, before **All photos** (CHG-09). The style guide allows for four, so check that they fit and whether they need to wrap. | REQ-GROUP-07 (p), 08, 09 (p); REQ-BROWSE-03 (p), 05 (p); REQ-NFR-OFF-02 (p) | F07 | Should |
 | F26 | See images she said are not photos | She finds an image she wrongly said is not a photo and marks it as a photo after all. | REQ-SCAN-28 | F09 | Stretch |
 | F27 | RAW camera files | Her Canon, Nikon and Sony RAW files appear as photos. | REQ-SCAN-14 | F04 | Stretch |
 | F28 | Videos | Her MP4 videos appear among her photos, marked as videos, and she can play and copy them. | REQ-SCAN-15; REQ-BROWSE-08, 09, 10 (p); REQ-SHARE-01 (p) | F13 | Stretch |
@@ -155,10 +160,10 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-33 | Must | F02, F03, F06, F14, F20 |
 | REQ-BROWSE-01 | Must | F00, F02, F03, F08 (no previews made for left-out images) |
 | REQ-BROWSE-02 | Must | F04, F16 (removed after a lock) |
-| REQ-BROWSE-03 | Must | F07, F25 (country choice) |
+| REQ-BROWSE-03 | Must | F07, F35 (all photos, CHG-09, Should part), F25 (country choice, Should part) |
 | REQ-BROWSE-04 | Must | F00, F02, F04 (details in the photo view), F07 |
-| REQ-BROWSE-05 | Must | F03, F07, F25 (country, Should part) |
-| REQ-BROWSE-06 | Must | F04, F07 (date and camera groups, loose photos), F10 (album sets), F32 (search results, Stretch part) |
+| REQ-BROWSE-05 | Must | F03, F07, F35 (all photos, no groups, CHG-09, Should part), F25 (country, Should part) |
+| REQ-BROWSE-06 | Must | F04, F07 (date and camera groups, loose photos), F10 (album sets), F35 (the list of all photos, Should part), F32 (search results, Stretch part) |
 | REQ-BROWSE-07 | Must | F04 |
 | REQ-BROWSE-08 | Stretch | F28 |
 | REQ-BROWSE-09 | Stretch | F28 |
@@ -172,9 +177,9 @@ requirement is left without a feature.** Flagged:
 | REQ-GROUP-04 | Must | F02, F03, F06 (nested tracked folders), F08 (left-out images), F09 (images she said are not photos), F19 (unreachable folders) |
 | REQ-GROUP-05 | Must | F03 |
 | REQ-GROUP-06 | Must | F07 |
-| REQ-GROUP-07 | Must | F07, F25 (place not known, Should part) |
+| REQ-GROUP-07 | Must | F07, F35 (undated photos in the list of all photos, Should part), F25 (place not known, Should part) |
 | REQ-GROUP-08 | Should | F25 |
-| REQ-GROUP-09 | Must | F03, F07, F25 (country, Should part) |
+| REQ-GROUP-09 | Must | F03, F07, F35 (the list of all photos, Should part), F25 (country, Should part) |
 | REQ-GROUP-11 | Must | F03 |
 | REQ-GROUP-12 | Stretch | F29 |
 | REQ-GROUP-13 | Should | F03 |
@@ -184,11 +189,11 @@ requirement is left without a feature.** Flagged:
 | REQ-ALBUM-04 | Must | F11 |
 | REQ-ALBUM-05 | Must | F10 |
 | REQ-ALBUM-06 | Must | F05 (missing rows keep memberships), F10, F15 (leaving albums when a folder is stopped), F19 (unavailable stay shown) |
-| REQ-ALBUM-07 | Must | F12, F16 (a selected photo removed, explained), F32 (search results, Stretch part) |
+| REQ-ALBUM-07 | Must | F12, F35 (in the list of all photos, Should part), F16 (a selected photo removed, explained), F32 (search results, Stretch part) |
 | REQ-ALBUM-08 | Must | F12 |
 | REQ-ALBUM-09 | Must | F11 |
 | REQ-ALBUM-10 | Must | F11 |
-| REQ-ALBUM-11 | Must | F12, F32 (search results, Stretch part) |
+| REQ-ALBUM-11 | Must | F12, F35 (in the list of all photos, Should part), F32 (search results, Stretch part) |
 | REQ-SHARE-01 | Must | F04, F28 (video part, Stretch) |
 | REQ-SHARE-03 | Stretch | F29 |
 | REQ-SHARE-05 | Stretch | F29 |
@@ -204,10 +209,10 @@ requirement is left without a feature.** Flagged:
 | REQ-AI-03 | Stretch | F31 |
 | REQ-AI-04 | Stretch | F32 |
 | REQ-AI-05 | Stretch | F32 |
-| REQ-SETTINGS-02 | Must | F02 (tracked folders and names), F07 (Show by), F13 ("don't show again"), F22 (text size, high contrast) |
+| REQ-SETTINGS-02 | Must | F02 (tracked folders and names), F07 (Show by), F13 ("don't show again"), F35 (All photos remembered, Should part), F22 (text size, high contrast) |
 | REQ-SETTINGS-04 | Must | F13 |
 | REQ-NFR-PERF-01 | Must | F01 (measured), F02 (first scan) |
-| REQ-NFR-PERF-02 | Must | F01 (measured), F03 (browsing, previews), F04 (photo open), F07 (changing Show by), F09 (the preview of an image marked as a photo) |
+| REQ-NFR-PERF-02 | Must | F01 (measured), F03 (browsing, previews), F04 (photo open), F07 (changing Show by), F09 (the preview of an image marked as a photo), F35 (scrolling through all photos, Should part) |
 | REQ-NFR-PERF-03 | Must | F01 (measured), F05 (startup check, warm file cache), F06 (owner's cold-cache startup check on the generated library), F16 (look for new photos) |
 | REQ-NFR-PERF-04 | Stretch | F33 |
 | REQ-NFR-PERF-05 | Stretch | F33 |
@@ -283,7 +288,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F11 are built and merged; their sections are kept as built. F12 to F14 are the rest of this batch.
+F00 to F12 are built and merged; their sections are kept as built. F13, F14 and then F35 are the rest of this batch.
 
 ### F00 Walking skeleton
 
@@ -2462,8 +2467,8 @@ there, and is told how it works.
 - **Settings** (S-07), its first version, opened by **Settings** at the bottom of the side bar. It has the **Full
   window** section (UX-30), with **Show the explanation again** when she has turned it off, and "About Photopher":
   "Photopher works entirely on your computer. It never uses the internet." Text size and High contrast come with
-  F22. The entry is greyed out while selecting (F12). Settings has no selecting, so F12's rule
-  applies: the **Undo** of M-17, or of M-02 for a selection, pressed here goes to My photos first, then brings the selection back.
+  F22. The entry is greyed out while selecting (F12). M-02's **Undo**, pressed here, takes the photos out
+  of the album and stays in Settings (CHG-07).
 - **HLD:** the builder records what it builds of C-FullWindowUi, C-SettingsUi, C-Nav and the waiting messages, and
   corrects C-KeyRouting's rule for an open dialog: the back button now works there, on Welcome too.
 
@@ -2510,7 +2515,7 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
 8. A damaged photo and one still loading show their boxes, and stepping and leaving still work.
 9. **Settings** shows the right Full window text for each choice. **Show the explanation again** is replaced by its "Done."
    line, and D-14 appears from the next entry on, also after a restart. An older settings file still loads.
-   M-02's and M-17's **Undo**, pressed in Settings, each go to My photos, selecting.
+   M-02's **Undo**, pressed in Settings after adding a selection, takes those photos out and stays in Settings.
 10. S-11 with D-14, M-23 and both edge controls, S-07, and the photo view's button row (from My photos and from an album, the album
     with a 40-letter name, whose **‹ Back to …** is laid out as in the scope) fit at 1024 × 640 in all four appearance combinations. **Leave full window** is never covered.
 11. The build, all automated tests and the build checks pass on the development machine.
@@ -2520,7 +2525,8 @@ C-Messages (p), C-PhotoUi (p), C-PhotoAccess, C-Shell (p), C-Kit (p), C-Theme (p
     edge controls, on light and dark photos; the taskbar stays visible. Turn the explanation off, restart, and turn
     it back on in Settings.
 
-**Depends on.** F04, F07 (the settings file), F12 (the side bar while selecting; through it F10's album sets).
+**Depends on.** F04, F07 (the settings file), F12 (the side bar while selecting; through it F10's album sets). Checked
+against F12 as built.
 
 **Priority.** Must.
 
@@ -2538,8 +2544,7 @@ them.
 
 **Scope: in.**
 - **Folders** (S-06, C-FoldersUi), opened by **Folders** in the side bar, above **Settings**. The entry is greyed out while
-  selecting (F12). Folders has no selecting, so F12's rule applies: M-02's or M-17's **Undo** pressed here goes to My
-  photos first, then brings the selection back.
+  selecting (F12). M-02's **Undo**, pressed here, takes the photos out of the album and stays in Folders (CHG-07).
 - **One row per chosen folder**, A to Z by its name in Photopher: the name, its full place, and "6,920 photos", "1 photo"
   or "0 photos". The count is what the folder covers in the snapshot: photos only, with its sub-folders, and without
   those of a chosen folder inside a hidden folder of it, which has its own row. A folder inside another has a row
@@ -2591,7 +2596,7 @@ C-Shell (p), C-BrowseUi (p: the add-a-folder flow used from here), C-Dialogs (p)
    photos doesn't change. Photos, albums and choices are the same, and the name holds after a restart.
 6. A photo's details still show the real folder name, and the folder on the computer keeps its name (hash test).
 7. With a full disk the name doesn't change. During a lock nothing here can be used, and while selecting the screen
-   can't be opened. M-02's and M-17's **Undo**, pressed in Folders, each go to My photos, selecting.
+   can't be opened. M-02's **Undo**, pressed in Folders after adding a selection, takes those photos out and stays in Folders.
 8. S-06 (long names and places, and empty) and D-17 with each reason line fit at 1024 × 640 in all four appearance
    combinations.
 9. The build, all automated tests and the build checks pass on the development machine.
@@ -2599,9 +2604,98 @@ C-Shell (p), C-BrowseUi (p: the add-a-folder flow used from here), C-Dialogs (p)
     folder's name and see it change in My photos.
 
 **Depends on.** F06, F12 (the side bar while selecting; through it F09's choices and F10's albums, which a new name must
-leave alone).
+leave alone). Checked against F12 as built.
 
 **Priority.** Must.
 
 **Deferred questions.**
 1. **The row of a folder inside another.** Settled by the owner: the count, then the sentence (CHG-05).
+
+---
+
+### F35 All photos in one list
+
+**Goal.** She scrolls through all her photos in one long list, newest first, with a heading where each month starts.
+
+**Scope: in.**
+- **All photos** in Show by (CHG-09), the last choice, after **Camera**. Choosing it starts at the top of the list. Pressing it
+  when it is already chosen does nothing, as with the other choices. Like them, it is saved first and then shown, and used again at the next start (F07). REQ-BROWSE-03, quoted: "The
+  default grouping is **folder location**. It is used the first time the app is used."
+- **The list**: every photo My photos shows, once each, in the photo order used everywhere. No group tiles. REQ-GROUP-09,
+  quoted: "Photos are ordered by their exact date and time taken, newest first." "If two photos have exactly the same date and
+  time, they are ordered by full file path, A to Z."
+- **Headings.** "December 2019" before the first photo of each month that has photos. A month's photos start on a new row under
+  it. Headings scroll away with the photos and can't be clicked. Photos with no date come last, under "Date not known" and its
+  reason, as when showing by Date taken.
+- **One level.** The path says "My photos". There is no **Up**, and Escape and the mouse's back button do nothing in the list.
+- **The photo view and full window mode** step through the whole list, across months and into the undated photos. The count,
+  "photo N of M", is of every photo. **‹ Back to My photos** returns to the same scroll position, as from any top level.
+- **Selecting** works as in every grid (F12). The headings don't change and show no counts.
+- **Photos arriving while she looks** (a folder being added, the startup check). At the top of the list she stays at the top and sees
+  newer photos appear there. Further down, what she is looking at stays put.
+- **Scrolling a very long list. Unproven until built, so tried first:** dragging the scroll bar from end to end of 10,000
+  photos with headings between them. The bar must stay under the pointer during a drag and
+  reach both ends; small changes in its size are fine. If the standard grid and scroll bar can't do it, the builder stops and reports.
+- **HLD:** the builder records the new Show by value and its key, and that a level can now say where headings go among
+  its photos (HLD 2.3 gives a level one list of photos under one heading). This change to C-Grouping's output is expected.
+
+**Scope: out.**
+- Sort choices, a second way of sorting, and headings by folder or camera: only if the owner still misses them.
+- Headings that stay in view while scrolling (deferred question 1), selecting a whole month, and jumping to a date: **Date taken**
+  is the way to a known month.
+- **Country**, which will go before **All photos** (F25). Faded photos (F19). What a lock does to an open photo (F16). 50,000
+  photos (F33).
+
+**Requirements covered.** As changed by CHG-09: REQ-BROWSE-03 (p: the All photos choice), REQ-BROWSE-05 (p: this choice), REQ-BROWSE-06 (p:
+the list as one set); REQ-GROUP-07 (p: undated photos in the list), REQ-GROUP-09 (p: the list's order); REQ-ALBUM-07 (p) and 11
+(p: selecting in the list); REQ-SETTINGS-02 (p: the choice remembered); REQ-NFR-PERF-02 (p: scrolling through all photos).
+
+**UX items covered.** All as changed by CHG-09.
+- **UX-07** (p: the new choice; "While selecting" and "Next start" for it). **UX-08** steps 3 and 5, and **UX-29** steps 4 to 6, for a photo
+  opened from the list. **UX-14** (p: selecting in the list).
+- **S-02** (p: the list); **S-03** and **S-11** (p: the list as the set); **S-10** (p: ux.md 3.4 "The view does not change", for the list).
+- **ux.md 3.1** "Parts of the top bar" item 3; **3.2** "Photos second" (month headings, "Date not known"); **4.2** rules 2, 4, 6 and
+  9; section 7, row "Show by"; **T-10**.
+- **Visual items**: style guide 7.3 (Show by), 7.7 (top bar wrapping, section headings), 7.8 (Show by in the path row), 7.6 (photo
+  tile), 7.13 (scroll bars); V-D18; V-T07, V-T08.
+
+**Components touched.** C-Domain (p: Show by value, key), C-Grouping (p), C-Prefs (p), C-SettingsFile (p), C-Nav (p), C-BrowseUi (p),
+C-PhotoUi (p), C-FullWindowUi, C-Selection, C-ThumbCache, C-Kit (p), C-Strings.
+
+**Acceptance criteria.**
+1. Show by has **All photos** last, at every level and on the empty states. A first start still shows Folder. Pressing **All
+   photos** from inside any group shows the top of the list and marks it as chosen. Pressing it again does nothing. The path says
+   "My photos", there is no **Up**, Escape and the mouse's back button do nothing in the list, and headings don't react to clicks.
+2. On a mixed library, the list holds every photo exactly once, in the fixed order. Each month with photos has one heading,
+   newest first, and no other month has one. The same month in two years has two headings.
+3. Undated photos are last, under "Date not known" and its reason, whatever their file dates. With no undated photo that heading
+   doesn't show; with no dated photo it is the only one.
+4. A photo opened from the list steps across a month's end and into the undated photos, in the photo view and in full window mode.
+   **Previous** is greyed out only at the list's first photo, **Next** only at its last. The count "photo N of M" is of all photos.
+5. **‹ Back to My photos** returns to the same scroll position, also deep in the list. So does going to an album, Folders or
+   Settings and back to **My photos**.
+6. After closing and reopening, the list shows from the top, the startup check's lock included, and Folder never shows
+   first. M-19's **Show them** switches to Folder.
+7. While a folder is being added, its photos appear in their places, with new headings where needed: at the top of the list she
+   stays at the top, and further down what she is looking at stays put. **Not a photo** on a month's
+   only photo takes its heading away too.
+8. Photos ticked in the list are ticked in their folder, month and album, and the other way round. Starting and stopping keep
+   the scroll position. Quick ticks and double-clicks work as in F12.
+9. The top bar with four choices, the path row with them while selecting, and the list with month headings and "Date not known" fit
+   at 1024 × 640 in all four appearance combinations.
+10. The build, all automated tests and the build checks pass on the development machine.
+11. **Owner check**, limited to 2 cores (CHG-02), with the generated 10,000-photo library: switch to **All photos** and back, scroll
+    with the wheel and drag the scroll bar from end to end, with no lag the owner can notice and a scroll bar that is easy
+    to grab. Previews appear within 5 seconds of
+    coming into view (REQ-NFR-PERF-02). Open a photo deep in the list, step, and go back. Select photos from several months.
+
+**Depends on.** F07 (Show by, the settings file), F12 (selecting), F13 (full window mode). Check when F13 is built: full
+window mode takes its set from the photo view, so the list needs nothing special there. Check when F14 is built: going to
+Folders and back keeps the place in My photos.
+
+**Priority.** Should: the owner asked for it, but the first release would be acceptable without it.
+
+**Deferred questions.**
+1. **Should the month stay in view while scrolling?** Suggested: no, headings scroll with the photos, which is the simplest build. The
+   owner judges at the F35 review, with the 10,000-photo library. If she loses track of where she is in a long month, the
+   heading of the month on screen could stay at the top (a `CHG-…`).

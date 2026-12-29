@@ -119,3 +119,30 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   selected keeps its photo count.
 - **Changes.** Adds to `ux.md` 3.2 (group tiles), 3.3 and UX-14; style guide 7.6 (group tile).
 - **Approved.** Owner, F12 review (2026-12-29).
+
+### CHG-09: All photos in one list
+
+- **Date.** 2026-12-29
+- **Change.** Show by gains a choice, **All photos**, always the last one (after **Country**, once that is built). It shows
+  every photo in one scrollable list, with no group tiles:
+  - the photos are in the usual order, newest taken first, under a heading for each month that has photos: "**December 2019**".
+    The headings scroll with the photos and can't be clicked;
+  - photos with no date taken come last, under the usual "**Date not known**" heading and its reason;
+  - the list is one level: the path says "My photos", and there is no **Up**;
+  - a photo opened from it steps through the whole list, across months and into the undated photos. The count, "photo 2 of 10,000",
+    is of them all, and **‹ Back to My photos** returns to the same scroll position.
+
+  It shows no new message. Choosing it starts at the top of the list; pressing it when it is already chosen does
+  nothing. Like the other choices, it is remembered between uses.
+
+  **Unchanged:** Folder is the choice on first use. The photo order is fixed, and there are no sort choices. The other
+  choices, albums and M-19's **Show them** (which switches to Folder) work as before.
+- **Changes.** REQ-BROWSE-03 (one more choice) and REQ-BROWSE-05 (this choice makes no groups); REQ-BROWSE-06 (the
+  list counts as one group for stepping); REQ-GROUP-02, 07 and 09 (no tiles before the photos; the photo order is the same);
+  REQ-SETTINGS-02 (the choice is remembered). `ux.md` 3.1 (item 3), 3.2 (no group tiles; month headings), 4.2 rules 4 and 6, S-02, UX-07, UX-08
+  (steps 3 and 5), T-10 and the "Show by" row of section 7; style guide 7.3 and 7.7 (one more button in Show by; month
+  headings look like the other section headings).
+- **Retires.** The criterion "There is never a choice to not group at all" of REQ-BROWSE-03, and the out-of-scope bullet "A 'no
+  grouping' choice or list of all photos" (`01-requirements.md`).
+- **Approved.** Awaiting the owner's approval at this review (plan change after F12). The owner has approved the idea (F12
+  review, 2026-12-29).
