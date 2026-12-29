@@ -145,3 +145,14 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 - **Retires.** The criterion "There is never a choice to not group at all" of REQ-BROWSE-03, and the out-of-scope bullet "A 'no
   grouping' choice or list of all photos" (`01-requirements.md`).
 - **Approved.** Owner, plan check after F12 (2026-12-29).
+
+### CHG-10: The smallest photo in the photo view
+
+- **Date.** 2026-12-29
+- **Change.** In the photo view's narrow layout the photo area may shrink to 112 tall, not 160, so that the main buttons, now with
+  **Show in full window**, are never behind a message. This only happens in a small window with larger text and a very long
+  album name. In an area under 160 tall the box in a photo's place has 16 above and below its words, not 32. While a tall message
+  shows there, the reason line under the buttons may have to be scrolled to.
+- **Changes.** Style guide 7.3 (row "Photo view, narrow layout: photo area", and the smallest window) and 7.14 (the 160 minimum, and
+  the box's padding).
+- **Approved.** Waiting for the owner, F13 review.

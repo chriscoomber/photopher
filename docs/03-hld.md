@@ -1326,7 +1326,8 @@ search add their own sources later).
   return. A second press at the same spot within half a second of entering or leaving is ignored, so a double-click on
   **Show in full window** can't act on what comes under the pointer, nor one on **Leave full window**.
 - **C-KeyRouting**: full window mode comes after selecting and before Back in the Escape order. The controls in the mode
-  take no keyboard focus, so Tab, Enter and Space do nothing there. The back button is seen before any control
+  take no keyboard focus, so Tab, Enter and Space do nothing there. On leaving, the focus goes to the window, not back to
+  **Show in full window**: Escape and the arrows work at once, and the first Tab starts from the top. The back button is seen before any control
   under the pointer, on Welcome's dialogs too.
 - **D-14** is an ordinary dialog to the window root and the keyboard, but has no scrim, and the controls of the mode
   stay usable around it. D-15 must come above it.
@@ -1335,7 +1336,8 @@ search add their own sources later).
 - **C-Kit**: a button's words may wrap, with ordinary line spacing and padding, so **‹ Back to …** fits any album's name.
   With **Show in full window** the photo view's buttons take two lines more often. So that they stay clear of the message
   bar with a very long name and larger text, the photo area may shrink to 112 there (the style guide's 160 was
-  "never reached" before). Narrow Previous and Next grow together when their words wrap.
+  "never reached" before). In an area under 160 the box in a photo's place has 16 above and below its words instead of 32,
+  so they are never cut off, and the area has the same size for every photo. Narrow Previous and Next grow together when their words wrap.
 
 #### ai (AI edition only)
 

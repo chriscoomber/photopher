@@ -303,6 +303,8 @@ class ThemeTest {
         s("bigStepWidth", { it.bigStepWidth }, 88, 104),
         s("bigStepMinHeight", { it.bigStepMinHeight }, 160),
         s("narrowStepWidth", { it.narrowStepWidth }, 128, 160),
+        s("photoAreaMinHeight", { it.photoAreaMinHeight }, 112),
+        s("photoMessageBoxRoomyArea", { it.photoMessageBoxRoomyArea }, 160),
         s("narrowStepHeight", { it.narrowStepHeight }, 44, 52),
         s("detailsPanelWidth", { it.detailsPanelWidth }, 280, 320),
         s("reasonLineHeight", { it.reasonLineHeight }, 24, 30),

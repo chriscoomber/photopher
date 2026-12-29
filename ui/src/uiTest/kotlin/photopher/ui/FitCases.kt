@@ -546,6 +546,22 @@ val fitCases: List<FitCase> = listOf(
         userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 12, act = { openAlbum(1); openPhotoOfAlbum(2) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, 1, 2, 3)))) },
     FitCase(
+        "a damaged photo of an album with the widest name, beside a message", false,
+        uiTexts = listOf("This photo can't be shown.", "The file may be damaged.", "Can't show this photo. The file may be damaged.", "Show in full window", "Undo"),
+        userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 14,
+        act = {
+            openAlbum(1)
+            openPhotoOfAlbum(2)
+            mainClock.advanceTimeBy(600)
+            onNode(hasTestTag(photopher.ui.photo.TAKE_OUT_OF_ALBUM_TAG)).performClick()
+            awaitUntil("the damaged photo beside it") { isThere(photopher.ui.kit.PHOTO_MESSAGE_BOX_TAG) }
+            awaitUntil("the message") { isThere(photopher.ui.kit.MESSAGE_BAR_TAG) }
+            mainClock.advanceTimeBy(600)
+        },
+    ) {
+        Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, 1, 2, 3)))).also { it.pictures.damaged += photopher.core.photo.PhotoId(3) }
+    },
+    FitCase(
         "a photo of a folder", false,
         uiTexts = listOf("Copy picture", "Add to album…", "Not a photo", "Show in full window", "Back to Pictures"),
         userTexts = listOf("Pictures"), clickables = 12, enter = listOf("Pictures"), act = { openPhotoTile(1) },
