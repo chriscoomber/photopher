@@ -6,13 +6,14 @@
 > (with `visual/`), `docs/changes.md` (CHG-01: no CI; CHG-02: performance checked on the owner's
 > development machine limited to 2 cores; CHG-03 and CHG-04: **Not a photo** in the
 > photo view and its message; CHG-05: the row of a folder inside another; CHG-06 to
-> CHG-08: the full window explanation, and selecting; CHG-09: all photos in one list) and
+> CHG-08: the full window explanation, and selecting; CHG-09: all photos in one list;
+> CHG-10: the smallest photo in the photo view) and
 > `docs/03-hld.md`, with the ADRs it cites.
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F12, all built and merged, and **the rest of this
-> batch, F13, F14 and F35**, in that order. Batches are detailed two or three at a time, just before they are built, using what the built
+> skeleton), F01 (performance baseline) and F02 to F13, all built and merged, and **the rest of this
+> batch, F14 and F35**, in that order. Batches are detailed two or three at a time, just before they are built, using what the built
 > ones showed (`docs/process.md` §5); this one is larger at the owner's request. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
 > Fnn is built".
@@ -35,7 +36,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F12 (built); F13, F14 and F35 (the rest of this batch)
+5. Detailed features: F00 to F13 (built); F14 and F35 (the rest of this batch)
 
 ---
 
@@ -94,7 +95,7 @@ lists only direct dependencies.
 | F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; what she was doing survives. **To settle when detailed (suggested, not decided):** hide **Look for new photos** while selecting, as **+ Add a folder** is (CHG-07; needs a `CHG-…`). Then only a plug-in check (F19) can start a lock while selecting, so M-07 and taking a gone photo out of the selection could move to F19. They are still needed. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-ALBUM-07 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p) | F05, F12 | Must |
 | F17 | A photo's file has gone | A photo deleted by another program since Photopher last looked disappears with a plain explanation when she tries to use it. **To settle when detailed (not decided):** M-32's "It is no longer selected." is probably not needed, because no photo can be opened while selecting. | REQ-SCAN-09 (p), 26 (p), 32 (p) | F16 | Must |
 | F18 | Files and folders that couldn't be read | She is told, in plain words, when something couldn't be read, and can see what. | REQ-SCAN-11 (p), 19 | F05, F14 | Must |
-| F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F16 | Must |
+| F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. **From F13:** full window mode takes the place of the whole screen, so a lock starting there shows nothing yet, though input is held back. F19 draws the veil and panel over it. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F16 | Must |
 | F20 | Whole drives and the same place on another drive | She can add a whole drive after a warning, and two drives with the same folder are told apart. | REQ-SCAN-01 (p), 04 (p), 23 (p), 24, 33 (p) | F19 | Must |
 | F21 | Files kept only online | Photos kept only online are never downloaded or shown, and the Folders screen says so in one plain line. | REQ-SCAN-01 (p), 30 (p), 32 (p) | F14, F17 | Must |
 | F22 | Larger text and high contrast | She makes the text larger or the colours stronger, and Photopher follows her computer's own settings. **Owner check carried from F03:** with Windows high contrast on, a folder tile's hover text is a white box with black words and a black outline (style guide 7.13). | REQ-NFR-USE-07 (p), 08 (p), 11; REQ-SETTINGS-02 (p) | F13 | Must |
@@ -103,7 +104,7 @@ lists only direct dependencies.
 | F25 | Show by country | She groups photos by the country they were taken in. **To settle when detailed:** it makes five choices in Show by, before **All photos** (CHG-09). The style guide allows for four, so check that they fit and whether they need to wrap. | REQ-GROUP-07 (p), 08, 09 (p); REQ-BROWSE-03 (p), 05 (p); REQ-NFR-OFF-02 (p) | F07 | Should |
 | F26 | See images she said are not photos | She finds an image she wrongly said is not a photo and marks it as a photo after all. | REQ-SCAN-28 | F09 | Stretch |
 | F27 | RAW camera files | Her Canon, Nikon and Sony RAW files appear as photos. | REQ-SCAN-14 | F04 | Stretch |
-| F28 | Videos | Her MP4 videos appear among her photos, marked as videos, and she can play and copy them. | REQ-SCAN-15; REQ-BROWSE-08, 09, 10 (p); REQ-SHARE-01 (p) | F13 | Stretch |
+| F28 | Videos | Her MP4 videos appear among her photos, marked as videos, and she can play and copy them. **From F13, to settle when detailed:** controls in full window mode take no keyboard focus, and Space and Enter do nothing there, so decide how the play controls work with the keyboard. | REQ-SCAN-15; REQ-BROWSE-08, 09, 10 (p); REQ-SHARE-01 (p) | F13 | Stretch |
 | F29 | Edit: turn, crop and save a copy | She turns or crops a photo and saves the result as a copy, which appears in **Photopher copies** and in the original's albums. | REQ-EDIT-01, 02, 03, 04, 06; REQ-SHARE-03, 05, 06; REQ-GROUP-12; REQ-SCAN-07 (p), 09 (p) | F10, F16 | Stretch |
 | F30 | Change the original | She applies an edit to her original after confirming, safely even if interrupted. | REQ-EDIT-05; REQ-NFR-USE-05; REQ-NFR-SAFE-03 | F29 | Stretch |
 | F31 | AI edition: work out what is in each photo | In the AI edition, each photo's contents are worked out during the scan, offline. | REQ-AI-01 (p), 02, 03; REQ-NFR-OFF-02 (p) | F05 | Stretch |
@@ -288,7 +289,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F12 are built and merged; their sections are kept as built. F13, F14 and then F35 are the rest of this batch.
+F00 to F13 are built and merged; their sections are kept as built. F14 and then F35 are the rest of this batch.
 
 ### F00 Walking skeleton
 
@@ -2443,7 +2444,8 @@ there, and is told how it works.
 - **Show in full window** (UX-29 step 1), last in the photo view's button row and 24 from the others (V-D32), however the
   photo was opened, also while it is loading or damaged.
 - **‹ Back to …** with a long album name (40 letters, larger text) wraps to two cramped lines, since F10. F13 works on this
-  screen, so it fixes that: one line where the window has room for it, else two lines with normal line spacing and padding.
+  screen, so it fixes that: one line where the window has room for it, else two lines with normal line spacing and padding. So that a message never covers
+  the buttons, the photo may shrink to 112 tall there (CHG-10).
 - **Full window mode** (S-11, C-FullWindowUi): the whole photo on the dark Stage, edge to edge, and **Leave full window**
   always at the top right. REQ-BROWSE-10, quoted: "Full window mode fills only the app's window. It does not cover the
   rest of the screen". Everything else is hidden. Loading and damaged photos show the photo view's boxes.
@@ -2489,7 +2491,7 @@ the "don't show again" choice), REQ-SETTINGS-04.
   "A scan lock starts" (F19), "Stepping to a photo whose file has gone" (F17).
 - **UX-30**, except editing (F29). **UX-08** step 4 (p: **Show in full window**).
 - **S-11** (p); **S-07** (p); **D-14**; **M-23**; **ux.md 3.1** rows "Full window mode" and "Settings"; **3.5** "In full window
-  mode" (p); **4.2** rules 1, 6 and 9 for S-11 and Settings, and rule 9's back button for every dialog; **CHG-06**; **T-14**, **T-15**.
+  mode" (p); **4.2** rules 1, 6 and 9 for S-11 and Settings, and rule 9's back button for every dialog; **CHG-06**; **CHG-10**; **T-14**, **T-15**.
 - **Visual items**: style guide 7.15 (all but video, the lock and M-09), 7.12 (Settings page, Full window section), 7.14
   (**Show in full window**), section 9; V-D32 to V-D39; V-T21, V-T22.
 
@@ -2579,7 +2581,7 @@ Folders), REQ-SCAN-33 (p: changing the name, and the name in the list); REQ-NFR-
 - **Visual items**: style guide 7.12 (Folders), 7.4 (name boxes), 7.5, 7.9; V-D48, V-D49.
 
 **Components touched.** C-FoldersUi (p), C-Tracking (p: `rename`), C-NameRules (p), C-CatalogDb (p), C-Library (p), C-Nav (p),
-C-Shell (p), C-BrowseUi (p: the add-a-folder flow used from here), C-Dialogs (p), C-Kit (p: row card), C-Strings.
+C-KeyRouting (p), C-Shell (p), C-BrowseUi (p: the add-a-folder flow used from here), C-Dialogs (p), C-Kit (p: row card), C-Strings.
 
 **Acceptance criteria.**
 1. **Folders** lists every chosen folder A to Z by its name in Photopher, with its place and count. The count equals its
@@ -2590,21 +2592,23 @@ C-Shell (p), C-BrowseUi (p: the add-a-folder flow used from here), C-Dialogs (p)
    appears during the lock, its count goes up, and the screen stays. M-19's **Show them** goes to My photos.
 4. D-17 opens with the current name selected and the place under it, and follows M-30 for an empty name, one used by
    another folder, and 40 letters. The unchanged name, or one changed only in capitals or end spaces, saves and closes.
-   **Cancel** and Escape change nothing.
+   **Cancel**, Escape and the mouse's back button (F13) change nothing. A double-click on **Change name**, or on a button of D-17, counts
+   once: its second click presses nothing in the dialog or on the screen behind it.
 5. After a change, the row and the top-level tile are in their new A to Z places, and the path, **Up**, a combined chain's
    first part and S-12's headings use the new name, with no lock and no message. For a folder inside another, My
    photos doesn't change. Photos, albums and choices are the same, and the name holds after a restart.
 6. A photo's details still show the real folder name, and the folder on the computer keeps its name (hash test).
 7. With a full disk the name doesn't change. During a lock nothing here can be used, and while selecting the screen
    can't be opened. M-02's **Undo**, pressed in Folders after adding a selection, takes those photos out and stays in Folders.
-8. S-06 (long names and places, and empty) and D-17 with each reason line fit at 1024 × 640 in all four appearance
+8. S-06 (long names and places, and empty), D-17 with each reason line, and the side bar with its new entry (also with several albums, and
+   while selecting) fit at 1024 × 640 in all four appearance
    combinations.
 9. The build, all automated tests and the build checks pass on the development machine.
 10. **Owner check** in the running app: the counts match the tiles in My photos; add a folder from this screen; change a
     folder's name and see it change in My photos.
 
 **Depends on.** F06, F12 (the side bar while selecting; through it F09's choices and F10's albums, which a new name must
-leave alone). Checked against F12 as built.
+leave alone). Checked against F12 and F13 as built: **Settings** is in the side bar, and **Folders** goes in above it.
 
 **Priority.** Must.
 
@@ -2660,7 +2664,7 @@ the list as one set); REQ-GROUP-07 (p: undated photos in the list), REQ-GROUP-09
   tile), 7.13 (scroll bars); V-D18; V-T07, V-T08.
 
 **Components touched.** C-Domain (p: Show by value, key), C-Grouping (p), C-Prefs (p), C-SettingsFile (p), C-Nav (p), C-BrowseUi (p),
-C-PhotoUi (p), C-FullWindowUi, C-Selection, C-ThumbCache, C-Kit (p), C-Strings.
+C-PhotoUi (p), C-Selection, C-ThumbCache, C-Kit (p), C-Strings. C-FullWindowUi needs tests only.
 
 **Acceptance criteria.**
 1. Show by has **All photos** last, at every level and on the empty states. A first start still shows Folder. Pressing **All
@@ -2689,8 +2693,8 @@ C-PhotoUi (p), C-FullWindowUi, C-Selection, C-ThumbCache, C-Kit (p), C-Strings.
     to grab. Previews appear within 5 seconds of
     coming into view (REQ-NFR-PERF-02). Open a photo deep in the list, step, and go back. Select photos from several months.
 
-**Depends on.** F07 (Show by, the settings file), F12 (selecting), F13 (full window mode). Check when F13 is built: full
-window mode takes its set from the photo view, so the list needs nothing special there. Check when F14 is built: going to
+**Depends on.** F07 (Show by, the settings file), F12 (selecting), F13 (full window mode). Checked against F13 as
+built: full window mode steps through the photo view's set, end notices included, so the list needs nothing special there. Check when F14 is built: going to
 Folders and back keeps the place in My photos.
 
 **Priority.** Should: the owner asked for it, but the first release would be acceptable without it.
