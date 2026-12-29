@@ -280,6 +280,8 @@ private fun AppContent(parts: UiParts) {
                 .inputGate(locked)
                 .ignoresSecondAtSpot(
                     spots, Theme.spacing.s2, selecting = selecting::isSelecting, fullWindow = nav.fullWindow::value,
+                    // Every dialog that a button of a row or page opens belongs here, unless it has a guard of its own: otherwise the
+                    // second click of a double-click can press a button in it.
                     folderDialog = { addFolder.dialog.value != null || changeName.dialog.value != null || welcome.dialog.value != null },
                 )
                 // After the gate, so a press it consumed during a lock is seen as consumed here.

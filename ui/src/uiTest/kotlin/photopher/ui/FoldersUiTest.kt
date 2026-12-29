@@ -340,20 +340,27 @@ class FoldersUiTest {
 
     @Test
     fun `a double-click on a row's Change name opens the dialog and presses nothing in it, wherever the row is`() {
-        // Every height of the row's button against the dialog: some put Cancel or the main button under the pointer.
+        // Many heights of the row's button against the dialog: some put a button of the dialog under the pointer.
+        var overAButton = 0
         for (height in 560..900 step 40) runDesktopComposeUiTest(660, height) {
             val rig = rig()
             showApp(rig, startOnWelcome = false)
             openFolders()
             for (id in listOf(4L, 1L)) {
                 if (onNode(hasTestTag(changeName(id))).getUnclippedBoundsInRoot().bottom.value > height) continue
+                val row = onNode(hasTestTag(changeName(id))).getUnclippedBoundsInRoot()
+                val x = (row.left + row.right) / 2
+                val y = (row.top + row.bottom) / 2
                 doubleClickOn(changeName(id))
                 assertTrue(isThere(DIALOG_TAG), "the second click closed the dialog of $id at $height")
+                val buttons = listOf(onNode(hasTestTag(DIALOG_MAIN_TAG)), onNode(hasText("Cancel").and(hasClickAction()))).map { it.getUnclippedBoundsInRoot() }
+                if (buttons.any { x in it.left..it.right && y in it.top..it.bottom }) overAButton++
                 assertEquals(emptyList(), rig.naming.calls.toList())
                 press(Key.Escape)
                 mainClock.advanceTimeBy(600)
             }
         }
+        assertTrue(overAButton > 0, "no second click was over a button of the dialog, so nothing was tested")
     }
 
     @Test
