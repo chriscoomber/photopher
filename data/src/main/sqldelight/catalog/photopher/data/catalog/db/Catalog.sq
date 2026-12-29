@@ -99,6 +99,32 @@ CREATE TABLE skipped_item (
   UNIQUE (drive_id, path_key)
 );
 
+-- Everything below is asked or deleted when a folder is no longer used.
+folderLinksOnDrive:
+SELECT id, path, path_key, parent_id FROM folder WHERE drive_id = ?;
+
+imagesIn:
+SELECT id FROM image_file WHERE folder_id = ?;
+
+deleteImagesIn:
+DELETE FROM image_file WHERE folder_id = ?;
+
+deleteFolder:
+DELETE FROM folder WHERE id = ?;
+
+deleteTrackedFolder:
+DELETE FROM tracked_folder WHERE id = ?;
+
+deleteDriveIfUnused:
+DELETE FROM drive
+WHERE id = :drive
+  AND NOT EXISTS (SELECT 1 FROM tracked_folder WHERE drive_id = :drive)
+  AND NOT EXISTS (SELECT 1 FROM folder WHERE drive_id = :drive)
+  AND NOT EXISTS (SELECT 1 FROM skipped_item WHERE drive_id = :drive);
+
+presentChoicesIn:
+SELECT COUNT(*) FROM image_file WHERE folder_id = ? AND presence = 'PRESENT' AND user_verdict IS NOT NULL;
+
 insertDriveIfAbsent:
 INSERT INTO drive(identity, label) VALUES (?, ?) ON CONFLICT(identity) DO NOTHING;
 

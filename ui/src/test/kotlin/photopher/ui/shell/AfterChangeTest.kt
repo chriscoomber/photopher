@@ -13,6 +13,7 @@ import photopher.core.grouping.GroupKey
 import photopher.core.grouping.Grouping
 import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
+import photopher.core.library.TrackedFolder
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.core.place.TrackedFolderId
@@ -79,7 +80,9 @@ class AfterChangeTest {
         return Rig(outcomes, messages, nav, after, file, prefs, snapshot, grouping, cpu, choice)
     }
 
-    private fun finished(photos: Int, alreadyInsideOf: String? = null, newPhotos: Int = photos, leftOut: Int = 0) =
+    private val outer = trackedFolder(7, "C:\\Pictures", "Pictures")
+
+    private fun finished(photos: Int, alreadyInsideOf: TrackedFolder? = null, newPhotos: Int = photos, leftOut: Int = 0) =
         LockOutcome.Finished(
             LockJob.FolderAdded(holidaysId, "Holidays"),
             ScanResult.Finished(emptyList(), emptyList(), newPhotos, 0, addedFolder = AddedFolderSummary(photos, alreadyInsideOf, leftOut)),
@@ -116,8 +119,8 @@ class AfterChangeTest {
     @Test
     fun `a folder already inside another keeps its own wording, whatever was left out`() = runTest {
         val r = rig()
-        r.outcomes.emit(finished(0, alreadyInsideOf = "Pictures", newPhotos = 0, leftOut = 4)); runCurrent()
-        assertEquals(FolderAddedNotice.AlreadyInside("Pictures"), (r.messages.notices.value.single() as FolderAddedNotice).outcome)
+        r.outcomes.emit(finished(0, alreadyInsideOf = outer, newPhotos = 0, leftOut = 4)); runCurrent()
+        assertEquals(FolderAddedNotice.AlreadyInside(outer.id, "Pictures"), (r.messages.notices.value.single() as FolderAddedNotice).outcome)
     }
 
     @Test
@@ -136,8 +139,8 @@ class AfterChangeTest {
     @Test
     fun `a folder whose photos were already in Photopher raises the already-inside notice naming the outer folder`() = runTest {
         val r = rig()
-        r.outcomes.emit(finished(0, alreadyInsideOf = "Pictures", newPhotos = 0)); runCurrent()
-        assertEquals(FolderAddedNotice.AlreadyInside("Pictures"), (r.messages.notices.value.single() as FolderAddedNotice).outcome)
+        r.outcomes.emit(finished(0, alreadyInsideOf = outer, newPhotos = 0)); runCurrent()
+        assertEquals(FolderAddedNotice.AlreadyInside(outer.id, "Pictures"), (r.messages.notices.value.single() as FolderAddedNotice).outcome)
     }
 
     @Test

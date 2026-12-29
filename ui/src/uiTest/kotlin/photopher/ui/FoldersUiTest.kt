@@ -39,6 +39,7 @@ import photopher.ui.albums.albumChoiceTag
 import photopher.ui.folders.FOLDERS_ADD_TAG
 import photopher.ui.folders.changeNameTag
 import photopher.ui.folders.folderRowTag
+import photopher.ui.folders.stopUsingTag
 import photopher.ui.kit.DIALOG_MAIN_TAG
 import photopher.ui.kit.DIALOG_TAG
 import photopher.ui.kit.FOLDERS_PAGE_TAG
@@ -342,7 +343,7 @@ class FoldersUiTest {
     fun `a double-click on a row's Change name opens the dialog and presses nothing in it, wherever the row is`() {
         // Many heights of the row's button against the dialog: some put a button of the dialog under the pointer.
         var overAButton = 0
-        for (height in 560..900 step 40) runDesktopComposeUiTest(660, height) {
+        for (height in 560..900 step 40) runDesktopComposeUiTest(1024, height) {
             val rig = rig()
             showApp(rig, startOnWelcome = false)
             openFolders()
@@ -367,11 +368,11 @@ class FoldersUiTest {
     fun `a double-click on a button of the dialog presses nothing behind it`() {
         for (button in listOf(DIALOG_MAIN_TAG, "Cancel")) {
             var overARow = 0
-            for (height in 560..900 step 40) runDesktopComposeUiTest(660, height) {
+            for (height in 560..900 step 40) runDesktopComposeUiTest(1024, height) {
                 val rig = rig()
                 showApp(rig, startOnWelcome = false)
                 openFolders()
-                val behind = (1L..4L).map { onNode(hasTestTag(changeName(it))).getUnclippedBoundsInRoot() }
+                val behind = (1L..4L).flatMap { listOf(changeName(it), stopUsingTag(TrackedFolderId(it))) }.map { onNode(hasTestTag(it)).getUnclippedBoundsInRoot() }
                 openChangeName(4)
                 val node = if (button == DIALOG_MAIN_TAG) onNode(hasTestTag(button)) else onNode(hasText(button).and(hasClickAction()))
                 val at = node.getUnclippedBoundsInRoot()

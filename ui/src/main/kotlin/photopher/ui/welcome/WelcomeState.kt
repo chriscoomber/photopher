@@ -79,13 +79,13 @@ class WelcomeState(
     // True from a press of Choose a different folder… until its dialog closes, so one press opens one picker.
     private var picking = false
     private var picked: PickedFolder? = null
-    private val dialogState = MutableStateFlow<FolderDialog?>(null)
+    private val dialogState = MutableStateFlow<FolderDialog.AfterPicking?>(null)
 
     /** What to show now. */
     val view: StateFlow<WelcomeView> get() = state
 
     /** The naming dialog (or "Already in Photopher") open now, or null. */
-    val dialog: StateFlow<FolderDialog?> get() = dialogState
+    val dialog: StateFlow<FolderDialog.AfterPicking?> get() = dialogState
 
     /** Asks for the suggestions, once: a second call does nothing. */
     fun load() {

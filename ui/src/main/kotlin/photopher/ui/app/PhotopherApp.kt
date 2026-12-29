@@ -57,6 +57,7 @@ import photopher.core.ports.FolderPicker
 import photopher.core.work.LockOutcome
 import photopher.services.tracking.FolderAdding
 import photopher.services.tracking.FolderNaming
+import photopher.services.tracking.FolderStopping
 import photopher.services.tracking.FolderTracking
 import photopher.ui.albums.AlbumDialog
 import photopher.ui.albums.AlbumDialogView
@@ -68,6 +69,7 @@ import photopher.ui.dialogs.FolderDialogView
 import photopher.ui.dialogs.FolderPickStep
 import photopher.ui.folders.ChangeNameFlow
 import photopher.ui.folders.FoldersState
+import photopher.ui.folders.StopFolderFlow
 import photopher.ui.kit.DialogHost
 import photopher.ui.nav.DialogInput
 import photopher.ui.fullwindow.FullWindowExplanation
@@ -115,12 +117,13 @@ import java.util.Locale
  * decodes pictures to: the screen's size in pixels, so a picture never needs decoding again when the window changes.
  * [prefs] are the settings, already loaded: My photos opens by the Show by in them.
  * [review] lists and shows the images left out of the photos. [albums] makes and changes albums.
- * [naming] changes what a chosen folder is called. [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
+ * [naming] changes what a chosen folder is called, [stopping] stops using it. [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
  */
 data class UiParts(
     val tracking: FolderTracking,
     val adding: FolderAdding,
     val naming: FolderNaming,
+    val stopping: FolderStopping,
     val picker: FolderPicker,
     val pathKeys: PathKeyPolicy,
     val welcome: WelcomeActions,
@@ -198,6 +201,12 @@ private fun AppContent(parts: UiParts) {
     val albumFlow = remember(parts) { AlbumFlow(parts.albums, albums.list, nav, messages, selecting, doublePress, parts.lockState, scope) }
     val folders = remember(parts) { FoldersState(parts.snapshot, nav.section, grouping, parts.dispatchers.cpu, scope) }
     val changeName = remember(parts) { ChangeNameFlow(parts.naming, parts.snapshot, parts.lockState, scope) }
+    val stopFolder = remember(parts) {
+        StopFolderFlow(
+            parts.stopping, grouping, parts.snapshot, nav.section, parts.lockState, messages, parts.dispatchers.cpu, scope,
+            otherDialogOpen = { addFolder.dialog.value != null || changeName.dialog.value != null || albumFlow.dialog.value != null },
+        )
+    }
     val settings = remember(parts) { SettingsState(nav.section, parts.prefs, scope) }
     val fullWindow = remember(parts) { FullWindowState(nav, photoView, parts.prefs, scope) }
     val spots = remember { SameSpotGuard() }
@@ -210,6 +219,7 @@ private fun AppContent(parts: UiParts) {
     val focusVisible by focus.visible.collectAsState()
     val addFolderDialog by addFolder.dialog.collectAsState()
     val changeNameDialog by changeName.dialog.collectAsState()
+    val stopFolderDialog by stopFolder.dialog.collectAsState()
     val welcomeDialog by welcome.dialog.collectAsState()
     val albumDialog by albumFlow.dialog.collectAsState()
     val fillsWindow by nav.fullWindow.collectAsState()
@@ -220,6 +230,7 @@ private fun AppContent(parts: UiParts) {
         // While one is open its scrim covers the buttons that open the others, so there is never more than one.
         addFolderDialog?.let { OpenDialog(it, addFolder::confirm, addFolder::dismiss) }
             ?: changeNameDialog?.let { OpenDialog(it, changeName::confirm, changeName::dismiss) }
+            ?: stopFolderDialog?.let { OpenDialog(it, stopFolder::confirm, stopFolder::dismiss) }
             ?: albumDialog?.let { OpenDialog(it, albumFlow) }
             ?: if (fillsWindow && explaining) OpenDialog(fullWindow) else null
     }
@@ -246,6 +257,13 @@ private fun AppContent(parts: UiParts) {
     // And when a bar comes or goes with the button that had it. A photo keeps the focus when she started or stopped from it.
     LaunchedEffect(selecting) {
         selecting.photos.map { it != null }.distinctUntilChanged().drop(1).collect {
+            withFrameNanos {}
+            if (!focusIsInWindow) focusWindow()
+        }
+    }
+    // And when a folder's row goes, with the button that had it, as the folder is no longer used.
+    LaunchedEffect(folders) {
+        folders.rows.map { rows -> rows?.map { it.folder.id }?.toSet() }.distinctUntilChanged().drop(1).collect {
             withFrameNanos {}
             if (!focusIsInWindow) focusWindow()
         }
@@ -282,7 +300,7 @@ private fun AppContent(parts: UiParts) {
                     spots, Theme.spacing.s2, selecting = selecting::isSelecting, fullWindow = nav.fullWindow::value,
                     // Every dialog that a button of a row or page opens belongs here, unless it has a guard of its own: otherwise the
                     // second click of a double-click can press a button in it.
-                    folderDialog = { addFolder.dialog.value != null || changeName.dialog.value != null || welcome.dialog.value != null },
+                    folderDialog = { addFolder.dialog.value != null || changeName.dialog.value != null || stopFolder.dialog.value != null || welcome.dialog.value != null },
                 )
                 // After the gate, so a press it consumed during a lock is seen as consumed here.
                 .pointerInput(nav, screen, locked, dialog?.shown) {
@@ -324,7 +342,7 @@ private fun AppContent(parts: UiParts) {
                         } else {
                             besideFullWindow.SaveableStateProvider("screens") {
                                 MyPhotosScreen(
-                                    shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, folders, changeName, settings, parts.snapshot, albums, albumFlow,
+                                    shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, folders, changeName, stopFolder, settings, parts.snapshot, albums, albumFlow,
                                     selecting, selectedPerGroup, doublePress, spots,
                                     onFullWindow = fullWindow::enter,
                                     // As when a dialog closes: the button goes, and keys must still arrive.
@@ -335,7 +353,7 @@ private fun AppContent(parts: UiParts) {
                     }
                 }
             }
-            val folderDialog = if (screen == WindowScreen.Welcome) welcomeDialog else addFolderDialog ?: changeNameDialog
+            val folderDialog = if (screen == WindowScreen.Welcome) welcomeDialog else addFolderDialog ?: changeNameDialog ?: stopFolderDialog
             val openAlbumDialog = albumDialog
             if (dialog != null && folderDialog != null) {
                 DialogHost(folderDialog, dialogFocus) { FolderDialogView(folderDialog, onMain = dialog.main, onSafe = dialog.safe) }

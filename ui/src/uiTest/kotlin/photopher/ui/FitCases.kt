@@ -200,6 +200,19 @@ private fun foldersRig(): Rig {
     return Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked, folders, photos)))
 }
 
+/** A chosen folder whose photos are in four albums, with two chosen folders inside it and one beside it, mostly with the longest names. */
+private fun stoppingRig(): Rig {
+    val nearTwin = LONGEST_FRIENDLY_NAME.dropLast(1) + "2"
+    val folders = listOf(folderNode(10, LONG_PLACE), folderNode(11, "$LONG_PLACE\\a", parent = 10), folderNode(12, "$LONG_PLACE\\b", parent = 10))
+    val tracked = listOf(
+        trackedFolder(1, LONG_PLACE, LONGEST_FOLDER_NAME), trackedFolder(2, "$LONG_PLACE\\a", LONGEST_FRIENDLY_NAME, reachedByOuter = true),
+        trackedFolder(3, "$LONG_PLACE\\b", nearTwin, reachedByOuter = true), trackedFolder(4, "D:\\Weddings", "Weddings"),
+    )
+    val photos = (1L..1234).map { photoSummary(it, 10, "p$it.jpg") } + photoSummary(2001, 11, "a.jpg") + photoSummary(2002, 12, "b.jpg")
+    val albums = (1L..4).map { photopher.ui.album(it, "$it" + LONGEST_ALBUM_NAME.drop(1), *(1L..1234).toList().toLongArray()) }
+    return Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked, folders, photos).with(*albums.toTypedArray())))
+}
+
 /** How many buttons the heading and the two rows of [leftOutRig] have. */
 private fun leftOutButtons(heading: Int, first: Int, second: Int) = mapOf(
     photopher.ui.kit.reviewHeadingTag(10) to heading, photopher.ui.kit.reviewRowTag(1) to first, photopher.ui.kit.reviewRowTag(2) to second,
@@ -656,16 +669,16 @@ val fitCases: List<FitCase> = listOf(
             "Folders", "Photopher checks these folders each time it starts.", "Add a folder", "Change name", "2 photos", "1,234 photos",
             "Inside $LONGEST_FRIENDLY_NAME, so its photos are already shown there.",
         ),
-        userTexts = listOf(LONGEST_FRIENDLY_NAME, LONGEST_FOLDER_NAME), clickables = 9, act = { openFolders() },
+        userTexts = listOf(LONGEST_FRIENDLY_NAME, LONGEST_FOLDER_NAME), clickables = 12, act = { openFolders() },
     ) { foldersRig() },
     FitCase(
         "Folders with a folder-added message", false,
-        uiTexts = listOf("Folders", "Show them", "OK", "Change name"), userTexts = listOf(LONGEST_FOLDER_NAME), clickables = 11,
+        uiTexts = listOf("Folders", "Show them", "OK", "Change name", "Stop using this folder"), userTexts = listOf(LONGEST_FOLDER_NAME), clickables = 14,
         act = { rig -> openFolders(); raiseFolderAdded(rig, LONGEST_FRIENDLY_NAME, 340) },
     ) { foldersRig() },
     FitCase(
         "Folders beside thirty albums with long names", false,
-        uiTexts = listOf("Folders", "Albums", "New album", "Settings"), userTexts = listOf(LONGEST_FRIENDLY_NAME), clickables = 39, act = { openFolders() },
+        uiTexts = listOf("Folders", "Albums", "New album", "Settings"), userTexts = listOf(LONGEST_FRIENDLY_NAME), clickables = 42, act = { openFolders() },
     ) { foldersRig().also { it.snapshot.value = it.snapshot.value.with(*longAlbums(30)) } },
     FitCase(
         "Folders without any", false,
@@ -690,11 +703,11 @@ val fitCases: List<FitCase> = listOf(
             "Change name", "What would you like to call this folder in Photopher?", "A name can't be longer than 40 letters.",
             "This changes only the name Photopher shows. The folder on your computer keeps its own name.", "Cancel",
         ),
-        userTexts = emptyList(), clickables = 12, act = { openFolders(); openChangeName(1) },
+        userTexts = emptyList(), clickables = 15, act = { openFolders(); openChangeName(1) },
     ) { foldersRig() },
     FitCase(
         "the change-name dialog with an empty box", false,
-        uiTexts = listOf("Change name", "Type a name for this folder to carry on.", "Cancel"), userTexts = emptyList(), clickables = 12,
+        uiTexts = listOf("Change name", "Type a name for this folder to carry on.", "Cancel"), userTexts = emptyList(), clickables = 15,
         act = {
             openFolders()
             openChangeName(1)
@@ -705,8 +718,35 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the change-name dialog with the longest name already used", false,
         uiTexts = listOf("You already have a folder called $LONGEST_FOLDER_NAME in Photopher. Please type a different name.", "Cancel"),
-        userTexts = emptyList(), clickables = 12, act = { openFolders(); openChangeName(1, LONGEST_FOLDER_NAME) },
+        userTexts = emptyList(), clickables = 15, act = { openFolders(); openChangeName(1, LONGEST_FOLDER_NAME) },
     ) { foldersRig() },
+    FitCase(
+        "the stop-using dialog with albums, choices and folders that stay, all with the longest names", false,
+        uiTexts = listOf(
+            "Stop using $LONGEST_FOLDER_NAME?", "Photopher will also forget which of its images you said are photos or not photos.", "Cancel", "Stop using this folder",
+        ),
+        userTexts = emptyList(), clickables = 20, act = { rig -> rig.stopping.choicesMade = true; openFolders(); openStopUsing(1) },
+    ) { stoppingRig() },
+    FitCase(
+        "the stop-using dialog for a folder shown inside another, with the longest names", false,
+        uiTexts = listOf("Stop using $LONGEST_FRIENDLY_NAME?", "Cancel", "Stop using this folder"),
+        userTexts = emptyList(), clickables = 20, act = { openFolders(); openStopUsing(2) },
+    ) { stoppingRig() },
+    FitCase(
+        "the stop-using dialog for a folder with nothing to lose", false,
+        uiTexts = listOf("Stop using Weddings?", "Cancel", "Stop using this folder"),
+        userTexts = emptyList(), clickables = 20, act = { openFolders(); openStopUsing(4) },
+    ) { stoppingRig() },
+    FitCase(
+        "Folders after stopping to use the one with the longest name", false,
+        uiTexts = listOf("OK", "Change name", "Stop using this folder"), userTexts = emptyList(), clickables = 17,
+        act = {
+            openFolders()
+            openStopUsing(1)
+            onNode(hasTestTag(photopher.ui.kit.DIALOG_MAIN_TAG)).performClick()
+            awaitUntil("the message") { isThere(photopher.ui.kit.MESSAGE_BAR_TAG) }
+        },
+    ) { stoppingRig() },
 )
 
 /** Clicks the tiles [FitCase.enter] names, in turn, waiting for each to show first. */
@@ -1007,14 +1047,14 @@ fun DesktopComposeUiTest.pressLeftOut(tag: String, index: Int) {
 }
 
 /** The end of the look of the added folder [folder], called [name], that found [photos] photos and left out [leftOut] images. */
-fun folderAdded(name: String, photos: Int, alreadyInsideOf: String? = null, folder: Long = 7, leftOut: Int = 0) = photopher.core.work.LockOutcome.Finished(
+fun folderAdded(name: String, photos: Int, alreadyInsideOf: photopher.core.library.TrackedFolder? = null, folder: Long = 7, leftOut: Int = 0) = photopher.core.work.LockOutcome.Finished(
     photopher.core.work.LockJob.FolderAdded(photopher.core.place.TrackedFolderId(folder), name),
     photopher.core.scan.ScanResult.Finished(emptyList(), emptyList(), photos, 0, addedFolder = photopher.core.scan.AddedFolderSummary(photos, alreadyInsideOf, leftOut)),
 )
 
 /** Emits [folderAdded] and waits for its message. */
 @OptIn(ExperimentalTestApi::class)
-fun DesktopComposeUiTest.raiseFolderAdded(rig: Rig, name: String, photos: Int, alreadyInsideOf: String? = null, folder: Long = 7, leftOut: Int = 0) {
+fun DesktopComposeUiTest.raiseFolderAdded(rig: Rig, name: String, photos: Int, alreadyInsideOf: photopher.core.library.TrackedFolder? = null, folder: Long = 7, leftOut: Int = 0) {
     check(rig.outcomes.tryEmit(folderAdded(name, photos, alreadyInsideOf, folder, leftOut))) { "the outcome was not taken" }
     awaitUntil("the folder-added message") { onAllNodes(hasTestTag(photopher.ui.kit.MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }
 }
@@ -1057,6 +1097,15 @@ fun DesktopComposeUiTest.openChangeName(id: Long, name: String? = null) {
     onNode(hasTestTag(photopher.ui.folders.changeNameTag(photopher.core.place.TrackedFolderId(id)))).performScrollTo().performClick()
     awaitDialog()
     if (name != null) onNode(hasTestTag(NAME_BOX_TAG)).performTextInput(name)
+    mainClock.advanceTimeBy(600)
+    waitForIdle()
+}
+
+/** In Folders, presses **Stop using this folder** in the row of folder [id] and waits for its dialog. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.openStopUsing(id: Long) {
+    onNode(hasTestTag(photopher.ui.folders.stopUsingTag(photopher.core.place.TrackedFolderId(id)))).performScrollTo().performClick()
+    awaitDialog()
     mainClock.advanceTimeBy(600)
     waitForIdle()
 }

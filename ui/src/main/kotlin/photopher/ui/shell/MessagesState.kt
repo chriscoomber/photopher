@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.update
 import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
 import photopher.core.photo.PhotoId
+import photopher.core.place.TrackedFolderId
 import photopher.services.review.Mark
 
 /** Why a photo can't be copied, for the second part of the "can't be copied" message. */
@@ -36,6 +37,9 @@ sealed interface ActionMessage {
 
     /** The album called [album] was deleted, with [photoCount] photos shown in it. It can't be undone: the user was asked first. */
     data class AlbumDeleted(val album: String, val photoCount: Int) : ActionMessage
+
+    /** The folder called [name] is no longer used. It can't be undone: the user was asked first. */
+    data class FolderStopped(val name: String) : ActionMessage
 }
 
 /**
@@ -43,7 +47,7 @@ sealed interface ActionMessage {
  * - one **action message** at a time: a new one replaces the one showing, and only its **OK** removes it, except that a
  *   photo-taken-out message also goes when it is undone or its image is marked elsewhere, and a message about photos
  *   added to or taken out of an album when it is undone;
- * - any number of **notices**, each until its own **OK**. The same notice (an equal one) is never added while it
+ * - any number of **notices**, each until its own **OK**, or until the folder it is about is no longer used. The same notice (an equal one) is never added while it
  *   shows. They are kept in the fixed order of [NoticeKind], whatever order they came in; two of one kind keep the
  *   order they came in.
  *
@@ -78,6 +82,15 @@ class MessagesState {
     /** The user marked the images [ids] herself: a message about one of them having been taken out no longer holds, and goes. */
     fun imagesMarked(ids: Set<PhotoId>) {
         actionState.update { shown -> shown.takeUnless { it is ActionMessage.TakenOut && it.mark.images.any(ids::contains) } }
+    }
+
+    /**
+     * The user stopped using the folder [id], called [name]: says so, and takes away the notices of it having been added, and
+     * of the photos of others being inside it, which no longer hold.
+     */
+    fun folderStopped(id: TrackedFolderId, name: String) {
+        showAction(ActionMessage.FolderStopped(name))
+        noticeState.update { shown -> shown.filterNot { it is FolderAddedNotice && (it.folder == id || (it.outcome as? FolderAddedNotice.AlreadyInside)?.outer == id) } }
     }
 
     /** Shows [notice] in its place in the stack, unless the same notice is already showing. */

@@ -39,6 +39,28 @@ class AllowedPlaceSetTest {
     }
 
     @Test
+    fun `a place taken away is no longer allowed, but what is inside another place still is`() {
+        val set = AllowedPlaceSet(UpperCaseUtf16PathKeys)
+        set.add(listOf(a, a.resolve("sub"), b))
+        set.remove(a)
+        assertFalse(set.allows(a) || set.allows(a.resolve("other")))
+        assertTrue(set.allows(a.resolve("sub")) && set.allows(b))
+        set.add(listOf(a))
+        set.remove(a.resolve("SUB"))
+        assertTrue(set.allows(a.resolve("sub")))
+    }
+
+    @Test
+    fun `the same place tracked on two drives stays allowed until both are taken away`() {
+        val set = AllowedPlaceSet(UpperCaseUtf16PathKeys)
+        set.replaceAll(listOf(a, a))
+        set.remove(a)
+        assertTrue(set.allows(a))
+        set.remove(a)
+        assertFalse(set.allows(a))
+    }
+
+    @Test
     fun `replacing all places drops the old ones`() {
         val set = AllowedPlaceSet(UpperCaseUtf16PathKeys)
         set.add(listOf(a))

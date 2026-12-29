@@ -21,8 +21,8 @@ import photopher.ui.theme.tabular
 /** The type steps a screen can ask for by name. */
 enum class TextKind { DISPLAY, TITLE, HEADING, TILE_NAME, BODY, BODY_SEMIBOLD, LABEL, SMALL, SMALL_SEMIBOLD }
 
-/** The colour role of some text: normal, secondary, or on a chosen (highlighted) fill. */
-enum class TextTone { NORMAL, MUTED, ON_CHOSEN }
+/** The colour role of some text: normal, secondary, on a chosen (highlighted) fill, or on the yellow of a warning. */
+enum class TextTone { NORMAL, MUTED, ON_CHOSEN, ON_WARNING }
 
 /**
  * Semantics properties that only the UI tests read: whether a text is the user's own data (a folder name or a
@@ -67,6 +67,7 @@ fun KitText(
         TextTone.NORMAL -> colors.text
         TextTone.MUTED -> colors.mutedText
         TextTone.ON_CHOSEN -> colors.onChosen
+        TextTone.ON_WARNING -> colors.onWarning
     }
     val base = styleOf(kind)
     ThemedText(text, if (tabularDigits) tabular(base) else base, color, align, userData, modifier)

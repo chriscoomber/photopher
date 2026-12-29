@@ -72,7 +72,7 @@ class Scanner(
         val own = candidateOf(folder)
         if (folder.reachedByOuter) {
             InnermostOuter.of(own, tracked.map(::candidateOf))?.let { outer ->
-                return AddedFolderSummary(photos = 0, alreadyInsideOf = tracked.first { it.pathKey == outer.key && it.drive == outer.drive }.name)
+                return AddedFolderSummary(photos = 0, alreadyInsideOf = tracked.first { it.pathKey == outer.key && it.drive == outer.drive })
             }
         }
         val apart = tracked

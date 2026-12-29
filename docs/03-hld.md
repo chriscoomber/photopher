@@ -417,7 +417,7 @@ solid, or not decodable, means a photo.
 | **C-Reachability** | The **one owner of whether each tracked folder can be reached** (ADR 0008). Every 3 seconds it probes each tracked folder: the folder exists, and the drive there has the identity recorded when it was tracked. It publishes each tracked folder's `RootState`. When a folder goes from unreachable to reachable it sends ReachableAgain, unless a running job found the change. It also offers an on-demand probe, built first (with the completed scanner, which needs it) and used alone until polling arrives. | `states: StateFlow<Map<TrackedFolderId, RootState>>`; `probe(root): RootState` | `FileSystemPort`, `DriveInfo` ports; `LockJobs`; `Clock` |
 | **C-GoneFile** | When a user action finds a photo's (or left-out image's) file gone or stored only online, it probes the tracked folder (details below the table). No lock, and no other file is checked (REQ-SCAN-09, UX-33). | `markGone(photoId): GoneResult` (MarkedMissing, FolderUnreachable) | C-Reachability, `CatalogWriter` |
 | **C-Library** | The in-memory, read-only **library snapshot**: every **present** photo's summary, the folder tree with per-folder photo counts, album memberships, the tracked folders with their friendly names, reachability and "holds files stored only online" flag, and the count of left-out images waiting for review. Missing photos are not in it. It is built from the catalog at startup, then changed only by applying the catalog writer's change sets and C-Reachability's states. It republishes at most every 300 ms during a lock, and at once otherwise. | `snapshot: StateFlow<LibrarySnapshot>` | `CatalogReader`, catalog change sets, C-Reachability |
-| **C-Tracking** | Which folders are tracked and what they are called (details below the table). It is the only writer of tracked folders, and so it also keeps the **allowed places** C-Files' guard reads. | `suggestions()`, `pick()`, `checkAdd(path)`, `add(path, name)`, `addSuggested(chosen, completingWelcome)`, `rename(root, name)`, `stopImpact(root)`, `stop(root)`; implements `AllowedPlaces` | `KnownFolders`, `FolderPicker`, `FileSystemPort`, `DriveInfo`, `CatalogReader`, `CatalogWriter` ports; C-NameRules; `LockJobs`; C-WorkQueue (lock state); C-Library |
+| **C-Tracking** | Which folders are tracked and what they are called (details below the table). It is the only writer of tracked folders, and so it also keeps the **allowed places** C-Files' guard reads. | `suggestions()`, `pick()`, `checkAdd(path)`, `add(path, name)`, `addSuggested(chosen, completingWelcome)`, `rename(root, name)`, `stopImpact(library, root)`, `stop(root)`; implements `AllowedPlaces` | `KnownFolders`, `FolderPicker`, `FileSystemPort`, `DriveInfo`, `CatalogReader`, `CatalogWriter` ports; C-NameRules; `LockJobs`; C-WorkQueue (lock state); C-Library |
 | **C-Welcome** | Whether Welcome has been completed, and completing it (S-01): with the chosen suggestions tracked, or with nothing tracked (**Not now**). The suggestions and the Welcome-completed flag are written in **one** catalog transaction, through C-Tracking, so closing the window part-way never leaves folders tracked with Welcome still to show. After that commit it sends FirstScan for the folders just tracked. Once C-Repair can set the started-again flag (M-33), completing Welcome also clears it; until then there is nothing to clear. | `isCompleted(): Boolean`; `complete(chosen: List<Suggestion>): SaveResult`; `skip(): SaveResult` | C-Tracking, `CatalogReader`, `CatalogWriter`, `LockJobs` |
 | **C-Albums** | Create, rename and delete albums; add photos and take them out; undo. Built first: make (with a first photo or none), add one photo, and undo of an add; then taking one photo out and its undo, renaming and deleting; then adding several photos at once. | `make(name, photos)`, `rename(id, name)`, `delete(id)`, `add(album, photos)`, `undoAdd(album, photos)`, `takeOut(place)`, `undoTakeOut(place)` | `AlbumWriter`; C-NameRules; `Clock` |
 | **C-Review** | The left-out images review (S-12; REQ-SCAN-20, 25, 28; details below the table). | `leftOut(): ReviewList`, `notPhotos(): ReviewList` (Stretch), `markPhoto(id)`, `markNotPhotos(ids)` (one row, or a folder's), `takeOut(id)` (from the photo view), `undo(mark)`, `show(id, maxSize)` | `CatalogReader`, `CatalogWriter`, `ThumbnailMaker`, `ThumbnailStore`, `ImageDecoder`, C-GoneFile |
@@ -637,7 +637,7 @@ C-Tracking covers:
   it is added. Later walks of the outer folder keep the flag up to date. A new outer folder added
   around existing tracked folders sets the flag for each of them the same way;
 - renaming, with no lock, no file access and no change to the allowed places (`FolderNaming`, the port C-FoldersUi uses);
-- stopping: the impact report for D-08 (4.8), then forgetting;
+- stopping: the impact report for D-08, then forgetting (4.8), with no lock and no file access (`FolderStopping`, the port C-FoldersUi uses);
 - the copies folder, always tracked (Stretch);
 - **holding a folder picked during a lock**, and continuing when the lock ends (ux.md 3.4).
 
@@ -663,7 +663,8 @@ More on C-Tracking:
   C-Reachability's question) in memory, loaded from the catalog at startup by C-Root, before
   C-Files serves any read. It updates the set right after each tracked-folder transaction commits:
   **adding** updates it before any job for the new folder is sent, so the scan's first read is
-  already allowed; **stopping** removes the folder only after its transaction commits. The set is
+  already allowed; **stopping** removes the folder only after its transaction commits, and one entry only, as the same place can
+  be tracked on two drives. The set is
   immutable and swapped atomically, so the guard reads it from any thread with no lock. It
   implements the `core` port `AllowedPlaces` (`allows(path): Boolean`), which C-Files' guard asks
   (2.3, C-Files; 2.4).
@@ -853,7 +854,7 @@ present again with its summary), or a different file at a known location (the ol
 new one inserted: the old ID is **replaced**, the new row **added**). A missing-marking write takes
 one tracked folder's walk findings (3.2, "Presence"; C-Scanner) and marks the rows in one
 transaction, emitting the IDs **made missing**. **Removed** (a row deleted with no new one in its
-place) is in the change set's shape for the stop-tracking feature; nothing emits it yet. Kinds the
+place) comes only from stopping to use a folder. Kinds the
 snapshot only drops (made missing, replaced, removed) carry IDs only.
 
 **What the left-out images step adds to the catalog.** No schema change: the verdict columns are
@@ -888,6 +889,11 @@ returns. Each says whether it changed anything. A change set lists albums **rena
 
 **What renaming a tracked folder asks of the catalog.** No schema change: one row gets a new name and name key, in
 one transaction. The change set lists the folder as it now is, among the tracked folders changed.
+
+**What stopping to use a folder asks of the catalog.** No schema change. One write forgets a tracked folder (4.8). Its change set
+lists the photos and left-out images **removed**, missing ones too; the folder rows removed; those that stay with their parent link
+cleared; the tracked folders whose flag changed; and the tracked folder removed. One read says whether any present image under
+a place, but for other places in it, has a choice.
 
 **What adding a selection asks of the catalog.** No schema change. Making an album, putting photos in and taking them
 back take a **set** of photos, one photo being a set of one, and stay one transaction and one change set each. Putting
@@ -1382,11 +1388,16 @@ search add their own sources later).
 - **C-Nav**: Folders is one more side bar place; there Escape and the back button do nothing.
 - **C-FoldersUi**: the rows come from C-Grouping, worked out on the CPU context for each new snapshot, and only while Folders
   is showing. So a row appears, and its count rises, during the lock that adds the folder. Adding goes through the flow My photos
-  uses. Built so far: S-06 with its rows, **+ Add a folder** and the empty state, and D-17. Each later row line or button (a
-  folder that can't be reached, skipped items, stopping) is added to the row by its own feature.
+  uses. Built so far: S-06 with its rows, **+ Add a folder** and the empty state, D-17 and D-08 but for its variant about a folder
+  that can't be reached. Each later row line (a folder that can't be reached, skipped items) is added to the row by its own feature.
+- **The row's two buttons** stand beside the words, or together under them where the words would get less than 280. That depends on
+  the row's width and the text size only, so every row looks the same.
+- **D-08** opens once the impact is known, a moment after the press, and not if she has moved on by then. If the impact can't be
+  worked out it doesn't open, as it could not warn her. It closes before the folder is stopped. When the row goes with the focus,
+  the window takes the focus, so keys still arrive.
 - **D-17** is D-16's dialog with another title, explanation and main button. It closes before the name is saved. Nothing tells
   the screens: they follow the snapshot. A failed save leaves the name as it was.
-- **A double-click counts once around D-13, D-16 and D-17**: a second press at the same spot within half a second is ignored
+- **A double-click counts once around D-08, D-13, D-16 and D-17**: a second press at the same spot within half a second is ignored
   everywhere when one of them has opened or closed in between. It is the rule for selecting and full window mode, not the
   double-press guard. D-14 is not included, as quick steps must count there; album dialogs keep the guard.
   **A dialog that a row or page button opens later must be added to this list**, or the second click of a double-click can press
@@ -1426,7 +1437,7 @@ search add their own sources later).
 - **C-Shell**: **Rename album** and **Delete album** take the place Show by has in the top bar, so **+ Add a folder** stays
   where it is.
 - **C-Kit**: the Caution button. A risky dialog has a Primary safe button, first and with the focus as it opens, and a
-  Caution one for the action (later D-08, D-11 and D-12 too).
+  Caution one for the action (D-08 too; later D-11 and D-12). D-08's yellow box is a kit part of its own (`YellowNote`).
 - **The double-press guard** also covers opening D-03 and D-04 and the deletion itself. While it holds, a mouse press on
   the photos under the top bar (My photos and albums) is ignored, so the second click of a double-click opens no tile
   that a dialog covered. S-12 is left out, as this would swallow quick marking of one image after another.
@@ -2105,28 +2116,38 @@ sequenceDiagram
 
 ### 4.8 Stopping using a folder
 
-1. **Impact.** C-Tracking computes the impact for D-08's variants:
-   - from the snapshot: photos that would disappear, counting unavailable photos but not missing
-     ones; the albums they are in; nested tracked folders;
-   - from the catalog, through `CatalogReader` (the snapshot holds only present photos and no
-     left-out or ignored images): whether the user made a photo / not-a-photo choice about any
-     image that would be forgotten. Like the album count, this counts only **present** images,
-     including unavailable ones. Choices on missing images are forgotten too, but don't make the
-     box appear, because REQ-SCAN-21's warning speaks only of what the user can see.
+**Which photos go** is worked out from the tracked folders alone, by one pure rule in `core` (`StopPlan`) that the dialog and the
+catalog's write both use, so what is said is what happens. No file or folder is read, so it also works for a folder that has gone.
+- **Still inside.** The nearest tracked folder around it on the same drive, when its walk really reaches the folder
+  (`reached_by_outer`, which always speaks of the nearest one). Then everything stays, and only the tracked row goes. A folder
+  inside a *hidden* folder of another is not still inside it.
+- **Otherwise** everything at or below its place goes, but for the places of the tracked folders inside it, whether or not it
+  reached them.
+- **The flags after it.** The nearest folder around those next inside is now the one around the stopped folder. It reaches them only
+  if it reached the stopped folder and that one reached them; otherwise their flag becomes false, and they are top-level tiles.
 
-   This works while the folder can't be reached.
-2. **On confirm, one writer transaction:**
-   - removes the tracked folder row;
-   - removes every image row it covered that no remaining tracked folder covers, **present or
-     missing**, with their album links (cascade) and choices;
-   - removes folder rows and skipped items no longer under any tracked folder;
-   - removes the drive row if nothing uses it.
-3. **Afterwards.** The derived stores delete those photos' previews and embeddings when they see
-   the change set.
-   - Adding the folder again later is like the first time: new rows, no albums, no choices
-     (REQ-SCAN-21).
-   - No folder is looked at, so there is no lock. The change set updates the snapshot at once.
-   - A full disk means nothing changed, and M-26 is shown.
+1. **Impact** (`FolderStopping.stopImpact`), for D-08's variants. It speaks only of what the user can see (REQ-SCAN-21):
+   - from the snapshot: how many of the photos that would go are **in at least one album**, each counted once, and those albums;
+     the folder it is still inside; the tracked folders right inside it that it reached, whose photos stay. A folder inside one of
+     those, or one it never reached, is not named;
+   - from the catalog, through `CatalogReader`, as the snapshot doesn't hold the choices: whether she made a choice about any
+     **present** image that would go.
+
+   Choices on missing images, and missing photos in albums, are forgotten too but make no box appear.
+2. **On confirm, one writer transaction** (`CatalogWriter.forgetTrackedFolder`):
+   - sets the flags above;
+   - removes every image row in the folders that go, **present or missing**, with their album places (cascade) and choices;
+   - removes those folder rows. A folder that stays and hung under one of them hangs under nothing: its parent link is cleared first;
+   - removes the skipped items that go;
+   - removes the tracked folder's row, and the drive's row if no tracked folder, folder row or skipped item uses it.
+3. **Afterwards.** The change set updates the snapshot at once. No folder is looked at, so there is no lock.
+   - The place leaves the allowed places after the commit; what is inside another tracked folder can still be read.
+   - C-ThumbStore, and later the embeddings, delete those photos' previews when they see the change set.
+   - M-16 replaces any action message showing. The M-19 notices that name the folder, as the one added or as the one another lies
+     inside, go; they are matched by the folder's ID, so also after a new name.
+   - Where the user was in My photos is found again as after any change (4.6), with no message.
+   - Adding the folder again later is like the first time: new rows, no albums, no choices (REQ-SCAN-21).
+   - A full disk means nothing changed. M-26 comes with its feature; until then it is only logged.
 
 ### 4.9 The left-out images review (S-12, no lock)
 
@@ -2921,6 +2942,14 @@ at the set times (REQ-SCAN-09, REQ-NFR-PERF-02).
   were shown as photos. The library's web graphics (800 × 600 PNG with no sign) and its icons
   (256 × 256 PNG, drawn on solid white) are expected among the latter.
 
+**Stopping to use a folder of 10,000 photos** (measured on the development machine limited to 2 cores, with 20 albums, 800 choices and
+10,000 previews; four runs each). From the confirmed press to the rows of S-06 worked out:
+- about 0.08 s, or 0.13 s with 39,000 other photos in the library; the transaction itself takes about 0.07 s;
+- about 0.3 s when the photos are in 3,000 folders. The time for the folder rows grows faster than their number, as parent links have
+  no index: an index is the first thing to try if a library with far more folders is slow;
+- the previews are gone 0.3 to 0.6 s after the press, in a transaction of its own that holds up only other writes;
+- the read behind D-08's box about choices takes about 0.02 s.
+
 **Scaled JPEG decoding.** libjpeg-turbo inside Skia can decode at 1/8 steps of full size. C-Decoder
 uses this for any reduced-size JPEG decode if both hold:
 - Skiko's documented codec API offers it;
@@ -2982,8 +3011,10 @@ machine's screen (7.5).
   backup.
 - For example, renaming a folder of 10,000 photos inside a tracked folder adds about 2 to 3 MB to
   each. Even a whole 50,000-photo library gone missing adds about 10 to 15 MB to each.
-- There is no time limit. The space is reclaimed when the folder stops being tracked, or when
+- There is no time limit. The space is freed when the folder stops being tracked, or when
   different files take the locations.
+- **Freed space is used again, not given back.** After a folder is stopped `catalog.db` and `previews.db` keep their size; SQLite
+  fills the freed pages with the next photos and previews. Nothing compacts them.
 
 ### 6.7 The two editions
 
@@ -3257,7 +3288,7 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | C-Welcome | Completing with chosen suggestions writes the folders and the flag in one transaction and then sends FirstScan; **Not now** writes the flag only; a full disk changes nothing and sends nothing; nothing written means Welcome shows again | With real SQLite: after a restart, Welcome is skipped and the tracked folders are there |
 | C-PhotoAccess, C-Share, C-Clipboard | Loading decodes the file as it is now with the orientation read from it; every read or decode problem gives Damaged (until the gone-file and unreachable features); prefetching keeps at most three pictures, drops pictures that are no longer neighbours, waits for a running prefetch instead of decoding twice, and decodes again when the file's size or modified time changed; facts from the catalog row; the copy asks for at most 24 megapixels, reports Damaged without touching the clipboard, and passes a busy clipboard on; the clipboard picture is opaque and upright, with a busy clipboard tried again a few times | With real decoders and temp files: every orientation fixture and the rotated HEIC load upright; a file changed after the scan loads as it is now; a truncated or deleted file gives Damaged; a copy of a large picture is scaled to at most 24 megapixels |
 | C-ThumbCache | LRU bounded by bytes; loads off the UI thread; a photo with no preview yet is asked for again when `stored` names it, and never otherwise; a preview already drawn is replaced when `stored` names its photo again, and the old one is not served from memory afterwards; loads for cells that leave the view are cancelled | — |
-| C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (`SamePlaceOnOtherDrive` carries the existing folder and its drive's stored label, and the folder is added as a separate one); the drive label is stored on add and refreshed when the drive is seen; **`reached_by_outer` is set on add**: false for a folder added inside a hidden or system folder of a tracked folder, true otherwise, and set for existing inner folders when an outer folder is added; rename with no lock; **suggestions**: Pictures, Desktop and Downloads in that order, a missing one left out, one redirected into OneDrive kept with its real place, a sync root itself never suggested, names filled in and unique; **allowed places** updated after the commit and before any job is sent, and removed only after a stop commits; stop impact counts unavailable but not missing photos, and the choices box comes from the catalog, counting present images only; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
+| C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (`SamePlaceOnOtherDrive` carries the existing folder and its drive's stored label, and the folder is added as a separate one); the drive label is stored on add and refreshed when the drive is seen; **`reached_by_outer` is set on add**: false for a folder added inside a hidden or system folder of a tracked folder, true otherwise, and set for existing inner folders when an outer folder is added; rename with no lock; **suggestions**: Pictures, Desktop and Downloads in that order, a missing one left out, one redirected into OneDrive kept with its real place, a sync root itself never suggested, names filled in and unique; **allowed places** updated after the commit and before any job is sent, and removed only after a stop commits; **stopping**: which photos go, which stay and which flags change, for each folder of two and three inside each other, reached or not; the impact counts a photo in several albums once, and the choices come from the catalog, present images only; no file or folder is looked at; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
 | C-Prefs, C-SettingsFile | An update is saved before it shows; a full disk or an unexpected error changes nothing; an update that changes nothing isn't written; updates run in order | A round trip through the real file; missing gives the defaults; a file that can't be read or understood is Damaged, and the next save replaces it; a save that can't replace the file leaves it as it was, with no temporary file left |
 | C-Albums, C-Review | Rules; undo; disk full gives no change and the right result; S-12 marks take effect at once and undo restores each image's earlier choice; a photo taken out in the photo view waits in S-12; a preview is made for an image that becomes a photo and none is left for one that stopped being one meanwhile; "None of these are photos" marks only that folder's waiting images in one write and one change set, and its undo restores exactly those | Real catalog cascades; after any mix of marks and undos, and after taking out, putting back, renaming and deleting, the snapshot from change sets equals a fresh load; choices follow the identity rule for each of the three choices at a later check. **Albums:** over real files and the wired scan, a photo in two albums leaves and rejoins both for a mark and its Undo, **It's a photo**, a deletion and a restore, and an edit; one replaced or moved is in none; after each the snapshot from change sets equals a fresh load |
 | C-Appearance | Every combination of user choice, computer setting and "no such setting", while running | — |
@@ -3404,6 +3435,8 @@ above are part of it):
 The full scenario for the safety-of-originals test covers: scan, Look for new photos, browse,
 albums, clipboard, rename and stop tracking, marks, tagging and repair. Renaming is covered: after new names for a folder, one inside
 it and one inside its hidden folder, every file is as it was, and so are photos, albums and choices, also after a restart.
+Stopping is covered: each of two and of three folders inside each other, one inside a hidden folder, one gone from the computer, and
+adding again; each time no file is read, the next start's check changes nothing, and its library equals the one before it.
 
 **C-Repair, C-Backup and C-SessionMarker integration tests, with real files:**
 - a backup is taken at a clean start;
@@ -3463,6 +3496,9 @@ lasts over a restart, both ways.
   name in other capitals, Cancel, Escape and the back button; double-clicks on **Change name** and on both buttons of D-17 at many
   window heights, some with a row's button under **Change name**; the tile, path, **Up** and a chain after a new name, and the
   details with the real one; a full disk; a lock; greyed out while selecting; Undo of a selection pressed there.
+- **Stopping to use a folder**: every variant of D-08's words; Cancel, Escape, the back button and Enter; what is gone afterwards in the
+  rows, tiles, albums and S-12; the place in My photos; no folder left; M-16 in place of a message with Undo, and which M-19 notices go;
+  double-clicks as for D-17; the focus when the row goes; a press while D-08 is being worked out; a full disk; a lock.
 - **S-12**: the way in and its count, also during a lock; the list, singular and empty; **Show** in both
   layouts (the wide one at the narrowest width that shows it), the picture staying in view while the
   list scrolls, a damaged image; back to the same group and scroll position; Escape and the back

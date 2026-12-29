@@ -149,6 +149,7 @@ class AppRoot(
                 tracking = tracking,
                 adding = tracking,
                 naming = tracking,
+                stopping = tracking,
                 picker = platform.picker,
                 pathKeys = pathKeys,
                 welcome = welcome,

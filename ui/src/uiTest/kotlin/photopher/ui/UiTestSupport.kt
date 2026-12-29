@@ -57,6 +57,8 @@ import photopher.core.tracking.PickedFolder
 import photopher.core.tracking.Suggestion
 import photopher.core.work.LockKind
 import photopher.core.work.LockOutcome
+import photopher.core.tracking.StopImpact
+import photopher.core.tracking.StopPlan
 import photopher.core.work.LockState
 import photopher.services.album.AlbumChanges
 import photopher.services.photo.CopyResult
@@ -73,6 +75,7 @@ import photopher.services.review.Mark
 import photopher.services.settings.Prefs
 import photopher.services.tracking.FolderAdding
 import photopher.services.tracking.FolderNaming
+import photopher.services.tracking.FolderStopping
 import photopher.services.tracking.FolderTracking
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.app.UiParts
@@ -242,6 +245,52 @@ class FakeNaming(private val snapshot: MutableStateFlow<LibrarySnapshot>) : Fold
         if (full) return SaveResult.DiskFull
         snapshot.update { library ->
             library.copy(version = library.version + 1, trackedFolders = library.trackedFolders.map { if (it.id == id) it.copy(name = name) else it })
+        }
+        return SaveResult.Ok(true)
+    }
+}
+
+/**
+ * Stops using folders in [snapshot] by the real plan, as the real library would: their photos leave the albums in [places] and
+ * their left-out images leave [review]. While [full], nothing is saved.
+ */
+class FakeStopping(private val snapshot: MutableStateFlow<LibrarySnapshot>, private val review: FakeReview, private val places: FakeAlbumPlaces) : FolderStopping {
+    /** Every folder that was to be stopped, done or not. */
+    val calls: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
+    @Volatile var full = false
+
+    /** Whether she has said of some image in any folder what it is. */
+    @Volatile var choicesMade = false
+
+    /** Held until this opens, when set, before the impact is known. */
+    @Volatile var gate: CompletableDeferred<Unit>? = null
+
+    /** Held until this opens, when set, before a folder is stopped. */
+    @Volatile var stopGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun stopImpact(library: LibrarySnapshot, id: TrackedFolderId): StopImpact? {
+        gate?.await()
+        return StopPlan.of(id, library.trackedFolders)?.let { StopImpact.of(it, library, choicesMade && it.stillInside == null) }
+    }
+
+    override suspend fun stop(id: TrackedFolderId): SaveResult<Boolean> {
+        calls += id.value
+        stopGate?.await()
+        if (full) return SaveResult.DiskFull
+        val library = snapshot.value
+        val plan = StopPlan.of(id, library.trackedFolders) ?: return SaveResult.Ok(false)
+        val going = library.folders.values.filter { plan.forgets(it.pathKey) }.map { it.id }.toSet()
+        val photos = library.photos.values.filter { it.folder in going }.map { it.id }.toSet()
+        library.albums.keys.forEach { album -> places.change(album) { it - photos } }
+        val leftOut = review.folders.filter { it.id in going }.sumOf { it.images.size }
+        review.folders = review.folders.filter { it.id !in going }
+        snapshot.update { old ->
+            places.shownIn(
+                old.copy(
+                    version = old.version + 1, photos = old.photos - photos, folders = old.folders - going, leftOutCount = old.leftOutCount - leftOut,
+                    trackedFolders = old.trackedFolders.filter { it.id != id }.map { it.copy(reachedByOuter = plan.flagChanges[it.id] ?: it.reachedByOuter) },
+                ),
+            )
         }
         return SaveResult.Ok(true)
     }
@@ -438,9 +487,10 @@ class Rig(
     val albums = FakeAlbums(snapshot, places)
     val settingsFile = FakeSettings(showBy, explainFullWindow)
     val naming = FakeNaming(snapshot)
+    val stopping = FakeStopping(snapshot, review, places)
 
     fun parts(startOnWelcome: Boolean) = UiParts(
-        tracking, adding, naming, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
+        tracking, adding, naming, stopping, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
         Clock { clock.now() }, startOnWelcome, pictures, facts, sharing, TargetSize.FitWithin(1920, 1080),
         runBlocking { Prefs.load(settingsFile) }, review, marks, albums,
     )

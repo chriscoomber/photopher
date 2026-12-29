@@ -27,6 +27,7 @@ import photopher.ui.strings.folders
 import photopher.ui.strings.folders_checked
 import photopher.ui.strings.folders_empty
 import photopher.ui.strings.folders_intro
+import photopher.ui.strings.stop_using_folder
 import photopher.ui.strings.tile_photo_count
 
 /** The test tag of the Folders screen's **+ Add a folder**. */
@@ -38,13 +39,19 @@ fun folderRowTag(id: TrackedFolderId): String = "folderRow-${id.value}"
 /** The test tag of **Change name** in the row of the chosen folder [id]. */
 fun changeNameTag(id: TrackedFolderId): String = "changeName-${id.value}"
 
+/** The test tag of **Stop using this folder** in the row of the chosen folder [id]. */
+fun stopUsingTag(id: TrackedFolderId): String = "stopUsing-${id.value}"
+
 /**
- * The Folders screen: every folder Photopher looks in, with **Change name** ([onChangeName]) in each row, and **+ Add a folder**
+ * The Folders screen: every folder Photopher looks in, with **Change name** ([onChangeName]) and **Stop using this folder**
+ * ([onStopUsing]), which both only open a dialog, in each row, and **+ Add a folder**
  * ([onAddFolder]). Without folders it says so and offers only that. [bottomRoom] is kept free for the message bar.
  * Nothing is drawn for the moment until the rows of [state] are worked out.
  */
 @Composable
-fun FoldersScreen(state: FoldersState, bottomRoom: Dp, onAddFolder: () -> Unit, onChangeName: (TrackedFolderId) -> Unit) {
+fun FoldersScreen(
+    state: FoldersState, bottomRoom: Dp, onAddFolder: () -> Unit, onChangeName: (TrackedFolderId) -> Unit, onStopUsing: (TrackedFolderId) -> Unit,
+) {
     val rows = state.rows.collectAsState().value ?: return
     val title = stringResource(Res.string.folders)
     val add = @Composable {
@@ -60,13 +67,13 @@ fun FoldersScreen(state: FoldersState, bottomRoom: Dp, onAddFolder: () -> Unit, 
     FoldersPage(title, listOf(stringResource(Res.string.folders_intro), stringResource(Res.string.folders_checked)), bottomRoom, add) {
         for (row in rows) {
             // By folder, so the focus stays on its button when a new name moves the row.
-            key(row.folder.id) { FolderRow(row, onChangeName) }
+            key(row.folder.id) { FolderRow(row, onChangeName, onStopUsing) }
         }
     }
 }
 
 @Composable
-private fun FolderRow(row: ChosenFolder, onChangeName: (TrackedFolderId) -> Unit) {
+private fun FolderRow(row: ChosenFolder, onChangeName: (TrackedFolderId) -> Unit, onStopUsing: (TrackedFolderId) -> Unit) {
     val id = row.folder.id
     FolderRowCard(
         name = row.folder.name,
@@ -76,5 +83,6 @@ private fun FolderRow(row: ChosenFolder, onChangeName: (TrackedFolderId) -> Unit
         modifier = Modifier.testTag(folderRowTag(id)),
     ) {
         KitButton(stringResource(Res.string.change_name), ButtonKind.SECONDARY, modifier = Modifier.testTag(changeNameTag(id))) { onChangeName(id) }
+        KitButton(stringResource(Res.string.stop_using_folder), ButtonKind.SECONDARY, modifier = Modifier.testTag(stopUsingTag(id))) { onStopUsing(id) }
     }
 }

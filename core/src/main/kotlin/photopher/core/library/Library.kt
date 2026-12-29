@@ -65,7 +65,7 @@ data class ChangeSet(
     val photosMadeMissing: List<PhotoId> = emptyList(),
     /** Rows deleted because a different file took their place. */
     val photosReplaced: List<PhotoId> = emptyList(),
-    /** Rows deleted with nothing in their place. */
+    /** Rows deleted with nothing in their place: all that was known of a folder no longer used, missing images included. */
     val photosRemoved: List<PhotoId> = emptyList(),
     /** Rows this transaction leaves present and left out of the photos, whether new or known, and photos before or not. */
     val imagesLeftOut: List<PhotoId> = emptyList(),
@@ -73,9 +73,13 @@ data class ChangeSet(
     val imagesNotPhotos: List<PhotoId> = emptyList(),
     /** New rows and rows whose parent link changed. */
     val foldersPut: List<FolderNode> = emptyList(),
+    /** Folder rows deleted. A row that stays and was linked under one of them is in [foldersPut], linked to none. */
+    val foldersRemoved: List<FolderId> = emptyList(),
     val trackedFoldersAdded: List<TrackedFolder> = emptyList(),
     /** Tracked folders whose row changed (their name, or their reached-by-outer flag), as they are now. */
     val trackedFoldersChanged: List<TrackedFolder> = emptyList(),
+    /** Folders no longer used. */
+    val trackedFoldersRemoved: List<TrackedFolderId> = emptyList(),
     /** New albums, each with the photo put in as it was made, if there was one. */
     val albumsAdded: List<Album> = emptyList(),
     val albumPlacesAdded: List<AlbumPlace> = emptyList(),

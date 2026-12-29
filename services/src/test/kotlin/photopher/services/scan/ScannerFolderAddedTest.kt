@@ -120,7 +120,7 @@ class ScannerFolderAddedTest {
         rig.run(LockJob.FirstScan(listOf(picturesId)))
         val added = rig.track(2, holidays, "Summer", reachedByOuter = true)
         val result = rig.run(LockJob.FolderAdded(added, "Summer"))
-        assertEquals("Pictures", result.addedFolder?.alreadyInsideOf)
+        assertEquals("Pictures", result.addedFolder?.alreadyInsideOf?.name)
         assertEquals(1, rig.catalog.allRows().size)
         assertEquals(0, result.newPhotos)
     }
