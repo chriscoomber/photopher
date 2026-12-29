@@ -1,6 +1,7 @@
 package photopher.ui.shell
 
 import androidx.compose.ui.geometry.Offset
+import photopher.core.photo.PhotoId
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -12,28 +13,56 @@ class SameSpotGuardTest {
     /** A press as the window sees it; true when it is ignored everywhere. */
     private fun press(at: Offset, millis: Long, selecting: Boolean) = guard.ignoresPress(at, millis, selecting, spot = 8f)
 
+    private fun photo(id: Long) = PressedTile.Photo(PhotoId(id))
+
+    /** A press on [tile] while selecting; true when it is ignored there. */
+    private fun pressOn(tile: PressedTile, at: Offset, millis: Long): Boolean {
+        assertFalse(press(at, millis, selecting = true))
+        return guard.ignoresPressOn(tile)
+    }
+
     @Test
-    fun `while selecting, the second press at a spot is ignored on the photos and counts elsewhere`() {
+    fun `while selecting, the second press at a spot is ignored on the same photo and counts elsewhere`() {
+        assertFalse(pressOn(photo(1), here, 0))
+        assertTrue(pressOn(photo(1), here + Offset(5f, 5f), 499))
+    }
+
+    @Test
+    fun `a press on another photo at the same spot counts, as when the photos have moved under the pointer`() {
+        assertFalse(pressOn(photo(1), here, 0))
+        assertFalse(pressOn(photo(2), here, 100))
+        assertTrue(pressOn(photo(2), here, 200))
+        assertFalse(pressOn(PressedTile.Group, here, 300))
+    }
+
+    @Test
+    fun `the second press after one on a group is ignored on whatever has come there`() {
+        for (second in listOf(PressedTile.Group, photo(1))) {
+            val guard = SameSpotGuard()
+            guard.ignoresPress(here, 0, true, 8f)
+            assertFalse(guard.ignoresPressOn(PressedTile.Group))
+            assertFalse(guard.ignoresPress(here, 100, true, 8f))
+            assertTrue(guard.ignoresPressOn(second))
+        }
+    }
+
+    @Test
+    fun `the second press after one outside the tiles, such as on Up, is ignored on the photo that has come there`() {
         assertFalse(press(here, 0, selecting = true))
-        assertFalse(guard.ignoresPressOnPhotos())
-        assertFalse(press(here + Offset(5f, 5f), 499, selecting = true))
-        assertTrue(guard.ignoresPressOnPhotos())
+        assertTrue(pressOn(photo(1), here, 100))
     }
 
     @Test
     fun `an ignored press doesn't put off the next one that counts`() {
-        press(here, 0, selecting = true)
-        press(here, 300, selecting = true)
-        assertTrue(guard.ignoresPressOnPhotos())
-        press(here, 500, selecting = true)
-        assertFalse(guard.ignoresPressOnPhotos())
+        assertFalse(pressOn(photo(1), here, 0))
+        assertTrue(pressOn(photo(1), here, 300))
+        assertFalse(pressOn(photo(1), here, 500))
     }
 
     @Test
     fun `presses on different spots always count, also going back to the first`() {
         for ((millis, x) in listOf(0L to 100f, 100L to 108f, 200L to 100f, 300L to 300f, 400L to 100f)) {
-            assertFalse(press(Offset(x, 100f), millis, selecting = true))
-            assertFalse(guard.ignoresPressOnPhotos(), "at $x after $millis ms")
+            assertFalse(pressOn(photo(x.toLong()), Offset(x, 100f), millis), "at $x after $millis ms")
         }
     }
 
@@ -53,7 +82,7 @@ class SameSpotGuardTest {
     fun `without selecting no press is ignored, however quick`() {
         press(here, 0, selecting = false)
         assertFalse(press(here, 100, selecting = false))
-        assertFalse(guard.ignoresPressOnPhotos())
+        assertFalse(guard.ignoresPressOn(photo(1)))
         // And the one that counted last is what the next is held against.
         assertTrue(press(here, 550, selecting = true))
     }

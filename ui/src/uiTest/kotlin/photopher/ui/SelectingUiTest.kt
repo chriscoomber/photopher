@@ -11,7 +11,9 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -25,11 +27,13 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import java.nio.file.Path
 import java.time.LocalDateTime
 import java.util.Locale
 import kotlin.test.Test
@@ -42,7 +46,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
+import photopher.core.appearance.Appearance
 import photopher.core.photo.PhotoId
+import photopher.core.work.LockKind
 import photopher.core.work.LockState
 import photopher.ui.albums.DIALOG_NEW_ALBUM_TAG
 import photopher.ui.albums.albumChoiceTag
@@ -133,10 +139,11 @@ class SelectingUiTest {
 
     private fun DesktopComposeUiTest.assertSelected(words: String) = assertTrue(shows("$words selected"), "$words selected")
 
+    private val anyPhotoTile =
+        SemanticsMatcher("a photo tile") { it.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith(PHOTO_TILE_TAG_PREFIX) == true }
+
     /** Every photo tile in view, with its top; the grid also holds some just out of view. */
-    private fun DesktopComposeUiTest.tilesInView() = onAllNodes(
-        SemanticsMatcher("a photo tile") { it.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith(PHOTO_TILE_TAG_PREFIX) == true },
-    ).fetchSemanticsNodes().filter { it.boundsInRoot.height > 0f }.associate { it.config[SemanticsProperties.TestTag] to it.positionInRoot.y }
+    private fun DesktopComposeUiTest.tilesInView() = onAllNodes(anyPhotoTile).fetchSemanticsNodes().filter { it.boundsInRoot.height > 0f }.associate { it.config[SemanticsProperties.TestTag] to it.positionInRoot.y }
 
     // ---- Starting, ticking and moving about ----
 
@@ -269,6 +276,63 @@ class SelectingUiTest {
         for (id in listOf(2L, 3L, 4L)) onNode(tile(id)).performMouseInput { click() }
         waitForIdle()
         assertSelected("4 photos")
+    }
+
+    @Test
+    fun `a double-click on a ticked photo leaves it unticked`() = runDesktopComposeUiTest(1024, 640) {
+        start(rig())
+        enter("Pictures")
+        click(SELECT_TAG)
+        clickPhotos(1, 2)
+        val at = onNode(tile(1)).fetchSemanticsNode().boundsInRoot.center
+        pressAt(at)
+        waitForIdle()
+        pressAt(at)
+        later()
+        assertEquals(false, ticked(1))
+        assertSelected("1 photo")
+    }
+
+    @Test
+    fun `after a quick scroll, a click at the same spot on another photo counts too`() {
+        for (wheel in listOf(true, false)) for (inAlbum in listOf(false, true)) runDesktopComposeUiTest(1024, 640) {
+            start(rig(album(1, "All", *(1L..90L).toList().toLongArray())))
+            if (inAlbum) click(sideBarAlbumTag(AlbumId(1))) else enter("Pictures")
+            awaitUntil("the photos") { onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty() }
+            click(SELECT_TAG)
+            toTile(45)
+            later()
+            val first = middleTile()
+            val at = onNode(hasTestTag(first)).fetchSemanticsNode().boundsInRoot.center
+            val clock = mainClock.currentTime
+            pressAt(at)
+            // By the wheel, or as the keyboard and the scroll bar do it: with no press or wheel event of its own at this spot.
+            if (wheel) window().performMouseInput { moveTo(at); scroll(12f) } else onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+            mainClock.advanceTimeBy(200)
+            assertTrue(tilesInView().none { it.key == first } || onNode(hasTestTag(first)).fetchSemanticsNode().boundsInRoot.let { at !in it }, "the photos moved")
+            val now = onAllNodes(anyPhotoTile).fetchSemanticsNodes().firstOrNull { at in it.boundsInRoot }
+            pressAt(at)
+            assertTrue(mainClock.currentTime - clock < 500, "quick enough to be a double-click")
+            later()
+            assertSelected(if (now != null) "2 photos" else "1 photo")
+            assertTrue(now != null || !wheel, "a photo came under the pointer")
+        }
+    }
+
+    @Test
+    fun `quick clicks on the scroll bar at one spot all scroll while selecting`() {
+        for (inAlbum in listOf(false, true)) runDesktopComposeUiTest(1024, 640) {
+            start(rig(album(1, "All", *(1L..90L).toList().toLongArray())))
+            if (inAlbum) click(sideBarAlbumTag(AlbumId(1))) else enter("Pictures")
+            click(SELECT_TAG)
+            // The photos go down from 90: the last one in view tells how far it has scrolled.
+            val lastInView = (1..3).map {
+                pressAt(Offset(1018f, 630f))
+                mainClock.advanceTimeBy(100)
+                tilesInView().keys.minOf { it.removePrefix(PHOTO_TILE_TAG_PREFIX).toInt() }
+            }
+            assertEquals(3, lastInView.distinct().size, "album $inAlbum: $lastInView")
+        }
     }
 
     @Test
@@ -497,6 +561,73 @@ class SelectingUiTest {
         later()
         assertSelected("2 photos")
         assertFalse(shows("Added", substring = true))
+    }
+
+    // ---- Adding a folder ----
+
+    @Test
+    fun `Escape closes the add-folder dialog first, and adding a folder from the selection bar keeps the selection`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = start(rig().also { it.picker.next = Path.of("C:\\Scans") })
+        enter("Pictures")
+        select(1, 2)
+        click(ADD_FOLDER_TAG)
+        awaitUntil("the dialog") { there(DIALOG_TAG) }
+        key(Key.Escape)
+        assertFalse(there(DIALOG_TAG))
+        assertSelected("2 photos")
+        assertEquals(emptyList(), rig.adding.added.toList())
+        click(ADD_FOLDER_TAG)
+        awaitUntil("the dialog again") { there(DIALOG_TAG) }
+        click(DIALOG_MAIN_TAG)
+        awaitUntil("the add") { rig.adding.added.isNotEmpty() }
+        mainClock.autoAdvance = false
+        rig.lock.value = lockedAt(0, kind = LockKind.FOLDER_ADDED)
+        awaitUntil("the lock") { count(hasTestTag(STOP_SELECTING_TAG).and(isEnabled())) == 0 }
+        assertSelected("2 photos")
+        rig.snapshot.update { it.copy(version = 2, photos = it.photos + (PhotoId(300) to photoSummary(300, 20, "new.jpg"))) }
+        rig.lock.value = LockState.Idle
+        awaitUntil("the lock to end") { count(hasTestTag(STOP_SELECTING_TAG).and(isEnabled())) == 1 }
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertSelected("2 photos")
+        assertEquals(listOf(true, true, false), listOf(1L, 2L, 3L).map { ticked(it) })
+    }
+
+    // ---- The path row ----
+
+    @Test
+    fun `the folder's full place is right under the path, over Show by when that has a row of its own`() = runDesktopComposeUiTest(1024, 640) {
+        start(rig())
+        enter("Pictures")
+        click(SELECT_TAG)
+        fun bounds(matcher: SemanticsMatcher) = onNode(matcher).fetchSemanticsNode().boundsInRoot
+        val place = bounds(hasText(pictures))
+        assertTrue(bounds(hasText("Up to My photos")).bottom <= place.top)
+        assertTrue(place.bottom <= bounds(hasText("Camera").and(hasClickAction())).top)
+    }
+
+    @Test
+    fun `each folder's path row starts at its top, with Up in view`() = runDesktopComposeUiTest(1024, 640) {
+        val names = (1..5).map { "Folder $it of the many photos from all our summer holidays by the sea" }
+        val paths = names.runningFold("C:") { path, name -> "$path\\$name" }.drop(1)
+        val library = snapshotOf(
+            1, listOf(trackedFolder(1, paths[0], "All")), paths.mapIndexed { i, path -> folderNode(i + 1L, path, parent = i.toLong().takeIf { it > 0 }) },
+            paths.indices.map { photoSummary(it + 1L, it + 1L, "p.jpg") },
+        )
+        showApp(Rig(snapshot = MutableStateFlow(library)), startOnWelcome = false, Appearance.DEFAULT.copy(largerText = true))
+        awaitUntil("the tiles") { shows("All") }
+        val inGrid = hasAnyAncestor(hasScrollToIndexAction())
+        fun open(name: String) {
+            onNode(hasText(name).and(hasClickAction()).and(inGrid)).performMouseInput { click(Offset(20f, 20f)) } // Its middle can be below the window.
+            later()
+        }
+        open("All")
+        click(SELECT_TAG)
+        names.drop(1).dropLast(1).forEach(::open)
+        onNode(hasText("Camera").and(hasClickAction())).performScrollTo()
+        onNode(hasText("Up to ${names[2]}")).assertIsNotDisplayed()
+        open(names[4])
+        onNode(hasText("Up to ${names[3]}")).assertIsDisplayed()
     }
 
     // ---- During a lock ----

@@ -44,6 +44,9 @@ import photopher.ui.nav.ScrollSpot
 import photopher.ui.select.SelectFlow
 import photopher.ui.select.selectingNow
 import photopher.ui.select.tickedNow
+import photopher.ui.shell.PressedTile
+import photopher.ui.shell.SameSpotGuard
+import photopher.ui.shell.ignoresSecondOn
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
 import photopher.ui.strings.add_a_folder
@@ -72,8 +75,8 @@ import photopher.ui.theme.Theme
 /**
  * What the content area of My photos shows for [state]: an empty state, nothing (while the scan is still looking), or
  * the level on screen: its group tiles, then a heading and its photos (its own, or loose ones with the reason). Tiles open their group
- * through [nav], which also keeps each level's scroll position; a photo tile opens the photo view, or is ticked while [selecting]. Previews come from
- * [cache]. [bottomRoom] is extra space under the last row, so a message bar never hides it. The two empty states
+ * through [nav], which also keeps each level's scroll position; a photo tile opens the photo view, or is ticked while [selecting]. [spots] keeps the second click of
+ * a double-click from the tiles then. Previews come from [cache]. [bottomRoom] is extra space under the last row, so a message bar never hides it. The two empty states
  * carry **+ Add a folder** and **+ Add another folder**, which call [onAddFolder]; with images left out, the second also
  * has **Check them**, which calls [onCheckLeftOut] and is greyed out while selecting, as the images left out have none.
  */
@@ -82,6 +85,7 @@ fun BrowseContent(
     state: BrowseState,
     nav: NavState,
     selecting: SelectFlow,
+    spots: SameSpotGuard,
     cache: ThumbCache,
     bottomRoom: Dp,
     onAddFolder: () -> Unit,
@@ -94,7 +98,7 @@ fun BrowseContent(
             stringResource(Res.string.empty_no_folders_heading), AnnotatedString(stringResource(Res.string.empty_no_folders_body)),
         ) { KitButton(stringResource(Res.string.add_a_folder), ButtonKind.PRIMARY, icon = KitIcon.PLUS, onClick = onAddFolder) }
         is BrowseView.NothingFound -> NothingFound(current.leftOut, canCheck = !selecting.selectingNow(), onAddFolder, onCheckLeftOut)
-        is BrowseView.Level -> LevelGrid(current, nav, selecting, cache, bottomRoom)
+        is BrowseView.Level -> LevelGrid(current, nav, selecting, spots, cache, bottomRoom)
     }
 }
 
@@ -124,7 +128,7 @@ private fun NothingFound(leftOut: Int, canCheck: Boolean, onAddFolder: () -> Uni
  * cancels their preview loads.
  */
 @Composable
-private fun LevelGrid(view: BrowseView.Level, nav: NavState, selecting: SelectFlow, cache: ThumbCache, bottomRoom: Dp) {
+private fun LevelGrid(view: BrowseView.Level, nav: NavState, selecting: SelectFlow, spots: SameSpotGuard, cache: ThumbCache, bottomRoom: Dp) {
     val level = view.level
     val levelKey = level.key
     val spacing = Theme.spacing
@@ -145,7 +149,9 @@ private fun LevelGrid(view: BrowseView.Level, nav: NavState, selecting: SelectFl
                             if (view.soFar) Res.plurals.tile_photo_count_so_far else Res.plurals.tile_photo_count,
                             count, Formats.count(count),
                         )
-                        GroupTileView(tile, countText, hoverText = tile.place, onOpen = { nav.open(tile.key) }) { id ->
+                        GroupTileView(
+                            tile, countText, hoverText = tile.place, onOpen = { nav.open(tile.key) }, Modifier.ignoresSecondOn(PressedTile.Group, spots),
+                        ) { id ->
                             CollageCell(rememberPreview(id, cache))
                         }
                     }
@@ -154,21 +160,24 @@ private fun LevelGrid(view: BrowseView.Level, nav: NavState, selecting: SelectFl
             if (level.photos.isNotEmpty()) {
                 item(key = HEADING_ITEM, span = { GridItemSpan(maxLineSpan) }) { PhotosHeading(levelKey) }
             }
-            items(level.photos, key = { it.value }) { id -> PhotoCell(id, cache, selecting, ticked, onOpen = { nav.openPhoto(id) }) }
+            items(level.photos, key = { it.value }) { id -> PhotoCell(id, cache, selecting, spots, ticked, onOpen = { nav.openPhoto(id) }) }
         }
     }
 }
 
 /**
  * The tile of photo [id] in a grid: a press opens it with [onOpen] or, while [selecting], ticks it, and holding it down starts
- * selecting with it. [ticked] is the state of [SelectFlow.photos], collected once by the grid. Its own part of the drawing, so a tick draws
- * this tile again and no other.
+ * selecting with it. [spots] makes a double-click tick once. [ticked] is the state of [SelectFlow.photos], collected once by the
+ * grid. Its own part of the drawing, so a tick draws this tile again and no other.
  */
 @Composable
-internal fun PhotoCell(id: PhotoId, cache: ThumbCache, selecting: SelectFlow, ticked: State<Set<PhotoId>?>, onOpen: () -> Unit) {
+internal fun PhotoCell(
+    id: PhotoId, cache: ThumbCache, selecting: SelectFlow, spots: SameSpotGuard, ticked: State<Set<PhotoId>?>, onOpen: () -> Unit,
+) {
     PhotoTile(
         rememberPreview(id, cache), tickedNow(id, ticked),
-        onPress = { selecting.pressed(id, onOpen) }, onLongPress = { selecting.longPressed(id) }, Modifier.testTag(photoTileTag(id)),
+        onPress = { selecting.pressed(id, onOpen) }, onLongPress = { selecting.longPressed(id) },
+        Modifier.testTag(photoTileTag(id)).ignoresSecondOn(PressedTile.Photo(id), spots),
     )
 }
 

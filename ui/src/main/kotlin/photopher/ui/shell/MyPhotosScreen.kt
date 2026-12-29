@@ -235,6 +235,7 @@ fun MyPhotosScreen(
                     key(album == null) {
                         BarsOverGrid(
                             Modifier.fillMaxSize().ignoresSecondPress(doublePress),
+                            pathOf = (view as? BrowseView.Level)?.level?.key,
                             // The bars change over one grid, in the same frame, so it stays scrolled to where it was.
                             bar = {
                                 if (isSelecting) {
@@ -255,11 +256,11 @@ fun MyPhotosScreen(
                                 if (locked) Veil(Modifier.matchParentSize())
                             },
                             grid = {
-                                Box(Modifier.fillMaxSize().ignoresSecondOnPhotos(spots)) {
+                                Box(Modifier.fillMaxSize()) {
                                     if (album == null) {
-                                        BrowseContent(browse, nav, selecting, cache, gridMessageRoom(barHeight), addFolder::start, nav::goToLeftOut)
+                                        BrowseContent(browse, nav, selecting, spots, cache, gridMessageRoom(barHeight), addFolder::start, nav::goToLeftOut)
                                     } else {
-                                        AlbumScreen(album, albums, nav, selecting, cache, gridMessageRoom(barHeight))
+                                        AlbumScreen(album, albums, nav, selecting, spots, cache, gridMessageRoom(barHeight))
                                     }
                                     if (locked) Veil(Modifier.matchParentSize())
                                     if (overlay == LockOverlay.BusySign) BusySign()

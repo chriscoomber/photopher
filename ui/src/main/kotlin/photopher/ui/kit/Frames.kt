@@ -97,7 +97,7 @@ class PathRowUp(val text: String, val onClick: () -> Unit)
  * with [separator] between them, then the [current] part as plain heading text (not a button), and under them the
  * full [place] on the computer in small muted text, on a line of its own. The row wraps when it is too narrow.
  * [currentIsUserData] marks the current part as the user's own name. [end], if any, sits at the right end of the row, or
- * under the path when they don't both fit.
+ * under the path and its place when it doesn't fit beside the path.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,7 +112,6 @@ fun PathRow(
 ) {
     val spacing = Theme.spacing
     Column(
-        verticalArrangement = Arrangement.spacedBy(spacing.s1),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Theme.sizes.pathRowMinHeight)
@@ -135,8 +134,10 @@ fun PathRow(
                 KitText(current, TextKind.HEADING, userData = currentIsUserData, modifier = Modifier.padding(horizontal = spacing.s1))
             }
         }
-        if (end == null) path() else StartEndRow(gap = spacing.s3, rowGap = spacing.s2, start = path, end = end)
-        if (place != null) KitText(place, TextKind.SMALL, TextTone.MUTED, userData = true)
+        val fullPlace = @Composable {
+            if (place != null) KitText(place, TextKind.SMALL, TextTone.MUTED, userData = true, modifier = Modifier.padding(top = spacing.s1))
+        }
+        StartEndRow(gap = spacing.s3, rowGap = spacing.s2, start = path, underStart = fullPlace, end = end ?: {})
     }
 }
 

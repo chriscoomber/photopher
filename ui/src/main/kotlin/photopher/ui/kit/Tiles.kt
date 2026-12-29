@@ -49,10 +49,10 @@ import photopher.ui.theme.Theme
  * The whole tile is one button that calls [onOpen]: hovered, its edge darkens and its shadow grows; pressed, it
  * takes the hover fill; focused by the keyboard, it gets the focus ring, and Enter or Space opens it. During a lock
  * ([LocalInputLocked]) it has no hover look, no hover text and ignores clicks. It fills the height it is given, so a
- * row of tiles lines up.
+ * row of tiles lines up. [modifier] is for the tile itself.
  */
 @Composable
-fun GroupTileView(tile: GroupTile, countText: String, hoverText: String?, onOpen: () -> Unit, cell: @Composable (PhotoId) -> Unit) {
+fun GroupTileView(tile: GroupTile, countText: String, hoverText: String?, onOpen: () -> Unit, modifier: Modifier = Modifier, cell: @Composable (PhotoId) -> Unit) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val sizes = Theme.sizes
@@ -68,7 +68,7 @@ fun GroupTileView(tile: GroupTile, countText: String, hoverText: String?, onOpen
 
     HoverText(hoverText, enabled = active) {
         Column(
-            Modifier
+            modifier
                 .fillMaxSize()
                 .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
                 .focusRing(focused, shapes.card)

@@ -9,19 +9,34 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import photopher.core.photo.PhotoId
+
+/** What a press on the photos and tiles was on. */
+sealed interface PressedTile {
+    /** The photo [id], which stays on screen when pressed while selecting. */
+    data class Photo(val id: PhotoId) : PressedTile
+
+    /** A group tile: other tiles take its place when it opens. */
+    data object Group : PressedTile
+}
 
 /**
  * Makes a double-click count once around selecting, by where and when the mouse was pressed. A press is the second of a
  * double-click when it comes within [HOLD_MILLIS] of the last press that counted, at the same spot. Such a press is ignored:
  * - everywhere in the window, when the first one started or stopped selecting: the bar that has appeared under the pointer must
  *   not be pressed, and neither must a photo that has moved there;
- * - on the photos and group tiles, while selecting: the photo stays ticked, and nothing is ticked in a group that has just opened there.
+ * - on the photos and group tiles, while selecting: the photo stays ticked, and nothing is ticked in a group that has just opened
+ *   there. Except on another photo than the first press was on: the photos were scrolled in between, by whatever means, so these are
+ *   clicks on two photos and both count.
  *
  * It is not [DoublePressGuard], which ignores every press for a while wherever it is: here no quick click on another photo
  * may be lost. Without selecting it ignores nothing. Main thread only.
  */
 class SameSpotGuard {
-    private class Press(val at: Offset, val millis: Long, val selecting: Boolean)
+    private class Press(val at: Offset, val millis: Long, val selecting: Boolean) {
+        /** Null for a press on no tile, such as one on **Up**. */
+        var tile: PressedTile? = null
+    }
 
     private var counted: Press? = null
     private var countedBefore: Press? = null
@@ -39,8 +54,14 @@ class SameSpotGuard {
         return ignoredWhen(isSecond && first?.selecting != selecting)
     }
 
-    /** For a press on the photos and tiles that has just been let through by [ignoresPress]: true when it must be ignored there. */
-    fun ignoresPressOnPhotos(): Boolean = ignoredWhen(isSecond && counted?.selecting == true)
+    /** For a press on [tile] that has just been let through by [ignoresPress]: true when it must be ignored there. */
+    fun ignoresPressOn(tile: PressedTile): Boolean {
+        val press = counted ?: return false
+        press.tile = tile
+        val first = countedBefore?.tile
+        val onAnotherPhoto = first is PressedTile.Photo && first != tile
+        return ignoredWhen(isSecond && press.selecting && !onAnotherPhoto)
+    }
 
     private fun ignoredWhen(ignored: Boolean): Boolean {
         // The next press is held against the last that counted, so an ignored one puts nothing off.
@@ -70,12 +91,12 @@ fun Modifier.ignoresSecondAtSpot(guard: SameSpotGuard, spot: Dp, selecting: () -
     }
 }
 
-/** For the photos and tiles inside [ignoresSecondAtSpot]: keeps the presses from them that [guard] ignores there. */
-fun Modifier.ignoresSecondOnPhotos(guard: SameSpotGuard): Modifier = pointerInput(guard) {
+/** For one photo or group [tile] inside [ignoresSecondAtSpot]: keeps the presses from it that [guard] ignores there. */
+fun Modifier.ignoresSecondOn(tile: PressedTile, guard: SameSpotGuard): Modifier = pointerInput(guard, tile) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.isMainPress() && guard.ignoresPressOnPhotos()) event.changes.forEach { it.consume() }
+            if (event.isMainPress() && guard.ignoresPressOn(tile)) event.changes.forEach { it.consume() }
         }
     }
 }

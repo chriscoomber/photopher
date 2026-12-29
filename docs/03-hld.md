@@ -1303,8 +1303,9 @@ search add their own sources later).
   row of photos: under a very long path in a small window, the path row scrolls by itself.
 - **A double-click while selecting counts once**, by the place and time of the mouse presses, not by the double-press guard:
   that one ignores every press on the photos for half a second, which would lose quick ticks. A second press within half a
-  second and closer than the gap between two photos is ignored on the grids while selecting, and everywhere in the window when
-  the first one started or stopped selecting. Clicks on two photos are never that close. So nothing that ticks, and neither
+  second and closer than the gap between two photos is ignored on the photos and tiles while selecting, and everywhere in the
+  window when the first one started or stopped selecting. When both presses were on photos, and on different ones, both count:
+  the photos had moved under the pointer in between, as by a scroll. So nothing that ticks, and neither
   **Select** nor **Stop selecting**, may use the double-press guard. That guard now also covers the bars over the photos, as
   D-01 can cover them.
 

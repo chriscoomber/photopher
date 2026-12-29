@@ -22,6 +22,7 @@ import photopher.ui.kit.EmptyStateBlock
 import photopher.ui.kit.KitScrollingGrid
 import photopher.ui.nav.NavState
 import photopher.ui.select.SelectFlow
+import photopher.ui.shell.SameSpotGuard
 import photopher.ui.strings.Emphasis
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
@@ -35,21 +36,21 @@ import photopher.ui.strings.tile_photo_count
 import photopher.ui.theme.Theme
 
 /**
- * The album [id] as [state] has it: its name and count, then its photos, which open the photo view through [nav], or are ticked while [selecting]; or, with
+ * The album [id] as [state] has it: its name and count, then its photos, which open the photo view through [nav], or are ticked while [selecting], once by a double-click, as [spots] knows it; or, with
  * no photos, how to add some. The heading scrolls with the photos, and [nav] keeps the scroll position while a photo is
  * open. Previews come from [cache]. [bottomRoom] is extra space under the last row, so a message bar never hides it.
  * Nothing is drawn for the moment until the album is worked out.
  */
 @Composable
-fun AlbumScreen(id: AlbumId, state: AlbumsState, nav: NavState, selecting: SelectFlow, cache: ThumbCache, bottomRoom: Dp) {
+fun AlbumScreen(id: AlbumId, state: AlbumsState, nav: NavState, selecting: SelectFlow, spots: SameSpotGuard, cache: ThumbCache, bottomRoom: Dp) {
     val open by state.open.collectAsState()
     // For a moment after going from one album to another it is still the old one.
     val album = open?.takeIf { it.id == id } ?: return
-    if (album.photos.isEmpty()) EmptyAlbum(album) else key(id) { AlbumGrid(album, nav, selecting, cache, bottomRoom) }
+    if (album.photos.isEmpty()) EmptyAlbum(album) else key(id) { AlbumGrid(album, nav, selecting, spots, cache, bottomRoom) }
 }
 
 @Composable
-private fun AlbumGrid(album: AlbumView, nav: NavState, selecting: SelectFlow, cache: ThumbCache, bottomRoom: Dp) {
+private fun AlbumGrid(album: AlbumView, nav: NavState, selecting: SelectFlow, spots: SameSpotGuard, cache: ThumbCache, bottomRoom: Dp) {
     val spacing = Theme.spacing
     val ticked = selecting.photos.collectAsState()
     val grid = rememberGridAt(nav.albumScroll) { nav.albumScrolled(album.id, it) }
@@ -61,7 +62,7 @@ private fun AlbumGrid(album: AlbumView, nav: NavState, selecting: SelectFlow, ca
     ) {
         item(key = HEADING_ITEM, span = { GridItemSpan(maxLineSpan) }) { Heading(album, Modifier.padding(bottom = spacing.s2)) }
         items(album.photos, key = { it.value }) { photo ->
-            PhotoCell(photo, cache, selecting, ticked, onOpen = { nav.openAlbumPhoto(photo) })
+            PhotoCell(photo, cache, selecting, spots, ticked, onOpen = { nav.openAlbumPhoto(photo) })
         }
     }
 }
