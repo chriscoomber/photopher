@@ -144,5 +144,4 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   headings look like the other section headings).
 - **Retires.** The criterion "There is never a choice to not group at all" of REQ-BROWSE-03, and the out-of-scope bullet "A 'no
   grouping' choice or list of all photos" (`01-requirements.md`).
-- **Approved.** Awaiting the owner's approval at this review (plan change after F12). The owner has approved the idea (F12
-  review, 2026-12-29).
+- **Approved.** Owner, plan check after F12 (2026-12-29).
