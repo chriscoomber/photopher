@@ -16,6 +16,8 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 
 ## Entries
 
+CHG-11 was reserved and never used.
+
 ### CHG-01: No continuous integration
 
 - **Date.** 2026-12-12
@@ -156,3 +158,48 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 - **Changes.** Style guide 7.3 (row "Photo view, narrow layout: photo area", and the smallest window) and 7.14 (the 160 minimum, and
   the box's padding).
 - **Approved.** Owner, F13 review (2026-12-29).
+
+### CHG-12: Messages that give way
+
+- **Date.** 2026-12-29
+- **Change.** `ux.md` 3.5 says that only **OK** removes a notice. Three notices now also go by themselves, when they would mislead or pile up (CHG-15 adds M-05 to them):
+  - a message about adding a folder (M-19) goes when she stops using a folder it names, because its **Show them** would lead nowhere;
+  - the answer to an earlier **Look for new photos** (M-31) goes when she presses it again, so the one showing is always about the last look;
+  - "Photopher couldn't open *IMG_1234.jpg*…" (M-32) gives way to the next message of the same kind. Opening several deleted photos one after
+    another shows one message, about the last.
+
+  No words change.
+- **Changes.** `ux.md` 3.5 (notices), M-19, M-31, M-32, UX-05 step 4, UX-18, UX-33.
+- **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
+
+### CHG-13: Look for new photos while selecting
+
+- **Date.** 2026-12-29
+- **Change.** **Look for new photos** is greyed out while selecting, like **Folders** and **Settings** below it, and the line "Not available while
+  selecting" covers it too. It works again as soon as she stops. So no check that she starts herself can change a selection. A drive plugged in while she is selecting still
+  can: M-07 stays for that.
+- **Changes.** REQ-SCAN-09 ("at any time they can browse" and "always available" are not while selecting), and the same words in section 1.5; `ux.md` 3.3 rule 4, 4.2 rule 1, UX-18 step 2, its steps 4 and 5 (a selection) and its variation "During a scan lock, or
+  while editing"; style guide 7.5; the mockups `07-selecting.html` and `my-photos-selecting.html`, which show the button working.
+- **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
+
+### CHG-14: One message for a group that has gone
+
+- **Date.** 2026-12-29
+- **Change.** When the group she was in has gone after a check, M-18 is shown whatever the reason: "The group you were looking at is now empty, because its photos
+  were removed or moved by another program." There is no separate message when the folder itself was deleted or moved.
+- **Changes.** M-18; `ux.md` 3.5 (the order).
+- **Retires.** M-22.
+- **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
+
+### CHG-15: Skipped items are announced once, with plainer reasons
+
+- **Date.** 2026-12-29
+- **Change.** "Finished. Some files or folders could not be read, so they are not shown." (M-05) is shown only when a check skipped something that was not already on the
+  list. Otherwise one damaged file would bring the same message every time Photopher starts. The Folders screen's "Some items were skipped the last time Photopher
+  checked your folders." with **See which** stays as long as anything is on the list. M-05 goes by itself when the list becomes empty, so **See which** never opens an empty one.
+
+  In the list (D-10), anything that couldn't be read and isn't damaged says "Photopher couldn't open this file." or "Photopher couldn't open this
+  folder.", not "isn't allowed to open". Photopher can't always tell a permission from another problem, such as a file another program is using, and
+  a wrong reason would send her looking for the wrong thing.
+- **Changes.** UX-20 steps 1 to 4, D-10, UX-19 step 6, UX-02 step 4, UX-03 step 4, UX-04, M-05, `ux.md` 3.5 (notices).
+- **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
