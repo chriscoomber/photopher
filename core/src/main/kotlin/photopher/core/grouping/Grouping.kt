@@ -7,6 +7,7 @@ import photopher.core.library.TrackedFolder
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.core.place.TrackedFolderId
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
@@ -36,10 +37,18 @@ data class GroupTile(
 data class ChosenFolder(val folder: TrackedFolder, val photoCount: Int, val insideOf: String?)
 
 /**
+ * A heading among a level's photos: it goes before the photo at index [at] and stands over those up to the next heading.
+ * [month] is the month they were taken in; null for photos whose date is not known.
+ */
+data class MonthHeading(val at: Int, val month: YearMonth?)
+
+/**
  * What one level of My photos shows: its group [tiles] in their order, then its [photos] in the fixed photo order.
  * [key] says which level it is, and so what its photos are: the group's own, or loose ones whose date, camera or
  * model is not known. [path] is the parts after "My photos" (empty at the top level); [place] is the full path on the
- * computer of the level's folder (null at a top level and for a group that is no folder).
+ * computer of the level's folder (null at a top level and for a group that is no folder). [headings], in order, say where
+ * headings go among the photos: only the list of all photos has them, the first at its first photo. Every other level has
+ * at most one heading over its photos, which its [key] tells.
  */
 data class GroupLevel(
     val key: GroupKey,
@@ -47,10 +56,11 @@ data class GroupLevel(
     val photos: List<PhotoId>,
     val path: List<PathPart> = emptyList(),
     val place: String? = null,
+    val headings: List<MonthHeading> = emptyList(),
 )
 
 /**
- * Turns a library snapshot into what each level of My photos shows, by folder, by date taken or by camera, and puts
+ * Turns a library snapshot into what each level of My photos shows, by folder, by date taken, by camera or as one list, and puts
  * the albums and their photos in order. Pure and free of I/O.
  *
  * The work that grows with the library is done once per snapshot and way of showing (the first call that needs it for
@@ -77,17 +87,19 @@ class Grouping(private val locale: Locale) {
         val folders by lazy { FolderIndex(snapshot, photosInOrder, nameOrder) }
         val dates by lazy { DateIndex(photosInOrder) { it.getDisplayName(TextStyle.FULL_STANDALONE, locale) } }
         val cameras by lazy { CameraIndex(photosInOrder, nameOrder) }
+        val allPhotos by lazy { AllPhotosIndex(photosInOrder) }
     }
 
     /**
      * The top level of [showBy]. By folder: one tile per top-level tracked folder that holds photos, a combined chain
      * as one tile. By date taken: one per year, newest first, then the photos with no date. By camera: one per make,
-     * A to Z, then the photos with no make.
+     * A to Z, then the photos with no make. As one list: every photo, with a heading for each month.
      */
     fun topLevel(snapshot: LibrarySnapshot, showBy: ShowBy): GroupLevel = when (showBy) {
         ShowBy.FOLDER -> indexesOf(snapshot).folders.topLevel()
         ShowBy.DATE_TAKEN -> indexesOf(snapshot).dates.topLevel()
         ShowBy.CAMERA -> indexesOf(snapshot).cameras.topLevel()
+        ShowBy.ALL_PHOTOS -> indexesOf(snapshot).allPhotos.topLevel()
     }
 
     /**

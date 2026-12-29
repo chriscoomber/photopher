@@ -129,6 +129,7 @@ import photopher.ui.strings.settings
 import photopher.ui.strings.selecting_help
 import photopher.ui.strings.selecting_photos
 import photopher.ui.strings.show_by
+import photopher.ui.strings.show_by_all_photos
 import photopher.ui.strings.show_by_camera
 import photopher.ui.strings.show_by_date_taken
 import photopher.ui.strings.show_by_folder
@@ -434,6 +435,7 @@ private fun ShowByButtons(nav: NavState, showBy: ShowByChoice) {
                 ShowBy.FOLDER -> Res.string.show_by_folder
                 ShowBy.DATE_TAKEN -> Res.string.show_by_date_taken
                 ShowBy.CAMERA -> Res.string.show_by_camera
+                ShowBy.ALL_PHOTOS -> Res.string.show_by_all_photos
             }
             JoinedChoice(stringResource(words), chosen = choice == inForce) { showBy.choose(choice) }
         },

@@ -77,9 +77,9 @@ fun KitText(
  * ([reason], for loose photos) when there is one.
  */
 @Composable
-fun SectionHeading(text: String, reason: String?) {
+fun SectionHeading(text: String, reason: String?, modifier: Modifier = Modifier) {
     // The grid's gap gives the 8 below and part of the 24 above.
-    Column(Modifier.padding(top = Theme.spacing.s4)) {
+    Column(modifier.padding(top = Theme.spacing.s4)) {
         KitText(text, TextKind.HEADING)
         if (reason != null) KitText(reason, TextKind.BODY, TextTone.MUTED)
     }

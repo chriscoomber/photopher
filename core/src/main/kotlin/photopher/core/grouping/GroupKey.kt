@@ -7,7 +7,7 @@ import photopher.core.place.FolderId
  * photos ([showBy]), so a key alone says which level is meant.
  *
  * A level has at most one set of photos beside its tiles, so the key also identifies that set, for example for the
- * photo view to step through: a folder's, month's or model's own photos, or the loose ones whose detail is not known.
+ * photo view to step through: a folder's, month's or model's own photos, the loose ones whose detail is not known, or all photos.
  */
 sealed interface GroupKey {
     /** The way of showing photos this level belongs to. */
@@ -15,7 +15,7 @@ sealed interface GroupKey {
 
     /**
      * The top level of [showBy]. Its photos are the loose ones: those with no date by date taken, those with no camera
-     * make by camera. By folder it never has any.
+     * make by camera. By folder it never has any. As one list of all photos it is the only level, and has them all.
      */
     data class Top(override val showBy: ShowBy) : GroupKey
 
