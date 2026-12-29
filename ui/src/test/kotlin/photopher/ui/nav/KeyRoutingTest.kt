@@ -47,6 +47,18 @@ class KeyRoutingTest {
     }
 
     @Test
+    fun `while selecting Escape stops selecting, and the mouse's back button only moves`() {
+        for (where in listOf(Where.TOP_LEVEL, Where.INSIDE_A_GROUP, Where.ALBUM)) {
+            assertEquals(RoutedAction.StopSelecting, KeyRouting.route(BackInput.ESCAPE, where, locked = false, selecting = true), "$where")
+        }
+        assertEquals(RoutedAction.Up, KeyRouting.route(BackInput.MOUSE_BACK, Where.INSIDE_A_GROUP, locked = false, selecting = true))
+        for (where in listOf(Where.TOP_LEVEL, Where.ALBUM)) {
+            assertNull(KeyRouting.route(BackInput.MOUSE_BACK, where, locked = false, selecting = true), "$where")
+        }
+        for (input in BackInput.entries) assertNull(KeyRouting.route(input, Where.INSIDE_A_GROUP, locked = true, selecting = true), "$input")
+    }
+
+    @Test
     fun `during a lock nothing does anything`() {
         for (where in Where.entries) {
             for (input in BackInput.entries) assertNull(KeyRouting.route(input, where, locked = true), "$input in $where")

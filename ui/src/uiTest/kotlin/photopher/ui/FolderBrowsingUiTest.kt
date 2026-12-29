@@ -121,7 +121,6 @@ class FolderBrowsingUiTest {
         open("Pictures")
         awaitUntil("inside Pictures") { shows("Up to My photos") }
         for (name in listOf("Christmas 2019", "Holidays", "Only groups", "Scans › Family")) assertTrue(shows(name), name)
-        assertTrue(shows("Photos in this folder"))
         assertTrue(showsPlain("Pictures"), "the current part of the path is plain text")
         assertTrue(onAllNodes(hasText("My photos").and(hasClickAction())).fetchSemanticsNodes().size == 2, "My photos is a path button too")
         // The heading may be below the fold (the top bar takes room): bring it into view. The tiles, if still drawn

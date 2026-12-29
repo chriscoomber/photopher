@@ -3,6 +3,7 @@ package photopher.services.album
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
+import photopher.core.album.PhotosPut
 import photopher.core.photo.PhotoId
 import photopher.core.ports.AlbumWriter
 import photopher.core.ports.Clock
@@ -15,16 +16,19 @@ import photopher.core.tracking.NameRules
  */
 interface AlbumChanges {
     /**
-     * Makes an album called [name], which must have passed [NameRules.checkAlbumName], with the photo [first] in it
-     * when given. Gives the album, without [first] if that is no photo any more.
+     * Makes an album called [name], which must have passed [NameRules.checkAlbumName], with [photos] in it. Gives the
+     * album, without any that are no photos any more.
      */
-    suspend fun make(name: String, first: PhotoId? = null): SaveResult<Album>
+    suspend fun make(name: String, photos: Set<PhotoId> = emptySet()): SaveResult<Album>
 
-    /** Puts a photo in an album. False when nothing changed: it was in it already, or is no photo any more. */
-    suspend fun add(place: AlbumPlace): SaveResult<Boolean>
+    /** Puts [photos] in [album]. Those in it already, and those that are no photos any more, change nothing. */
+    suspend fun add(album: AlbumId, photos: Set<PhotoId>): SaveResult<PhotosPut>
 
-    /** Takes back an [add], or the first photo of a [make]: the photo leaves that album only, and the album stays. */
-    suspend fun undoAdd(place: AlbumPlace): SaveResult<Boolean>
+    /**
+     * Takes back an [add], given the [photos] it added, or those of a [make]: they leave [album] only, and the album stays.
+     * False when nothing changed.
+     */
+    suspend fun undoAdd(album: AlbumId, photos: Set<PhotoId>): SaveResult<Boolean>
 
     /** Takes a photo out of one album. It stays in My photos and in its other albums. False when it was not in it. */
     suspend fun takeOut(place: AlbumPlace): SaveResult<Boolean>
@@ -47,16 +51,18 @@ interface AlbumChanges {
 
 /** Keeps the albums in the catalog, through [catalog]; [clock] gives the times stored with them. */
 class Albums(private val catalog: AlbumWriter, private val clock: Clock) : AlbumChanges {
-    override suspend fun make(name: String, first: PhotoId?): SaveResult<Album> {
+    override suspend fun make(name: String, photos: Set<PhotoId>): SaveResult<Album> {
         val stored = storedName(name)
-        return catalog.makeAlbum(stored, NameRules.nameKey(stored), first, clock.now().toEpochMilli())
+        return catalog.makeAlbum(stored, NameRules.nameKey(stored), photos, clock.now().toEpochMilli())
     }
 
-    override suspend fun add(place: AlbumPlace): SaveResult<Boolean> = catalog.putInAlbum(place, clock.now().toEpochMilli())
+    override suspend fun add(album: AlbumId, photos: Set<PhotoId>): SaveResult<PhotosPut> =
+        catalog.putInAlbum(album, photos, clock.now().toEpochMilli())
 
-    override suspend fun undoAdd(place: AlbumPlace): SaveResult<Boolean> = catalog.takeFromAlbum(place)
+    override suspend fun undoAdd(album: AlbumId, photos: Set<PhotoId>): SaveResult<Boolean> = catalog.takeFromAlbum(album, photos)
 
-    override suspend fun takeOut(place: AlbumPlace): SaveResult<Boolean> = catalog.takeFromAlbum(place)
+    override suspend fun takeOut(place: AlbumPlace): SaveResult<Boolean> =
+        catalog.takeFromAlbum(place.album, setOf(place.photo))
 
     override suspend fun undoTakeOut(place: AlbumPlace): SaveResult<Boolean> = catalog.putBackInAlbum(place, clock.now().toEpochMilli())
 

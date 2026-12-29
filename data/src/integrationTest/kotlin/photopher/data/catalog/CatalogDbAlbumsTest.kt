@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
+import photopher.core.album.PhotosPut
 import photopher.core.library.ChangeSet
 import photopher.core.photo.PhotoId
 import photopher.core.photo.Verdict
@@ -51,7 +52,16 @@ class CatalogDbAlbumsTest {
         assertIs<SaveResult.Ok<List<PhotoId>>>(putImagesAt(pics, items.toList())).value
 
     private suspend fun CatalogDb.make(name: String, first: PhotoId? = null): Album =
-        assertIs<SaveResult.Ok<Album>>(makeAlbum(name, name.lowercase(), first, 1)).value
+        assertIs<SaveResult.Ok<Album>>(makeAlbum(name, name.lowercase(), setOfNotNull(first), 1)).value
+
+    /** Puts the one photo of [place] in; whether that changed anything. */
+    private suspend fun CatalogDb.putOne(place: AlbumPlace, atMillis: Long): SaveResult<Boolean> =
+        when (val put = putInAlbum(place.album, setOf(place.photo), atMillis)) {
+            is SaveResult.Ok -> SaveResult.Ok(put.value.added.isNotEmpty())
+            SaveResult.DiskFull -> SaveResult.DiskFull
+        }
+
+    private suspend fun CatalogDb.takeOne(place: AlbumPlace): SaveResult<Boolean> = takeFromAlbum(place.album, setOf(place.photo))
 
     private suspend fun CatalogDb.albums(): Map<String, Set<PhotoId>> = loadLibrary().albums.associate { it.name to it.photos }
 
@@ -97,17 +107,64 @@ class CatalogDbAlbumsTest {
             val holiday = AlbumPlace(catalog.make("Holiday").id, a)
             val pets = AlbumPlace(catalog.make("Pets", b).id, a)
             val changes = catalog.changesOf {
-                assertEquals(SaveResult.Ok(true), catalog.putInAlbum(holiday, 2))
-                assertEquals(SaveResult.Ok(false), catalog.putInAlbum(holiday, 3), "already in it")
-                assertEquals(SaveResult.Ok(true), catalog.putInAlbum(pets, 4))
-                assertEquals(SaveResult.Ok(true), catalog.takeFromAlbum(holiday))
-                assertEquals(SaveResult.Ok(false), catalog.takeFromAlbum(holiday), "not in it any more")
+                assertEquals(SaveResult.Ok(true), catalog.putOne(holiday, 2))
+                assertEquals(SaveResult.Ok(false), catalog.putOne(holiday, 3), "already in it")
+                assertEquals(SaveResult.Ok(true), catalog.putOne(pets, 4))
+                assertEquals(SaveResult.Ok(true), catalog.takeOne(holiday))
+                assertEquals(SaveResult.Ok(false), catalog.takeOne(holiday), "not in it any more")
             }
             assertEquals(
                 listOf(ChangeSet(albumPlacesAdded = listOf(holiday)), ChangeSet(albumPlacesAdded = listOf(pets)), ChangeSet(albumPlacesRemoved = listOf(holiday))),
                 changes,
             )
             assertEquals(mapOf("Holiday" to emptySet(), "Pets" to setOf(a, b)), catalog.albums())
+        }
+    }
+
+    @Test
+    fun `several photos are put in and taken out in one change each, telling those added from those in it already`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val (a, b, c, missing) = catalog.put(photo("a.jpg"), photo("b.jpg"), photo("c.jpg"), photo("d.jpg"))
+            catalog.markMissing(DriveIdentity("drive-1"), WalkFindings(pics, setOf(pics), setOf(missing), emptyList()))
+            val holiday = catalog.make("Holiday", a).id
+            val changes = catalog.changesOf {
+                assertEquals(SaveResult.Ok(PhotosPut(added = setOf(b, c), alreadyIn = setOf(a))), catalog.putInAlbum(holiday, setOf(a, b, c, missing), 2))
+                assertEquals(SaveResult.Ok(PhotosPut(added = emptySet(), alreadyIn = setOf(a, b))), catalog.putInAlbum(holiday, setOf(a, b), 3))
+                assertEquals(SaveResult.Ok(true), catalog.takeFromAlbum(holiday, setOf(b, c, missing)))
+                assertEquals(SaveResult.Ok(false), catalog.takeFromAlbum(holiday, setOf(b, c)))
+            }
+            val places = listOf(b, c).map { AlbumPlace(holiday, it) }
+            assertEquals(listOf(ChangeSet(albumPlacesAdded = places), ChangeSet(albumPlacesRemoved = places)), changes)
+            assertEquals(mapOf("Holiday" to setOf(a)), catalog.albums())
+        }
+    }
+
+    @Test
+    fun `an album made with several photos is one change set, without those that are no photos any more`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val (a, b) = catalog.put(photo("a.jpg"), photo("b.jpg"))
+            val change = catalog.changesOf {
+                assertEquals(SaveResult.Ok(Album(AlbumId(1), "Pets", setOf(a, b))), catalog.makeAlbum("Pets", "pets", setOf(a, b, PhotoId(999)), 1))
+            }.single()
+            assertEquals(ChangeSet(albumsAdded = listOf(Album(AlbumId(1), "Pets", setOf(a, b)))), change)
+        }
+    }
+
+    @Test
+    fun `several photos that don't all fit on a full disk are none of them put in`() = runBlocking<Unit> {
+        val first = open()
+        val ids = first.put(*(1..3000).map { photo("$it.jpg") }.toTypedArray())
+        val album = first.make("Holiday", ids[0]).id
+        first.close()
+        val pages = DriverManager.getConnection("jdbc:sqlite:$file").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("VACUUM")
+                statement.executeQuery("PRAGMA page_count").use { it.next(); it.getLong(1) }
+            }
+        }
+        open(mapOf("max_page_count" to pages.toString())).use { catalog ->
+            assertEquals(SaveResult.DiskFull, catalog.putInAlbum(album, ids.toSet(), 1))
+            assertEquals(mapOf("Holiday" to setOf(ids[0])), catalog.albums())
         }
     }
 
@@ -119,7 +176,7 @@ class CatalogDbAlbumsTest {
             catalog.chooseImages(listOf(takenOut), Verdict.PHOTO, Verdict.LEFT_OUT)
             val album = catalog.make("Holiday").id
             val places = listOf(missing, takenOut, PhotoId(999)).map { AlbumPlace(album, it) } + AlbumPlace(AlbumId(99), shown)
-            assertEquals(emptyList(), catalog.changesOf { places.forEach { assertEquals(SaveResult.Ok(false), catalog.putInAlbum(it, 1)) } })
+            assertEquals(emptyList(), catalog.changesOf { places.forEach { assertEquals(SaveResult.Ok(false), catalog.putOne(it, 1)) } })
             assertEquals(emptySet(), catalog.make("Pets", missing).photos, "the album is made all the same")
         }
     }
@@ -129,7 +186,7 @@ class CatalogDbAlbumsTest {
         open().use { catalog ->
             val (missing, takenOut, replaced) = catalog.put(photo("a.jpg"), photo("b.jpg"), photo("c.jpg"))
             val album = catalog.make("Holiday").id
-            for (id in listOf(missing, takenOut, replaced)) catalog.putInAlbum(AlbumPlace(album, id), 1)
+            for (id in listOf(missing, takenOut, replaced)) catalog.putOne(AlbumPlace(album, id), 1)
             catalog.markMissing(DriveIdentity("drive-1"), WalkFindings(pics, setOf(pics), setOf(missing), emptyList()))
             catalog.chooseImages(listOf(takenOut), Verdict.PHOTO, Verdict.LEFT_OUT)
             catalog.put(photo("c.jpg").copy(replacing = replaced))
@@ -144,8 +201,8 @@ class CatalogDbAlbumsTest {
             val album = catalog.make("Holiday").id
             val all = listOf(shown, missing, notPhoto, replaced).map { AlbumPlace(album, it) }
             for (place in all) {
-                catalog.putInAlbum(place, 1)
-                catalog.takeFromAlbum(place)
+                catalog.putOne(place, 1)
+                catalog.takeOne(place)
             }
             catalog.markMissing(DriveIdentity("drive-1"), WalkFindings(pics, setOf(pics), setOf(missing), emptyList()))
             catalog.chooseImages(listOf(notPhoto), Verdict.PHOTO, Verdict.LEFT_OUT)
@@ -191,7 +248,7 @@ class CatalogDbAlbumsTest {
         open().use { catalog ->
             val (shown, missing) = catalog.put(photo("a.jpg"), photo("b.jpg"))
             val holiday = catalog.make("Holiday", shown).id
-            catalog.putInAlbum(AlbumPlace(holiday, missing), 1)
+            catalog.putOne(AlbumPlace(holiday, missing), 1)
             catalog.make("Pets", shown)
             catalog.markMissing(DriveIdentity("drive-1"), WalkFindings(pics, setOf(pics), setOf(missing), emptyList()))
             val changes = catalog.changesOf {
@@ -234,14 +291,14 @@ class CatalogDbAlbumsTest {
         open(mapOf("max_page_count" to pages.toString())).use { catalog ->
             // Small rows fill what is left of a page first: go on until one needs a new page.
             var added = 0
-            while (added < ids.size && catalog.putInAlbum(AlbumPlace(album, ids[added]), 1) == SaveResult.Ok(true)) added++
+            while (added < ids.size && catalog.putOne(AlbumPlace(album, ids[added]), 1) == SaveResult.Ok(true)) added++
             check(added < ids.size) { "the disk never became full" }
             val before = catalog.albums()
             assertEquals(added, before.getValue("Holiday").size)
             // No announcement to wait for a last write with: on a full disk that write would be refused too.
-            assertEquals(SaveResult.DiskFull, catalog.putInAlbum(AlbumPlace(album, ids[added]), 1))
+            assertEquals(SaveResult.DiskFull, catalog.putOne(AlbumPlace(album, ids[added]), 1))
             assertEquals(SaveResult.DiskFull, catalog.putBackInAlbum(AlbumPlace(album, ids[added]), 1))
-            assertEquals(SaveResult.DiskFull, catalog.makeAlbum("x".repeat(5000), "x", ids[added], 1))
+            assertEquals(SaveResult.DiskFull, catalog.makeAlbum("x".repeat(5000), "x", setOf(ids[added]), 1))
             assertEquals(SaveResult.DiskFull, catalog.renameAlbum(album, "x".repeat(5000), "x"))
             assertEquals(before, catalog.albums())
         }
@@ -252,7 +309,7 @@ class CatalogDbAlbumsTest {
         open().use { catalog ->
             val photos = catalog.put(photo("a.jpg"), photo("b.jpg"))
             val album = catalog.make("Holiday", photos[0]).id
-            catalog.putInAlbum(AlbumPlace(album, photos[1]), 1)
+            catalog.putOne(AlbumPlace(album, photos[1]), 1)
         }
         // Fires only with the places already deleted, so the failure is truly part-way.
         DriverManager.getConnection("jdbc:sqlite:$file").use { connection ->

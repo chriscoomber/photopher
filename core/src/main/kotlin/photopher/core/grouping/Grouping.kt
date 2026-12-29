@@ -125,6 +125,34 @@ class Grouping(private val locale: Locale) {
     fun photoSequence(snapshot: LibrarySnapshot, key: GroupKey): List<PhotoId> = level(snapshot, key)?.photos.orEmpty()
 
     /**
+     * How many of [photos] each group holds, sub-groups included, as [GroupTile.photoCount] counts them all. It covers the
+     * groups of every level and way of showing, so going to another level needs nothing worked out again. Groups that hold
+     * none are left out, and so are photos that are not in [snapshot]. Its cost grows with [photos], not with the library.
+     */
+    fun countPerGroup(snapshot: LibrarySnapshot, photos: Set<PhotoId>): Map<GroupKey, Int> {
+        val counts = HashMap<GroupKey, Int>()
+        fun count(key: GroupKey, more: Int = 1) { counts.merge(key, more, Int::plus) }
+        val perFolder = HashMap<FolderId, Int>()
+        for (id in photos) {
+            val photo = snapshot.photos[id] ?: continue
+            perFolder.merge(photo.folder, 1, Int::plus)
+            photo.takenAt?.let {
+                count(GroupKey.Year(it.year))
+                count(GroupKey.Month(it.year, it.month))
+            }
+            val (make, model) = photo.camera
+            if (make != null) {
+                count(GroupKey.CameraMake(make))
+                if (model != null) count(GroupKey.CameraModel(make, model))
+            }
+        }
+        for ((folder, own) in perFolder) {
+            for (group in indexesOf(snapshot).folders.fromTopDownTo(folder)) count(GroupKey.Folder(group), own)
+        }
+        return counts
+    }
+
+    /**
      * The real names of the folders from the top-level tracked folder down to [folder], both included: never the
      * tracked folder's name in Photopher, and every part of a combined chain on its own. This is how a photo's
      * folder is named in its details. Null when [folder] is under no top-level group.

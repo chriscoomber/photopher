@@ -231,6 +231,8 @@ class DialogFocusUiTest {
         press(Key.Spacebar)
         assertFalse(dialogOpen())
         onNode(hasTestTag(NEW_ALBUM_TAG)).assertIsFocused()
+        // Long enough that the next press is no second click of the one that closed the dialog.
+        mainClock.advanceTimeBy(600)
         openAddFolder()
         press(Key.Escape)
         onNode(hasTestTag(ADD_FOLDER_TAG)).assertIsFocused()

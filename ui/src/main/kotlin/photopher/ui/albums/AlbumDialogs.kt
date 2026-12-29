@@ -35,6 +35,7 @@ import photopher.ui.strings.Res
 import photopher.ui.strings.add_photo_new_album
 import photopher.ui.strings.add_photo_no_albums
 import photopher.ui.strings.add_photo_title
+import photopher.ui.strings.add_photos_title
 import photopher.ui.strings.already_in_album
 import photopher.ui.strings.delete_album
 import photopher.ui.strings.delete_album_body
@@ -54,17 +55,17 @@ import photopher.ui.strings.rename_album_label
 import photopher.ui.strings.tile_photo_count
 import photopher.ui.theme.Theme
 
-/** The test tag of **New album…** in the add-a-photo dialog. */
+/** The test tag of **New album…** in the add-to-album dialog. */
 const val DIALOG_NEW_ALBUM_TAG = "dialogNewAlbum"
 
-/** The test tag of album [id] in the add-a-photo dialog. */
+/** The test tag of album [id] in the add-to-album dialog. */
 fun albumChoiceTag(id: AlbumId): String = "albumChoice-${id.value}"
 
 /** Draws [dialog] and passes what is pressed in it to [flow]. It holds no logic. */
 @Composable
 fun AlbumDialogView(dialog: AlbumDialog, flow: AlbumFlow) {
     when (dialog) {
-        is AlbumDialog.AddPhoto -> AddPhotoDialog(dialog, flow)
+        is AlbumDialog.AddPhotos -> AddPhotosDialog(dialog, flow)
         is AlbumDialog.NameIt -> NameBoxDialog(
             dialog, dialog.name, flow, title = stringResource(Res.string.new_album), question = stringResource(Res.string.name_album_question),
             main = stringResource(Res.string.make_album), note = stringResource(Res.string.name_album_later),
@@ -78,9 +79,12 @@ fun AlbumDialogView(dialog: AlbumDialog, flow: AlbumFlow) {
 }
 
 @Composable
-private fun AddPhotoDialog(dialog: AlbumDialog.AddPhoto, flow: AlbumFlow) {
+private fun AddPhotosDialog(dialog: AlbumDialog.AddPhotos, flow: AlbumFlow) {
     DialogFrame(
-        title = stringResource(Res.string.add_photo_title),
+        title = when (val what = dialog.what) {
+            is PhotosToAdd.Open -> stringResource(Res.string.add_photo_title)
+            is PhotosToAdd.Selected -> pluralStringResource(Res.plurals.add_photos_title, what.photos.size, Formats.count(what.photos.size))
+        },
         buttons = { KitButton(stringResource(Res.string.dialog_cancel), ButtonKind.SECONDARY, onClick = flow::dismiss) },
     ) {
         if (dialog.albums.isEmpty()) {
@@ -90,10 +94,10 @@ private fun AddPhotoDialog(dialog: AlbumDialog.AddPhoto, flow: AlbumFlow) {
         Column(Modifier.padding(vertical = Theme.spacing.s2), verticalArrangement = Arrangement.spacedBy(Theme.spacing.s2)) {
             AlbumRow(
                 stringResource(Res.string.add_photo_new_album), end = null, icon = KitIcon.PLUS,
-                modifier = Modifier.focusOnOpen(dialog).testTag(DIALOG_NEW_ALBUM_TAG), onClick = flow::newAlbumForPhoto,
+                modifier = Modifier.focusOnOpen(dialog).testTag(DIALOG_NEW_ALBUM_TAG), onClick = flow::newAlbumFromList,
             )
             for (album in dialog.albums) {
-                val end = if (album.holdsIt) {
+                val end = if (album.holdsThem) {
                     AlbumRowEnd.Held(stringResource(Res.string.already_in_album))
                 } else {
                     AlbumRowEnd.Count(pluralStringResource(Res.plurals.tile_photo_count, album.photoCount, Formats.count(album.photoCount)))

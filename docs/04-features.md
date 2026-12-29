@@ -82,7 +82,7 @@ lists only direct dependencies.
 | F09 | Check the images left out | She marks a left-out image as a photo, or not a photo, one at a time or a whole folder, and can undo. From the photo view, she takes out an image that isn't a photo (CHG-03). | REQ-SCAN-07 (p), 20 (p), 25, 31 (p), 32 (p); REQ-GROUP-04 (p); REQ-NFR-PERF-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F08 | Must |
 | F10 | Make albums and add a photo | She makes an album, adds the photo she is looking at, and looks inside her albums. | REQ-ALBUM-01, 02, 03, 05, 06 (p); REQ-SCAN-03 (p), 32 (p); REQ-BROWSE-06 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F09 | Must |
 | F11 | Take photos out of albums, rename and delete albums | She tidies her albums without any risk to her photos. | REQ-ALBUM-04, 09, 10; REQ-NFR-SAFE-01 (p), 02 (p) | F10 | Must |
-| F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. (**Not a photo** for several at once, CHG-03, is left out for now: CHG-04.) | REQ-ALBUM-07 (p), 08, 11 (p); REQ-SCAN-03 (p), 26 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07, F11 | Must |
+| F12 | Select several photos and add them to an album | She selects photos across groups and albums and adds them all to an album at once. (**Not a photo** for several at once, CHG-03, is left out for now: CHG-04.) | REQ-ALBUM-07 (p), 08, 11 (p); REQ-NFR-USE-02 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F07, F11 | Must |
 | F13 | Full window mode | She looks at photos filling the window, steps with the arrow keys, and is told how it works. | REQ-BROWSE-10 (p), 11, 12, 13; REQ-SETTINGS-02 (p), 04 | F04, F07, F12 | Must |
 | F14 | The Folders screen and changing a folder's name | She sees the folders Photopher looks in, with their photo counts, and can change how Photopher names them. | REQ-SCAN-01 (p), 03 (p), 33 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F06, F12 | Must |
 | F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. | REQ-SCAN-12 (p), 21, 27 (p); REQ-ALBUM-06 (p) | F09, F10, F14 | Must |
@@ -123,7 +123,7 @@ requirement is left without a feature.** Flagged:
 |---|---|---|
 | REQ-SCAN-01 | Must | F02 (suggested folders), F06 (added folders, naming), F14 (the list), F20 (same place on another drive), F21 (online-only line) |
 | REQ-SCAN-02 | Must | F02 |
-| REQ-SCAN-03 | Must | F06, F10 (from an album), F12 (while selecting), F14 (from Folders), F32 (search results, Stretch part) |
+| REQ-SCAN-03 | Must | F06, F10 (from an album), F14 (from Folders), F32 (search results, Stretch part) |
 | REQ-SCAN-04 | Must | F02 (no whole-drive option), F20 (user-picked drive top) |
 | REQ-SCAN-05 | Must | F02 (found at any depth), F03 (browsed) |
 | REQ-SCAN-06 | Must | F00 (decoding), F02 |
@@ -145,7 +145,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-23 | Must | F19, F20 |
 | REQ-SCAN-24 | Must | F20 |
 | REQ-SCAN-25 | Must | F09 |
-| REQ-SCAN-26 | Must | F02 (first scan lock), F05 (startup check lock), F06 (folder-added lock), F12 (selection survives), F16 (after-lock rules), F17 (without a lock), F19 (frozen dialogs, plug-in check) |
+| REQ-SCAN-26 | Must | F02 (first scan lock), F05 (startup check lock), F06 (folder-added lock), F16 (after-lock rules), F17 (without a lock), F19 (frozen dialogs, plug-in check) |
 | REQ-SCAN-27 | Must | F03, F06, F15 |
 | REQ-SCAN-28 | Stretch | F26 |
 | REQ-SCAN-29 | Must | F02, F06, F08 (never counted or listed as left out) |
@@ -2329,7 +2329,9 @@ an album at once.
 - **Starting** (UX-14 step 1): **Select** in the top bar of My photos and of albums, or a long-click on a photo,
   which starts with that photo ticked.
 - **The selection bar** (ux.md 3.3) in place of the top bar: the count, **Add to album…** (greyed out at 0), **Stop
-  selecting**, **+ Add a folder** and the helper line. In My photos, Show by moves to the path row.
+  selecting** and the helper line. **+ Add a folder** is hidden (CHG-07). In My photos, Show by moves to the path row.
+- **How many are selected in each group** (CHG-08): a group tile holding selected photos says "3 of 120 selected" in place of
+  its photo count.
 - **While selecting** (C-Selection), by ux.md 3.3's rules:
   - clicking a photo, or Enter or Space on it, ticks or unticks it. Group tiles still open;
   - the selection is kept through groups, **Up**, Show by and albums. A photo is ticked wherever it is shown;
@@ -2343,19 +2345,14 @@ an album at once.
   spot within half a second is ignored, also when a group has opened under it, so the photo stays ticked and nothing is
   ticked unseen. Clicks on two different spots always count.
 - **A double-click on Select or Stop selecting counts once.** The bar that appears under the pointer ignores the second
-  click. It needs a way of its own to do so, not the hold that covers the photos. Otherwise a double-click on **Stop
-  selecting** could press **Select** again and lose M-17, and with it the selection.
+  click. It needs a way of its own to do so, not the hold that covers the photos. Otherwise a double-click on **Select**
+  could press a button of the selection bar, and one on **Stop selecting** could press **Select** again.
 - **Add to album…** (UX-14 steps 5 and 6): D-01, "**Add 12 photos to which album?**". An album is greyed out as
   "Already in this album" only when it holds every selected photo. The add is one catalog write. Selecting stops,
   and M-02 says how many were added and how many were already there. **New album…** works as in F10.
-- **M-02's Undo** takes out only the photos this action added, and brings the selection back. **M-17**, after
-  stopping with photos selected, brings it back too. Pressed on any screen that has no selecting, either
-  Undo first goes to My photos, where she last was (only the M-02 of a selection: the one for a single photo from the
-  photo view has none to bring back, and works as in F10, here and in F13 and F14). Today those are the photo view and Images left out;
-  Settings (F13) and Folders (F14) join them when they arrive.
-- **A lock while selecting** can only come from **+ Add a folder** for now. The bar stays, greyed out, and the
-  selection is unchanged afterwards. **Interim until F16:** if the check found a selected photo gone, it drops
-  out of the selection and the count without M-07.
+- **M-02's Undo** takes out only the photos this action added, wherever she is, and does nothing else. **Stop selecting** has
+  no message and no Undo (CHG-07, which retires M-17).
+- **No lock can start while selecting** for now, as **+ Add a folder** is hidden. F16 settles what **Look for new photos** does.
 - **The empty album's full text** (UX-12 step 3), replacing F10's interim. As there, no full stop follows the dots
   of **Add to album…**, in either sentence.
 - **Starting and stopping never move the photos she sees.** The bars above the grid change then, and F10 found that
@@ -2370,22 +2367,21 @@ an album at once.
   selected." in M-32 (F17). Selecting faded photos (F19). Search results (F32).
 - "Select all" and selecting a range: nothing asks for them.
 
-**Requirements covered.** REQ-ALBUM-07 (p: all but the explanation when a selected photo is removed, F16, and search
-results, F32), REQ-ALBUM-08, REQ-ALBUM-11 (p: groups and albums; search results F32); REQ-SCAN-03 (p: while
-selecting); REQ-SCAN-26 (p: a selection survives a lock); REQ-NFR-USE-02 (p: "select several photos from different
+**Requirements covered.** REQ-ALBUM-07 (p: all but search results, F32; what a lock does to a selection is
+F16's), REQ-ALBUM-08, REQ-ALBUM-11 (p: groups and albums; search results F32); REQ-NFR-USE-02 (p: "select several photos from different
 groups and add them to an album"); REQ-NFR-SAFE-01 (p), 02 (p).
 
 **UX items covered.**
 - **UX-14**, except M-07 (F16) and search (F32). **UX-12** step 3's **Select** sentence. **UX-15** step 1's **Select**.
-  **UX-07** and **UX-04**, variations "While selecting". **UX-10** "The way in", greyed out while selecting.
+  **UX-07**, variation "While selecting". **UX-10** "The way in", greyed out while selecting.
 - **ux.md 3.3** (all but search and **Look for new photos**); **3.1** column "Select" and row "While selecting"; **4.2** rule 9
   (Escape step 2, the mouse's back button, long-click).
-- **S-02** and **S-04** (p: selecting); **D-01** (p: several photos); **M-02** (p: several); **M-17**; **T-08**.
+- **S-02** and **S-04** (p: selecting); **D-01** (p: several photos); **M-02** (p: several); **T-08**. All as changed by CHG-07 and CHG-08.
 - **Visual items**: style guide 7.8, 7.6 (photo tile while selecting, selected), 7.5 (while selecting), 7.3, 7.7; section
   9 (never animated); V-D07, V-D08, V-D18; V-T12.
 
 **Components touched.** C-Selection, C-Shell (p), C-BrowseUi (p), C-AlbumUi (p), C-Albums (p: several), C-CatalogDb (p),
-C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialogs (p), C-Kit (p), C-Strings.
+C-Nav (p), C-KeyRouting (p), C-Messages (p), C-Dialogs (p), C-Kit (p), C-Strings.
 
 **Acceptance criteria.**
 1. **Select** is in view in My photos at every level and in albums. It starts with "0 photos selected"; a long-click
@@ -2393,20 +2389,18 @@ C-Nav (p), C-KeyRouting (p), C-AfterChange (p: pruning), C-Messages (p), C-Dialo
 2. Ticks made in a folder, a month and an album are all counted, once each, and still show after moving between
    them and changing Show by. Clicking a ticked photo unticks it. No click opens the photo view.
    Clicking several photos quickly one after another ticks every one, also straight after **Select**. A double-click on
-   **Select** starts selecting and presses nothing else; one on **Stop selecting** stops, and M-17 stays.
+   **Select** starts selecting and presses nothing else; one on **Stop selecting** stops and doesn't start again.
    A double-click on a photo leaves it ticked (or unticked, if it was ticked), and one on a group tile opens the group and
    ticks nothing.
 3. The greyed-out and hidden controls are as listed. Escape stops selecting; the mouse's back button goes up in My
    photos, does nothing in an album (ux.md 4.2 rule 9), and keeps the selection. Starting and stopping keep the
    scroll position, in My photos and in an album.
 4. Adding 12 photos of which 3 are already in the album says "Added 9 photos to *Holiday*. 3 were already in it.",
-   in one catalog write. **Undo** takes out the 9, leaves the 3, and brings back all 12 as selected, less any that
-   have gone meanwhile.
+   in one catalog write. **Undo** takes out the 9 and leaves the 3. She stays where she is, and isn't selecting.
 5. **New album…** puts the selection straight into the new album. Cancelling D-01 keeps the selection.
-6. **Stop selecting** with photos ticked shows M-17, and its **Undo** brings them back. With none ticked there is no
-   message. Each Undo pressed from the photo view or Images left out goes to My photos, selecting.
-7. Adding a folder while selecting keeps the selection; the bar is greyed out during the lock. A selected photo
-   the check finds gone leaves the selection and the count.
+6. **Stop selecting** and Escape stop at once, with no message, however many photos are ticked.
+7. **+ Add a folder** is nowhere to be seen while selecting, and is back afterwards. Group tiles say how many of their photos
+   are selected, sub-groups included, and the numbers follow every tick.
 8. With a full disk, nothing is added, and she is still selecting.
 9. The hash test passes for the actions in scope.
 10. The selection bar, Show by in the path row, selected tiles, the side bar's extra line and D-01 for several
@@ -2425,9 +2419,7 @@ in My photos.
 **Deferred questions.**
 1. **Not a photo for several at once.** Settled by the owner: not for now (CHG-04). If taking out runs of
    screenshots one by one proves slow on real photos, it would be a small feature of its own, with a `CHG-…`.
-2. **An old Undo and a new selection.** M-02 or M-17 may still be showing when she starts selecting again, and its
-   **Undo** would then replace the new selection. Suggested: starting to select removes either message (M-02 only when it is about
-   a selection), a second small departure from ux.md 3.5.
+2. **An old Undo and a new selection.** Settled by CHG-07: no Undo touches a selection.
 3. **Check them on M-19 while selecting.** It opens Images left out, which can't be used while selecting. Suggested:
    it is greyed out until she stops; **Show them** works, as moving around does.
 4. **M-02 for one photo of a selection.** The UX gives only plurals for a selection. Suggested: "Added 1 photo to

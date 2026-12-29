@@ -13,5 +13,8 @@ value class AlbumId(val value: Long)
  */
 data class Album(val id: AlbumId, val name: String, val photos: Set<PhotoId>)
 
+/** What putting photos in an album did: those it [added], and those that were [alreadyIn] it. A photo that is none any more is in neither. */
+data class PhotosPut(val added: Set<PhotoId>, val alreadyIn: Set<PhotoId>)
+
 /** One photo's place in one album. */
 data class AlbumPlace(val album: AlbumId, val photo: PhotoId)

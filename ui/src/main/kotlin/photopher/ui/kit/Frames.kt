@@ -96,7 +96,8 @@ class PathRowUp(val text: String, val onClick: () -> Unit)
  * The path row above the content: the [up] button when there is one, then the earlier [parts] of the path as buttons
  * with [separator] between them, then the [current] part as plain heading text (not a button), and under them the
  * full [place] on the computer in small muted text, on a line of its own. The row wraps when it is too narrow.
- * [currentIsUserData] marks the current part as the user's own name.
+ * [currentIsUserData] marks the current part as the user's own name. [end], if any, sits at the right end of the row, or
+ * under the path and its place when it doesn't fit beside the path.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -107,31 +108,36 @@ fun PathRow(
     current: String,
     currentIsUserData: Boolean,
     place: String?,
+    end: (@Composable () -> Unit)? = null,
 ) {
     val spacing = Theme.spacing
     Column(
-        verticalArrangement = Arrangement.spacedBy(spacing.s1),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Theme.sizes.pathRowMinHeight)
             .background(Theme.colors.background)
             .padding(vertical = spacing.s3, horizontal = spacing.s4),
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(spacing.s2),
-            verticalArrangement = Arrangement.spacedBy(spacing.s2),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (up != null) {
-                Box(Modifier.padding(end = spacing.s1)) { KitButton(up.text, ButtonKind.SECONDARY, icon = KitIcon.CHEVRON_LEFT, onClick = up.onClick) }
+        val path = @Composable {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.s2),
+                verticalArrangement = Arrangement.spacedBy(spacing.s2),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (up != null) {
+                    Box(Modifier.padding(end = spacing.s1)) { KitButton(up.text, ButtonKind.SECONDARY, icon = KitIcon.CHEVRON_LEFT, onClick = up.onClick) }
+                }
+                for (part in parts) {
+                    KitButton(part.text, ButtonKind.PATH_PART, userData = part.userData, onClick = part.onClick)
+                    KitText(separator, TextKind.HEADING, TextTone.MUTED)
+                }
+                KitText(current, TextKind.HEADING, userData = currentIsUserData, modifier = Modifier.padding(horizontal = spacing.s1))
             }
-            for (part in parts) {
-                KitButton(part.text, ButtonKind.PATH_PART, userData = part.userData, onClick = part.onClick)
-                KitText(separator, TextKind.HEADING, TextTone.MUTED)
-            }
-            KitText(current, TextKind.HEADING, userData = currentIsUserData, modifier = Modifier.padding(horizontal = spacing.s1))
         }
-        if (place != null) KitText(place, TextKind.SMALL, TextTone.MUTED, userData = true)
+        val fullPlace = @Composable {
+            if (place != null) KitText(place, TextKind.SMALL, TextTone.MUTED, userData = true, modifier = Modifier.padding(top = spacing.s1))
+        }
+        StartEndRow(gap = spacing.s3, rowGap = spacing.s2, start = path, underStart = fullPlace, end = end ?: {})
     }
 }
 

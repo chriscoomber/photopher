@@ -4,22 +4,35 @@ import photopher.core.album.AlbumId
 import photopher.core.photo.PhotoId
 import photopher.ui.dialogs.NameBoxState
 
-/** An album of the add-a-photo dialog: how many photos it shows, and whether it [holdsIt] already, so can't be chosen. */
-data class AlbumChoice(val id: AlbumId, val name: String, val photoCount: Int, val holdsIt: Boolean)
+/** An album of the add-to-album dialog: how many photos it shows, and whether it [holdsThem] all already, so can't be chosen. */
+data class AlbumChoice(val id: AlbumId, val name: String, val photoCount: Int, val holdsThem: Boolean)
+
+/** What is being added to an album. */
+sealed interface PhotosToAdd {
+    val photos: Set<PhotoId>
+
+    /** The [photo] she is looking at. */
+    data class Open(val photo: PhotoId) : PhotosToAdd {
+        override val photos: Set<PhotoId> get() = setOf(photo)
+    }
+
+    /** The [photos] she has selected. */
+    data class Selected(override val photos: Set<PhotoId>) : PhotosToAdd
+}
 
 /** The dialogs about albums. Only one is ever open. */
 sealed interface AlbumDialog {
     /** True while the main button works, so Enter in the name box presses it. */
     val mainEnabled: Boolean
 
-    /** "Add this photo to which album?": [photo] is the one she was looking at. */
-    data class AddPhoto(val photo: PhotoId, val albums: List<AlbumChoice>) : AlbumDialog {
+    /** "Add this photo to which album?", or as many as she has selected. */
+    data class AddPhotos(val what: PhotosToAdd, val albums: List<AlbumChoice>) : AlbumDialog {
         /** It has no main button: every album is as good a choice. */
         override val mainEnabled: Boolean get() = false
     }
 
-    /** "New album", with its name box. [photo] goes into the album as it is made; null when it is made from the side bar. */
-    data class NameIt(val name: NameBoxState, val photo: PhotoId?) : AlbumDialog {
+    /** "New album", with its name box. [adding] goes into the album as it is made; null when it is made from the side bar. */
+    data class NameIt(val name: NameBoxState, val adding: PhotosToAdd?) : AlbumDialog {
         override val mainEnabled: Boolean get() = name.canConfirm
     }
 

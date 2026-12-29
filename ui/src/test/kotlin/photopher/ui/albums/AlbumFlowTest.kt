@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
-import photopher.core.album.AlbumPlace
 import photopher.core.grouping.Grouping
 import photopher.core.grouping.ShowBy
 import photopher.core.photo.PhotoId
@@ -26,6 +25,7 @@ import photopher.ui.folderNode
 import photopher.ui.nav.NavState
 import photopher.ui.nav.Section
 import photopher.ui.photoSummary
+import photopher.ui.select.SelectionState
 import photopher.ui.shell.ActionMessage
 import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.MessagesState
@@ -50,9 +50,10 @@ class AlbumFlowTest {
         val nav: NavState,
         val messages: MessagesState,
         val problems: List<String>,
+        val selecting: SelectionState,
         val flow: AlbumFlow,
     ) {
-        val adding: AlbumDialog.AddPhoto get() = assertIs<AlbumDialog.AddPhoto>(flow.dialog.value)
+        val adding: AlbumDialog.AddPhotos get() = assertIs<AlbumDialog.AddPhotos>(flow.dialog.value)
         val naming: AlbumDialog.NameIt get() = assertIs<AlbumDialog.NameIt>(flow.dialog.value)
         fun type(name: String) = naming.name.edit(TextFieldValue(name))
     }
@@ -60,22 +61,23 @@ class AlbumFlowTest {
     /** With photo 1 open in the photo view when [open] is set. */
     private fun TestScope.rig(vararg list: Album, open: Boolean = true): Rig {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val snapshot = MutableStateFlow(snapshotOf(1, folders = listOf(folderNode(10, "C:\\Pictures")), photos = listOf(photoSummary(1, 10, "a.jpg"))))
+        val snapshot = MutableStateFlow(snapshotOf(1, folders = listOf(folderNode(10, "C:\\Pictures")), photos = (1L..12L).map { photoSummary(it, 10, "p$it.jpg") }))
         val nav = NavState(snapshot, Grouping(Locale.ENGLISH), dispatcher, backgroundScope, ShowBy.FOLDER)
         val albums = FakeAlbums()
         val lock = MutableStateFlow<LockState>(LockState.Idle)
         val messages = MessagesState()
         val problems = mutableListOf<String>()
-        val flow = AlbumFlow(albums, MutableStateFlow(list.toList()), nav, messages, DoublePressGuard(backgroundScope), lock, backgroundScope) { problems += it }
+        val selecting = SelectionState()
+        val flow = AlbumFlow(albums, MutableStateFlow(list.toList()), nav, messages, selecting, DoublePressGuard(backgroundScope), lock, backgroundScope) { problems += it }
         runCurrent()
         if (open) { nav.openPhoto(PhotoId(1)); runCurrent() }
-        return Rig(albums, lock, nav, messages, problems, flow)
+        return Rig(albums, lock, nav, messages, problems, selecting, flow)
     }
 
     /** Long enough that the next press is one of its own. */
     private fun TestScope.laterOn() { runCurrent(); advanceTimeBy(DoublePressGuard.HOLD_MILLIS + 1); runCurrent() }
 
-    private fun added(name: String, album: Long) = ActionMessage.AddedToAlbum(name, AlbumPlace(AlbumId(album), PhotoId(1)))
+    private fun added(name: String, album: Long) = ActionMessage.AddedToAlbum(name, AlbumId(album), setOf(PhotoId(1)), alreadyIn = 0)
 
     // ---- New album, from the side bar ----
 
@@ -89,7 +91,7 @@ class AlbumFlowTest {
         r.flow.confirm()
         assertNull(r.flow.dialog.value, "it closes before the album is saved")
         runCurrent()
-        assertEquals(listOf("make Garden with null"), r.albums.calls)
+        assertEquals(listOf("make Garden with []"), r.albums.calls)
         assertEquals(Section.Album(AlbumId(77)), r.nav.section.value)
         assertNull(r.nav.photo.value, "she was looking at a photo")
         assertNull(r.messages.action.value)
@@ -125,12 +127,12 @@ class AlbumFlowTest {
         val r = rig(album(1, "Holiday", 1, 2, 3), pets)
         r.flow.addPhoto(PhotoId(1))
         assertEquals(
-            listOf(AlbumChoice(AlbumId(1), "Holiday", 3, holdsIt = true), AlbumChoice(AlbumId(2), "Pets", 0, holdsIt = false)), r.adding.albums,
+            listOf(AlbumChoice(AlbumId(1), "Holiday", 3, holdsThem = true), AlbumChoice(AlbumId(2), "Pets", 0, holdsThem = false)), r.adding.albums,
         )
         laterOn()
         r.flow.choose(r.adding.albums[0]); runCurrent()
         assertEquals(emptyList(), r.albums.calls, "already in it")
-        assertIs<AlbumDialog.AddPhoto>(r.flow.dialog.value)
+        assertIs<AlbumDialog.AddPhotos>(r.flow.dialog.value)
     }
 
     @Test
@@ -140,7 +142,7 @@ class AlbumFlowTest {
         r.flow.choose(r.adding.albums[0])
         assertNull(r.flow.dialog.value)
         runCurrent()
-        assertEquals(listOf("add 1 to 1"), r.albums.calls)
+        assertEquals(listOf("add [1] to 1"), r.albums.calls)
         assertEquals(added("Holiday", 1), r.messages.action.value)
         assertEquals(PhotoId(1), r.nav.photo.value?.photo, "she stays on the photo")
     }
@@ -159,10 +161,10 @@ class AlbumFlowTest {
     fun `a new album from the list is made with the photo in one save, and she stays on the photo`() = runTest {
         val r = rig(holiday)
         r.flow.addPhoto(PhotoId(1)); laterOn()
-        r.flow.newAlbumForPhoto(); laterOn()
+        r.flow.newAlbumFromList(); laterOn()
         r.type("Garden")
         r.flow.confirm(); runCurrent()
-        assertEquals(listOf("make Garden with 1"), r.albums.calls)
+        assertEquals(listOf("make Garden with [1]"), r.albums.calls)
         assertEquals(added("Garden", 77), r.messages.action.value)
         assertEquals(PhotoId(1), r.nav.photo.value?.photo)
         assertEquals(Section.MyPhotos, r.nav.section.value)
@@ -172,7 +174,7 @@ class AlbumFlowTest {
     fun `cancelling the new album from the list closes both, with nothing added`() = runTest {
         val r = rig(holiday)
         r.flow.addPhoto(PhotoId(1)); laterOn()
-        r.flow.newAlbumForPhoto(); laterOn()
+        r.flow.newAlbumFromList(); laterOn()
         r.flow.dismiss(); runCurrent()
         assertNull(r.flow.dialog.value)
         assertEquals(emptyList(), r.albums.calls)
@@ -186,7 +188,7 @@ class AlbumFlowTest {
         r.flow.choose(r.adding.albums[0]); laterOn()
         assertNull(r.messages.action.value)
         r.flow.addPhoto(PhotoId(1)); laterOn()
-        r.flow.newAlbumForPhoto(); laterOn()
+        r.flow.newAlbumFromList(); laterOn()
         r.type("Garden")
         r.flow.confirm(); runCurrent()
         assertNull(r.messages.action.value)
@@ -206,12 +208,12 @@ class AlbumFlowTest {
         val r = rig(holiday)
         r.flow.addPhoto(PhotoId(1))
         r.flow.choose(r.adding.albums[0])
-        r.flow.newAlbumForPhoto(); runCurrent()
-        assertIs<AlbumDialog.AddPhoto>(r.flow.dialog.value)
+        r.flow.newAlbumFromList(); runCurrent()
+        assertIs<AlbumDialog.AddPhotos>(r.flow.dialog.value)
         laterOn()
         r.flow.choose(r.adding.albums[0]); runCurrent()
         r.flow.undo(assertIs<ActionMessage.AddedToAlbum>(r.messages.action.value)); runCurrent()
-        assertEquals(listOf("add 1 to 1"), r.albums.calls)
+        assertEquals(listOf("add [1] to 1"), r.albums.calls)
     }
 
     @Test
@@ -251,7 +253,7 @@ class AlbumFlowTest {
         r.messages.showAction(added("Holiday", 1))
         r.flow.undo(added("Holiday", 1))
         r.flow.undo(added("Holiday", 1)); runCurrent()
-        assertEquals(listOf("undo 1 in 1"), r.albums.calls)
+        assertEquals(listOf("undo [1] in 1"), r.albums.calls)
         assertNull(r.messages.action.value)
     }
 
@@ -261,8 +263,132 @@ class AlbumFlowTest {
         r.messages.showAction(added("Holiday", 1))
         r.nav.goToLeftOut()
         r.flow.undo(added("Holiday", 1)); runCurrent()
-        assertEquals(listOf("undo 1 in 1"), r.albums.calls)
+        assertEquals(listOf("undo [1] in 1"), r.albums.calls)
         assertEquals(Section.LeftOut, r.nav.section.value)
+    }
+
+    // ---- Adding a selection ----
+
+    private fun ids(ids: LongRange) = ids.map(::PhotoId).toSet()
+
+    /** Selecting in My photos, with photos 1 to 12 ticked. */
+    private fun TestScope.selecting12(vararg list: Album): Rig = rig(*list, open = false).also { r -> r.selecting.select(); ids(1L..12L).forEach(r.selecting::longPressed) }
+
+    private val twelve = (1..12).toList().toString()
+
+    @Test
+    fun `for a selection only an album that holds every photo of it can't be chosen`() = runTest {
+        val r = selecting12(album(1, "All", *(1L..13L).toList().toLongArray()), album(2, "Some", 1, 2, 3))
+        r.flow.addSelection(); laterOn()
+        assertEquals(PhotosToAdd.Selected(ids(1L..12L)), r.adding.what)
+        assertEquals(listOf(true, false), r.adding.albums.map { it.holdsThem })
+        r.flow.choose(r.adding.albums[0]); runCurrent()
+        assertEquals(emptyList(), r.albums.calls)
+        assertIs<AlbumDialog.AddPhotos>(r.flow.dialog.value)
+    }
+
+    @Test
+    fun `adding a selection is one save, stops selecting and says how many were added and how many were there`() = runTest {
+        val r = selecting12(holiday)
+        r.albums.alreadyIn = ids(1L..3L)
+        r.flow.addSelection(); laterOn()
+        r.flow.choose(r.adding.albums[0]); runCurrent()
+        assertEquals(listOf("add $twelve to 1"), r.albums.calls)
+        assertNull(r.selecting.photos.value)
+        assertEquals(ActionMessage.AddedToAlbum("Holiday", AlbumId(1), ids(4L..12L), alreadyIn = 3), r.messages.action.value)
+    }
+
+    @Test
+    fun `undo takes out only those added, and she stays where she is and is not selecting`() = runTest {
+        val r = selecting12(holiday)
+        r.albums.alreadyIn = ids(1L..3L)
+        r.flow.addSelection(); laterOn()
+        r.flow.choose(r.adding.albums[0]); laterOn()
+        r.nav.goToLeftOut()
+        r.flow.undo(assertIs<ActionMessage.AddedToAlbum>(r.messages.action.value)); runCurrent()
+        assertEquals("undo ${(4..12).toList()} in 1", r.albums.calls.last())
+        assertNull(r.selecting.photos.value)
+        assertEquals(Section.LeftOut, r.nav.section.value)
+        assertNull(r.messages.action.value)
+    }
+
+    @Test
+    fun `undo leaves a new selection she has started alone`() = runTest {
+        val r = selecting12(holiday)
+        r.flow.addSelection(); laterOn()
+        r.flow.choose(r.adding.albums[0]); laterOn()
+        r.selecting.longPressed(PhotoId(5))
+        r.flow.undo(assertIs<ActionMessage.AddedToAlbum>(r.messages.action.value)); runCurrent()
+        assertEquals("undo $twelve in 1", r.albums.calls.last())
+        assertEquals(ids(5L..5L), r.selecting.photos.value)
+    }
+
+    @Test
+    fun `a new album for the selection is made with it in one save, and she stays where she is`() = runTest {
+        val r = selecting12()
+        r.flow.addSelection(); laterOn()
+        r.flow.newAlbumFromList(); laterOn()
+        r.type("Garden")
+        r.flow.confirm(); runCurrent()
+        assertEquals(listOf("make Garden with $twelve"), r.albums.calls)
+        assertEquals(ActionMessage.AddedToAlbum("Garden", AlbumId(77), ids(1L..12L), alreadyIn = 0), r.messages.action.value)
+        assertNull(r.selecting.photos.value)
+        assertEquals(Section.MyPhotos, r.nav.section.value)
+    }
+
+    @Test
+    fun `cancelling keeps the selection, from the list and from the new album`() = runTest {
+        val r = selecting12(holiday)
+        r.flow.addSelection(); laterOn()
+        r.flow.dismiss(); laterOn()
+        r.flow.addSelection(); laterOn()
+        r.flow.newAlbumFromList(); laterOn()
+        r.flow.dismiss(); laterOn()
+        assertNull(r.flow.dialog.value)
+        assertEquals(ids(1L..12L), r.selecting.photos.value)
+        assertEquals(emptyList(), r.albums.calls)
+        assertNull(r.messages.action.value)
+    }
+
+    @Test
+    fun `with nothing ticked, or not selecting, no list opens`() = runTest {
+        val r = rig(holiday, open = false)
+        r.flow.addSelection()
+        assertNull(r.flow.dialog.value)
+        r.selecting.select()
+        r.flow.addSelection()
+        assertNull(r.flow.dialog.value)
+    }
+
+    @Test
+    fun `a selection that can't be saved is kept, and an undo that can't keeps its message`() = runTest {
+        for (failure in failures) {
+            val r = selecting12(holiday)
+            r.albums.answer = failure
+            r.flow.addSelection(); laterOn()
+            r.flow.choose(r.adding.albums[0]); laterOn()
+            assertEquals(ids(1L..12L), r.selecting.photos.value)
+            assertNull(r.messages.action.value)
+            assertEquals(1, r.problems.size)
+            r.albums.answer = { SaveResult.Ok(Unit) }
+            r.flow.addSelection(); laterOn()
+            r.flow.choose(r.adding.albums[0]); laterOn()
+            r.albums.answer = failure
+            val message = assertIs<ActionMessage.AddedToAlbum>(r.messages.action.value)
+            r.flow.undo(message); laterOn()
+            assertEquals(message, r.messages.action.value)
+            assertNull(r.selecting.photos.value)
+        }
+    }
+
+    @Test
+    fun `when none of the selection could be added she is still selecting, with no message`() = runTest {
+        val r = selecting12(holiday)
+        r.albums.changesAnything = false
+        r.flow.addSelection(); laterOn()
+        r.flow.choose(r.adding.albums[0]); runCurrent()
+        assertEquals(ids(1L..12L), r.selecting.photos.value)
+        assertNull(r.messages.action.value)
     }
 
     // ---- Renaming the album on screen ----
@@ -312,7 +438,7 @@ class AlbumFlowTest {
         r.flow.confirm(); laterOn()
         assertEquals(added("Holiday", 1), r.messages.action.value)
         r.flow.undo(added("Holiday", 1)); runCurrent()
-        assertEquals(listOf("rename 1 to Summer", "undo 1 in 1"), r.albums.calls)
+        assertEquals(listOf("rename 1 to Summer", "undo [1] in 1"), r.albums.calls)
     }
 
     // ---- Deleting the album on screen ----

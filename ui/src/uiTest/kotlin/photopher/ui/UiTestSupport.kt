@@ -18,6 +18,7 @@ import org.jetbrains.skia.ImageInfo
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
+import photopher.core.album.PhotosPut
 import photopher.core.appearance.Appearance
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.grouping.ShowBy
@@ -350,16 +351,18 @@ class FakeAlbums(private val snapshot: MutableStateFlow<LibrarySnapshot>, privat
     @Volatile var full = false
     private var nextId = 1000L
 
-    override suspend fun make(name: String, first: PhotoId?): SaveResult<Album> {
-        val album = Album(AlbumId(nextId++), name, setOfNotNull(first))
-        return save("make $name with ${first?.value}", album) { places.put(album) }
+    override suspend fun make(name: String, photos: Set<PhotoId>): SaveResult<Album> {
+        val album = Album(AlbumId(nextId++), name, photos)
+        return save("make $name with ${photos.map { it.value }}", album) { places.put(album) }
     }
 
-    override suspend fun add(place: AlbumPlace): SaveResult<Boolean> =
-        save("add ${place.photo.value} to ${place.album.value}", true) { places.change(place.album) { it + place.photo } }
+    override suspend fun add(album: AlbumId, photos: Set<PhotoId>): SaveResult<PhotosPut> {
+        val alreadyIn = photos intersect snapshot.value.albums.getValue(album).photos
+        return save("add ${photos.map { it.value }} to ${album.value}", PhotosPut(photos - alreadyIn, alreadyIn)) { places.change(album) { it + photos } }
+    }
 
-    override suspend fun undoAdd(place: AlbumPlace): SaveResult<Boolean> =
-        save("undo ${place.photo.value} in ${place.album.value}", true) { places.change(place.album) { it - place.photo } }
+    override suspend fun undoAdd(album: AlbumId, photos: Set<PhotoId>): SaveResult<Boolean> =
+        save("undo ${photos.map { it.value }} in ${album.value}", true) { places.change(album) { it - photos } }
 
     override suspend fun takeOut(place: AlbumPlace): SaveResult<Boolean> =
         save("take ${place.photo.value} from ${place.album.value}", true) { places.change(place.album) { it - place.photo } }

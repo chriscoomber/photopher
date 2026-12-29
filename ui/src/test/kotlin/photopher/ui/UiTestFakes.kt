@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
+import photopher.core.album.PhotosPut
 import photopher.services.album.AlbumChanges
 import photopher.core.photo.Verdict
 import photopher.core.ports.ChoiceMade
@@ -337,12 +338,17 @@ class FakeAlbums : AlbumChanges {
     val takenOut = mutableSetOf<AlbumPlace>()
     var onSaved: suspend () -> Unit = {}
 
-    override suspend fun make(name: String, first: PhotoId?): SaveResult<Album> =
-        save("make $name with ${first?.value}", Album(AlbumId(77), name, setOfNotNull(first.takeIf { changesAnything })))
+    /** Of the photos added, those that are in the album already. */
+    var alreadyIn = emptySet<PhotoId>()
 
-    override suspend fun add(place: AlbumPlace): SaveResult<Boolean> = save("add ${place.photo.value} to ${place.album.value}", changesAnything)
+    override suspend fun make(name: String, photos: Set<PhotoId>): SaveResult<Album> =
+        save("make $name with ${photos.map { it.value }}", Album(AlbumId(77), name, photos.filterTo(LinkedHashSet()) { changesAnything }))
 
-    override suspend fun undoAdd(place: AlbumPlace): SaveResult<Boolean> = save("undo ${place.photo.value} in ${place.album.value}", changesAnything)
+    override suspend fun add(album: AlbumId, photos: Set<PhotoId>): SaveResult<PhotosPut> =
+        save("add ${photos.map { it.value }} to ${album.value}", PhotosPut(if (changesAnything) photos - alreadyIn else emptySet(), alreadyIn))
+
+    override suspend fun undoAdd(album: AlbumId, photos: Set<PhotoId>): SaveResult<Boolean> =
+        save("undo ${photos.map { it.value }} in ${album.value}", changesAnything)
 
     override suspend fun takeOut(place: AlbumPlace): SaveResult<Boolean> =
         save("take ${place.photo.value} from ${place.album.value}", changesAnything) { takenOut += place }

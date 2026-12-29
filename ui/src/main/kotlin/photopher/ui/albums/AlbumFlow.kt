@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
-import photopher.core.album.AlbumPlace
+import photopher.core.album.PhotosPut
 import photopher.core.photo.PhotoId
 import photopher.core.ports.SaveResult
 import photopher.core.tracking.NameRules
@@ -15,6 +15,7 @@ import photopher.services.album.AlbumChanges
 import photopher.ui.dialogs.NameBoxState
 import photopher.ui.nav.NavState
 import photopher.ui.nav.Section
+import photopher.ui.select.SelectionState
 import photopher.ui.shell.ActionMessage
 import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.InputGate
@@ -22,11 +23,14 @@ import photopher.ui.shell.MessagesState
 import photopher.ui.shell.savedOrReport
 
 /**
- * Making, renaming and deleting albums and adding the open photo to one, from the button to the message:
+ * Making, renaming and deleting albums and adding the open photo or the photos selected to one, from the button to the message:
  * - **+ New album** in the side bar opens the new-album dialog; making the album goes to it;
  * - **Add to album…** in the photo view opens the list of [albums]. Choosing one adds the photo; **New album…** there
  *   leads to the new-album dialog, and the album is made with the photo in it, in one save. She stays on the photo, and a
  *   message in [messages] says where it went, with an **Undo** ([undo]);
+ * - **Add to album…** while selecting does the same for every photo ticked in [selecting]. Once they are saved, selecting stops
+ *   and the message says how many were added and how many were there already; its **Undo** takes out only those added.
+ *   Until then, and when it can't be saved or is cancelled, she is still selecting;
  * - **Rename album** opens the name box with the album's name in it. There is no message: the name changes in front of her;
  * - **Delete album** asks first, as it has no undo. Then she is in My photos where she last was, and a message says so.
  *
@@ -51,6 +55,7 @@ class AlbumFlow(
     private val albums: StateFlow<List<Album>>,
     private val nav: NavState,
     private val messages: MessagesState,
+    private val selecting: SelectionState,
     private val doublePress: DoublePressGuard,
     private val lockState: StateFlow<LockState>,
     private val scope: CoroutineScope,
@@ -64,30 +69,47 @@ class AlbumFlow(
 
     /** **+ New album** in the side bar. */
     fun newAlbum() {
-        if (canOpen()) dialogState.value = nameDialog(photo = null)
+        if (canOpen()) dialogState.value = nameDialog(adding = null)
     }
 
     /** **Add to album…** on the photo [id]. Does nothing once another photo is open, as it is for a moment after a step. */
     fun addPhoto(id: PhotoId) {
-        if (nav.photo.value?.photo != id || !canOpen() || !doublePress.accepts()) return
-        dialogState.value = AlbumDialog.AddPhoto(id, albums.value.map { AlbumChoice(it.id, it.name, it.photos.size, holdsIt = id in it.photos) })
+        if (nav.photo.value?.photo == id) openList(PhotosToAdd.Open(id))
     }
 
-    /** An album of the list: adds the photo to it. Does nothing for one that already holds it. */
+    /** **Add to album…** while selecting, for every photo ticked. Does nothing while none is. */
+    fun addSelection() {
+        val ticked = selecting.photos.value.orEmpty()
+        if (ticked.isNotEmpty()) openList(PhotosToAdd.Selected(ticked))
+    }
+
+    private fun openList(what: PhotosToAdd) {
+        if (!canOpen() || !doublePress.accepts()) return
+        val choices = albums.value.map { AlbumChoice(it.id, it.name, it.photos.size, holdsThem = it.photos.containsAll(what.photos)) }
+        dialogState.value = AlbumDialog.AddPhotos(what, choices)
+    }
+
+    /** An album of the list: adds the photos to it. Does nothing for one that already holds them all. */
     fun choose(album: AlbumChoice) {
-        val open = dialogState.value as? AlbumDialog.AddPhoto ?: return
-        if (album.holdsIt || !doublePress.accepts()) return
+        val open = dialogState.value as? AlbumDialog.AddPhotos ?: return
+        if (album.holdsThem || !doublePress.accepts()) return
         dialogState.value = null
-        val place = AlbumPlace(album.id, open.photo)
-        save("add a photo to an album", { changes.add(place) }) { added ->
-            if (added) messages.showAction(ActionMessage.AddedToAlbum(album.name, place))
+        save("add photos to an album", { changes.add(album.id, open.what.photos) }) { put ->
+            wereAdded(open.what, album.id, album.name, put)
         }
     }
 
-    /** **New album…** in the list: on to naming the album the photo will go into. */
-    fun newAlbumForPhoto() {
-        val open = dialogState.value as? AlbumDialog.AddPhoto ?: return
-        if (doublePress.accepts()) dialogState.value = nameDialog(open.photo)
+    /** **New album…** in the list: on to naming the album the photos will go into. */
+    fun newAlbumFromList() {
+        val open = dialogState.value as? AlbumDialog.AddPhotos ?: return
+        if (doublePress.accepts()) dialogState.value = nameDialog(open.what)
+    }
+
+    /** [what] is saved in [album]: says so, and ends selecting if they were the selection. When every photo had gone meanwhile, nothing happened. */
+    private fun wereAdded(what: PhotosToAdd, album: AlbumId, name: String, put: PhotosPut) {
+        if (put.added.isEmpty()) return
+        if (what is PhotosToAdd.Selected) selecting.stop()
+        messages.showAction(ActionMessage.AddedToAlbum(name, album, put.added, put.alreadyIn.size))
     }
 
     /** **Rename album** on the album [id]. Does nothing for one that is not in the library (just made, for a moment). */
@@ -105,18 +127,16 @@ class AlbumFlow(
             is AlbumDialog.NameIt -> make(open)
             is AlbumDialog.Rename -> rename(open)
             is AlbumDialog.Delete -> delete(open)
-            is AlbumDialog.AddPhoto, null -> Unit
+            is AlbumDialog.AddPhotos, null -> Unit
         }
     }
 
     private fun make(open: AlbumDialog.NameIt) {
         val name = open.name.confirmedName() ?: return
         close()
-        save("make an album", { changes.make(name, open.photo) }) { made ->
-            when {
-                open.photo == null -> nav.goToAlbum(made.id)
-                open.photo in made.photos -> messages.showAction(ActionMessage.AddedToAlbum(made.name, AlbumPlace(made.id, open.photo)))
-            }
+        val adding = open.adding
+        save("make an album", { changes.make(name, adding?.photos.orEmpty()) }) { made ->
+            if (adding == null) nav.goToAlbum(made.id) else wereAdded(adding, made.id, made.name, PhotosPut(made.photos, emptySet()))
         }
     }
 
@@ -142,12 +162,12 @@ class AlbumFlow(
     }
 
     /**
-     * **Undo** on [message]: the photo leaves that album only, wherever the user is now, and the message goes. The album stays.
+     * **Undo** on [message]: the photos it added leave that album only, wherever the user is now, and the message goes. The album stays.
      * Ignored while a change is being saved and for the second press of a double-click.
      */
     fun undo(message: ActionMessage.AddedToAlbum) {
         if (saving || !doublePress.accepts()) return
-        save("undo adding a photo to an album", { changes.undoAdd(message.place) }) { messages.dismissAction(message) }
+        save("undo adding photos to an album", { changes.undoAdd(message.album, message.added) }) { messages.dismissAction(message) }
     }
 
     private fun openAbout(id: AlbumId, dialog: (Album) -> AlbumDialog) {
@@ -157,9 +177,9 @@ class AlbumFlow(
 
     private fun canOpen(): Boolean = dialogState.value == null && !saving && InputGate.allows(lockState.value)
 
-    private fun nameDialog(photo: PhotoId?): AlbumDialog.NameIt {
+    private fun nameDialog(adding: PhotosToAdd?): AlbumDialog.NameIt {
         val names = albums.value.map { it.name }
-        return AlbumDialog.NameIt(NameBoxState("") { NameRules.checkAlbumName(it, names) }, photo)
+        return AlbumDialog.NameIt(NameBoxState("") { NameRules.checkAlbumName(it, names) }, adding)
     }
 
     private fun close() {
