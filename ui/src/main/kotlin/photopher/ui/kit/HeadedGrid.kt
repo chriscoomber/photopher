@@ -29,20 +29,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import photopher.ui.theme.Theme
 
-/** The words of a heading in a [KitHeadedGrid]: its [text], one short line, and under it a [reason], as long as it needs to be, if any. */
+/** The words of a [SectionHeading]: its [text], and under it a [reason], as long as it needs to be, if any. */
 data class HeadingWords(val text: String, val reason: String? = null)
 
 /**
- * A lazy grid like [KitScrollingGrid], whose cells come in [parts], each starting on a new row under a heading across the whole
- * width. The cells are [cells], in order; [cellKey] names each for the lazy grid and [cell] draws it, [cellSize] square.
- * [headingOf] gives a part's words; only headings near the view are asked for them. [reasonOf] gives the reason among those words
- * on its own, for every part, as it decides how tall the heading is.
- *
- * When [parts] and [cells] change, a grid at its very top stays there and shows what is new; anywhere else the first item in view
- * stays where it is, however many came before it. The lists must be new ones then, not changed in place.
- *
- * The heights of the headings are worked out here, and given to the headings as well as to the scroll bar's [HeadedGridSums], so
- * the two can't differ. [bar] tells the scroll bar where the grid is. That is done again only for other lists, another width or another appearance, never while scrolling.
+ * A [KitPartsGrid] with a heading of words over each of its [parts]. [headingOf] gives a part's words, whose text is one short line;
+ * only headings near the view are asked for them. [reasonOf] gives the reason among those words on its own, for every part, as it
+ * decides how tall the heading is.
  */
 @Composable
 internal fun <T : Any> KitHeadedGrid(
@@ -57,11 +50,41 @@ internal fun <T : Any> KitHeadedGrid(
     padding: PaddingValues,
     bar: HeadedGridScrollbarAdapter = remember(state) { HeadedGridScrollbarAdapter(state) },
     cell: @Composable (T) -> Unit,
+) = KitPartsGrid(
+    state, parts, cells, cellKey,
+    headHeights = { width -> headingHeights(parts.map { HeadingWords(ANY_LINE, reasonOf(it)) }, width) },
+    head = { part -> headingOf(part).let { SectionHeading(it.text, it.reason) } },
+    cellSize, gap, padding, bar, cell,
+)
+
+/**
+ * A lazy grid like [KitScrollingGrid], whose cells come in [parts], each starting on a new row under a head across the whole
+ * width: a heading, or anything else, such as a block of group tiles with no cells under it. The cells are [cells], in order;
+ * [cellKey] names each for the lazy grid and [cell] draws it, [cellSize] square. [head] draws a part's head, and [headHeights] gives
+ * the height in pixels of every part's head at a width in pixels, also of those never drawn yet.
+ *
+ * When [parts] and [cells] change, a grid at its very top stays there and shows what is new; anywhere else the first item in view
+ * stays where it is, however many came before it. The lists must be new ones then, not changed in place.
+ *
+ * The heads are given exactly the heights that the scroll bar's [HeadedGridSums] add up, so the two can't differ. [bar] tells the
+ * scroll bar where the grid is. That is done again only for other lists, another width or another appearance, never while scrolling.
+ */
+@Composable
+internal fun <T : Any> KitPartsGrid(
+    state: LazyGridState,
+    parts: List<GridPart>,
+    cells: List<T>,
+    cellKey: (T) -> Any,
+    headHeights: @Composable (width: Int) -> List<Int>,
+    head: @Composable (GridPart) -> Unit,
+    cellSize: Dp,
+    gap: Dp,
+    padding: PaddingValues,
+    bar: HeadedGridScrollbarAdapter = remember(state) { HeadedGridScrollbarAdapter(state) },
+    cell: @Composable (T) -> Unit,
 ) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
-    val measurer = rememberTextMeasurer()
-    val styles = HeadingStyles(styleOf(TextKind.HEADING), styleOf(TextKind.BODY), Theme.spacing.s4)
     val items = remember(parts, cells) { HeadedGridItems(parts, cells) }
     val columns = remember(cellSize) { GridCells.FixedSize(cellSize) }
     KeepInView(state, items)
@@ -74,16 +97,12 @@ internal fun <T : Any> KitHeadedGrid(
         val columnWidths = remember(columns, width, density, gap) {
             with(density) { with(columns) { calculateCrossAxisCellSizes(width, gap.roundToPx()) } }
         }
-        // A heading is as wide as the columns and the gaps between them, which is less than the grid's width when that isn't
+        // A head is as wide as the columns and the gaps between them, which is less than the grid's width when that isn't
         // a whole number of columns.
         val lineWidth = columnWidths.sum() + with(density) { gap.roundToPx() } * (columnWidths.size - 1)
-        val reasons = parts.map(reasonOf)
-        val headingHeights = remember(reasons, lineWidth, density, styles) {
-            val byReason = reasons.distinct().associateWith { styles.heightOf(it, lineWidth, measurer, density) }
-            IntArray(reasons.size) { byReason.getValue(reasons[it]) }
-        }
-        val sums = remember(items, headingHeights, columnWidths, density, cellSize, gap) {
-            with(density) { HeadedGridSums(items, columnWidths.size, headingHeights, cellSize.roundToPx(), gap.roundToPx()) }
+        val heights = headHeights(lineWidth)
+        val sums = remember(items, heights, columnWidths, density, cellSize, gap) {
+            with(density) { HeadedGridSums(items, columnWidths.size, heights.toIntArray(), cellSize.roundToPx(), gap.roundToPx()) }
         }
         val around = with(density) { padding.calculateTopPadding().roundToPx() + padding.calculateBottomPadding().roundToPx() }
         SideEffect { bar.layout = HeadedGridScrollbarAdapter.Layout(sums, around, viewport) }
@@ -96,9 +115,8 @@ internal fun <T : Any> KitHeadedGrid(
             modifier = Modifier.fillMaxSize(),
         ) {
             parts.forEachIndexed { index, part ->
-                item(key = part.key, span = { GridItemSpan(maxLineSpan) }, contentType = HEADING) {
-                    val words = headingOf(part)
-                    SectionHeading(words.text, words.reason, Modifier.height(with(density) { headingHeights[index].toDp() }))
+                item(key = part.key, span = { GridItemSpan(maxLineSpan) }, contentType = HEAD) {
+                    Box(Modifier.height(with(density) { heights[index].toDp() })) { head(part) }
                 }
                 val first = items.firstCell(index)
                 items(part.cells, key = { cellKey(cells[first + it]) }, contentType = { CELL }) { place ->
@@ -136,15 +154,28 @@ private fun <T : Any> KeepInView(state: LazyGridState, items: HeadedGridItems<T>
 /** The items the grid showed last. Not state: nothing is drawn from it. */
 private class LastItems<T : Any>(var items: HeadedGridItems<T>)
 
-/** What decides how tall a [SectionHeading] is: its type styles and the room [above] it. */
-private data class HeadingStyles(val text: TextStyle, val reason: TextStyle, val above: Dp) {
-    /** The height, in pixels, of a heading of one line with [reasonWords] under it, wrapped at [width]. */
-    fun heightOf(reasonWords: String?, width: Int, measurer: TextMeasurer, density: Density): Int {
-        val line = measurer.measure("0", text, density = density).size.height
-        val under = reasonWords?.let { measurer.measure(it, reason, constraints = Constraints(maxWidth = width), density = density).size.height } ?: 0
-        return with(density) { above.roundToPx() } + line + under
+/** The height, in pixels, of a [SectionHeading] with each of [words], wrapped at [width] pixels. */
+@Composable
+internal fun headingHeights(words: List<HeadingWords>, width: Int): List<Int> {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val styles = HeadingStyles(styleOf(TextKind.HEADING), styleOf(TextKind.BODY), Theme.spacing.s4)
+    return remember(words, width, density, styles, measurer) {
+        // Hundreds of months have the same few heights, so each is measured once.
+        val heights = words.distinct().associateWith { styles.heightOf(it, width, measurer, density) }
+        words.map(heights::getValue)
     }
 }
 
-private const val HEADING = "heading"
+/** What decides how tall a [SectionHeading] is: its type styles and the room [above] it. */
+private data class HeadingStyles(val text: TextStyle, val reason: TextStyle, val above: Dp) {
+    fun heightOf(words: HeadingWords, width: Int, measurer: TextMeasurer, density: Density): Int {
+        fun height(of: String, style: TextStyle) = measurer.measure(of, style, constraints = Constraints(maxWidth = width), density = density).size.height
+        return with(density) { above.roundToPx() } + height(words.text, text) + (words.reason?.let { height(it, reason) } ?: 0)
+    }
+}
+
+/** Stands for any text of one line, where only its height matters. */
+private const val ANY_LINE = "0"
+private const val HEAD = "head"
 private const val CELL = "cell"

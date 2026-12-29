@@ -12,10 +12,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,8 @@ import photopher.ui.kit.HeadedGridScrollbarAdapter
 import photopher.ui.kit.HeadingWords
 import photopher.ui.kit.KitHeadedGrid
 import photopher.ui.kit.PhotoTile
+import photopher.ui.kit.SectionHeading
+import photopher.ui.kit.headingHeights
 import photopher.ui.theme.PhotopherTheme
 import photopher.ui.theme.Theme
 import kotlin.math.abs
@@ -137,6 +141,33 @@ class HeadedGridUiTest {
             }
         }
         assertEquals(emptyList(), cutOff, "where a text is cut off")
+    }
+
+    @Test
+    fun `the worked-out height of a heading is the height it takes, also when its text wraps`() {
+        val long = HeadingWords("Photos taken with a camera whose name goes on and on, and then on some more", REASON)
+        for ((name, appearance) in appearanceCombinations) for (scale in listOf(1f, 1.1f, 1.25f, 1.5f, 2f)) runDesktopComposeUiTest(1300, 640) {
+            var width by mutableStateOf(248)
+            val worked = mutableListOf<Int>()
+            var taken = 0
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(scale)) {
+                    PhotopherTheme(appearance) {
+                        worked += headingHeights(listOf(long), width).single()
+                        Layout({ SectionHeading(long.text, long.reason) }) { content, _ ->
+                            taken = content.single().measure(Constraints(maxWidth = width)).height
+                            layout(width, taken) {}
+                        }
+                    }
+                }
+            }
+            for (next in listOf(248, 376, 760, 1272)) {
+                width = next
+                waitForIdle()
+                assertEquals(taken, worked.last(), "$name at $scale, $next wide")
+            }
+            assertTrue(worked.distinct().size > 1, "$name at $scale: it wraps when narrow")
+        }
     }
 
     @ParameterizedTest

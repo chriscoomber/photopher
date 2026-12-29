@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,15 +34,18 @@ import photopher.ui.kit.CollageCell
 import photopher.ui.kit.EmptyStateBlock
 import photopher.ui.kit.GridPart
 import photopher.ui.kit.GroupTileView
+import photopher.ui.kit.GroupTileWords
 import photopher.ui.kit.HeadingWords
 import photopher.ui.kit.KitButton
 import photopher.ui.kit.KitHeadedGrid
 import photopher.ui.kit.KitIcon
-import photopher.ui.kit.KitScrollingGrid
+import photopher.ui.kit.KitPartsGrid
 import photopher.ui.kit.PhotoTile
 import photopher.ui.kit.SectionHeading
 import photopher.ui.kit.TileFlow
+import photopher.ui.kit.headingHeights
 import photopher.ui.kit.photoTileTag
+import photopher.ui.kit.tileFlowHeight
 import photopher.ui.nav.NavState
 import photopher.ui.nav.ScrollSpot
 import photopher.ui.select.SelectedPerGroup
@@ -164,19 +165,51 @@ private fun LevelGrid(
         if (level.headings.isNotEmpty()) {
             MonthsGrid(grid, level, padding, photoCell)
         } else {
-            KitScrollingGrid(state = grid, cellSize = Theme.sizes.photoTile, gap = spacing.s2, padding = padding) {
-                if (level.tiles.isNotEmpty()) {
-                    item(key = TILES_ITEM, span = { GridItemSpan(maxLineSpan) }) {
-                        TileFlow(level.tiles) { tile -> GroupCell(tile, view.soFar, selectedCounts, spots, cache, onOpen = { nav.open(tile.key) }) }
-                    }
-                }
-                if (level.photos.isNotEmpty()) {
-                    item(key = HEADING_ITEM, span = { GridItemSpan(maxLineSpan) }) { PhotosHeading(levelKey) }
-                }
-                items(level.photos, key = { it.value }) { id -> photoCell(id) }
+            TilesAndPhotosGrid(grid, level, view.soFar, padding, photoCell) { tile ->
+                GroupCell(tile, view.soFar, selectedCounts, spots, cache, onOpen = { nav.open(tile.key) })
             }
         }
     }
+}
+
+/**
+ * The group tiles of [level], each drawn by [groupCell], as one block with no photos under it; then its photos, each drawn by
+ * [photoCell], under their heading. Either may be missing. [soFar] is as for [GroupCell].
+ */
+@Composable
+private fun TilesAndPhotosGrid(
+    grid: LazyGridState, level: GroupLevel, soFar: Boolean, padding: PaddingValues,
+    photoCell: @Composable (PhotoId) -> Unit, groupCell: @Composable (GroupTile) -> Unit,
+) {
+    val heading = photosHeading(level.key)
+    val parts = remember(level) {
+        listOfNotNull(
+            GridPart(TILES_PART, cells = 0).takeIf { level.tiles.isNotEmpty() },
+            GridPart(PHOTOS_PART, level.photos.size).takeIf { level.photos.isNotEmpty() },
+        )
+    }
+    KitPartsGrid(
+        state = grid,
+        parts = parts,
+        cells = level.photos,
+        cellKey = { it.value },
+        headHeights = { width ->
+            parts.map { part ->
+                when {
+                    part.key == TILES_PART -> tileFlowHeight(level.tiles.map { GroupTileWords(it.name, listOf(countWords(it, soFar), allSelectedWords(it))) }, width)
+                    heading != null -> headingHeights(listOf(heading), width).single()
+                    else -> 0
+                }
+            }
+        },
+        head = { part ->
+            if (part.key == TILES_PART) TileFlow(level.tiles, groupCell) else if (heading != null) SectionHeading(heading.text, heading.reason)
+        },
+        cellSize = Theme.sizes.photoTile,
+        gap = Theme.spacing.s2,
+        padding = padding,
+        cell = photoCell,
+    )
 }
 
 /** The list of all photos: those of each month under its heading, then those with no date and why. Each is drawn by [photoCell]. */
@@ -216,18 +249,26 @@ internal fun GroupCell(
     tile: GroupTile, soFar: Boolean, selectedCounts: State<Map<GroupKey, Int>>, spots: SameSpotGuard, cache: ThumbCache, onOpen: () -> Unit,
 ) {
     val selected by remember(tile.key, selectedCounts) { derivedStateOf { selectedCounts.value[tile.key] ?: 0 } }
-    val count = tile.photoCount
-    val all = Formats.count(count)
     val countText = if (selected > 0) {
-        stringResource(Res.string.tile_selected_count, Formats.count(selected), all)
+        stringResource(Res.string.tile_selected_count, Formats.count(selected), Formats.count(tile.photoCount))
     } else {
-        pluralStringResource(if (soFar) Res.plurals.tile_photo_count_so_far else Res.plurals.tile_photo_count, count, all)
+        countWords(tile, soFar)
     }
     GroupTileView(
-        tile, countText, longestCountText = stringResource(Res.string.tile_selected_count, all, all), hoverText = tile.place, onOpen,
+        tile, countText, longestCountText = allSelectedWords(tile), hoverText = tile.place, onOpen,
         Modifier.ignoresSecondOn(PressedTile.Group, spots),
     ) { id -> CollageCell(rememberPreview(id, cache)) }
 }
+
+/** How many photos the group of [tile] holds, [soFar] while a lock is still filling it in. */
+@Composable
+private fun countWords(tile: GroupTile, soFar: Boolean): String =
+    pluralStringResource(if (soFar) Res.plurals.tile_photo_count_so_far else Res.plurals.tile_photo_count, tile.photoCount, Formats.count(tile.photoCount))
+
+/** The count line of [tile] when all its photos are selected: the longest it can say while selecting. */
+@Composable
+private fun allSelectedWords(tile: GroupTile): String =
+    Formats.count(tile.photoCount).let { all -> stringResource(Res.string.tile_selected_count, all, all) }
 
 /**
  * The tile of photo [id] in a grid: a press opens it with [onOpen] or, while [selecting], ticks it, and holding it down starts
@@ -245,33 +286,31 @@ internal fun PhotoCell(
     )
 }
 
-/** What the photos of the level [key] are, over them: the group's own, or loose ones with the reason they are loose. */
+/** What the photos of the level [key] are, for the heading over them: the group's own, or loose ones with the reason they are loose. Null: no heading. */
 @Composable
-private fun PhotosHeading(key: GroupKey) {
-    when (key) {
-        is GroupKey.Folder -> SectionHeading(stringResource(Res.string.photos_in_this_folder), reason = null)
-        is GroupKey.Month ->
-            SectionHeading(stringResource(Res.string.photos_taken_in, Formats.month(key.month), key.year.toString()), reason = null)
-        is GroupKey.CameraModel -> {
-            val camera = Formats.camera(Camera(key.make, key.model)).orEmpty()
-            val words = if (Formats.takesAn(camera)) Res.string.photos_taken_with_an else Res.string.photos_taken_with_a
-            SectionHeading(stringResource(words, camera), reason = null)
-        }
-        is GroupKey.CameraMake -> {
-            val reason = if (Formats.takesAn(key.make)) Res.string.model_not_known_reason_an else Res.string.model_not_known_reason_a
-            SectionHeading(stringResource(Res.string.model_not_known), stringResource(reason, key.make))
-        }
-        is GroupKey.Top -> when (key.showBy) {
-            ShowBy.DATE_TAKEN -> SectionHeading(stringResource(Res.string.date_not_known), stringResource(Res.string.date_not_known_reason))
-            ShowBy.CAMERA -> SectionHeading(stringResource(Res.string.camera_not_known), stringResource(Res.string.camera_not_known_reason))
-            // By folder every photo is in a folder's group, so the top level has none to head.
-            ShowBy.FOLDER -> Unit
-            // The list of all photos has its own headings among the photos.
-            ShowBy.ALL_PHOTOS -> Unit
-        }
-        // Every dated photo has a month, so a year has none of its own to head.
-        is GroupKey.Year -> Unit
+private fun photosHeading(key: GroupKey): HeadingWords? = when (key) {
+    is GroupKey.Folder -> HeadingWords(stringResource(Res.string.photos_in_this_folder))
+    is GroupKey.Month ->
+        HeadingWords(stringResource(Res.string.photos_taken_in, Formats.month(key.month), key.year.toString()))
+    is GroupKey.CameraModel -> {
+        val camera = Formats.camera(Camera(key.make, key.model)).orEmpty()
+        val words = if (Formats.takesAn(camera)) Res.string.photos_taken_with_an else Res.string.photos_taken_with_a
+        HeadingWords(stringResource(words, camera))
     }
+    is GroupKey.CameraMake -> {
+        val reason = if (Formats.takesAn(key.make)) Res.string.model_not_known_reason_an else Res.string.model_not_known_reason_a
+        HeadingWords(stringResource(Res.string.model_not_known), stringResource(reason, key.make))
+    }
+    is GroupKey.Top -> when (key.showBy) {
+        ShowBy.DATE_TAKEN -> HeadingWords(stringResource(Res.string.date_not_known), stringResource(Res.string.date_not_known_reason))
+        ShowBy.CAMERA -> HeadingWords(stringResource(Res.string.camera_not_known), stringResource(Res.string.camera_not_known_reason))
+        // By folder every photo is in a folder's group, so the top level has none to head.
+        ShowBy.FOLDER -> null
+        // The list of all photos has its own headings among the photos.
+        ShowBy.ALL_PHOTOS -> null
+    }
+    // Every dated photo has a month, so a year has none of its own to head.
+    is GroupKey.Year -> null
 }
 
 /** The state of a grid that starts at [start] (read once, as the grid is made) and tells [onScrolled] where it is from then on. */
@@ -296,8 +335,8 @@ internal fun rememberPreview(id: PhotoId, cache: ThumbCache): ImageBitmap? {
     return bitmap
 }
 
-private const val TILES_ITEM = "tiles"
-private const val HEADING_ITEM = "heading"
+private const val TILES_PART = "tiles"
+private const val PHOTOS_PART = "photos"
 
 /** Stands for the month of the photos whose date is not known. */
 private const val NO_MONTH = "no month"

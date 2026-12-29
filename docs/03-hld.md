@@ -1244,17 +1244,19 @@ search add their own sources later).
 
 **What the list of all photos builds of the UI** (CHG-09).
 - **C-BrowseUi**: a level with headings is drawn as one lazy grid of photo cells, each part under its own
-  full-width heading. The other levels keep their grid. Scroll positions count headings as items.
+  full-width heading. The other levels are the same grid with at most two parts: the group tiles as one full-width block
+  with no cells under it, then the photos under their heading. Scroll positions count that block and the headings as items.
 - **C-Kit, the grid with headings and its scroll bar.** The scroll bar is Compose's own, drawn and dragged as
   everywhere, but it is told where it is by **our own position sums**, through Compose's public
   `ScrollbarAdapter`. *Reason:* the standard sums take the number of rows to be items ÷ columns, which holds
   only when every row is full. With a heading or a part-filled row they are wrong: a drag never reached the
-  end, or threw the bar off its track. Other grids keep the standard sums. They are right for photos alone or under one
-  heading. In a level with both group tiles and about a thousand photos or more of its own they are a little out, and the bar can slip
-  from under the pointer, though it stays on its track; known, and left as it was.
-  - **One source for the heights.** The grid works out its columns and the height of each heading (measured from
-    the theme's type, the reason wrapped at the width its columns take up) before it is laid out, gives the headings and cells exactly those heights,
-    and the sums add up the same numbers. A UI test compares the sums with the laid-out grid.
+  end, or threw the bar off its track. With group tiles over thousands of photos the bar slipped from under the pointer. The grid of an
+  album keeps the standard sums, which are right for photos under one heading.
+  - **One source for the heights.** The grid works out its columns and the height of each heading and of the block of group tiles (measured from
+    the theme's type, the words wrapped at the width they get) before it is laid out, gives them and the cells exactly those heights,
+    and the sums add up the same numbers. So they are right also for tiles not drawn yet, as when coming back deep into a folder. The
+    height of the block follows the layout of a group tile, so whatever changes how tall a tile is (a new line of text, say) must change both.
+    UI tests compare the sums with the laid-out grid, and the block's height with the one the tiles take by themselves.
   - **When the sums are made.** Once per list, width and appearance, in time that grows with the number of
     headings. Scrolling only looks a position up.
 - **What stays in view when the list changes.** At the very top the grid stays at the top, so newer photos show

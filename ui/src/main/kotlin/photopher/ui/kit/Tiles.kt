@@ -32,15 +32,20 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import photopher.core.grouping.GroupTile
 import photopher.core.photo.PhotoId
 import photopher.ui.theme.Theme
+import photopher.ui.theme.tabular
 
 /**
  * One group tile of My photos: a 2 by 2 collage of up to four photos, the group's name (which wraps, never cut off)
@@ -201,6 +206,38 @@ fun <T> TileFlow(tiles: List<T>, tile: @Composable (T) -> Unit) {
     ) {
         for (item in tiles) {
             Box(Modifier.width(Theme.sizes.groupTileWidth).fillMaxRowHeight()) { tile(item) }
+        }
+    }
+}
+
+/** The words that decide how tall a [GroupTileView] is: the group's [name], and every count line it must have room for. */
+data class GroupTileWords(val name: String, val counts: List<String>)
+
+/**
+ * The height, in pixels, of a [TileFlow] of [GroupTileView]s with these [words], [width] pixels wide. It is worked out from the
+ * words alone, so a grid knows it for tiles that were never drawn. It follows the layout of the two: change them together.
+ */
+@Composable
+internal fun tileFlowHeight(words: List<GroupTileWords>, width: Int): Int {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val nameStyle = styleOf(TextKind.TILE_NAME)
+    val countStyle = tabular(styleOf(TextKind.SMALL))
+    val sizes = Theme.sizes
+    val spacing = Theme.spacing
+    return remember(words, width, density, measurer, nameStyle, countStyle, sizes, spacing) {
+        with(density) {
+            val gap = spacing.s4.roundToPx()
+            val tileWidth = sizes.groupTileWidth.roundToPx()
+            val inset = spacing.s2.roundToPx()
+            val textWidth = Constraints(maxWidth = tileWidth - 2 * inset)
+            fun height(text: String, style: TextStyle) = measurer.measure(text, style, constraints = textWidth, density = density).size.height
+            // Many tiles have the same count line, so each is measured once.
+            val counts = words.flatMap { it.counts }.distinct().associateWith { height(it, countStyle) }
+            val aroundTexts = 2 * inset + sizes.collage.roundToPx() + spacing.s2.roundToPx() + spacing.s1.roundToPx()
+            val perRow = ((width + gap) / (tileWidth + gap)).coerceAtLeast(1)
+            val rows = words.chunked(perRow) { row -> row.maxOf { tile -> aroundTexts + height(tile.name, nameStyle) + tile.counts.maxOf(counts::getValue) } }
+            rows.sum() + gap * (rows.size - 1).coerceAtLeast(0)
         }
     }
 }
