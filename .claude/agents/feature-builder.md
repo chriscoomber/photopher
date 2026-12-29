@@ -46,6 +46,9 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    before its code, from the HLD and UX items, and see them fail. For a brand-new class, a
    compile failure because the class doesn't exist yet counts as failing. Then write the code to
    make them pass without weakening them.
+   - **Check the source rules early.** Run `./gradlew :tools:source-rules:test` as soon as the first
+     tests are written. A broken rule found only by the full `check` costs a
+     second full run.
 4. **Other automated tests**: integration, UI and performance tests as the HLD's test strategy
    prescribes for this feature.
    - **Look at the screens you changed.** When the feature adds or changes a screen or dialog, draw
@@ -59,7 +62,7 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
 5. **Green build.** Run the build and tests so they really execute:
    `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` and
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
-   On the owner's machine the UI tests take about 4 minutes and the full `check` about 7. If a run
+   On the owner's machine the UI tests take about 4 minutes and the full `check` about 8. If a run
    goes well past that, look for a hang instead of waiting.
 6. **Run the app on a small library, safely.** Start the app once against a **temp copy** of the
    throwaway library that the last feature's owner check left: the newest folder in
