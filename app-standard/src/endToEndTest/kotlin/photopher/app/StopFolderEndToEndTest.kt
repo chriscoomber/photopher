@@ -1,6 +1,5 @@
 package photopher.app
 
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -112,6 +111,25 @@ class StopFolderEndToEndTest {
             runBlocking { withTimeout(10.seconds) { parts.snapshot.first { made.id in it.albums } } }
         }
 
+    /** Says that the left-out image [name] is a photo, and waits until it is shown with its preview, which is made by reading it. */
+    private fun StartedApp.sayIsPhoto(name: String) {
+        val id = photo(name)
+        assertIs<SaveResult.Ok<Mark>>(runBlocking { parts.marks.markPhoto(id) })
+        runBlocking { withTimeout(10.seconds) { parts.snapshot.first { id in it.photos } } }
+        awaitPreviewsOf(library.photos.keys)
+    }
+
+    /** The names of the images she has made a choice about. */
+    private fun choices(): Set<String> = catalog("SELECT name FROM image_file WHERE user_verdict IS NOT NULL").toSet()
+
+    /** Previews are stored and deleted in the background: waits until there is one for each of [photos], and for no other. */
+    private fun awaitPreviewsOf(photos: Set<PhotoId>) {
+        fun stored() = sqlOn(temp.resolve("appdata").resolve("previews.db"), "SELECT photo_id FROM preview") { PhotoId(it.getLong(1)) }.toSet()
+        val end = System.nanoTime() + 10.seconds.inWholeNanoseconds
+        while (stored() != photos && System.nanoTime() < end) Thread.sleep(20)
+        assertEquals(photos, stored(), "the photos with a preview")
+    }
+
     private fun StartedApp.tileNames() = tiles().map { it.name }
 
     /** All the library says, but for its version, which starts again with the app. */
@@ -126,23 +144,27 @@ class StopFolderEndToEndTest {
     @Test
     fun `stopping the outer folder leaves the chosen one inside it with its photos, albums, choices and missing photos`() {
         makeTree()
+        put(pictures, "orientation/orientation-7.jpg", "lost.jpg")
         start { app ->
             app.completeWelcome()
             app.add(holidays)
-            app.album("Best", "a.jpg", "h.jpg", "i.jpg")
+            app.album("Best", "a.jpg", "h.jpg", "i.jpg", "lost.jpg")
             app.album("Only pictures", "b.jpg")
-            for (name in listOf("icon.png", "holiday icon.png")) {
-                assertIs<SaveResult.Ok<Mark>>(runBlocking { app.parts.marks.markPhoto(app.photo(name)) })
-            }
-            app.awaitScanEnd()
+            app.album("Only lost", "lost.jpg")
+            listOf("icon.png", "holiday icon.png").forEach { app.sayIsPhoto(it) }
         }
         val away = temp.resolve("i.jpg")
         Files.move(holidays.resolve("i.jpg"), away)
+        Files.delete(pictures.resolve("lost.jpg"))
         val said = start { app ->
             app.awaitScanEnd()
             val before = survey(lib)
+            awaitPreviewsOf(listOf("a.jpg", "b.jpg", "icon.png", "h.jpg", "d.jpg", "holiday icon.png").map { app.photo(it) }.toSet())
             val impact = app.impact(pictures)
-            assertEquals(listOf(2, 2, true), listOf(impact.photosInAlbums, impact.albums.size, impact.forgetsChoices))
+            // The missing photo would go too, but she can't see it, so neither it nor the album with only it is spoken of.
+            assertEquals("missing", catalog("SELECT presence FROM image_file WHERE name = 'lost.jpg'").single().lowercase())
+            assertEquals(listOf(2, true), listOf(impact.photosInAlbums, impact.forgetsChoices))
+            assertEquals(setOf("Best", "Only pictures"), impact.albums.map { app.library.albums.getValue(it).name }.toSet())
             assertEquals(listOf("Holidays"), impact.staying.map { it.name })
             app.stop(pictures)
 
@@ -152,9 +174,9 @@ class StopFolderEndToEndTest {
             assertEquals(0, app.library.leftOutCount)
             for (gone in listOf(pictures.resolve("a.jpg"), wedding.resolve("w.jpg"))) assertEquals(FileResult.Refused, runBlocking { app.files.read(gone) })
             assertIs<FileResult.Ok<*>>(runBlocking { app.files.read(holidays.resolve("h.jpg")) })
-            // The previews of what went are cleaned away in the background.
-            val previews = temp.resolve("appdata").resolve("previews.db")
-            runBlocking { withTimeout(10.seconds) { while (sqlOn(previews, "SELECT COUNT(*) FROM preview") { it.getInt(1) }.single() > 4) delay(20) } }
+            assertEquals(emptyList(), catalog("SELECT name FROM image_file WHERE name = 'lost.jpg'"))
+            assertEquals(setOf("holiday icon.png"), choices())
+            awaitPreviewsOf(listOf("h.jpg", "d.jpg", "holiday icon.png").map { app.photo(it) }.toSet())
             assertEquals(before, survey(lib))
             app.said()
         }
@@ -211,25 +233,57 @@ class StopFolderEndToEndTest {
     }
 
     @Test
+    fun `stopping the innermost of three changes nothing but its row`() {
+        makeTree()
+        put(day, "filter/clear/icon-128.png", "day icon.png")
+        start { app ->
+            app.completeWelcome()
+            app.add(holidays)
+            app.add(day)
+            app.album("Best", "a.jpg", "h.jpg", "d.jpg")
+            app.sayIsPhoto("day icon.png")
+            val before = app.said()
+            assertEquals("Holidays", app.impact(day).stillInside?.name)
+            app.stop(day)
+            assertEquals(before.copy(trackedFolders = before.trackedFolders.filter { it.path != day.toString() }), app.said())
+            assertEquals(setOf("day icon.png"), choices())
+            assertIs<FileResult.Ok<*>>(runBlocking { app.files.read(day.resolve("d.jpg")) })
+            assertEquals("Pictures", app.impact(holidays).stillInside?.name)
+            app.said()
+        }.let(::assertHoldsAfterRestart)
+    }
+
+    @Test
     fun `a folder and one inside a hidden folder of it leave each other alone, whichever is stopped`() {
         makeTree()
+        put(wedding, "filter/clear/icon-128.png", "wedding icon.png")
         start { app ->
             app.completeWelcome()
             app.add(wedding)
             app.album("Best", "a.jpg", "w.jpg")
+            listOf("icon.png", "wedding icon.png").forEach { app.sayIsPhoto(it) }
+            assertTrue(app.impact(pictures).forgetsChoices && app.impact(wedding).forgetsChoices)
             assertEquals(emptyList(), app.impact(pictures).staying)
             assertEquals(listOf(1, null), app.impact(wedding).let { listOf(it.photosInAlbums, it.stillInside) })
             app.stop(wedding)
             assertEquals(listOf("Pictures"), app.tileNames())
             assertEquals(setOf("a.jpg"), app.photoNames(app.library.albums.values.single().photos))
+            assertEquals(setOf("icon.png"), choices())
+            assertTrue(app.photo("icon.png") in app.library.photos)
             app.said()
         }.let(::assertHoldsAfterRestart)
         start { app ->
             app.awaitScanEnd()
             app.add(wedding)
+            app.sayIsPhoto("wedding icon.png")
+            val album = app.library.albums.keys.single()
+            assertIs<SaveResult.Ok<*>>(runBlocking { app.parts.albums.add(album, setOf(app.photo("w.jpg"))) })
+            runBlocking { withTimeout(10.seconds) { app.parts.snapshot.first { it.albums.getValue(album).photos.size == 2 } } }
             app.stop(pictures)
             assertEquals(listOf("Wedding"), app.tileNames())
-            assertEquals(setOf("w.jpg"), app.photoNames())
+            assertEquals(setOf("w.jpg", "wedding icon.png"), app.photoNames())
+            assertEquals(setOf("w.jpg"), app.photoNames(app.library.albums.getValue(album).photos))
+            assertEquals(setOf("wedding icon.png"), choices())
             app.said()
         }.let(::assertHoldsAfterRestart)
     }

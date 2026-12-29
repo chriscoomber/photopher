@@ -27,9 +27,10 @@ import photopher.ui.shell.savedOrReport
  * gone elsewhere ([section]) or to another dialog ([otherDialogOpen]) in that moment. Nothing opens during a lock, or while
  * this dialog is open, being worked out, or its folder being stopped. The dialog closes before the folder is stopped.
  *
- * Errors: when it can't be worked out what she would lose, no dialog opens, as it could not warn her. When the disk is full or the
- * stopping throws, everything stays. Each is reported once through [reportProblem] and can be tried again. The user-facing
- * messages for these come with a later feature.
+ * Errors, each reported once through [reportProblem], after which it can be tried again:
+ * - when it can't be worked out what she would lose, no dialog opens, as it could not warn her. That is only logged: she is told nothing;
+ * - when the disk is full or the stopping throws, everything stays. She is told nothing yet: a later feature brings the message for a
+ *   save that failed.
  *
  * Main thread only; the names are put in order on [cpu]. [scope] runs the rest.
  */

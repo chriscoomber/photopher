@@ -2143,6 +2143,9 @@ catalog's write both use, so what is said is what happens. No file or folder is 
 3. **Afterwards.** The change set updates the snapshot at once. No folder is looked at, so there is no lock.
    - The place leaves the allowed places after the commit; what is inside another tracked folder can still be read.
    - C-ThumbStore, and later the embeddings, delete those photos' previews when they see the change set.
+     **Known limit:** closing the app, or a full disk, between the commit and that deletion can leave some previews behind. They are
+     never shown, and stay until the orphan pruning that comes with catalog repair (ADR 0006, ADR 0019).
+   - Freed pages in `catalog.db` and `previews.db` may still hold the old bytes until they are used again (6.6).
    - M-16 replaces any action message showing. The M-19 notices that name the folder, as the one added or as the one another lies
      inside, go; they are matched by the folder's ID, so also after a new name.
    - Where the user was in My photos is found again as after any change (4.6), with no message.
@@ -3435,7 +3438,7 @@ above are part of it):
 The full scenario for the safety-of-originals test covers: scan, Look for new photos, browse,
 albums, clipboard, rename and stop tracking, marks, tagging and repair. Renaming is covered: after new names for a folder, one inside
 it and one inside its hidden folder, every file is as it was, and so are photos, albums and choices, also after a restart.
-Stopping is covered: each of two and of three folders inside each other, one inside a hidden folder, one gone from the computer, and
+Stopping is covered, with albums and choices: each of two and of three folders inside each other, one inside a hidden folder, one gone from the computer, and
 adding again; each time no file is read, the next start's check changes nothing, and its library equals the one before it.
 
 **C-Repair, C-Backup and C-SessionMarker integration tests, with real files:**

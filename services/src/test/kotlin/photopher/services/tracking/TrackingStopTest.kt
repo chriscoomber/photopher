@@ -62,6 +62,14 @@ class TrackingStopTest {
     }
 
     @Test
+    fun `a photo that is not in the library, as it is missing, is not counted, and an album with only such photos is not named`() = runTest {
+        val rig = rig()
+        val impact = assertNotNull(rig.tracking.stopImpact(library(rig, 1L to setOf(1, 90), 2L to setOf(91)), pictures))
+        assertEquals(1, impact.photosInAlbums)
+        assertEquals(setOf(AlbumId(1)), impact.albums)
+    }
+
+    @Test
     fun `whether choices are lost is asked only about what would go`() = runTest {
         val rig = rig()
         for (made in listOf(true, false)) {
