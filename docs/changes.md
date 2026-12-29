@@ -155,4 +155,4 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   shows there, the reason line under the buttons may have to be scrolled to.
 - **Changes.** Style guide 7.3 (row "Photo view, narrow layout: photo area", and the smallest window) and 7.14 (the 160 minimum, and
   the box's padding).
-- **Approved.** Waiting for the owner, F13 review.
+- **Approved.** Owner, F13 review (2026-12-29).
