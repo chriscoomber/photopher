@@ -13,7 +13,7 @@
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F14, all built and merged; F35, being built; and **the
+> skeleton), F01 (performance baseline) and F02 to F14 and F35, all built and merged; and **the
 > next batch, F15 to F18**. Batches are detailed two or three at a time, just before they are built, using what the built
 > ones showed (`docs/process.md` §5); this one has four, as F18 is small and rests on F15 and F16. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
@@ -37,7 +37,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F14 (built); F35 (being built); F15 to F18 (the next batch)
+5. Detailed features: F00 to F14 and F35 (built); F15 to F18 (the next batch)
 
 ---
 
@@ -102,7 +102,7 @@ lists only direct dependencies.
 | F22 | Larger text and high contrast | She makes the text larger or the colours stronger, and Photopher follows her computer's own settings. **Owner check carried from F03:** with Windows high contrast on, a folder tile's hover text is a white box with black words and a black outline (style guide 7.13). | REQ-NFR-USE-07 (p), 08 (p), 11; REQ-SETTINGS-02 (p) | F13 | Must |
 | F23 | When Photopher itself goes wrong | A full disk, a stopped scan or a crash is explained in plain words, and nothing of hers is affected. | REQ-NFR-REL-01; REQ-NFR-USE-03 (p) | F16 | Must |
 | F24 | Backup and automatic repair | If Photopher's own information is damaged, it repairs itself from a backup, or starts again safely. | REQ-NFR-REL-02 | F23 | Must |
-| F25 | Show by country | She groups photos by the country they were taken in. **To settle when detailed:** it makes five choices in Show by, before **All photos** (CHG-09). The style guide allows for four, so check that they fit and whether they need to wrap. | REQ-GROUP-07 (p), 08, 09 (p); REQ-BROWSE-03 (p), 05 (p); REQ-NFR-OFF-02 (p) | F07 | Should |
+| F25 | Show by country | She groups photos by the country they were taken in. **To settle when detailed:** it makes five choices in Show by, before **All photos** (CHG-09). The style guide allows for four. **From F35:** four take about 600 of the 720 px there are at 1024 wide with larger text, and Country needs roughly 115 more, so look at that layout first. | REQ-GROUP-07 (p), 08, 09 (p); REQ-BROWSE-03 (p), 05 (p); REQ-NFR-OFF-02 (p) | F07 | Should |
 | F26 | See images she said are not photos | She finds an image she wrongly said is not a photo and marks it as a photo after all. | REQ-SCAN-28 | F09 | Stretch |
 | F27 | RAW camera files | Her Canon, Nikon and Sony RAW files appear as photos. | REQ-SCAN-14 | F04 | Stretch |
 | F28 | Videos | Her MP4 videos appear among her photos, marked as videos, and she can play and copy them. **From F13, to settle when detailed:** controls in full window mode take no keyboard focus, and Space and Enter do nothing there, so decide how the play controls work with the keyboard. | REQ-SCAN-15; REQ-BROWSE-08, 09, 10 (p); REQ-SHARE-01 (p) | F13 | Stretch |
@@ -110,7 +110,7 @@ lists only direct dependencies.
 | F30 | Change the original | She applies an edit to her original after confirming, safely even if interrupted. | REQ-EDIT-05; REQ-NFR-USE-05; REQ-NFR-SAFE-03 | F29 | Stretch |
 | F31 | AI edition: work out what is in each photo | In the AI edition, each photo's contents are worked out during the scan, offline. | REQ-AI-01 (p), 02, 03; REQ-NFR-OFF-02 (p) | F05 | Stretch |
 | F32 | AI edition: search by what is in photos | She types "cat" and sees her photos of cats. | REQ-AI-04, 05; REQ-BROWSE-06 (p); REQ-SCAN-03 (p); REQ-ALBUM-07 (p), 11 (p) | F12, F31 | Stretch |
-| F33 | A library of 50,000 photos | Photopher stays quick with 50,000 photos. | REQ-NFR-PERF-04, 05 | F24 | Stretch |
+| F33 | A library of 50,000 photos | Photopher stays quick with 50,000 photos. **From F35:** the list of all photos looks through every changed list once on the window's thread; measure that on 2 cores. | REQ-NFR-PERF-04, 05 | F24 | Stretch |
 | F34 | macOS and Linux | Photopher builds, passes its tests and installs on macOS and Linux. **Cannot be built or tested with the project's current equipment** (REQ-NFR-PLAT-06 note). | REQ-NFR-PLAT-06, 08, 10 | F24 | Stretch |
 
 ---
@@ -290,7 +290,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F14 are built and merged; their sections are kept as built. F35 is being built. F15 to F18, after it, are the next
+F00 to F14 and F35 are built and merged; their sections are kept as built. F15 to F18 are the next
 batch, in build order.
 
 ### F00 Walking skeleton
@@ -2642,6 +2642,7 @@ leave alone). Checked against F12 and F13 as built: **Settings** is in the side 
 - **Scrolling a very long list. Unproven until built, so tried first:** dragging the scroll bar from end to end of 10,000
   photos with headings between them. The bar must stay under the pointer during a drag and
   reach both ends; small changes in its size are fine. If the standard grid and scroll bar can't do it, the builder stops and reports.
+  **As built:** the standard bar's sums could not, so the list has its own (owner decision; HLD 2.3).
 - **HLD:** the builder records the new Show by value and its key, and that a level can now say where headings go among
   its photos (HLD 2.3 gives a level one list of photos under one heading). This change to C-Grouping's output is expected.
 
@@ -2703,7 +2704,7 @@ going to Folders and back keeps the place in My photos.
 **Priority.** Should: the owner asked for it, but the first release would be acceptable without it.
 
 **Deferred questions.**
-1. **Should the month stay in view while scrolling?** Suggested: no, headings scroll with the photos, which is the simplest build. The
+1. **Should the month stay in view while scrolling?** Settled by the owner at the F35 review: no. As suggested then: no, headings scroll with the photos, which is the simplest build. The
    owner judges at the F35 review, with the 10,000-photo library. If she loses track of where she is in a long month, the
    heading of the month on screen could stay at the top (a `CHG-…`).
 
@@ -2799,8 +2800,8 @@ another changes no groups); REQ-ALBUM-06 (p: photos leave albums when their fold
 13. **Owner check** in the running app: with the 10,000-photo library, limited to 2 cores (CHG-02), put some photos in an album, stop
     using the folder, and see them go while the files stay on the computer. Add the folder again.
 
-**Depends on.** F09 (choices), F10 (albums), F14. Checked against F14 as built. F35: stopping also takes the photos and any emptied month
-headings out of the list of all photos (check when F35 is built).
+**Depends on.** F09 (choices), F10 (albums), F14. Checked against F14 and F35 as built: the
+list of all photos loses the photos and any emptied month headings by itself.
 
 **Priority.** Must.
 
@@ -2877,8 +2878,8 @@ C-ReviewUi, C-BrowseUi (p), C-FoldersUi (p), C-Kit (p), C-Strings.
 4. M-31 has the right words for none, one and several new photos; one and several left-out images; one, two and three folders
    that couldn't be reached; and none that could. A returned photo is not counted; a different file at a known place is.
 5. Pressing it again with nothing new shows one M-31, for the last look, also when the one before said the same.
-6. With a photo open, from a group, an album and the list of all photos: deleted, or replaced by a different file, it brings her back there at the same scroll position with
-   M-06, and with the album's sentence for an album. Not touched, or turned by another program, it stays open; turned, it is shown turned without going
+6. With a photo open, from a group, an album and the list of all photos: deleted, or replaced by a different file, it brings her back there at the same scroll position (a count of items
+   from the top, so photos that came or went above move it, as accepted for F35) with M-06, and with the album's sentence for an album. Not touched, or turned by another program, it stays open; turned, it is shown turned without going
    through "Loading…".
 7. When a month's, camera's or folder's last photo goes while she is in it, she is at the nearest level left, with M-18. If one of its photos was
    open, M-06 and M-18 both show, in that order. No M-18 comes in the other cases of the scope, among them a folder that has become part of a chain.
@@ -2892,8 +2893,8 @@ C-ReviewUi, C-BrowseUi (p), C-FoldersUi (p), C-Kit (p), C-Strings.
 14. **Owner check**, limited to 2 cores (CHG-02), with the 10,000-photo library: copy some photos in, delete one, and press the button; well
     under 5 minutes, with the right numbers. Rename a chosen folder on the computer, press it again, and read M-31.
 
-**Depends on.** F05 (the check), F12 (the side bar while selecting), F14 (the Folders line), and through them F06's notices. Checked against F14 as built. F35 (check
-when F35 is built): the list of all photos as the place a photo was opened from; it is a top level, so it never brings M-18.
+**Depends on.** F05 (the check), F12 (the side bar while selecting), F14 (the Folders line), and through them F06's notices. Checked against F14 and F35 as
+built: the list of all photos is a top level like any other, so it never brings M-18.
 
 **Priority.** Must.
 
@@ -2970,7 +2971,7 @@ C-Nav (p), C-Review (p), C-ReviewUi (p), C-Messages (p), C-Strings. C-FullWindow
     that is already open. Restore them from the Recycle Bin, and find them back after **Look for new photos**.
 
 **Depends on.** F16 (M-18, the way back, the button). Checked against F14 as built: full window mode already ends at the group when its photo leaves the library,
-which is what UX-29 asks. F35 (check when F35 is built): the list as the place to go back to.
+which is what UX-29 asks. Checked against F35 as built: the list of all photos is a place to go back to like any other.
 
 **Priority.** Must.
 

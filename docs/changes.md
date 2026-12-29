@@ -16,6 +16,8 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 
 ## Entries
 
+CHG-11 was reserved and never used.
+
 ### CHG-01: No continuous integration
 
 - **Date.** 2026-12-12
