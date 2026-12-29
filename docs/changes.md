@@ -95,3 +95,27 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   shows again the next time.
 - **Changes.** UX-29 step 3 (its last point) and D-14.
 - **Approved.** Owner, plan check after F10 (2026-12-28).
+
+### CHG-07: Selecting is simpler to leave and to undo
+
+- **Date.** 2026-12-29
+- **Change.**
+  - **+ Add a folder** is hidden while selecting, wherever it is shown. Selecting is a short task; she can add a
+    folder as soon as she stops.
+  - **Stop selecting** (or Escape) ends selecting at once, with no message and no **Undo**.
+  - M-02's **Undo**, for a selection, takes out of the album only the photos this action added, and does nothing else. It
+    doesn't bring the selection back and doesn't leave the screen she is on.
+- **Changes.** REQ-SCAN-03 ("any time" is not while selecting); `ux.md` 3.1 (row "While selecting" and the sentence under
+  the table), 3.3 (the bar, rules 3, 6 and 7), 4.2 rule 9 (Escape while selecting, and its reason), UX-04 ("While
+  selecting"), UX-14 (step 2 and **Stop selecting**), M-02, T-08; style guide 7.8.
+- **Retires.** M-17.
+- **Approved.** Owner, F12 review (2026-12-29).
+
+### CHG-08: How many photos in a group are selected
+
+- **Date.** 2026-12-29
+- **Change.** While selecting, a group tile that holds selected photos shows "**3 of 120 selected**" in place of its photo
+  count "120 photos". It counts what the photo count counts: every photo in the group, sub-groups included. A tile with none
+  selected keeps its photo count.
+- **Changes.** Adds to `ux.md` 3.2 (group tiles), 3.3 and UX-14; style guide 7.6 (group tile).
+- **Approved.** Owner, F12 review (2026-12-29).
