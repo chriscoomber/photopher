@@ -69,6 +69,7 @@ import photopher.services.review.LeftOutReview
 import photopher.services.review.Mark
 import photopher.services.settings.Prefs
 import photopher.services.tracking.FolderAdding
+import photopher.services.tracking.FolderNaming
 import photopher.services.tracking.FolderTracking
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.app.UiParts
@@ -224,6 +225,22 @@ class FakeAdding(@Volatile var namesInUse: List<String> = emptyList()) : FolderA
     override suspend fun add(picked: PickedFolder, name: String): SaveResult<TrackedFolderId> {
         added += picked to name
         return addAnswer
+    }
+}
+
+/** Changes a tracked folder's name in [snapshot], as the real library would; while [full], nothing is saved. */
+class FakeNaming(private val snapshot: MutableStateFlow<LibrarySnapshot>) : FolderNaming {
+    /** Every call, saved or not: the folder and the name given. */
+    val calls: MutableList<Pair<Long, String>> = java.util.Collections.synchronizedList(mutableListOf())
+    @Volatile var full = false
+
+    override suspend fun rename(id: TrackedFolderId, name: String): SaveResult<Boolean> {
+        calls += id.value to name
+        if (full) return SaveResult.DiskFull
+        snapshot.update { library ->
+            library.copy(version = library.version + 1, trackedFolders = library.trackedFolders.map { if (it.id == id) it.copy(name = name) else it })
+        }
+        return SaveResult.Ok(true)
     }
 }
 
@@ -417,9 +434,10 @@ class Rig(
     val marks = FakeMarks(snapshot, review, places, facts::nameOf)
     val albums = FakeAlbums(snapshot, places)
     val settingsFile = FakeSettings(showBy, explainFullWindow)
+    val naming = FakeNaming(snapshot)
 
     fun parts(startOnWelcome: Boolean) = UiParts(
-        tracking, adding, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
+        tracking, adding, naming, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
         Clock { clock.now() }, startOnWelcome, pictures, facts, sharing, TargetSize.FitWithin(1920, 1080),
         runBlocking { Prefs.load(settingsFile) }, review, marks, albums,
     )

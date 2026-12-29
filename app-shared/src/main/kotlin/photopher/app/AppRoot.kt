@@ -148,6 +148,7 @@ class AppRoot(
             UiParts(
                 tracking = tracking,
                 adding = tracking,
+                naming = tracking,
                 picker = platform.picker,
                 pathKeys = pathKeys,
                 welcome = welcome,

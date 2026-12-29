@@ -72,9 +72,11 @@ class KeyRoutingTest {
     }
 
     @Test
-    fun `in Settings no key and no back button does anything`() {
-        for (input in BackInput.entries) assertNull(KeyRouting.route(input, Where.SETTINGS, locked = false), "$input")
-        for (key in PhotoKey.entries) assertNull(KeyRouting.route(key, Where.SETTINGS, locked = false), "$key")
+    fun `in Settings and in Folders no key and no back button does anything`() {
+        for (where in listOf(Where.SETTINGS, Where.FOLDERS)) {
+            for (input in BackInput.entries) assertNull(KeyRouting.route(input, where, locked = false), "$input, $where")
+            for (key in PhotoKey.entries) assertNull(KeyRouting.route(key, where, locked = false), "$key, $where")
+        }
     }
 
     @Test

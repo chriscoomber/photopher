@@ -61,9 +61,20 @@ interface FolderAdding {
     suspend fun add(picked: PickedFolder, name: String): SaveResult<TrackedFolderId>
 }
 
+/** What changing a tracked folder's name needs of tracking. */
+fun interface FolderNaming {
+    /**
+     * Calls the tracked folder [id] by another [name] in Photopher (end spaces dropped), which must have passed
+     * [NameRules.checkFolderName] against the other folders' names; its own in other capitals is fine. Nothing else changes:
+     * no look starts, and nothing on the computer is read or renamed. False when it is not tracked. DiskFull changes
+     * nothing; any other failure is thrown, with nothing changed.
+     */
+    suspend fun rename(id: TrackedFolderId, name: String): SaveResult<Boolean>
+}
+
 /**
  * Decides which folders are tracked: offers the system's known folders, checks and records the chosen or picked
- * ones, and keeps the allowed places in step. It is the only code that writes [allowed].
+ * ones, changes their names, and keeps the allowed places in step. It is the only code that writes [allowed].
  *
  * The checks behind [suggestions] run in a scope owned by this class, not the caller's: a folder redirected
  * to a network share that can't be reached can block a system call for tens of seconds, and a blocked call
@@ -81,7 +92,7 @@ class Tracking(
     private val clock: Clock,
     private val io: CoroutineDispatcher,
     private val lockJobs: LockJobs,
-) : FolderTracking, FolderAdding {
+) : FolderTracking, FolderAdding, FolderNaming {
     private val checkScope = CoroutineScope(SupervisorJob() + io)
     private val rule = SuggestionRule(pathKeys)
     private val reachedByOuter = ReachedByOuter(files)
@@ -184,6 +195,11 @@ class Tracking(
                 SaveResult.Ok(id)
             }
         }
+    }
+
+    override suspend fun rename(id: TrackedFolderId, name: String): SaveResult<Boolean> {
+        val stored = name.trim().also { require(it.isNotEmpty()) { "A folder must have a name" } }
+        return catalogWriter.renameTrackedFolder(id, stored, NameRules.nameKey(stored))
     }
 
     /** True when the innermost tracked or chosen folder around [suggestion] on its drive walks into it. */

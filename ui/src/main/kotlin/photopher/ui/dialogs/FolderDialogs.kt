@@ -24,6 +24,8 @@ import photopher.ui.strings.Emphasis
 import photopher.ui.strings.Res
 import photopher.ui.strings.already_in_body
 import photopher.ui.strings.already_in_title
+import photopher.ui.strings.change_name
+import photopher.ui.strings.change_name_explanation
 import photopher.ui.strings.dialog_cancel
 import photopher.ui.strings.dialog_ok
 import photopher.ui.strings.name_folder_add
@@ -37,8 +39,8 @@ import photopher.ui.strings.name_folder_title
 import photopher.ui.theme.Theme
 
 /**
- * Draws [dialog]: "Name this folder" or "Already in Photopher". [onMain] is its main button (**Add folder**, **Add to
- * the list** or **OK**), [onSafe] its **Cancel**. It holds no logic: the name rules are [NameBoxState]'s.
+ * Draws [dialog]: "Name this folder", "Change name" or "Already in Photopher". [onMain] is its main button (**Add folder**, **Add to
+ * the list**, **Change name** or **OK**), [onSafe] its **Cancel**. It holds no logic: the name rules are [NameBoxState]'s.
  */
 @Composable
 fun FolderDialogView(dialog: FolderDialog, onMain: () -> Unit, onSafe: () -> Unit) {
@@ -58,9 +60,11 @@ private fun NameFolderDialog(dialog: FolderDialog.NameIt, onMain: () -> Unit, on
     val main = when (dialog.purpose) {
         NamePurpose.ADD_FOLDER -> stringResource(Res.string.name_folder_add)
         NamePurpose.ADD_TO_LIST -> stringResource(Res.string.name_folder_add_to_list)
+        NamePurpose.CHANGE_NAME -> stringResource(Res.string.change_name)
     }
+    val isChange = dialog.purpose == NamePurpose.CHANGE_NAME
     DialogFrame(
-        title = stringResource(Res.string.name_folder_title),
+        title = stringResource(if (isChange) Res.string.change_name else Res.string.name_folder_title),
         buttons = {
             KitButton(stringResource(Res.string.dialog_cancel), ButtonKind.SECONDARY, onClick = onSafe)
             KitButton(main, ButtonKind.PRIMARY, enabled = state.canConfirm, modifier = Modifier.testTag(DIALOG_MAIN_TAG), onClick = onMain)
@@ -81,7 +85,8 @@ private fun NameFolderDialog(dialog: FolderDialog.NameIt, onMain: () -> Unit, on
                 Modifier.padding(top = spacing.s2),
             )
         }
-        KitText(stringResource(Res.string.name_folder_explanation), TextKind.BODY, TextTone.MUTED, modifier = Modifier.padding(top = spacing.s3))
+        val explanation = if (isChange) Res.string.change_name_explanation else Res.string.name_folder_explanation
+        KitText(stringResource(explanation), TextKind.BODY, TextTone.MUTED, modifier = Modifier.padding(top = spacing.s3))
     }
 }
 

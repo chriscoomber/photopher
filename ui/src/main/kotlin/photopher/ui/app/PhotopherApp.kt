@@ -56,6 +56,7 @@ import photopher.core.place.PathKeyPolicy
 import photopher.core.ports.FolderPicker
 import photopher.core.work.LockOutcome
 import photopher.services.tracking.FolderAdding
+import photopher.services.tracking.FolderNaming
 import photopher.services.tracking.FolderTracking
 import photopher.ui.albums.AlbumDialog
 import photopher.ui.albums.AlbumDialogView
@@ -65,6 +66,8 @@ import photopher.ui.dialogs.AddFolderFlow
 import photopher.ui.dialogs.FolderDialog
 import photopher.ui.dialogs.FolderDialogView
 import photopher.ui.dialogs.FolderPickStep
+import photopher.ui.folders.ChangeNameFlow
+import photopher.ui.folders.FoldersState
 import photopher.ui.kit.DialogHost
 import photopher.ui.nav.DialogInput
 import photopher.ui.fullwindow.FullWindowExplanation
@@ -112,11 +115,12 @@ import java.util.Locale
  * decodes pictures to: the screen's size in pixels, so a picture never needs decoding again when the window changes.
  * [prefs] are the settings, already loaded: My photos opens by the Show by in them.
  * [review] lists and shows the images left out of the photos. [albums] makes and changes albums.
- * [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
+ * [naming] changes what a chosen folder is called. [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
  */
 data class UiParts(
     val tracking: FolderTracking,
     val adding: FolderAdding,
+    val naming: FolderNaming,
     val picker: FolderPicker,
     val pathKeys: PathKeyPolicy,
     val welcome: WelcomeActions,
@@ -138,7 +142,7 @@ data class UiParts(
 )
 
 /**
- * The window content: Welcome, or My photos, the albums, Images left out and Settings with the side bar between them, or an
+ * The window content: Welcome, or My photos, the albums, Images left out, Folders and Settings with the side bar between them, or an
  * open photo alone in full window mode, in the theme for [appearance], with the open dialog over any of them. It makes the state holders of the screens, feeds the
  * focus-ring rule from key and pointer events, keeps input out while the app is locked, and sends Escape, the mouse's
  * back button, and on a photo the arrows and Ctrl+C, to where the user is.
@@ -192,6 +196,8 @@ private fun AppContent(parts: UiParts) {
     val selecting = remember(parts) { SelectionState() }
     val selectedPerGroup = remember(parts) { SelectedPerGroup(selecting.photos, parts.snapshot, grouping, parts.dispatchers.cpu, scope) }
     val albumFlow = remember(parts) { AlbumFlow(parts.albums, albums.list, nav, messages, selecting, doublePress, parts.lockState, scope) }
+    val folders = remember(parts) { FoldersState(parts.snapshot, nav.section, grouping, parts.dispatchers.cpu, scope) }
+    val changeName = remember(parts) { ChangeNameFlow(parts.naming, parts.snapshot, parts.lockState, scope) }
     val settings = remember(parts) { SettingsState(nav.section, parts.prefs, scope) }
     val fullWindow = remember(parts) { FullWindowState(nav, photoView, parts.prefs, scope) }
     val spots = remember { SameSpotGuard() }
@@ -203,6 +209,7 @@ private fun AppContent(parts: UiParts) {
     val locked by shell.locked.collectAsState()
     val focusVisible by focus.visible.collectAsState()
     val addFolderDialog by addFolder.dialog.collectAsState()
+    val changeNameDialog by changeName.dialog.collectAsState()
     val welcomeDialog by welcome.dialog.collectAsState()
     val albumDialog by albumFlow.dialog.collectAsState()
     val fillsWindow by nav.fullWindow.collectAsState()
@@ -210,8 +217,10 @@ private fun AppContent(parts: UiParts) {
     val dialog = if (screen == WindowScreen.Welcome) {
         welcomeDialog?.let { OpenDialog(it, welcome::confirmDialog, welcome::dismissDialog) }
     } else {
-        // While either is open its scrim covers the buttons that open the other, so there is never more than one.
-        addFolderDialog?.let { OpenDialog(it, addFolder::confirm, addFolder::dismiss) } ?: albumDialog?.let { OpenDialog(it, albumFlow) }
+        // While one is open its scrim covers the buttons that open the others, so there is never more than one.
+        addFolderDialog?.let { OpenDialog(it, addFolder::confirm, addFolder::dismiss) }
+            ?: changeNameDialog?.let { OpenDialog(it, changeName::confirm, changeName::dismiss) }
+            ?: albumDialog?.let { OpenDialog(it, albumFlow) }
             ?: if (fillsWindow && explaining) OpenDialog(fullWindow) else null
     }
     val dialogOpen by rememberUpdatedState(dialog != null)
@@ -269,7 +278,12 @@ private fun AppContent(parts: UiParts) {
                     }
                 }
                 .inputGate(locked)
-                .ignoresSecondAtSpot(spots, Theme.spacing.s2, selecting = selecting::isSelecting, fullWindow = nav.fullWindow::value)
+                .ignoresSecondAtSpot(
+                    spots, Theme.spacing.s2, selecting = selecting::isSelecting, fullWindow = nav.fullWindow::value,
+                    // Every dialog that a button of a row or page opens belongs here, unless it has a guard of its own: otherwise the
+                    // second click of a double-click can press a button in it.
+                    folderDialog = { addFolder.dialog.value != null || changeName.dialog.value != null || welcome.dialog.value != null },
+                )
                 // After the gate, so a press it consumed during a lock is seen as consumed here.
                 .pointerInput(nav, screen, locked, dialog?.shown) {
                     awaitPointerEventScope {
@@ -310,7 +324,7 @@ private fun AppContent(parts: UiParts) {
                         } else {
                             besideFullWindow.SaveableStateProvider("screens") {
                                 MyPhotosScreen(
-                                    shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, settings, parts.snapshot, albums, albumFlow,
+                                    shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, folders, changeName, settings, parts.snapshot, albums, albumFlow,
                                     selecting, selectedPerGroup, doublePress, spots,
                                     onFullWindow = fullWindow::enter,
                                     // As when a dialog closes: the button goes, and keys must still arrive.
@@ -321,7 +335,7 @@ private fun AppContent(parts: UiParts) {
                     }
                 }
             }
-            val folderDialog = if (screen == WindowScreen.Welcome) welcomeDialog else addFolderDialog
+            val folderDialog = if (screen == WindowScreen.Welcome) welcomeDialog else addFolderDialog ?: changeNameDialog
             val openAlbumDialog = albumDialog
             if (dialog != null && folderDialog != null) {
                 DialogHost(folderDialog, dialogFocus) { FolderDialogView(folderDialog, onMain = dialog.main, onSafe = dialog.safe) }
@@ -380,6 +394,7 @@ private fun whereIn(nav: NavState): Where = when {
     nav.photo.value != null -> Where.PHOTO_VIEW
     nav.section.value is Section.LeftOut -> Where.LEFT_OUT_IMAGES
     nav.section.value is Section.Album -> Where.ALBUM
+    nav.section.value is Section.Folders -> Where.FOLDERS
     nav.section.value is Section.Settings -> Where.SETTINGS
     nav.atTopLevel -> Where.TOP_LEVEL
     else -> Where.INSIDE_A_GROUP

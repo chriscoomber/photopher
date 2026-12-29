@@ -31,6 +31,9 @@ sealed interface Section {
     /** The album [id]. */
     data class Album(val id: AlbumId) : Section
 
+    /** Folders: the folders Photopher looks in. */
+    data object Folders : Section
+
     /** Settings. */
     data object Settings : Section
 }
@@ -64,7 +67,7 @@ data class OpenPhoto(val from: PhotoSource, val photo: PhotoId)
  * and a path that changed shape (a chain that split or formed) is taken from the level worked out.
  *
  * Images left out keeps nothing here: going there closes an open photo and leaves the place in My photos and its
- * scroll positions alone, so coming back shows the same group where it was. Settings does the same. An album does the same, and has a scroll
+ * scroll positions alone, so coming back shows the same group where it was. Folders and Settings do the same. An album does the same, and has a scroll
  * position of its own ([albumScroll]): it opens at its top, and keeps the position while one of its photos is open.
  *
  * It also holds the open photo, if any ([photo]): opening one leaves the place and the scroll positions alone, so
@@ -166,6 +169,12 @@ class NavState(
     fun goToLeftOut() {
         closePhoto()
         sectionState.value = Section.LeftOut
+    }
+
+    /** Shows Folders. An open photo closes, so My photos comes back to its group. */
+    fun goToFolders() {
+        closePhoto()
+        sectionState.value = Section.Folders
     }
 
     /** Shows Settings. An open photo closes, so My photos comes back to its group. */

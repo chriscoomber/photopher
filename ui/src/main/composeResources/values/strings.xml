@@ -228,6 +228,14 @@
     <string name="left_out_damaged_heading">This image can&#39;t be shown.</string>
     <string name="left_out_none_waiting">There are no images waiting to be checked. When Photopher leaves out an image because it doesn&#39;t look like a photo, you&#39;ll find it here.</string>
 
+    <string name="folders">Folders</string>
+    <string name="folders_intro">Photopher looks for photos in these folders, and in all the folders inside them, except hidden folders and the computer&#39;s own system folders. It never moves, changes or deletes anything in them.</string>
+    <string name="folders_checked">Photopher checks these folders each time it starts.</string>
+    <string name="folders_empty">Photopher isn&#39;t looking in any folders yet.</string>
+    <string name="folder_inside_another">Inside %1$s, so its photos are already shown there.</string>
+    <string name="change_name">Change name</string>
+    <string name="change_name_explanation">This changes only the name Photopher shows. The folder on your computer keeps its own name.</string>
+
     <string name="settings">Settings</string>
     <string name="settings_explanation_shown">Photopher shows a short explanation each time you use full window.</string>
     <string name="settings_explanation_not_shown">You chose not to see the explanation when you use full window.</string>

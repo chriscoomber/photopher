@@ -213,6 +213,9 @@ JOIN drive ON drive.id = folder.drive_id;
 setReachedByOuter:
 UPDATE tracked_folder SET reached_by_outer = ? WHERE id = ?;
 
+renameTrackedFolder:
+UPDATE tracked_folder SET name = ?, name_key = ? WHERE id = ?;
+
 presentImageCountsIn:
 SELECT
   COUNT(CASE WHEN COALESCE(user_verdict, auto_verdict) = 'PHOTO' THEN 1 END) AS photos,

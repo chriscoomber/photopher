@@ -191,6 +191,14 @@ class DialogFocusUiTest {
     }
 
     @Test
+    fun `the focus goes round the change-name dialog, starting in the box`() = runDesktopComposeUiTest(1024, 640) {
+        showApp(rig(), startOnWelcome = false)
+        openFolders()
+        openChangeName(1)
+        assertGoesRound(NAME_BOX_TAG, "Cancel", "Change name")
+    }
+
+    @Test
     fun `the focus is on OK in Already in Photopher and stays there`() = runDesktopComposeUiTest(1024, 640) {
         val rig = rig()
         rig.adding.checks[holidays] = AddCheck.AlreadyTracked(trackedFolder(3, holidays.toString(), "Holiday snaps"))

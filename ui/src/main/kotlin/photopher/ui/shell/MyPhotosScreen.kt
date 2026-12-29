@@ -41,6 +41,9 @@ import photopher.ui.browse.ShowByChoice
 import photopher.ui.browse.ThumbCache
 import org.jetbrains.compose.resources.pluralStringResource
 import photopher.ui.dialogs.AddFolderFlow
+import photopher.ui.folders.ChangeNameFlow
+import photopher.ui.folders.FoldersScreen
+import photopher.ui.folders.FoldersState
 import photopher.ui.kit.BusySign
 import photopher.ui.kit.BarsOverGrid
 import photopher.ui.kit.ButtonKind
@@ -74,6 +77,7 @@ import photopher.ui.strings.folder_added_heading
 import photopher.ui.strings.folder_added_nothing_found
 import photopher.ui.strings.folder_added_only_left_out
 import photopher.ui.strings.folder_added_second_line
+import photopher.ui.strings.folders
 import photopher.ui.strings.left_out_entry
 import photopher.ui.strings.left_out_entry_none
 import photopher.ui.strings.message_added_to_album
@@ -159,6 +163,9 @@ const val MY_PHOTOS_TAG = "sideBarMyPhotos"
 /** The test tag of the side bar's way to the left-out images. */
 const val LEFT_OUT_TAG = "sideBarLeftOut"
 
+/** The test tag of the side bar's way to Folders. */
+const val FOLDERS_TAG = "sideBarFolders"
+
 /** The test tag of the side bar's way to Settings. */
 const val SETTINGS_TAG = "sideBarSettings"
 
@@ -170,8 +177,8 @@ fun sideBarAlbumTag(id: AlbumId): String = "sideBarAlbum-${id.value}"
 
 /**
  * The window after Welcome: the side bar and the place it shows, My photos (the path row and the content), an album
- * ([albums], with **Rename album**, **Delete album** and **+ Add a folder** in its top bar), Images left out ([review]) or Settings
- * ([settings]), with the scan lock over them.
+ * ([albums], with **Rename album**, **Delete album** and **+ Add a folder** in its top bar), Images left out ([review]), Folders
+ * ([folders], whose rows open [changeName]'s dialog, which the caller draws over all this) or Settings ([settings]), with the scan lock over them.
  * While locked a veil covers the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
  * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. The top bar,
  * over the path row at every level and over the empty states, holds Show by ([showBy]), **Select** and **+ Add a folder**
@@ -200,6 +207,8 @@ fun MyPhotosScreen(
     addFolder: AddFolderFlow,
     after: AfterChange,
     review: ReviewState,
+    folders: FoldersState,
+    changeName: ChangeNameFlow,
     settings: SettingsState,
     snapshot: StateFlow<LibrarySnapshot>,
     albums: AlbumsState,
@@ -231,6 +240,12 @@ fun MyPhotosScreen(
                 if (section is Section.LeftOut) {
                     Box(Modifier.fillMaxSize()) {
                         ReviewScreen(review, barHeight)
+                        if (locked) Veil(Modifier.matchParentSize())
+                        if (overlay == LockOverlay.BusySign) BusySign()
+                    }
+                } else if (section is Section.Folders) {
+                    Box(Modifier.fillMaxSize()) {
+                        FoldersScreen(folders, gridMessageRoom(barHeight), addFolder::start, changeName::open)
                         if (locked) Veil(Modifier.matchParentSize())
                         if (overlay == LockOverlay.BusySign) BusySign()
                     }
@@ -309,7 +324,7 @@ fun MyPhotosScreen(
 
 /**
  * The side bar: My photos at the top, the albums, which scroll by themselves when there are too many, and pinned at the
- * bottom the way to the left-out images, whose words are the count, and to Settings. While [isSelecting], what can't be used then is greyed out,
+ * bottom the way to the left-out images, whose words are the count, to Folders and to Settings. While [isSelecting], what can't be used then is greyed out,
  * and a line at the very bottom says so.
  */
 @Composable
@@ -336,6 +351,11 @@ private fun SideBar(
             warning = leftOut > 0,
             // Already there: nothing to do.
             onClick = { if (section != Section.LeftOut) nav.goToLeftOut() },
+        )
+        Spacer(Modifier.height(Theme.spacing.s2))
+        PlaceItem(
+            stringResource(Res.string.folders), current = section == Section.Folders, modifier = Modifier.testTag(FOLDERS_TAG), enabled = !isSelecting,
+            onClick = { if (section != Section.Folders) nav.goToFolders() },
         )
         Spacer(Modifier.height(Theme.spacing.s2))
         PlaceItem(

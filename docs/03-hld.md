@@ -286,8 +286,8 @@ Each component has one responsibility. Interfaces are indicative and settled in 
 | **C-Domain** | The shared vocabulary. | Value classes: `PhotoId`, `FolderId`, `TrackedFolderId`, `DriveId`, `AlbumId`, `PathKey` (3.2). `Location`. `PhotoSummary`. `FolderNode`. `ShowBy`. `GroupKey` (sealed). `Settings`. `Verdict` (Photo, LeftOut, NotPhoto). `Presence` (Present, Missing). `RootState` (Reachable, Unreachable). `ReadResult` problems (sealed: Unreachable, Damaged, NotAllowed, Absent). `Appearance`. `LockKind`. `LockJob` (sealed). `LockState`, `LockOutcome`. `ChangeSet`. `LibrarySnapshot`. `SkippedItem`. `KnownFolder`, `Suggestion`. `SaveResult` (Ok, DiskFull). `AppFailure` (sealed). File-gateway values (2.3, C-Files): `DirEntry`, `ListResult`, `FileResult` | — |
 | **C-Classifier** | Decide whether an image file is a photo or a non-photo image (REQ-SCAN-07). Pure, best effort (its rule is below the table). | `classify(facts: ImageFacts): Judgement` (photo, left out, or left out if see-through, which the caller looks at) | C-Domain |
 | **C-IdentityRule** | Decide whether a changed file at a known location is **the same photo, edited** or **a different photo** (REQ-SCAN-31, ADR 0007). It compares the stored and new date taken, camera make and camera model. An unrecorded date on either side means different. Pure. | `judge(before: IdentityDetails, now: IdentityDetails): SameOrDifferent` | C-Domain |
-| **C-NameRules** | The name rules for albums (REQ-ALBUM-01, 09) and tracked folders' friendly names (REQ-SCAN-33): drop end spaces, not empty, at most 40 characters, unique ignoring case and end spaces, not the copies group's name (Stretch). Gives each name its comparison key. Pure. | `checkFolderName(text, others, self?)`, `checkAlbumName(...)`: `NameCheck` (Ok, Empty, Taken, TooLong, Reserved); `nameKey(text)` | C-Domain |
-| **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)`; `folderNames(snapshot, folder)`; `countPerGroup(snapshot, photos)` | C-Domain |
+| **C-NameRules** | The name rules for albums (REQ-ALBUM-01, 09) and tracked folders' friendly names (REQ-SCAN-33): drop end spaces, not empty, at most 40 characters, unique ignoring case and end spaces, not the copies group's name (Stretch). Gives each name its comparison key. Pure. | `checkFolderName(text, others)` (when a name is changed, `others` leaves out the folder's own), `checkAlbumName(...)`: `NameCheck` (Ok, Empty, Taken, TooLong, Reserved); `nameKey(text)` | C-Domain |
+| **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)`; `folderNames(snapshot, folder)`; `countPerGroup(snapshot, photos)`; `chosenFolders(snapshot)` | C-Domain |
 
 C-Grouping's output for one level:
 - its key;
@@ -312,6 +312,9 @@ It owns these rules:
   once;
 - naming: top-level folder tiles and the first breadcrumb part use the tracked folder's friendly
   name; everything below uses real folder names (REQ-SCAN-33);
+- the rows of the Folders screen: every tracked folder, A to Z by friendly name, with the count of the
+  photos at any depth under it (for a top-level group, its tile's) and, when the walk of a tracked folder around it
+  reaches it, the friendly name of the innermost such folder, as M-19 names it;
 - the copies-folder exception;
 - "nearest level that still exists".
 
@@ -623,7 +626,7 @@ C-Tracking covers:
   hidden or system, so a folder inside a hidden folder is its own top-level group from the moment
   it is added. Later walks of the outer folder keep the flag up to date. A new outer folder added
   around existing tracked folders sets the flag for each of them the same way;
-- renaming, with no lock;
+- renaming, with no lock, no file access and no change to the allowed places (`FolderNaming`, the port C-FoldersUi uses);
 - stopping: the impact report for D-08 (4.8), then forgetting;
 - the copies folder, always tracked (Stretch);
 - **holding a folder picked during a lock**, and continuing when the lock ends (ux.md 3.4).
@@ -873,6 +876,9 @@ in: it also takes an image that is missing or no photo by now, so the photo is i
 returns. Each says whether it changed anything. A change set lists albums **renamed** (with the new name) and
 **deleted**; whoever follows drops a deleted album's places with it.
 
+**What renaming a tracked folder asks of the catalog.** No schema change: one row gets a new name and name key, in
+one transaction. The change set lists the folder as it now is, among the tracked folders changed.
+
 **What adding a selection asks of the catalog.** No schema change. Making an album, putting photos in and taking them
 back take a **set** of photos, one photo being a set of one, and stay one transaction and one change set each. Putting
 in says which photos it added and which were in the album already; one that is no present photo by then is neither.
@@ -1062,7 +1068,7 @@ C-Instance (built with the startup check; ADR 0016):
 | **C-PhotoUi** | S-03, both layouts (UX-08, UX-09). | screen + state holder | C-PhotoAccess, C-Share, C-Albums, C-Nav, C-AfterChange |
 | **C-FullWindowUi** | S-11 with D-14 and M-23 (UX-29). | screen + state holder | C-PhotoAccess, C-Prefs, C-Nav, C-AfterChange |
 | **C-AlbumUi** | S-04, S-05, D-01 to D-04 (UX-12 to UX-17). | screens + state holders | C-Albums, C-Selection |
-| **C-FoldersUi** | S-06; D-07 (whole drive, with naming), D-08 (every variant, including a folder that can't be reached), D-10, D-13, D-16 and D-07 (including their extra line for the same place on a different drive, from `SamePlaceOnOtherDrive`), D-17 (UX-04, UX-05, UX-19, UX-20, UX-32); M-30; the M-34 line on a row whose tracked folder holds files or folders stored only online (REQ-SCAN-30, from the snapshot's flag); on rows that share a place with another tracked folder, the drive's stored label, also while that drive is unplugged, with the UX's fallback when two drives share a label. | screen + state holder | C-Tracking, C-Library |
+| **C-FoldersUi** | S-06; D-07 (whole drive, with naming), D-08 (every variant, including a folder that can't be reached), D-10, D-13, D-16 and D-07 (including their extra line for the same place on a different drive, from `SamePlaceOnOtherDrive`), D-17 (UX-04, UX-05, UX-19, UX-20, UX-32); M-30; the M-34 line on a row whose tracked folder holds files or folders stored only online (REQ-SCAN-30, from the snapshot's flag); on rows that share a place with another tracked folder, the drive's stored label, also while that drive is unplugged, with the UX's fallback when two drives share a label. | screen + state holder | C-Tracking, C-Library, C-Grouping (the rows), C-NameRules, C-Nav, C-InputGate, C-WorkQueue (lock state) |
 | **C-SettingsUi** | S-07 (UX-23, UX-30). | screen + state holder | C-Prefs, C-Appearance |
 | **C-ReviewUi** | S-12 (UX-10, UX-11): the list by folder, the picture area, row marks with **Undo** (M-04). | screen + state holder | C-Review, C-AfterChange |
 | **C-Dialogs** | One dialog at a time over a scrim; freezing during a lock; D-11 and D-15 as the only dialogs that open during a lock; D-15 above everything, including full window mode. | `DialogHost` | C-WorkQueue, C-Kit |
@@ -1338,6 +1344,20 @@ search add their own sources later).
   bar with a very long name and larger text, the photo area may shrink to 112 there (the style guide's 160 was
   "never reached" before). In an area under 160 the box in a photo's place has 16 above and below its words instead of 32,
   so they are never cut off, and the area has the same size for every photo. Narrow Previous and Next grow together when their words wrap.
+
+**What the Folders screen builds of the UI.**
+- **C-Nav**: Folders is one more side bar place; there Escape and the back button do nothing.
+- **C-FoldersUi**: the rows come from C-Grouping, worked out on the CPU context for each new snapshot, and only while Folders
+  is showing. So a row appears, and its count rises, during the lock that adds the folder. Adding goes through the flow My photos
+  uses. Built so far: S-06 with its rows, **+ Add a folder** and the empty state, and D-17. Each later row line or button (a
+  folder that can't be reached, skipped items, stopping) is added to the row by its own feature.
+- **D-17** is D-16's dialog with another title, explanation and main button. It closes before the name is saved. Nothing tells
+  the screens: they follow the snapshot. A failed save leaves the name as it was.
+- **A double-click counts once around D-13, D-16 and D-17**: a second press at the same spot within half a second is ignored
+  everywhere when one of them has opened or closed in between. It is the rule for selecting and full window mode, not the
+  double-press guard. D-14 is not included, as quick steps must count there; album dialogs keep the guard.
+  **A dialog that a row or page button opens later must be added to this list**, or the second click of a double-click can press
+  a button in it.
 
 #### ai (AI edition only)
 
@@ -2046,8 +2066,8 @@ sequenceDiagram
 - **A folder inside a tracked folder** is stored with its own name. Its scan finds every row
   already there.
 - **Built with the add-a-folder feature:** everything above except the lock-held pick (the
-  unreachable-folders feature), D-07 and the other-drive line (the whole-drive feature) and
-  C-FoldersUi. Until D-07 exists a picked drive top adds nothing and shows nothing (2.3,
+  unreachable-folders feature), D-07 and the other-drive line (the whole-drive feature), and renaming and
+  C-FoldersUi, which came with the Folders screen. Until D-07 exists a picked drive top adds nothing and shows nothing (2.3,
   C-Tracking). The picker runs on FileKit's own thread; the UI only waits for it.
 
 ### 4.8 Stopping using a folder
@@ -3348,7 +3368,8 @@ above are part of it):
 - a file deleted and put back.
 
 The full scenario for the safety-of-originals test covers: scan, Look for new photos, browse,
-albums, clipboard, rename and stop tracking, marks, tagging and repair.
+albums, clipboard, rename and stop tracking, marks, tagging and repair. Renaming is covered: after new names for a folder, one inside
+it and one inside its hidden folder, every file is as it was, and so are photos, albums and choices, also after a restart.
 
 **C-Repair, C-Backup and C-SessionMarker integration tests, with real files:**
 - a backup is taken at a clean start;
@@ -3397,6 +3418,11 @@ lasts over a restart, both ways.
   start, under the startup check's lock.
 - **Folder naming**: D-16, D-17 and D-07 with M-30's reasons; a drive with and without a label.
   Renaming updates the Folders row, the top-level tile and the breadcrumb at once.
+- **Folders**: the rows' order, places and counts, a folder inside another and one inside a hidden folder; the empty state;
+  adding from both, with the new row and its rising count during the lock, and **Show them**; D-17 with each reason, its own
+  name in other capitals, Cancel, Escape and the back button; double-clicks on **Change name** and on both buttons of D-17 at many
+  window heights, some with a row's button under **Change name**; the tile, path, **Up** and a chain after a new name, and the
+  details with the real one; a full disk; a lock; greyed out while selecting; Undo of a selection pressed there.
 - **S-12**: the way in and its count, also during a lock; the list, singular and empty; **Show** in both
   layouts (the wide one at the narrowest width that shows it), the picture staying in view while the
   list scrolls, a damaged image; back to the same group and scroll position; Escape and the back
