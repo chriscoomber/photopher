@@ -7,14 +7,15 @@
 > development machine limited to 2 cores; CHG-03 and CHG-04: **Not a photo** in the
 > photo view and its message; CHG-05: the row of a folder inside another; CHG-06 to
 > CHG-08: the full window explanation, and selecting; CHG-09: all photos in one list;
-> CHG-10: the smallest photo in the photo view) and
+> CHG-10: the smallest photo in the photo view; CHG-12 to CHG-15: messages after a check, and
+> **Look for new photos** while selecting) and
 > `docs/03-hld.md`, with the ADRs it cites.
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F14, all built and merged, and **the last of this
-> batch, F35**. Batches are detailed two or three at a time, just before they are built, using what the built
-> ones showed (`docs/process.md` §5); this one is larger at the owner's request. The one-line list may
+> skeleton), F01 (performance baseline) and F02 to F14, all built and merged; F35, being built; and **the
+> next batch, F15 to F18**. Batches are detailed two or three at a time, just before they are built, using what the built
+> ones showed (`docs/process.md` §5); this one has four, as F18 is small and rests on F15 and F16. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
 > Fnn is built".
 >
@@ -36,7 +37,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F14 (built); F35 (the last of this batch)
+5. Detailed features: F00 to F14 (built); F35 (being built); F15 to F18 (the next batch)
 
 ---
 
@@ -91,13 +92,13 @@ lists only direct dependencies.
 | F13 | Full window mode | She looks at photos filling the window, steps with the arrow keys, and is told how it works. | REQ-BROWSE-10 (p), 11, 12, 13; REQ-SETTINGS-02 (p), 04 | F04, F07, F12 | Must |
 | F14 | The Folders screen and changing a folder's name | She sees the folders Photopher looks in, with their photo counts, and can change how Photopher names them. | REQ-SCAN-01 (p), 03 (p), 33 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F06, F12 | Must |
 | F35 | All photos in one list | She scrolls through all her photos in one list, newest first, with a heading for each month (CHG-09). | REQ-BROWSE-03 (p), 05 (p), 06 (p); REQ-GROUP-07 (p), 09 (p); REQ-ALBUM-07 (p), 11 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-02 (p) | F07, F12, F13 | Should |
-| F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. **From F14, to settle when detailed:** a row on the Folders screen has room for one button, so decide how two are laid out in the smallest window with larger text. | REQ-SCAN-12 (p), 21, 27 (p); REQ-ALBUM-06 (p) | F09, F10, F14 | Must |
-| F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; what she was doing survives. **To settle when detailed (suggested, not decided):** hide **Look for new photos** while selecting, as **+ Add a folder** is (CHG-07; needs a `CHG-…`). Then only a plug-in check (F19) can start a lock while selecting, so M-07 and taking a gone photo out of the selection could move to F19. They are still needed. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-ALBUM-07 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p) | F05, F12 | Must |
-| F17 | A photo's file has gone | A photo deleted by another program since Photopher last looked disappears with a plain explanation when she tries to use it. **To settle when detailed (not decided):** M-32's "It is no longer selected." is probably not needed, because no photo can be opened while selecting. | REQ-SCAN-09 (p), 26 (p), 32 (p) | F16 | Must |
-| F18 | Files and folders that couldn't be read | She is told, in plain words, when something couldn't be read, and can see what. **From F14, to settle when detailed:** a row on the Folders screen has room for one extra line. This feature and F21 each add one, so settle their order. | REQ-SCAN-11 (p), 19 | F05, F14 | Must |
-| F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. **From F13:** full window mode takes the place of the whole screen, so a lock starting there shows nothing yet, though input is held back. F19 draws the veil and panel over it. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F16 | Must |
+| F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. | REQ-SCAN-12 (p), 21, 27 (p); REQ-ALBUM-06 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F09, F10, F14 | Must |
+| F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; an open photo stays open, or she is told why it has gone. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-06 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F05, F12, F14 | Must |
+| F17 | A photo's file has gone | A photo deleted by another program since Photopher last looked disappears with a plain explanation when she tries to use it. | REQ-SCAN-09 (p), 26 (p), 32 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F16 | Must |
+| F18 | Files and folders that couldn't be read | She is told, in plain words, when something couldn't be read, and can see what. | REQ-SCAN-11 (p), 19; REQ-NFR-SAFE-01 (p), 02 (p) | F05, F14, F15, F16 | Must |
+| F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. **From F13:** full window mode takes the place of the whole screen, so a lock starting there shows nothing yet, though input is held back. F19 draws the veil and panel over it. **From F15 to F18:** its plug-in check is the only lock that can start while selecting, so it takes the photos that have gone out of the selection and builds M-07 (CHG-13). It also builds D-08's words for a folder that can't be reached, and its recount after a lock; and M-09 in place of the damaged box for a photo in such a folder. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p), 07 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F15, F16, F17 | Must |
 | F20 | Whole drives and the same place on another drive | She can add a whole drive after a warning, and two drives with the same folder are told apart. | REQ-SCAN-01 (p), 04 (p), 23 (p), 24, 33 (p) | F19 | Must |
-| F21 | Files kept only online | Photos kept only online are never downloaded or shown, and the Folders screen says so in one plain line. | REQ-SCAN-01 (p), 30 (p), 32 (p) | F14, F17 | Must |
+| F21 | Files kept only online | Photos kept only online are never downloaded or shown, and the Folders screen says so in one plain line. **From F14:** a row has room for one line under its count today, so this feature makes room for a second: M-34 goes below "Inside *Pictures*, …" when both apply. (F18's note is on the page, not in a row.) | REQ-SCAN-01 (p), 30 (p), 32 (p) | F14, F17 | Must |
 | F22 | Larger text and high contrast | She makes the text larger or the colours stronger, and Photopher follows her computer's own settings. **Owner check carried from F03:** with Windows high contrast on, a folder tile's hover text is a white box with black words and a black outline (style guide 7.13). | REQ-NFR-USE-07 (p), 08 (p), 11; REQ-SETTINGS-02 (p) | F13 | Must |
 | F23 | When Photopher itself goes wrong | A full disk, a stopped scan or a crash is explained in plain words, and nothing of hers is affected. | REQ-NFR-REL-01; REQ-NFR-USE-03 (p) | F16 | Must |
 | F24 | Backup and automatic repair | If Photopher's own information is damaged, it repairs itself from a backup, or starts again safely. | REQ-NFR-REL-02 | F23 | Must |
@@ -151,7 +152,7 @@ requirement is left without a feature.** Flagged:
 | REQ-SCAN-23 | Must | F19, F20 |
 | REQ-SCAN-24 | Must | F20 |
 | REQ-SCAN-25 | Must | F09 |
-| REQ-SCAN-26 | Must | F02 (first scan lock), F05 (startup check lock), F06 (folder-added lock), F16 (after-lock rules), F17 (without a lock), F19 (frozen dialogs, plug-in check) |
+| REQ-SCAN-26 | Must | F02 (first scan lock), F05 (startup check lock), F06 (folder-added lock), F16 (looking for new photos; an open photo and a group after a lock), F17 (without a lock), F19 (frozen dialogs, plug-in check, a selection after a lock) |
 | REQ-SCAN-27 | Must | F03, F06, F15 |
 | REQ-SCAN-28 | Stretch | F26 |
 | REQ-SCAN-29 | Must | F02, F06, F08 (never counted or listed as left out) |
@@ -190,7 +191,7 @@ requirement is left without a feature.** Flagged:
 | REQ-ALBUM-04 | Must | F11 |
 | REQ-ALBUM-05 | Must | F10 |
 | REQ-ALBUM-06 | Must | F05 (missing rows keep memberships), F10, F15 (leaving albums when a folder is stopped), F19 (unavailable stay shown) |
-| REQ-ALBUM-07 | Must | F12, F35 (in the list of all photos, Should part), F16 (a selected photo removed, explained), F32 (search results, Stretch part) |
+| REQ-ALBUM-07 | Must | F12, F35 (in the list of all photos, Should part), F19 (a selected photo removed, explained), F32 (search results, Stretch part) |
 | REQ-ALBUM-08 | Must | F12 |
 | REQ-ALBUM-09 | Must | F11 |
 | REQ-ALBUM-10 | Must | F11 |
@@ -289,7 +290,8 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F14 are built and merged; their sections are kept as built. F35 is the last of this batch.
+F00 to F14 are built and merged; their sections are kept as built. F35 is being built. F15 to F18, after it, are the next
+batch, in build order.
 
 ### F00 Walking skeleton
 
@@ -2358,7 +2360,7 @@ an album at once.
   and M-02 says how many were added and how many were already there. **New album…** works as in F10.
 - **M-02's Undo** takes out only the photos this action added, wherever she is, and does nothing else. **Stop selecting** has
   no message and no Undo (CHG-07, which retires M-17).
-- **No lock can start while selecting** for now, as **+ Add a folder** is hidden. F16 settles what **Look for new photos** does.
+- **No lock can start while selecting** for now, as **+ Add a folder** is hidden. F16 greys out **Look for new photos** too (CHG-13).
 - **The empty album's full text** (UX-12 step 3), replacing F10's interim. As there, no full stop follows the dots
   of **Add to album…**, in either sentence.
 - **Starting and stopping never move the photos she sees.** The bars above the grid change then, and F10 found that
@@ -2369,16 +2371,16 @@ an album at once.
 **Scope: out.**
 - **Not a photo for several photos at once** (CHG-03 left it to be considered here). **Left out for now**
   (owner decision, CHG-04).
-- M-07 and the other after-lock messages, and **Look for new photos** while selecting (F16). "It is no longer
-  selected." in M-32 (F17). Selecting faded photos (F19). Search results (F32).
+- M-07 (F19), and **Look for new photos** while selecting (F16). "It is no longer
+  selected." in M-32 (can't happen, see F17). Selecting faded photos (F19). Search results (F32).
 - "Select all" and selecting a range: nothing asks for them.
 
 **Requirements covered.** REQ-ALBUM-07 (p: all but search results, F32; what a lock does to a selection is
-F16's), REQ-ALBUM-08, REQ-ALBUM-11 (p: groups and albums; search results F32); REQ-NFR-USE-02 (p: "select several photos from different
+F19's), REQ-ALBUM-08, REQ-ALBUM-11 (p: groups and albums; search results F32); REQ-NFR-USE-02 (p: "select several photos from different
 groups and add them to an album"); REQ-NFR-SAFE-01 (p), 02 (p).
 
 **UX items covered.**
-- **UX-14**, except M-07 (F16) and search (F32). **UX-12** step 3's **Select** sentence. **UX-15** step 1's **Select**.
+- **UX-14**, except M-07 (F19) and search (F32). **UX-12** step 3's **Select** sentence. **UX-15** step 1's **Select**.
   **UX-07**, variation "While selecting". **UX-10** "The way in", greyed out while selecting.
 - **ux.md 3.3** (all but search and **Look for new photos**); **3.1** column "Select" and row "While selecting"; **4.2** rule 9
   (Escape step 2, the mouse's back button, long-click).
@@ -2704,3 +2706,340 @@ going to Folders and back keeps the place in My photos.
 1. **Should the month stay in view while scrolling?** Suggested: no, headings scroll with the photos, which is the simplest build. The
    owner judges at the F35 review, with the 10,000-photo library. If she loses track of where she is in a long month, the
    heading of the month on screen could stay at the top (a `CHG-…`).
+
+---
+
+### F15 Stop using a folder
+
+**Goal.** She tells Photopher to stop looking in a folder, after being told what she would lose. Nothing on her computer changes.
+
+**Scope: in.**
+- **Stop using this folder** on every row of the Folders screen (UX-05), after **Change name**. Style guide 7.12: both Secondary, 12
+  apart, on the right, wrapping under the text as a pair. Whether they wrap depends on the page's width and the text size, not on the
+  name, so every row looks the same. The row card has room for one button today.
+- **D-08**, a risky dialog (**Cancel** emphasised, **Stop using this folder** as a caution). It opens with the focus on **Cancel**, as
+  D-04 does. Its parts, each shown only when it applies, in this order:
+  - the first lines of UX-05 step 3;
+  - the yellow box about albums: how many of the photos that would go are in albums, and those albums A to Z;
+  - the yellow box about choices, when she has said that any image that would go is, or is not, a photo. An image she took out with
+    **Not a photo** in the photo view (CHG-03) counts;
+  - the line about chosen folders inside it that stay.
+
+  Only what she can see is counted. REQ-SCAN-21, quoted: "Missing photos (REQ-SCAN-32), including photos stored only online
+  (REQ-SCAN-30), are not counted or mentioned. They leave their albums without being mentioned."
+- **The nested variant** of D-08 for a folder whose photos are already shown inside another. Stopping it changes only the list.
+- **A folder inside a hidden folder of another** is on its own: stopping it uses the normal D-08 and its photos go; stopping the outer one
+  doesn't mention it, and its photos stay.
+- **Forgetting** (HLD 4.8), in one catalog write. REQ-SCAN-21, quoted: "**The app forgets the folder completely.** Everything it knew about
+  the photos and other images in it, including missing photos (REQ-SCAN-32), is gone". "The only exception is photos still inside
+  another tracked folder. They keep everything." Three traps:
+  - "still inside" means that the other folder's look reaches it, not only that its place is inside. HLD 4.8 says "covers"; the builder
+    makes that exact;
+  - a chosen folder inside the stopped one may now lie inside a third. That one reaches it only if it reached the stopped folder and
+    the stopped folder reached it. No file needs reading for this;
+  - folders that stay must no longer hang under folder rows that go, or their tiles are lost.
+- **It is not a lock**, so it needs no heading: no folder is looked at, and UX section 6 lists no such lock. **Unproven until built, so tried
+  first:** stopping a folder of 10,000 photos with the row gone within about a second. If it takes clearly longer, the builder stops and reports.
+- **Afterwards** she stays on Folders. The row has gone and M-16 shows, with **OK** only. As an action message it replaces any M-02, M-03 or
+  M-35, so no **Undo** about a photo that has gone is left. A message that names it about adding a folder (M-19) goes too, as its
+  **Show them** would lead nowhere (CHG-12).
+- **The keyboard focus** goes to the window when the row goes. The dialog first gives it back to the row's button, which then
+  disappears; without this no key would arrive any more.
+- **D-08 joins the double-click rule for folder dialogs** (HLD 2.3, "What the Folders screen builds"): a double-click on the row's button or on a button of D-08 counts once.
+- **A save that fails** changes nothing (section 4 rule 8). **The hash test** is extended to stopping. **HLD:** the builder records what it
+  builds of `C-Tracking`'s stopping and the change set's new parts, and corrects 4.8.
+
+**What needs no work, only tests.** She is on Folders, so no album or photo is on screen; going there closed any open photo.
+- An album that lost photos shows the rest, or "This album is empty." Albums are never deleted.
+- **My photos** comes back at the nearest group that still exists, with no message: she did this herself.
+- The left-out images of the folder leave Images left out and the count.
+- With no folder left, Folders and My photos show their empty states. Welcome doesn't come back.
+
+**Scope: out.**
+- D-08's first line for a folder that can't be reached, and D-08 frozen and recounted by a lock (F19). **Interim:** such a folder can already be
+  stopped, with the normal words.
+- The Photopher copies row, which has no such button (F29). M-26 (F23). An **Undo**: D-08 asks first instead.
+
+**Requirements covered.** REQ-SCAN-21; REQ-SCAN-12 (p: the photos of a stopped folder still inside another) and 27 (p: stopping a folder inside
+another changes no groups); REQ-ALBUM-06 (p: photos leave albums when their folder is stopped); REQ-NFR-SAFE-01 (p), 02 (p).
+
+**UX items covered.**
+- **UX-05**, except "The folder can't be reached right now" (F19) and "Photopher copies" (F29). **UX-10**, variation "The user stops using
+  a folder". **UX-28** rows "No folders chosen", reached by stopping the last one.
+- **S-06** (p: **Stop using this folder**); **D-08** (p: all but the can't-be-reached variant, F19); **M-16**; **M-19** (p: CHG-12);
+  **ux.md 2.2** (risky dialogs); **3.5** (action messages); **4.2** rule 9 for D-08; **T-09**. **CHG-12**.
+- **Visual items**: style guide 7.2 (Caution), 7.9 (risky dialogs, yellow boxes, long dialogs), 7.10 (yellow box), 7.12 (Folders); V-D04,
+  V-D50, V-D51; V-T05.
+
+**Components touched.** C-FoldersUi (p), C-Tracking (p: impact, stopping), C-CatalogDb (p), C-Library (p), C-Grouping (p), C-ThumbStore, C-Files
+(p: the allowed places lose the folder), C-Messages (p), C-Dialogs (p), C-Shell (p), C-Kit (p: row with two buttons, yellow box), C-Strings.
+
+**Acceptance criteria.**
+1. Every row has **Change name** and **Stop using this folder**. **Cancel**, Escape, the mouse's back button, and Enter as D-08 opens change
+   nothing.
+2. D-08's boxes and lines come and go as in the scope: no albums, one album, several; choices or none; both; a chosen folder inside. Missing
+   photos, and choices about missing images, change neither the numbers nor the boxes.
+3. After confirming, the row, the tiles, the photos in every Show by and album, the left-out images and their count have gone, and
+   M-16 names the folder. All of this holds after a restart, and the snapshot from change sets equals one loaded from the catalog.
+4. Adding the folder again asks for its name again. Its photos are in no album, and every image is judged afresh.
+5. With *Pictures* and *Pictures\Holidays* chosen: stopping *Holidays* shows the nested variant and changes nothing in My photos, the albums
+   or the choices. Stopping *Pictures* makes *Holidays* a top-level tile under its name in Photopher, with its photos, albums, choices and
+   missing photos kept. Also with three folders inside each other, stopping each one.
+6. With *Wedding* inside a hidden folder of *Pictures*, stopping either one leaves the other's photos, albums and choices alone.
+7. A message with an **Undo** showing before is replaced by M-16. M-19 naming the stopped folder has gone, also as the folder another one is
+   inside; one about other folders stays.
+8. After stopping, Tab and Escape work at once. A double-click on the row's button only opens D-08, and one on **Cancel** or **Stop using this
+   folder** presses nothing behind it.
+9. A folder whose place no longer exists can be stopped. Stopping reads no user file or folder, and nothing in the stopped folder can be read
+   afterwards unless it is inside another chosen folder.
+10. With a full disk nothing changes. The hash test passes.
+11. S-06 with both buttons (names of 40 letters and long places) and D-08 with both boxes, the line about folders inside and several
+    long album names fit at 1024 × 640 in all four appearance combinations. D-08's buttons are always in view.
+12. The build, all automated tests and the build checks pass on the development machine.
+13. **Owner check** in the running app: with the 10,000-photo library, limited to 2 cores (CHG-02), put some photos in an album, stop
+    using the folder, and see them go while the files stay on the computer. Add the folder again.
+
+**Depends on.** F09 (choices), F10 (albums), F14. Checked against F14 as built. F35: stopping also takes the photos and any emptied month
+headings out of the list of all photos (check when F35 is built).
+
+**Priority.** Must.
+
+**Deferred questions.**
+1. **D-08's words for one photo.** The UX gives only plurals. Suggested: "**1 of its photos is in your albums** (*Holiday*). It will be taken
+   out of those albums for good. If you add this folder again later, it won't go back in."
+2. **D-08's line for several folders inside.** Suggested: "Photos in *Holidays* and *Scans* will stay, because you also chose those
+   folders."
+
+---
+
+### F16 Look for new photos
+
+**Goal.** After copying photos onto the computer, she presses one button to have them appear, and is told what was found.
+
+**Scope: in.**
+- **Look for new photos** in the side bar, first in the pinned part, with its look-again icon (style guide 7.5). It is there on every screen but
+  full window mode, and starts at once, with no question. With no folders it is greyed out, with "Add a folder first" under it.
+- **While selecting it is greyed out** (CHG-13), like **Folders** and **Settings** below it, whose line "Not available while selecting"
+  covers it. So still no lock can start while selecting. M-07, and taking photos out of a selection, are needed only for the plug-in check and
+  move to F19.
+- **The lock**: every chosen folder that can be reached is checked as at startup, under its own heading and second line (ux.md section 6).
+  REQ-NFR-PERF-03's limit of 5 minutes applies; the startup check took about 10 seconds for 10,000 photos (F06).
+- **M-31** always says how it ended: how many new photos, how many new images were left out, and which folders couldn't be reached. The
+  scan's result has the new photos and the folders; it doesn't count new left-out images yet. A folder that went away during the look counts as not reached.
+  Pressing the button takes away the M-31 of an earlier look, so the one showing is always the answer to her last press (CHG-12).
+- **After any lock**, not only this one (UX-18, "Exceptions after a lock"):
+  - **The open photo has gone:** she is back at the group, album or list she opened it from, and M-06 says so, with its sentence about the
+    album when it applies. A different file in its place is not opened. The photo view already closes by itself when its photo leaves the
+    library, perhaps before the lock ends, and that may stay so; M-06 comes when the lock ends.
+  - **The group on screen has gone**, or the one a removed open photo was in: she is at the nearest level that still exists, as today, and
+    M-18 says why. The same words serve when the folder itself has gone (CHG-14 retires M-22).
+    M-18 comes only when the group holds no photos at any depth any more. A folder that lost its own photos can become part of a combined chain:
+    then she is at the nearest level too, but its photos still exist, so there is no message.
+  - **No M-18** when the group only got a new path or became part of a chain, for an album that became empty, or when she was elsewhere (Folders, Settings, Images
+    left out, an album).
+  - **The open photo's file has changed but it is the same photo:** it stays open and is shown as it is now. The photo view reads a
+    picture only when another photo opens, so it must read it again after a lock, keeping the old picture until the new one is ready.
+- **Two traps.** The work's outcome can arrive before the last snapshot does, so what has gone is judged only on a library that has all of the
+  look's changes. M-06 needs the file's name, which the catalog has lost when a different file took its place, so it is kept from before.
+- **A lock over the photo view, Settings and Images left out** is new: so far one could only start in My photos, an album or Folders. S-12
+  keeps the rows she marked, with their **Undo**.
+- **The words that name the button**: the second line on the Folders screen in full, replacing F14's interim, and the line in the "We didn't
+  find any photos" empty state (UX-28).
+- **HLD:** the builder records what it builds of C-AfterChange and corrects 4.3 and C-Selection (nothing is pruned yet). M-22 is
+  taken out of the code's list of notices and of the HLD (CHG-14).
+
+**Scope: out.**
+- M-07, and a lock while selecting, in full window mode or under an open dialog (F19): only a plug-in check can start one there.
+- The banner M-08 and faded photos (F19). **Interim:** a folder that can't be reached looks as before, and only M-31 says so.
+- M-05 (F18). M-32 (F17). M-25 and M-27 (F23). **Interim:** a look that stops early says nothing on screen. An unsaved edit, and greying out while editing (F29).
+
+**Requirements covered.** REQ-SCAN-09 (p: looking for new photos), REQ-SCAN-10 (p: deleted photos go at a look), REQ-SCAN-26 (p: this lock, and an open photo and
+a group after any lock); REQ-BROWSE-02 (p: the open photo stays open, or its removal is explained); REQ-NFR-PERF-03 (p: looking
+when asked); REQ-NFR-USE-06 (p: this lock's heading); REQ-NFR-SAFE-01 (p), 02 (p).
+
+**UX items covered.**
+- **UX-18**; not M-07 (F19), M-08 (F19), an unsaved edit (F29), or a stopped check (F23). **UX-28** row "nothing found" (p: the third sentence).
+- **S-05**'s side bar: **ux.md 2** (**Look for new photos**), **3.3** rule 4 (as changed by CHG-13), **4.2** rules 1 and 8. **S-06** (p: the second line).
+  **S-10** (p: this lock over every screen but full window mode; ux.md 3.4). **3.5** (order of M-06, M-18 and M-31).
+- **M-06** (p: all but an unsaved edit, F29); **M-18** (p: after a lock; with M-32, F17); **M-31**; **ux.md section 6** row "Looking for new photos";
+  **T-19**, **T-20**. **CHG-12**, **CHG-13**, **CHG-14**.
+- **Visual items**: style guide 7.5, 7.11, 7.12 (Folders, the second line), section 8 (look again); V-D45, V-D47.
+
+**Components touched.** C-Shell (p), C-WorkQueue (p), C-Scanner (p), C-AfterChange (p), C-Messages (p), C-Nav (p), C-PhotoUi (p), C-PhotoAccess, C-Library (p),
+C-ReviewUi, C-BrowseUi (p), C-FoldersUi (p), C-Kit (p), C-Strings.
+
+**Acceptance criteria.**
+1. **Look for new photos** is in view on every screen but full window mode. It is greyed out with no folders, with "Add a folder first" under
+   it, and while selecting. It never looks chosen.
+2. Pressing it starts the lock over the screen she is on, with its heading, second line and count. She is on the same screen afterwards, at
+   the same place. A double-click ends with one M-31.
+3. A photo copied in appears in its groups, one deleted goes, one changed shows its new preview. A folder inside another is not looked in twice.
+4. M-31 has the right words for none, one and several new photos; one and several left-out images; one, two and three folders
+   that couldn't be reached; and none that could. A returned photo is not counted; a different file at a known place is.
+5. Pressing it again with nothing new shows one M-31, for the last look, also when the one before said the same.
+6. With a photo open, from a group, an album and the list of all photos: deleted, or replaced by a different file, it brings her back there at the same scroll position with
+   M-06, and with the album's sentence for an album. Not touched, or turned by another program, it stays open; turned, it is shown turned without going
+   through "Loading…".
+7. When a month's, camera's or folder's last photo goes while she is in it, she is at the nearest level left, with M-18. If one of its photos was
+   open, M-06 and M-18 both show, in that order. No M-18 comes in the other cases of the scope, among them a folder that has become part of a chain.
+8. The same rules hold after the lock of an added folder.
+9. In Images left out, marked rows keep their **Undo**, new left-out images are listed and gone ones drop out. In Settings and Folders nothing but the counts and the panel changes.
+10. After the lock Escape and the arrow keys work at once, wherever she was.
+11. The Folders screen's second line and the empty state have their full words, with **Look for new photos** in bold.
+12. The side bar with several albums (also while selecting, and with no folders), with larger text, keeps the whole pinned part in view and at least one album; M-06, M-18 and
+    M-31 together, and the panel over the photo view, fit. All at 1024 × 640 in all four appearance combinations.
+13. The hash test passes. The build, all automated tests and the build checks pass on the development machine.
+14. **Owner check**, limited to 2 cores (CHG-02), with the 10,000-photo library: copy some photos in, delete one, and press the button; well
+    under 5 minutes, with the right numbers. Rename a chosen folder on the computer, press it again, and read M-31.
+
+**Depends on.** F05 (the check), F12 (the side bar while selecting), F14 (the Folders line), and through them F06's notices. Checked against F14 as built. F35 (check
+when F35 is built): the list of all photos as the place a photo was opened from; it is a top level, so it never brings M-18.
+
+**Priority.** Must.
+
+**Deferred questions.**
+1. **M-31's singular and joined forms.** Suggested: "1 image was left out because it doesn't look like a photo." and "*A*, *B* and *C* can't be
+   reached right now, so Photopher couldn't look in them."
+2. **An open photo that the filter leaves out after a change to its file.** Rare. Suggested: treat it as removed, with M-06, though the image is
+   then in Images left out.
+
+---
+
+### F17 A photo's file has gone
+
+**Goal.** When she opens or copies a photo that another program has deleted, she is told so in plain words and it disappears, instead of
+looking damaged.
+
+**Scope: in.**
+- **Found out only when she uses the photo** (UX-33): opening it, stepping to it, also in full window mode, and copying it. Never for a tile, and
+  never for the next and previous photos, which are read ahead: those count only once she steps to them.
+- **What counts as gone:** the file isn't there, or is now stored only online, while its chosen folder can be reached. REQ-SCAN-09, quoted: "it
+  becomes a missing photo and drops out of view (REQ-SCAN-32)"; "this does not start a scan lock, and no other photo is checked." It keeps its
+  albums and choices, and comes back with them if the file does. "Online" is never mentioned (REQ-SCAN-30).
+- **What she sees:** she is back where she opened it from, at the same scroll position, out of full window mode too, and M-32 says why. The
+  photo view opens for a moment ("Loading…") before it closes: checking the file first would slow down every opening.
+  - **The words**: "couldn't open" from a tile, "couldn't show" for a step, "couldn't copy" for **Copy picture** and Ctrl+C.
+    Opened from an album, M-32 adds its sentence.
+  - The last photo of its group: M-18 (F16) shows with it, below it.
+  - A copy that finds the file gone after she has stepped on: the photo goes, and M-32 says so, but she stays on the photo she is on.
+  - **A new M-32 replaces the one showing** (CHG-12). Several photos deleted together would otherwise fill the window with messages.
+- **A double-click on the tile** must not open the photo that moves into the gap: the view opens and closes so fast that the second click lands in the grid.
+- **In Images left out**, **Show** on an image whose file has gone (UX-10): the row goes, the count goes down, and the picture area says so
+  in the words of UX-10. No M-32.
+- **What it replaces of F04's interim**, where every photo that couldn't be read looked damaged: only the gone and the online-only file. The damaged
+  box (M-10) stays for a damaged file and one Photopher isn't allowed to read, and until F19 also for a photo whose whole chosen folder can't be reached.
+- **HLD:** the builder records C-GoneFile and the new results of C-PhotoAccess and C-Share, and corrects 4.10's note on the interim.
+
+**Scope: out.**
+- "It is no longer selected.": not built, as no photo can be opened, stepped to or copied while selecting.
+- M-09, M-24's "Can't reach this photo right now." and M-11's reason for it (F19). Edit, **Save as a copy** and **Change the original**
+  (F29, F30). A video (F28). Checking the photos around the gone one: **Look for new photos** does that.
+
+**Requirements covered.** REQ-SCAN-09 (p: a photo whose file has gone), REQ-SCAN-26 (p: the removed-photo rules without a lock), REQ-SCAN-32 (p: remembered when found gone on
+use); REQ-NFR-SAFE-01 (p), 02 (p).
+
+**UX items covered.**
+- **UX-33**; not editing (F29, F30), "The photo was selected" (can't happen), or "The photo's whole folder can't be reached" (F19).
+- **UX-08** and **UX-09**, variation "The photo's file has gone since Photopher last looked". **UX-29**, variation "Stepping to a photo whose file has gone". **UX-10**,
+  variation "The image's file has gone since Photopher last looked".
+- **S-03**, **S-11** and **S-12** (p: those variations); **M-32** (p: open, show, copy, and the album's sentence); **M-18** (p: with M-32); **ux.md 3.5** (order;
+  full window mode). **CHG-12**.
+- **Visual items**: style guide 7.10 (message bar), 7.16 (picture area).
+
+**Components touched.** C-GoneFile, C-PhotoAccess (p), C-Share (p), C-Reachability (the probe), C-CatalogDb (p), C-Library, C-AfterChange (p), C-PhotoUi (p),
+C-Nav (p), C-Review (p), C-ReviewUi (p), C-Messages (p), C-Strings. C-FullWindowUi needs tests only.
+
+**Acceptance criteria.**
+1. Clicking the tile of a photo deleted by another program leaves her in the group at the same scroll position, with M-32 "couldn't open" and the tile gone. The
+   same from a month, an album (with its sentence) and the list of all photos. No lock starts, and no other photo is marked.
+2. Stepping to one, by button and by arrow, in the photo view and in full window mode, brings her back to the set with "couldn't show". Being beside one
+   without stepping to it changes nothing.
+3. **Copy picture** and Ctrl+C on a photo deleted while open copy nothing, and the clipboard keeps what it had; "couldn't copy". When she has stepped on in between,
+   she stays there.
+4. The last photo of a month: she is at the nearest level left, with M-32 above M-18.
+5. Opening three gone photos one after another leaves one M-32, about the last. A double-click on a gone photo's tile opens nothing else.
+6. The file put back unchanged, then **Look for new photos** or a restart: the photo is back in its groups and albums, with nothing said about it.
+7. A file now stored only online (faked in the tests) behaves the same, and is never opened. A changed file opens as it is. A damaged file, and one that may not be read, show M-10 as before.
+8. With the whole chosen folder gone, nothing is marked missing, and the photo shows M-10 until F19.
+9. **Show** in Images left out, on an image whose file has gone, takes the row away, lowers the count, and shows UX-10's words in the picture area
+   until another image is shown.
+10. With a full disk the photo stays, shown as damaged. After M-32 Escape and the arrow keys work at once.
+11. M-32 with a long file name and a 40-letter album name, together with M-18, fits at 1024 × 640 in all four appearance combinations.
+12. The hash test passes. The build, all automated tests and the build checks pass on the development machine.
+13. **Owner check** in the running app: with Photopher open, delete three photos in Explorer. Click one, step to one in full window mode, and copy one
+    that is already open. Restore them from the Recycle Bin, and find them back after **Look for new photos**.
+
+**Depends on.** F16 (M-18, the way back, the button). Checked against F14 as built: full window mode already ends at the group when its photo leaves the library,
+which is what UX-29 asks. F35 (check when F35 is built): the list as the place to go back to.
+
+**Priority.** Must.
+
+**Deferred questions.** None.
+
+---
+
+### F18 Files and folders that couldn't be read
+
+**Goal.** She is told, in plain words, when Photopher couldn't read a file or folder, and can see which.
+
+**Scope: in.**
+- **M-05** after any lock, with **See which** and **OK**, below M-19 or M-31. It shows only when the check skipped something that was not on the list before
+  (CHG-15): a damaged file is skipped at every start, and would otherwise bring the same message every time.
+- **The note on the Folders screen**: "Some items were skipped the last time Photopher checked your folders." with **See which**, a grey note
+  under the last row, as in the mockup. It shows while anything is on the list, and goes by itself when nothing is.
+- **D-10**, opened by either **See which**: what was skipped, each with its name, where it is, and the reason. "Where" starts with the name in Photopher of the chosen
+  folder whose top-level group it is in, then the real folder names ("in Pictures › Old"). By place, then name, A to Z. At the end, UX-20's last
+  sentences. One button, **OK**, with the focus. As in the mockup, it starts with "Photopher couldn't read these, so they are not shown:", and a folder's
+  name is followed by "(folder)".
+- **Two reasons only** (CHG-15): "This file seems to be damaged.", or "Photopher couldn't open this file." / "… this folder." for anything else. What is stored
+  doesn't tell a permission from another failure, such as a file another program is using.
+- **The names come from the item's place**, not from folder rows as in S-12: a folder that couldn't be opened may have none.
+- **The list is kept already.** Every check since F02 stores what it skipped, folder by folder; F18 reads and shows it. Folders that
+  couldn't be reached keep their items from the last check that did reach them. Stopping a folder (F15) removes its items.
+- **M-05 never leads to an empty list**: it goes when nothing is left on it (CHG-15).
+- **D-10 joins the double-click rule for folder dialogs** (HLD 2.3). **HLD:** the builder records what it builds, and corrects C-FoldersUi: the note is on the
+  page, not in a row.
+
+**Scope: out.**
+- Trying again from D-10: her next check does it. Opening the file or its folder.
+- Files stored only online, hidden and system folders, links and files that aren't pictures: never listed. REQ-SCAN-30, quoted: they are
+  not "reported as an item that could not be read". M-34 is F21's.
+- Problems in Photopher itself (F23). M-05 waiting in full window mode: the messages wait there already (F13), but no lock can start there before F19.
+
+**Requirements covered.** REQ-SCAN-11 (p: she is told), REQ-SCAN-19; REQ-NFR-SAFE-01 (p), 02 (p).
+
+**UX items covered.**
+- **UX-20**, as changed by CHG-15. **UX-02** step 4, **UX-03** step 4 and **UX-04** (p: M-05 in each).
+- **S-06** (p: the note); **D-10**; **M-05**; **ux.md 3.5** (order); **4.2** rule 9 for D-10.
+- **Visual items**: style guide 7.9 (D-10, long dialogs), 7.10 (grey note, message bar), 7.12 (Folders); V-D49, V-D50.
+
+**Components touched.** C-Scanner (p: what is newly skipped), C-CatalogDb (p: reading the list), C-Library (p), C-Grouping (p), C-AfterChange (p), C-Messages (p),
+C-FoldersUi (p), C-Dialogs (p), C-Kit (p: grey note), C-Shell (p), C-Strings.
+
+**Acceptance criteria.**
+1. After a first scan, an added folder, a look for new photos and a startup check that skip a damaged file and a folder Photopher may not open, M-05 shows once,
+   in its place in the stack, and all other photos are there.
+2. The next check with the same two items shows no M-05, and the note stays. With one more damaged file M-05 shows, and D-10 lists all three.
+3. **See which**, on M-05 from any screen and on the note, opens D-10 with the right names, places and reasons, in order. That includes an item in a chosen folder
+   inside another, in one inside a hidden folder, and one directly in a chosen folder.
+4. Items repaired or deleted leave the list at the next check. When the list is empty, the note and any M-05 showing have gone. The same after stopping the
+   folder that held them.
+5. The note and the list hold after a restart. An unreachable folder's items stay.
+6. A folder's changed name (F14) is the one D-10 shows.
+7. Hidden and system folders, files stored only online and other kinds of file are never listed.
+8. D-10 opens at once with 1,000 items, and scrolls. **OK**, Escape, Enter and the mouse's back button close it, and its text can be scrolled with the
+   keyboard. A double-click on **See which** only opens it. During a lock neither **See which** works.
+9. D-10 with long names and places, the note, and M-19, M-31 and M-05 together fit at 1024 × 640 in all four appearance combinations.
+10. The hash test passes. The build, all automated tests and the build checks pass on the development machine.
+11. **Owner check** in the running app: rename a text file to `broken.jpg` in a chosen folder, press **Look for new photos**, and see which was
+    skipped. Press it again: no M-05. Delete the file and press once more: the note has gone.
+
+**Depends on.** F05, F14, F15 (stopping removes items), F16 (M-31's place in the stack, and the after-lock step). Checked against F14 as built.
+
+**Priority.** Must.
+
+**Deferred questions.**
+1. **A file Photopher isn't allowed to read.** Settled by CHG-15: "Photopher couldn't open this file."
+2. **A chosen folder that itself can't be opened** has nothing above it to name. Suggested: its name in Photopher, with its full place on the grey line.
+3. **A photo already shown that can't be read at a later check** (for example, another program is using it) keeps its tile, yet is listed under "so they are
+   not shown". Suggested: accept it; it is rare, and right again at the next check.
