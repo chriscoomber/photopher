@@ -53,6 +53,9 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
      at the pictures in `ui/build/screen-sheets`, as soon as a new layout exists, before building on
      it. Look at the finished states once more near the end. The fit tests miss faults that are
      plain to see. Otherwise draw a state again only if you fixed something in it.
+   - **Check the fit as soon as you add a photo view button.** Run
+     `./gradlew :ui:uiTest --tests "*PhotoViewFitUiTest"` straight away, before building more on the
+     new layout. It checks that everything still fits in a small window with larger text.
 5. **Green build.** Run the build and tests so they really execute:
    `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` and
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
@@ -107,6 +110,8 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
   (`--quiet` helps). Take test counts and skip reasons from the test result files under
   `build/test-results/`, not from the console. Re-run only the failing tests while fixing, then
   the full set once at the end.
+- **One Gradle build at a time.** Wait for a build to finish before starting the next. Builds share
+  the same output folders, so two at once can disturb each other and give misleading failures.
 - **Keep a progress note** in the scratchpad (never in the repo), so a run interrupted by a
   shutdown can resume cheaply without re-reading everything.
 - Before finishing, run `git status --ignored` and check no source file you wrote is ignored.
