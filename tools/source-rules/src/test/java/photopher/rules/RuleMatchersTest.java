@@ -149,4 +149,17 @@ class RuleMatchersTest {
         assertFalse(FileOpeningRule.inScope(Path.of("build-logic/src/main/kotlin/A.kt")));
         assertFalse(FileOpeningRule.inScope(Path.of("core/src/main/resources/a.json")));
     }
+
+    @Test
+    @DisplayName("the UI test runner rule matches the first runner and wildcard imports, and not the second runner")
+    void theUiTestRunnerRuleMatchesTheFirstRunnerAndWildcardImportsAndNotTheSecondRunner() {
+        for (String text : List.of("import androidx.compose.ui.test.runDesktopComposeUiTest", "import androidx.compose.ui.test.runComposeUiTest",
+                "androidx.compose.ui.test.runSkikoComposeUiTest {", "import androidx.compose.ui.test.*")) {
+            assertTrue(Rules.matchesAny(Rules.OLD_UI_TEST_RUNNER, text), text);
+        }
+        for (String text : List.of("import androidx.compose.ui.test.v2.runDesktopComposeUiTest", "import androidx.compose.ui.test.DesktopComposeUiTest",
+                "import androidx.compose.ui.test.runtimeHelper")) {
+            assertFalse(Rules.matchesAny(Rules.OLD_UI_TEST_RUNNER, text), text);
+        }
+    }
 }

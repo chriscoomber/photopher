@@ -87,6 +87,14 @@ final class Rules {
     static final List<Pattern> THEME_LITERAL_SIZES =
             List.of(Pattern.compile("(?<![\\w.])(?!0+(\\.0+)?f?\\.dp\\b)\\d[\\d_]*(\\.\\d+)?f?\\.dp\\b"));
 
+    /**
+     * The first version of Compose's UI test runner. It carries on a coroutine on whatever thread its background work ended
+     * on, so the app's window code can run on two threads at once and a test fails now and then. The runner in the
+     * {@code v2} package keeps it all on the test's thread, as the app does on the window's. A wildcard import would hide which is used.
+     */
+    static final List<Pattern> OLD_UI_TEST_RUNNER =
+            List.of(Pattern.compile("\\bandroidx\\.compose\\.ui\\.test\\.(run\\w*ComposeUiTest\\b|\\*)"));
+
     private Rules() {}
 
     /** True when any of [patterns] matches somewhere in [line]. */
