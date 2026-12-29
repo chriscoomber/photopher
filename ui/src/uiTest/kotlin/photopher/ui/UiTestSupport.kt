@@ -2,6 +2,9 @@ package photopher.ui
 
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.runtime.Composer
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
@@ -547,4 +550,18 @@ fun libraryOf(version: Long, names: List<String>, photosPerFolder: Int): Library
         }
     }
     return snapshotOf(version, tracked, folders, photos)
+}
+
+/** The names of the composables that ran during [body]. */
+@OptIn(InternalComposeTracingApi::class)
+fun compositionsDuring(body: () -> Unit): List<String> {
+    val names = java.util.Collections.synchronizedList(mutableListOf<String>())
+    var on = true
+    Composer.setTracer(object : CompositionTracer {
+        override fun isTraceInProgress() = on
+        override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { names += info }
+        override fun traceEventEnd() = Unit
+    })
+    try { body() } finally { on = false }
+    return names.toList()
 }

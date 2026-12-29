@@ -41,7 +41,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Show by in the real window content: the three choices, what each level shows, and moving about by date and camera. */
+/** Show by in the real window content: the choices, what each level of the groups shows, and moving about by date and camera. */
 @OptIn(ExperimentalTestApi::class)
 class ShowByUiTest {
     private var savedLocale: Locale = Locale.getDefault()
@@ -75,7 +75,7 @@ class ShowByUiTest {
     private fun DesktopComposeUiTest.start(showBy: ShowBy = ShowBy.FOLDER, snapshot: LibrarySnapshot = library()): Rig {
         val rig = Rig(snapshot = MutableStateFlow(snapshot), showBy = showBy)
         showApp(rig, startOnWelcome = false)
-        awaitUntil("My photos") { onAllNodes(isSelectable()).fetchSemanticsNodes().size == 3 && shows("Show by:") }
+        awaitUntil("My photos") { onAllNodes(isSelectable()).fetchSemanticsNodes().size == 4 && shows("Show by:") }
         waitForIdle()
         return rig
     }
@@ -215,7 +215,7 @@ class ShowByUiTest {
         mainClock.autoAdvance = false
         rig.lock.value = lockedAt(mainClock.currentTime, kind = kind).copy(folderName = "Pictures".takeIf { kind == LockKind.FOLDER_ADDED })
         awaitUntil("the lock") { shows("Please wait", substring = true) }
-        for (text in listOf("Folder", "Date taken", "Camera")) onNode(hasText(text).and(isSelectable())).assertIsNotEnabled()
+        for (text in listOf("Folder", "Date taken", "Camera", "All photos")) onNode(hasText(text).and(isSelectable())).assertIsNotEnabled()
         onNode(hasText("Date taken").and(isSelectable())).assertIsSelected()
         onNode(hasText("Camera").and(isSelectable())).performClick()
         assertFalse(shows("2023") || shows("4 photos so far"))

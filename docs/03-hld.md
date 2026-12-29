@@ -294,7 +294,8 @@ C-Grouping's output for one level:
 - group tiles, each with its name, photo count (including sub-groups), collage photo IDs and, for a
   folder, its full place;
 - its photos: the group's own, or loose ones (no date, camera or model known). The key says which, and
-  so which heading and reason they get.
+  so which heading and reason they get;
+- where headings go among its photos, for the one level that has more than one: the list of all photos.
 
 It owns these rules:
 - the fixed ordering (REQ-GROUP-09);
@@ -369,6 +370,15 @@ the shape of its output. Which four photos make a collage follows REQ-GROUP-09's
 - **Cached per snapshot, per Show by.** The photos are put in the fixed order once per snapshot, and
   each Show by's groups are worked out from that order the first time it is asked for, so a scan's
   snapshots cost only the Show by on screen.
+
+**All photos in one list** (CHG-09) adds one level:
+- **Key.** `Top(AllPhotos)`, the only level of its Show by: no tiles, no path parts, nothing under it. Its
+  photos are every photo of the snapshot in the fixed order, so the photo view and full window mode step
+  through all of them with nothing special there.
+- **Headings.** The level also gives `headings`: for each, the photo it goes before and its month (with the
+  year), or no month for the undated photos, which are last. A month without photos has none. Every other
+  level leaves this empty, and its key still says which one heading it has. C-Grouping gives months, not words.
+- **Cost.** One pass over the photos already in order, once per snapshot, on the CPU context as every level.
 
 **How names are put in A to Z order** (decided with browsing by folder; every later list of names uses the same
 comparator: friendly names, camera makes and models, albums). C-Grouping's `NameOrder` compares
@@ -1231,6 +1241,27 @@ search add their own sources later).
   top bar.
 - **C-Kit**: joined choices (one of a set, shared edges, a tick on the chosen one), and a section
   heading with an optional reason line.
+
+**What the list of all photos builds of the UI** (CHG-09).
+- **C-BrowseUi**: a level with headings is drawn as one lazy grid of photo cells, each part under its own
+  full-width heading. The other levels keep their grid. Scroll positions count headings as items.
+- **C-Kit, the grid with headings and its scroll bar.** The scroll bar is Compose's own, drawn and dragged as
+  everywhere, but it is told where it is by **our own position sums**, through Compose's public
+  `ScrollbarAdapter`. *Reason:* the standard sums take the number of rows to be items ÷ columns, which holds
+  only when every row is full. With a heading or a part-filled row they are wrong: a drag never reached the
+  end, or threw the bar off its track. Other grids keep the standard sums. They are right for photos alone or under one
+  heading. In a level with both group tiles and about a thousand photos or more of its own they are a little out, and the bar can slip
+  from under the pointer, though it stays on its track; known, and left as it was.
+  - **One source for the heights.** The grid works out its columns and the height of each heading (measured from
+    the theme's type, the reason wrapped at the width its columns take up) before it is laid out, gives the headings and cells exactly those heights,
+    and the sums add up the same numbers. A UI test compares the sums with the laid-out grid.
+  - **When the sums are made.** Once per list, width and appearance, in time that grows with the number of
+    headings. Scrolling only looks a position up.
+- **What stays in view when the list changes.** At the very top the grid stays at the top, so newer photos show
+  there. Anywhere else the first photo or heading in view stays where it is, however many photos came before it; when that one is gone,
+  the next one that is still there takes its place. The kit does this itself, because the lazy grid finds its place again only
+  among items close by, and at the top would keep the old first item instead.
+- **C-Nav, C-KeyRouting, C-PhotoUi, C-FullWindowUi, C-Selection** need no change: the list is a top level like any other.
 
 **What the left-out images step builds of the UI.**
 - **C-Nav**: which side bar place is showing (4.9). **Show them** goes back to My photos; a Show by
@@ -2759,7 +2790,7 @@ and an atomic move.
 
 | Setting | Values | Default | Requirement |
 |---|---|---|---|
-| Show by | Folder, DateTaken, Camera, Country | Folder | REQ-BROWSE-03, REQ-SETTINGS-02 |
+| Show by | Folder, DateTaken, Camera, Country, AllPhotos | Folder | REQ-BROWSE-03, REQ-SETTINGS-02 |
 | Text size | FollowComputer, UserChoice(Normal / Larger) | FollowComputer | REQ-NFR-USE-07, 11 |
 | High contrast | FollowComputer, UserChoice(Off / On) | FollowComputer | REQ-NFR-USE-08, 11 |
 | Full window explanation | true, false (`explainFullWindow`) | true (shown) | REQ-BROWSE-11, REQ-SETTINGS-04 |
@@ -2775,7 +2806,8 @@ with Welcome. A setting that can't be saved
 
 **Built in steps.** Show by arrives first, with the file itself; each later setting is one more
 property with a default, so an older file still loads. The names written in the file are fixed
-separately from the code's names. The file is written to `settings.json.tmp`, flushed to the disk, then
+separately from the code's names (`allPhotos` for the list of all photos). A choice this version doesn't know, such as one written by a
+later version, counts as not set: that setting gets its default and the others are kept. The file is written to `settings.json.tmp`, flushed to the disk, then
 moved over the old one. **Interim until C-Repair:** a damaged file gives the defaults, nothing is said
 or written at start, and the next setting saved replaces it. **Until M-26 exists** a setting that
 can't be saved is reported on the error output only. Both editions share the file, and a setting an
@@ -3213,7 +3245,7 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | C-Instance | With the lock held (a temp app data folder), a second start touches `wake`, hands the foreground right over first, and opens nothing else; the running one emits one activation request within about a second of `wake` changing (virtual time), also during a lock, and none while it does not change; a lock file that can't be made gives Unavailable; the window rule keeps a maximised window maximised when it is shown again | Two real processes: the second finds the lock held while the first runs, and takes it once the first has ended |
 | C-IdentityRule | Same date and camera gives Same; changed date, make or model gives Different; make or model unrecorded on both sides counts as a match; no date before, now or both gives Different | — (pure) |
 | C-NameRules | End spaces dropped; empty and spaces-only; 40 characters; taken, ignoring case and end spaces; a folder's own current name is not "taken"; the copies group's name is reserved; album rules | — (pure) |
-| C-Grouping | Ordering, including the name order (capitals, accents and digit runs by value); date, camera and country levels; loose photos; the hide rule; chain combining, including a top-level chain and a chain splitting; friendly names at the top level and in the first breadcrumb part only; nested tracked folders under real names; **a tracked folder inside a hidden or system folder of another is its own top-level group under its friendly name**; the copies folder; **left-out images never change folder groups**; counts include unavailable photos and exclude missing ones; collages; `nearestExisting`; sequences | — (pure) |
+| C-Grouping | Ordering, including the name order (capitals, accents and digit runs by value); date, camera and country levels; the list of all photos and where its month headings go; loose photos; the hide rule; chain combining, including a top-level chain and a chain splitting; friendly names at the top level and in the first breadcrumb part only; nested tracked folders under real names; **a tracked folder inside a hidden or system folder of another is its own top-level group under its friendly name**; the copies folder; **left-out images never change folder groups**; counts include unavailable photos and exclude missing ones; collages; `nearestExisting`; sequences | — (pure) |
 | C-Scanner | The pipeline (list below the table); identity and missing (list below the table); other cases (list below the table) | Temp trees (list below the table); the pipeline over a temp tree of media fixtures with real stores and decoders |
 | C-Reachability | Reachable and Unreachable from a fake `DriveInfo` (folder gone, or another identity at the place); **a different drive under the same letter is unreachable and nothing on it is read**; back on its own drive sends one ReachableAgain; several at once merge; a change found by a job's probe sends nothing; polling interval in virtual time | Real temp folder deleted and recreated (stands in for unplugging); the real C-Drives reads the identity of the temp folder's drive |
 | C-GoneFile | Gone file in a reachable folder is marked missing, with no lock and no other file read; unreachable folder gives FolderUnreachable and changes nothing | With real SQLite: the photo leaves the snapshot and its preview is deleted |
@@ -3416,6 +3448,12 @@ lasts over a restart, both ways.
   to Folder; a failed save changing nothing; greyed out during the startup check's and an added
   folder's lock while the years on screen fill in. End to end, each choice is there at the next
   start, under the startup check's lock.
+- **All photos in one list**: the headings and the order; stepping across a month's end and into the undated photos, in the
+  photo view and full window mode; the same scroll position after Back and after every other place, deep in the list; new photos while at the top
+  and further down, also hundreds at once; selecting. **The scroll bar**, with 10,000 photos: dragged from end to end and back in small and large
+  steps, on uneven months and on 600 months of one photo, at the usual and the smallest window: the pointer stays on the bar and both
+  ends are reached. Also while photos arrive, and at 125, 150 and 200 % display scaling. The position sums equal the laid-out grid for
+  every heading and photo in view, in all four appearances, with the reason wrapped, after a resize and while selecting.
 - **Folder naming**: D-16, D-17 and D-07 with M-30's reasons; a drive with and without a label.
   Renaming updates the Folders row, the top-level tile and the breadcrumb at once.
 - **Folders**: the rows' order, places and counts, a folder inside another and one inside a hidden folder; the empty state;
