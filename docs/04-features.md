@@ -12,8 +12,8 @@
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F13, all built and merged, and **the rest of this
-> batch, F14 and F35**, in that order. Batches are detailed two or three at a time, just before they are built, using what the built
+> skeleton), F01 (performance baseline) and F02 to F14, all built and merged, and **the last of this
+> batch, F35**. Batches are detailed two or three at a time, just before they are built, using what the built
 > ones showed (`docs/process.md` §5); this one is larger at the owner's request. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
 > Fnn is built".
@@ -36,7 +36,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F13 (built); F14 and F35 (the rest of this batch)
+5. Detailed features: F00 to F14 (built); F35 (the last of this batch)
 
 ---
 
@@ -91,10 +91,10 @@ lists only direct dependencies.
 | F13 | Full window mode | She looks at photos filling the window, steps with the arrow keys, and is told how it works. | REQ-BROWSE-10 (p), 11, 12, 13; REQ-SETTINGS-02 (p), 04 | F04, F07, F12 | Must |
 | F14 | The Folders screen and changing a folder's name | She sees the folders Photopher looks in, with their photo counts, and can change how Photopher names them. | REQ-SCAN-01 (p), 03 (p), 33 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F06, F12 | Must |
 | F35 | All photos in one list | She scrolls through all her photos in one list, newest first, with a heading for each month (CHG-09). | REQ-BROWSE-03 (p), 05 (p), 06 (p); REQ-GROUP-07 (p), 09 (p); REQ-ALBUM-07 (p), 11 (p); REQ-SETTINGS-02 (p); REQ-NFR-PERF-02 (p) | F07, F12, F13 | Should |
-| F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. | REQ-SCAN-12 (p), 21, 27 (p); REQ-ALBUM-06 (p) | F09, F10, F14 | Must |
+| F15 | Stop using a folder | She stops using a folder, warned first about albums and choices she would lose. **From F14, to settle when detailed:** a row on the Folders screen has room for one button, so decide how two are laid out in the smallest window with larger text. | REQ-SCAN-12 (p), 21, 27 (p); REQ-ALBUM-06 (p) | F09, F10, F14 | Must |
 | F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; what she was doing survives. **To settle when detailed (suggested, not decided):** hide **Look for new photos** while selecting, as **+ Add a folder** is (CHG-07; needs a `CHG-…`). Then only a plug-in check (F19) can start a lock while selecting, so M-07 and taking a gone photo out of the selection could move to F19. They are still needed. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-ALBUM-07 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p) | F05, F12 | Must |
 | F17 | A photo's file has gone | A photo deleted by another program since Photopher last looked disappears with a plain explanation when she tries to use it. **To settle when detailed (not decided):** M-32's "It is no longer selected." is probably not needed, because no photo can be opened while selecting. | REQ-SCAN-09 (p), 26 (p), 32 (p) | F16 | Must |
-| F18 | Files and folders that couldn't be read | She is told, in plain words, when something couldn't be read, and can see what. | REQ-SCAN-11 (p), 19 | F05, F14 | Must |
+| F18 | Files and folders that couldn't be read | She is told, in plain words, when something couldn't be read, and can see what. **From F14, to settle when detailed:** a row on the Folders screen has room for one extra line. This feature and F21 each add one, so settle their order. | REQ-SCAN-11 (p), 19 | F05, F14 | Must |
 | F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. **From F13:** full window mode takes the place of the whole screen, so a lock starting there shows nothing yet, though input is held back. F19 draws the veil and panel over it. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F16 | Must |
 | F20 | Whole drives and the same place on another drive | She can add a whole drive after a warning, and two drives with the same folder are told apart. | REQ-SCAN-01 (p), 04 (p), 23 (p), 24, 33 (p) | F19 | Must |
 | F21 | Files kept only online | Photos kept only online are never downloaded or shown, and the Folders screen says so in one plain line. | REQ-SCAN-01 (p), 30 (p), 32 (p) | F14, F17 | Must |
@@ -105,7 +105,7 @@ lists only direct dependencies.
 | F26 | See images she said are not photos | She finds an image she wrongly said is not a photo and marks it as a photo after all. | REQ-SCAN-28 | F09 | Stretch |
 | F27 | RAW camera files | Her Canon, Nikon and Sony RAW files appear as photos. | REQ-SCAN-14 | F04 | Stretch |
 | F28 | Videos | Her MP4 videos appear among her photos, marked as videos, and she can play and copy them. **From F13, to settle when detailed:** controls in full window mode take no keyboard focus, and Space and Enter do nothing there, so decide how the play controls work with the keyboard. | REQ-SCAN-15; REQ-BROWSE-08, 09, 10 (p); REQ-SHARE-01 (p) | F13 | Stretch |
-| F29 | Edit: turn, crop and save a copy | She turns or crops a photo and saves the result as a copy, which appears in **Photopher copies** and in the original's albums. | REQ-EDIT-01, 02, 03, 04, 06; REQ-SHARE-03, 05, 06; REQ-GROUP-12; REQ-SCAN-07 (p), 09 (p) | F10, F16 | Stretch |
+| F29 | Edit: turn, crop and save a copy | She turns or crops a photo and saves the result as a copy, which appears in **Photopher copies** and in the original's albums. **From F14:** the Folders screen lists every tracked folder with **Change name**, so the copies folder needs a row of its own kind. | REQ-EDIT-01, 02, 03, 04, 06; REQ-SHARE-03, 05, 06; REQ-GROUP-12; REQ-SCAN-07 (p), 09 (p) | F10, F16 | Stretch |
 | F30 | Change the original | She applies an edit to her original after confirming, safely even if interrupted. | REQ-EDIT-05; REQ-NFR-USE-05; REQ-NFR-SAFE-03 | F29 | Stretch |
 | F31 | AI edition: work out what is in each photo | In the AI edition, each photo's contents are worked out during the scan, offline. | REQ-AI-01 (p), 02, 03; REQ-NFR-OFF-02 (p) | F05 | Stretch |
 | F32 | AI edition: search by what is in photos | She types "cat" and sees her photos of cats. | REQ-AI-04, 05; REQ-BROWSE-06 (p); REQ-SCAN-03 (p); REQ-ALBUM-07 (p), 11 (p) | F12, F31 | Stretch |
@@ -289,7 +289,7 @@ These apply to every feature, so they are not repeated in each section.
 
 ## 5. Detailed features
 
-F00 to F13 are built and merged; their sections are kept as built. F14 and then F35 are the rest of this batch.
+F00 to F14 are built and merged; their sections are kept as built. F35 is the last of this batch.
 
 ### F00 Walking skeleton
 
@@ -2677,7 +2677,8 @@ C-PhotoUi (p), C-Selection, C-ThumbCache, C-Kit (p), C-Strings. C-FullWindowUi n
 4. A photo opened from the list steps across a month's end and into the undated photos, in the photo view and in full window mode.
    **Previous** is greyed out only at the list's first photo, **Next** only at its last. The count "photo N of M" is of all photos.
 5. **‹ Back to My photos** returns to the same scroll position, also deep in the list. So does going to an album, Folders or
-   Settings and back to **My photos**.
+   Settings and back to **My photos**. If photos were added or removed while she was away, the list may come back at another
+   place, as every grid does today: the place is kept as a count of items from the top.
 6. After closing and reopening, the list shows from the top, the startup check's lock included, and Folder never shows
    first. M-19's **Show them** switches to Folder.
 7. While a folder is being added, its photos appear in their places, with new headings where needed: at the top of the list she
@@ -2693,9 +2694,9 @@ C-PhotoUi (p), C-Selection, C-ThumbCache, C-Kit (p), C-Strings. C-FullWindowUi n
     to grab. Previews appear within 5 seconds of
     coming into view (REQ-NFR-PERF-02). Open a photo deep in the list, step, and go back. Select photos from several months.
 
-**Depends on.** F07 (Show by, the settings file), F12 (selecting), F13 (full window mode). Checked against F13 as
-built: full window mode steps through the photo view's set, end notices included, so the list needs nothing special there. Check when F14 is built: going to
-Folders and back keeps the place in My photos.
+**Depends on.** F07 (Show by, the settings file), F12 (selecting), F13 (full window mode). Checked against F13 and
+F14 as built: full window mode steps through the photo view's set, end notices included, so the list needs nothing special there, and
+going to Folders and back keeps the place in My photos.
 
 **Priority.** Should: the owner asked for it, but the first release would be acceptable without it.
 
