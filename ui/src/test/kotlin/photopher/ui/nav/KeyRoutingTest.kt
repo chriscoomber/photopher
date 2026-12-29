@@ -59,6 +59,25 @@ class KeyRoutingTest {
     }
 
     @Test
+    fun `in full window mode Escape and the mouse's back button leave it, the arrows step and Ctrl+C does nothing`() {
+        for (input in BackInput.entries) assertEquals(RoutedAction.LeaveFullWindow, KeyRouting.route(input, Where.FULL_WINDOW, locked = false), "$input")
+        assertEquals(RoutedAction.Previous, KeyRouting.route(PhotoKey.LEFT_ARROW, Where.FULL_WINDOW, locked = false))
+        assertEquals(RoutedAction.Next, KeyRouting.route(PhotoKey.RIGHT_ARROW, Where.FULL_WINDOW, locked = false))
+        assertNull(KeyRouting.route(PhotoKey.CTRL_C, Where.FULL_WINDOW, locked = false))
+    }
+
+    @Test
+    fun `Escape stops selecting before it leaves full window mode`() {
+        assertEquals(RoutedAction.StopSelecting, KeyRouting.route(BackInput.ESCAPE, Where.FULL_WINDOW, locked = false, selecting = true))
+    }
+
+    @Test
+    fun `in Settings no key and no back button does anything`() {
+        for (input in BackInput.entries) assertNull(KeyRouting.route(input, Where.SETTINGS, locked = false), "$input")
+        for (key in PhotoKey.entries) assertNull(KeyRouting.route(key, Where.SETTINGS, locked = false), "$key")
+    }
+
+    @Test
     fun `during a lock nothing does anything`() {
         for (where in Where.entries) {
             for (input in BackInput.entries) assertNull(KeyRouting.route(input, where, locked = true), "$input in $where")
@@ -70,23 +89,39 @@ class KeyRoutingTest {
 class DialogKeyRoutingTest {
     @Test
     fun `Escape in a dialog is its safe button`() {
-        assertEquals(RoutedAction.DialogSafe, KeyRouting.routeInDialog(DialogKey.ESCAPE, mainEnabled = false, locked = false))
+        assertEquals(RoutedAction.DialogSafe, KeyRouting.routeInDialog(DialogInput.ESCAPE, mainEnabled = false, locked = false))
+    }
+
+    @Test
+    fun `the mouse's back button in a dialog is its safe button, as Escape is`() {
+        assertEquals(RoutedAction.DialogSafe, KeyRouting.routeInDialog(DialogInput.MOUSE_BACK, mainEnabled = false, locked = false))
+        assertNull(KeyRouting.routeInDialog(DialogInput.MOUSE_BACK, mainEnabled = true, locked = true))
+    }
+
+    @Test
+    fun `the left and right arrows step only from the explanation of full window mode`() {
+        val steps = mapOf(DialogInput.LEFT_ARROW to RoutedAction.Previous, DialogInput.RIGHT_ARROW to RoutedAction.Next)
+        for ((arrow, step) in steps) {
+            assertEquals(step, KeyRouting.routeInDialog(arrow, mainEnabled = true, locked = false, arrowsStep = true))
+            assertNull(KeyRouting.routeInDialog(arrow, mainEnabled = true, locked = false))
+            assertNull(KeyRouting.routeInDialog(arrow, mainEnabled = true, locked = true, arrowsStep = true))
+        }
     }
 
     @Test
     fun `Enter in a dialog is its main button when that works`() {
-        assertEquals(RoutedAction.DialogMain, KeyRouting.routeInDialog(DialogKey.ENTER, mainEnabled = true, locked = false))
+        assertEquals(RoutedAction.DialogMain, KeyRouting.routeInDialog(DialogInput.ENTER, mainEnabled = true, locked = false))
     }
 
     @Test
     fun `Enter does nothing while the main button is greyed out`() {
-        assertEquals(null, KeyRouting.routeInDialog(DialogKey.ENTER, mainEnabled = false, locked = false))
+        assertEquals(null, KeyRouting.routeInDialog(DialogInput.ENTER, mainEnabled = false, locked = false))
     }
 
     @Test
     fun `during a lock Escape and Enter do nothing`() {
-        assertEquals(null, KeyRouting.routeInDialog(DialogKey.ESCAPE, mainEnabled = true, locked = true))
-        assertEquals(null, KeyRouting.routeInDialog(DialogKey.ENTER, mainEnabled = true, locked = true))
+        assertEquals(null, KeyRouting.routeInDialog(DialogInput.ESCAPE, mainEnabled = true, locked = true))
+        assertEquals(null, KeyRouting.routeInDialog(DialogInput.ENTER, mainEnabled = true, locked = true))
     }
 
     @Test

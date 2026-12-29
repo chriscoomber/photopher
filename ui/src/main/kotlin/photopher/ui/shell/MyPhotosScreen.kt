@@ -54,6 +54,8 @@ import photopher.ui.kit.MessageButton
 import photopher.ui.select.SelectedPerGroup
 import photopher.ui.select.SelectionState
 import photopher.ui.select.selectingNow
+import photopher.ui.settings.SettingsScreen
+import photopher.ui.settings.SettingsState
 import photopher.ui.strings.Emphasis
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
@@ -119,6 +121,7 @@ import photopher.ui.strings.photos_selected
 import photopher.ui.strings.progress_count
 import photopher.ui.strings.rename_album
 import photopher.ui.strings.select
+import photopher.ui.strings.settings
 import photopher.ui.strings.selecting_help
 import photopher.ui.strings.selecting_photos
 import photopher.ui.strings.show_by
@@ -156,6 +159,9 @@ const val MY_PHOTOS_TAG = "sideBarMyPhotos"
 /** The test tag of the side bar's way to the left-out images. */
 const val LEFT_OUT_TAG = "sideBarLeftOut"
 
+/** The test tag of the side bar's way to Settings. */
+const val SETTINGS_TAG = "sideBarSettings"
+
 /** The test tag of the side bar's **+ New album**. */
 const val NEW_ALBUM_TAG = "sideBarNewAlbum"
 
@@ -164,20 +170,23 @@ fun sideBarAlbumTag(id: AlbumId): String = "sideBarAlbum-${id.value}"
 
 /**
  * The window after Welcome: the side bar and the place it shows, My photos (the path row and the content), an album
- * ([albums], with **Rename album**, **Delete album** and **+ Add a folder** in its top bar) or Images left out ([review]), with the scan lock over them.
+ * ([albums], with **Rename album**, **Delete album** and **+ Add a folder** in its top bar), Images left out ([review]) or Settings
+ * ([settings]), with the scan lock over them.
  * While locked a veil covers the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
  * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. The top bar,
  * over the path row at every level and over the empty states, holds Show by ([showBy]), **Select** and **+ Add a folder**
  * ([addFolder], as do the empty states). While [selecting] the selection bar takes its place, Show by moves to the path row, the ways to
  * places without selecting are greyed out, adding a folder is hidden and the group tiles say how many are selected ([selectedPerGroup]).
- * While a photo is open ([photoView]) the photo view takes the place of the top bar, the path row and the grid. The message bar
+ * While a photo is open ([photoView]) the photo view takes the place of the top bar, the path row and the grid;
+ * [onFullWindow] is its **Show in full window**. The caller then shows full window mode instead of all this, so a message
+ * showing, or raised meanwhile, waits for the way back. The message bar
  * from [messages] sits at the bottom of the main column, over either, and they keep room for it: its notices in
  * their order, then the action message; **Show them** and **Check them** go through [after]. The side bar's entry for
  * the left-out images counts those of the library [snapshot], also while a scan is still finding them. New albums,
  * adding the open photo to one, and renaming and deleting the one shown go through [albumFlow], whose dialogs the caller
  * draws over all this. The second click of a double-click, as [doublePress] knows it, presses nothing the dialog had covered;
  * [spots] keeps it from the photos and tiles while selecting, inside a window that has `ignoresSecondAtSpot`.
- * [onMessagePressed] is called after a message's button, which goes with its message: the caller takes the focus from it.
+ * [onMessagePressed] is called after a message's button, which goes with its message, and after one that goes in Settings: the caller takes the focus from it.
  */
 @Composable
 fun MyPhotosScreen(
@@ -191,6 +200,7 @@ fun MyPhotosScreen(
     addFolder: AddFolderFlow,
     after: AfterChange,
     review: ReviewState,
+    settings: SettingsState,
     snapshot: StateFlow<LibrarySnapshot>,
     albums: AlbumsState,
     albumFlow: AlbumFlow,
@@ -198,6 +208,7 @@ fun MyPhotosScreen(
     selectedPerGroup: SelectedPerGroup,
     doublePress: DoublePressGuard,
     spots: SameSpotGuard,
+    onFullWindow: () -> Unit,
     onMessagePressed: () -> Unit,
 ) {
     val section by nav.section.collectAsState()
@@ -223,9 +234,15 @@ fun MyPhotosScreen(
                         if (locked) Veil(Modifier.matchParentSize())
                         if (overlay == LockOverlay.BusySign) BusySign()
                     }
+                } else if (section is Section.Settings) {
+                    Box(Modifier.fillMaxSize()) {
+                        SettingsScreen(settings, gridMessageRoom(barHeight), onButtonGone = onMessagePressed)
+                        if (locked) Veil(Modifier.matchParentSize())
+                        if (overlay == LockOverlay.BusySign) BusySign()
+                    }
                 } else if (openPhoto != null) {
                     Box(Modifier.fillMaxSize()) {
-                        PhotoView(photoView, photoViewMessageRoom(barHeight), barShowing = action != null || notices.isNotEmpty(), albumFlow::addPhoto)
+                        PhotoView(photoView, photoViewMessageRoom(barHeight), barShowing = action != null || notices.isNotEmpty(), albumFlow::addPhoto, onFullWindow)
                         if (locked) Veil(Modifier.matchParentSize())
                         if (overlay == LockOverlay.BusySign) BusySign()
                     }
@@ -292,7 +309,7 @@ fun MyPhotosScreen(
 
 /**
  * The side bar: My photos at the top, the albums, which scroll by themselves when there are too many, and pinned at the
- * bottom the way to the left-out images, whose words are the count. While [isSelecting], what can't be used then is greyed out,
+ * bottom the way to the left-out images, whose words are the count, and to Settings. While [isSelecting], what can't be used then is greyed out,
  * and a line at the very bottom says so.
  */
 @Composable
@@ -319,6 +336,11 @@ private fun SideBar(
             warning = leftOut > 0,
             // Already there: nothing to do.
             onClick = { if (section != Section.LeftOut) nav.goToLeftOut() },
+        )
+        Spacer(Modifier.height(Theme.spacing.s2))
+        PlaceItem(
+            stringResource(Res.string.settings), current = section == Section.Settings, modifier = Modifier.testTag(SETTINGS_TAG), enabled = !isSelecting,
+            onClick = { if (section != Section.Settings) nav.goToSettings() },
         )
         if (isSelecting) {
             KitText(

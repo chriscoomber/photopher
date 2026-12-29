@@ -122,6 +122,7 @@ class ThemeTest {
         noneNormal("hoverTextOutline", { it.hoverTextOutline }, 0x000000),
         noneNormal("messageBarEdge", { it.messageBarEdge }, 0xFFFFFF),
         noneNormal("messageBarOutline", { it.messageBarOutline }, 0x000000),
+        noneNormal("overPhotoOutline", { it.overPhotoOutline }, 0x000000),
         c("messageBoxEdge", { it.messageBoxEdge }, 0x7A828C, 0xFFFFFF),
     )
 
@@ -302,6 +303,8 @@ class ThemeTest {
         s("bigStepWidth", { it.bigStepWidth }, 88, 104),
         s("bigStepMinHeight", { it.bigStepMinHeight }, 160),
         s("narrowStepWidth", { it.narrowStepWidth }, 128, 160),
+        s("photoAreaMinHeight", { it.photoAreaMinHeight }, 112),
+        s("photoMessageBoxRoomyArea", { it.photoMessageBoxRoomyArea }, 160),
         s("narrowStepHeight", { it.narrowStepHeight }, 44, 52),
         s("detailsPanelWidth", { it.detailsPanelWidth }, 280, 320),
         s("reasonLineHeight", { it.reasonLineHeight }, 24, 30),

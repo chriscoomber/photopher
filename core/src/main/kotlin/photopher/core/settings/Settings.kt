@@ -11,4 +11,6 @@ import photopher.core.grouping.ShowBy
 data class Settings(
     /** How My photos is shown: the choice last made. */
     val showBy: ShowBy = ShowBy.FOLDER,
+    /** Whether full window mode is explained each time it is entered: until the user chooses not to see it again. */
+    val explainFullWindow: Boolean = true,
 )

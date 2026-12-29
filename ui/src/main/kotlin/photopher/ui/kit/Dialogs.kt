@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.FocusDirection.Companion.Previous
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -79,24 +80,9 @@ fun DialogHost(key: Any, focus: DialogFocus, dialog: @Composable () -> Unit) {
                 }
             },
     ) {
-        val focusManager = LocalFocusManager.current
         Layout(
             content = { CompositionLocalProvider(LocalDialogFocus provides null, LocalOpenDialogFocus provides focus, content = dialog) },
-            modifier = Modifier
-                .fillMaxSize()
-                .onPreviewKeyEvent { event ->
-                    if (event.key != Key.Tab) return@onPreviewKeyEvent false
-                    if (event.type == KeyEventType.KeyDown) {
-                        val (direction, opposite) = if (event.isShiftPressed) Previous to Next else Next to Previous
-                        // Refused at the last control: back to the one at the other end, the only way Compose has to go round.
-                        if (!focusManager.moveFocus(direction)) while (focusManager.moveFocus(opposite)) Unit
-                    }
-                    true
-                }
-                .onFocusChanged { focus.isInDialog = it.hasFocus }
-                .focusRequester(focus.controls)
-                .focusProperties { onExit = { cancelFocusChange() } }
-                .focusGroup(),
+            modifier = Modifier.fillMaxSize().keepsKeyboard(focus),
         ) { measurables, constraints ->
             val width = minOf(sizes.dialogWidth.roundToPx(), constraints.maxWidth - 2 * margin.roundToPx())
                 .coerceAtLeast(minOf(sizes.dialogMinWidth.roundToPx(), constraints.maxWidth))
@@ -113,19 +99,41 @@ fun DialogHost(key: Any, focus: DialogFocus, dialog: @Composable () -> Unit) {
 
 private const val UNSET = -1
 
+/** Keeps the keyboard in the dialog this is given to, as [DialogHost] says, and tells [focus] whether it is there. */
+@Composable
+internal fun Modifier.keepsKeyboard(focus: DialogFocus): Modifier {
+    val focusManager = LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        if (event.key != Key.Tab) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyDown) {
+            val (direction, opposite) = if (event.isShiftPressed) Previous to Next else Next to Previous
+            // Refused at the last control: back to the one at the other end, the only way Compose has to go round.
+            if (!focusManager.moveFocus(direction)) while (focusManager.moveFocus(opposite)) Unit
+        }
+        true
+    }
+        .onFocusChanged { focus.isInDialog = it.hasFocus }
+        .focusRequester(focus.controls)
+        .focusProperties { onExit = { cancelFocusChange() } }
+        .focusGroup()
+}
+
 /**
  * A dialog's frame: Surface, rounded, with a shadow (a white edge and no shadow in high contrast). The [title] stays
  * at the top and the [buttons] row at the bottom (right-aligned, safe button first); the [body] between them scrolls
- * when the dialog would be taller than [DialogHost] allows, so the buttons are always in view.
+ * when the dialog would be taller than [DialogHost] allows, so the buttons are always in view. One [overPhoto], with no
+ * scrim behind it, always has an edge, which shows where it ends on a white photo.
  */
 @Composable
-fun DialogFrame(title: String, buttons: @Composable RowScope.() -> Unit, body: @Composable ColumnScope.() -> Unit) {
+fun DialogFrame(title: String, buttons: @Composable RowScope.() -> Unit, overPhoto: Boolean = false, body: @Composable ColumnScope.() -> Unit) {
     val spacing = Theme.spacing
     val radius = Theme.shapes.dialog
+    val colors = Theme.colors
+    val ownEdge = overPhoto && colors.dialogEdge == Color.Transparent
     Column(
         Modifier
             .elevated(Theme.elevation.level3, radius)
-            .edged(radius, Theme.colors.surface, Theme.colors.dialogEdge, DIALOG_EDGE)
+            .edged(radius, colors.surface, if (ownEdge) colors.border else colors.dialogEdge, if (ownEdge) Theme.shapes.controlEdge else DIALOG_EDGE)
             .padding(spacing.s5)
             .testTag(DIALOG_TAG),
     ) {
@@ -151,4 +159,4 @@ fun DialogFrame(title: String, buttons: @Composable RowScope.() -> Unit, body: @
 }
 
 /** The high-contrast dialog edge's width (the other appearances draw none). */
-private val DIALOG_EDGE = 3.dp
+internal val DIALOG_EDGE = 3.dp

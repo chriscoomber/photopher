@@ -57,6 +57,11 @@ internal fun Modifier.edged(shape: RoundedCornerShape, fill: Color, edge: Color,
     }
 }
 
+/** A line of [width] in [color] round the outside of a shape with corners of [radius]; none for a transparent colour. */
+internal fun Modifier.outlined(radius: Dp, color: Color, width: Dp): Modifier =
+    if (color == Color.Transparent) this
+    else drawBehind { drawPath(outlineOf(RoundedCornerShape(radius), outset = width.toPx() / 2), color, style = Stroke(width.toPx())) }
+
 /** A shadow drawn outside the shape; none for [ShadowSpec.None] (high contrast has no shadows). */
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun Modifier.elevated(spec: ShadowSpec, radius: Dp): Modifier = when (spec) {

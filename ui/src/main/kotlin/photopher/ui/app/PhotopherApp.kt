@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
@@ -65,7 +66,11 @@ import photopher.ui.dialogs.FolderDialog
 import photopher.ui.dialogs.FolderDialogView
 import photopher.ui.dialogs.FolderPickStep
 import photopher.ui.kit.DialogHost
-import photopher.ui.nav.DialogKey
+import photopher.ui.nav.DialogInput
+import photopher.ui.fullwindow.FullWindowExplanation
+import photopher.ui.fullwindow.FullWindowScreen
+import photopher.ui.fullwindow.FullWindowState
+import photopher.ui.settings.SettingsState
 import photopher.ui.shell.AfterChange
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.browse.BrowseState
@@ -133,15 +138,16 @@ data class UiParts(
 )
 
 /**
- * The window content: Welcome, or My photos, the albums and Images left out with the side bar between them, in the
- * theme for [appearance], with the open dialog over either. It makes the state holders of the screens, feeds the
+ * The window content: Welcome, or My photos, the albums, Images left out and Settings with the side bar between them, or an
+ * open photo alone in full window mode, in the theme for [appearance], with the open dialog over any of them. It makes the state holders of the screens, feeds the
  * focus-ring rule from key and pointer events, keeps input out while the app is locked, and sends Escape, the mouse's
- * back button, and in the photo view the arrows and Ctrl+C, to where the user is.
+ * back button, and on a photo the arrows and Ctrl+C, to where the user is.
  *
- * While a dialog is open, Escape is its **Cancel**. Enter presses the button or row with the focus, as Space does; in the
+ * While a dialog is open, Escape and the mouse's back button are its **Cancel** (or **OK**, when that is all it has). Enter presses the button or row with the focus, as Space does; in the
  * name box it presses the main button, and does nothing while that is greyed out. Held down, Enter does one thing only
  * ([EnterInDialog]). The focus stays inside the dialog, so no key or back button acts behind it. When it closes, the
- * focus goes back to the control that opened it, or, when that has gone, to the window.
+ * focus goes back to the control that opened it, or, when that has gone, to the window. The explanation of full window mode is
+ * such a dialog too, but there the left and right arrows step.
  */
 @Composable
 fun PhotopherApp(parts: UiParts, appearance: Appearance) {
@@ -186,6 +192,8 @@ private fun AppContent(parts: UiParts) {
     val selecting = remember(parts) { SelectionState() }
     val selectedPerGroup = remember(parts) { SelectedPerGroup(selecting.photos, parts.snapshot, grouping, parts.dispatchers.cpu, scope) }
     val albumFlow = remember(parts) { AlbumFlow(parts.albums, albums.list, nav, messages, selecting, doublePress, parts.lockState, scope) }
+    val settings = remember(parts) { SettingsState(nav.section, parts.prefs, scope) }
+    val fullWindow = remember(parts) { FullWindowState(nav, photoView, parts.prefs, scope) }
     val spots = remember { SameSpotGuard() }
     val focus = remember { FocusVisibility() }
     val rootFocus = remember { FocusRequester() }
@@ -197,11 +205,14 @@ private fun AppContent(parts: UiParts) {
     val addFolderDialog by addFolder.dialog.collectAsState()
     val welcomeDialog by welcome.dialog.collectAsState()
     val albumDialog by albumFlow.dialog.collectAsState()
+    val fillsWindow by nav.fullWindow.collectAsState()
+    val explaining by fullWindow.explaining.collectAsState()
     val dialog = if (screen == WindowScreen.Welcome) {
         welcomeDialog?.let { OpenDialog(it, welcome::confirmDialog, welcome::dismissDialog) }
     } else {
         // While either is open its scrim covers the buttons that open the other, so there is never more than one.
         addFolderDialog?.let { OpenDialog(it, addFolder::confirm, addFolder::dismiss) } ?: albumDialog?.let { OpenDialog(it, albumFlow) }
+            ?: if (fillsWindow && explaining) OpenDialog(fullWindow) else null
     }
     val dialogOpen by rememberUpdatedState(dialog != null)
     // Never while a dialog is open: the focus is in it then, and goes to where it belongs when it closes.
@@ -219,6 +230,8 @@ private fun AppContent(parts: UiParts) {
     LaunchedEffect(nav) {
         nav.photo.map { it != null }.distinctUntilChanged().collect { focusWindow() }
     }
+    // And when a photo fills the window, or no longer does (the button that did it goes).
+    LaunchedEffect(nav) { nav.fullWindow.collect { focusWindow() } }
     // And when the side bar's other place shows.
     LaunchedEffect(nav) { nav.section.collect { focusWindow() } }
     // And when a bar comes or goes with the button that had it. A photo keeps the focus when she started or stopped from it.
@@ -239,11 +252,11 @@ private fun AppContent(parts: UiParts) {
                     when {
                         isEnter && enterInDialog.isUsedUp(open?.shown, goingDown = event.type == KeyEventType.KeyDown) -> true
                         event.type != KeyEventType.KeyDown -> false
-                        open != null && routeDialogKey(event, open, dialogFocus.isInNameBox, locked) -> true.also { enterInDialog.taken() }
+                        open != null && routeDialogKey(event, open, dialogFocus.isInNameBox, locked, fullWindow) -> true.also { enterInDialog.taken() }
                         // The focus was lost with a control that was greyed out: no key may start from the window behind.
                         open != null && !dialogFocus.isInDialog -> true.also { dialogFocus.enterDialog() }
                         open != null -> false
-                        else -> screen == WindowScreen.MyPhotos && routeKey(event, nav, photoView, selecting, locked)
+                        else -> screen == WindowScreen.MyPhotos && routeKey(event, nav, photoView, fullWindow, selecting, locked)
                     }
                 }
                 // Sees every press first, before the gate below consumes it.
@@ -256,18 +269,23 @@ private fun AppContent(parts: UiParts) {
                     }
                 }
                 .inputGate(locked)
-                .ignoresSecondAtSpot(spots, Theme.spacing.s2, selecting = selecting::isSelecting)
+                .ignoresSecondAtSpot(spots, Theme.spacing.s2, selecting = selecting::isSelecting, fullWindow = nav.fullWindow::value)
                 // After the gate, so a press it consumed during a lock is seen as consumed here.
-                .pointerInput(nav, screen, locked, dialog == null) {
+                .pointerInput(nav, screen, locked, dialog?.shown) {
                     awaitPointerEventScope {
                         while (true) {
-                            val event = awaitPointerEvent()
+                            // Before anything inside sees it: a name box would keep the press for itself.
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
                             val isBackPress = event.type == PointerEventType.Press && event.button == PointerButton.Back
-                            if (isBackPress && event.changes.none { it.isConsumed } && screen == WindowScreen.MyPhotos && dialog == null &&
-                                act(KeyRouting.route(BackInput.MOUSE_BACK, whereIn(nav), locked, selecting.isSelecting), nav, photoView, selecting)
-                            ) {
-                                event.changes.forEach { it.consume() }
+                            if (!isBackPress || event.changes.any { it.isConsumed }) continue
+                            val used = when {
+                                dialog != null -> routeInDialog(DialogInput.MOUSE_BACK, dialog, locked, fullWindow)
+                                screen == WindowScreen.MyPhotos -> act(
+                                    KeyRouting.route(BackInput.MOUSE_BACK, whereIn(nav), locked, selecting.isSelecting), nav, photoView, fullWindow, selecting,
+                                )
+                                else -> false
                             }
+                            if (used) event.changes.forEach { it.consume() }
                         }
                     }
                 }
@@ -285,12 +303,21 @@ private fun AppContent(parts: UiParts) {
                             ThumbCache(parts.previews, SkiaPreviewDecoder(parts.dispatchers.cpu), parts.dispatchers.io)
                         }
                         LaunchedEffect(cache) { cache.followStored() }
-                        MyPhotosScreen(
-                            shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow, selecting, selectedPerGroup,
-                            doublePress, spots,
-                            // As when a dialog closes: the button goes, and keys must still arrive.
-                            onMessagePressed = focusWindow,
-                        )
+                        // Keeps where the side bar's albums and the photo view are scrolled to while a photo fills the window.
+                        val besideFullWindow = rememberSaveableStateHolder()
+                        if (fillsWindow) {
+                            FullWindowScreen(fullWindow, photoView, dialogFocus)
+                        } else {
+                            besideFullWindow.SaveableStateProvider("screens") {
+                                MyPhotosScreen(
+                                    shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, settings, parts.snapshot, albums, albumFlow,
+                                    selecting, selectedPerGroup, doublePress, spots,
+                                    onFullWindow = fullWindow::enter,
+                                    // As when a dialog closes: the button goes, and keys must still arrive.
+                                    onMessagePressed = focusWindow,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -305,43 +332,63 @@ private fun AppContent(parts: UiParts) {
     }
 }
 
-/** The open dialog as keys see it: which one is [shown], its [main] button and whether that works now, and its [safe] one. */
-private class OpenDialog(val shown: Any, val main: () -> Unit, val mainEnabled: () -> Boolean, val safe: () -> Unit) {
+/**
+ * The open dialog as keys see it: which one is [shown], its [main] button and whether that works now, its [safe] one, and
+ * whether the left and right arrows step to another photo ([arrowsStep]) instead of being the dialog's own.
+ */
+private class OpenDialog(val shown: Any, val main: () -> Unit, val mainEnabled: () -> Boolean, val safe: () -> Unit, val arrowsStep: Boolean = false) {
     constructor(dialog: FolderDialog, main: () -> Unit, safe: () -> Unit) : this(dialog, main, dialog::mainEnabled, safe)
 
     constructor(dialog: AlbumDialog, flow: AlbumFlow) : this(dialog, flow::confirm, dialog::mainEnabled, flow::dismiss)
+
+    /** The explanation of full window mode. */
+    constructor(state: FullWindowState) : this(FullWindowExplanation, state::closeExplanation, { true }, state::closeExplanation, arrowsStep = true)
 }
 
 /**
- * Routes a key press while [dialog] is open: Escape, and Enter in its name box; true when the key is used up. Anywhere
- * else in the dialog Enter is left to the control with the focus.
+ * Routes a key press while [dialog] is open: Escape, Enter in its name box, and the arrows where they step; true when the
+ * key is used up. Anywhere else in the dialog Enter is left to the control with the focus.
  */
-private fun routeDialogKey(event: KeyEvent, dialog: OpenDialog, inNameBox: Boolean, locked: Boolean): Boolean {
-    val key = when (event.key) {
-        Key.Escape -> DialogKey.ESCAPE
-        Key.Enter, Key.NumPadEnter -> if (inNameBox) DialogKey.ENTER else return false
+private fun routeDialogKey(event: KeyEvent, dialog: OpenDialog, inNameBox: Boolean, locked: Boolean, fullWindow: FullWindowState): Boolean {
+    val input = when (event.key) {
+        Key.Escape -> DialogInput.ESCAPE
+        Key.Enter, Key.NumPadEnter -> if (inNameBox) DialogInput.ENTER else return false
+        Key.DirectionLeft -> if (dialog.arrowsStep) DialogInput.LEFT_ARROW else return false
+        Key.DirectionRight -> if (dialog.arrowsStep) DialogInput.RIGHT_ARROW else return false
         else -> return false
     }
-    when (KeyRouting.routeInDialog(key, dialog.mainEnabled(), locked)) {
+    routeInDialog(input, dialog, locked, fullWindow)
+    // Used up either way: also Enter for a greyed-out main button.
+    return true
+}
+
+/** Does what [input] means while [dialog] is open; true when that is anything. */
+private fun routeInDialog(input: DialogInput, dialog: OpenDialog, locked: Boolean, fullWindow: FullWindowState): Boolean {
+    when (KeyRouting.routeInDialog(input, dialog.mainEnabled(), locked, dialog.arrowsStep)) {
         RoutedAction.DialogMain -> dialog.main()
         RoutedAction.DialogSafe -> dialog.safe()
-        // Enter for a greyed-out main button is still used up.
-        else -> Unit
+        RoutedAction.Previous -> fullWindow.previousByKey()
+        RoutedAction.Next -> fullWindow.nextByKey()
+        else -> return false
     }
     return true
 }
 
 /** Where the user is, for routing keys. */
 private fun whereIn(nav: NavState): Where = when {
+    nav.fullWindow.value -> Where.FULL_WINDOW
     nav.photo.value != null -> Where.PHOTO_VIEW
     nav.section.value is Section.LeftOut -> Where.LEFT_OUT_IMAGES
     nav.section.value is Section.Album -> Where.ALBUM
+    nav.section.value is Section.Settings -> Where.SETTINGS
     nav.atTopLevel -> Where.TOP_LEVEL
     else -> Where.INSIDE_A_GROUP
 }
 
-/** Routes a key press after Welcome; true when it did something (the key is then used up). */
-private fun routeKey(event: KeyEvent, nav: NavState, photoView: PhotoViewState, selecting: SelectionState, locked: Boolean): Boolean {
+/** Routes a key press after Welcome; true when the key is used up, as one that did something is. */
+private fun routeKey(
+    event: KeyEvent, nav: NavState, photoView: PhotoViewState, fullWindow: FullWindowState, selecting: SelectionState, locked: Boolean,
+): Boolean {
     val where = whereIn(nav)
     val action = when {
         event.key == Key.Escape -> KeyRouting.route(BackInput.ESCAPE, where, locked, selecting.isSelecting)
@@ -350,16 +397,23 @@ private fun routeKey(event: KeyEvent, nav: NavState, photoView: PhotoViewState, 
         event.key == Key.C && event.isCtrlPressed -> KeyRouting.route(PhotoKey.CTRL_C, where, locked)
         else -> null
     }
-    return act(action, nav, photoView, selecting)
+    if (action == null && where == Where.FULL_WINDOW && !locked) {
+        fullWindow.dismissNotice()
+        // Nothing there takes the focus, so Tab has nowhere to go; it must not leave the window either.
+        return event.key == Key.Tab
+    }
+    return act(action, nav, photoView, fullWindow, selecting)
 }
 
 /** Does [action]; true when there was one. */
-private fun act(action: RoutedAction?, nav: NavState, photoView: PhotoViewState, selecting: SelectionState): Boolean {
+private fun act(action: RoutedAction?, nav: NavState, photoView: PhotoViewState, fullWindow: FullWindowState, selecting: SelectionState): Boolean {
+    val inFullWindow = nav.fullWindow.value
     when (action) {
         RoutedAction.Up -> nav.up()
         RoutedAction.Back -> photoView.back()
-        RoutedAction.Previous -> photoView.previous()
-        RoutedAction.Next -> photoView.next()
+        RoutedAction.LeaveFullWindow -> fullWindow.leave()
+        RoutedAction.Previous -> if (inFullWindow) fullWindow.previousByKey() else photoView.previous()
+        RoutedAction.Next -> if (inFullWindow) fullWindow.nextByKey() else photoView.next()
         RoutedAction.Copy -> photoView.copy()
         RoutedAction.StopSelecting -> selecting.stop()
         // Dialog keys are routed by routeDialogKey, never here.

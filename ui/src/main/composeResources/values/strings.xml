@@ -63,6 +63,21 @@
     <string name="photo_damaged_heading">This photo can&#39;t be shown.</string>
     <string name="photo_damaged_body">The file may be damaged.</string>
     <string name="reason_damaged">Can&#39;t show this photo. The file may be damaged.</string>
+    <string name="show_in_full_window">Show in full window</string>
+    <string name="leave_full_window">Leave full window</string>
+    <string name="full_window">Full window</string>
+    <string name="full_window_explanation">The photo now fills the window. Everything else is hidden until you leave.</string>
+    <!-- In bold: the places are full_window_next_photo, full_window_photo_before, and the buttons next and previous. -->
+    <string name="full_window_stepping">%1$s, press the right arrow key (→) on your keyboard. %2$s, press the left arrow key (←). Or move the mouse to the right or left edge of the window and click %3$s or %4$s.</string>
+    <string name="full_window_next_photo">To see the next photo</string>
+    <string name="full_window_photo_before">For the one before</string>
+    <!-- In bold: the places are full_window_to_leave and the button leave_full_window. -->
+    <string name="full_window_leaving">%1$s, click %2$s at the top right, or press the Esc key.</string>
+    <string name="full_window_to_leave">To leave</string>
+    <string name="full_window_dont_explain_again">Don&#39;t show this again</string>
+    <string name="first_photo">This is the first photo.</string>
+    <string name="last_photo">This is the last photo.</string>
+    <string name="only_photo">This is the only photo here.</string>
     <string name="details_date_taken">Date taken</string>
     <string name="details_folder">Folder</string>
     <string name="details_camera">Camera</string>
@@ -212,6 +227,14 @@
     <string name="left_out_nothing_shown">Press %1$s next to an image to see it here.</string>
     <string name="left_out_damaged_heading">This image can&#39;t be shown.</string>
     <string name="left_out_none_waiting">There are no images waiting to be checked. When Photopher leaves out an image because it doesn&#39;t look like a photo, you&#39;ll find it here.</string>
+
+    <string name="settings">Settings</string>
+    <string name="settings_explanation_shown">Photopher shows a short explanation each time you use full window.</string>
+    <string name="settings_explanation_not_shown">You chose not to see the explanation when you use full window.</string>
+    <string name="settings_explain_again">Show the explanation again</string>
+    <string name="settings_explanation_asked_for">Done. The explanation will be shown the next time you use full window.</string>
+    <string name="about_photopher">About Photopher</string>
+    <string name="about_offline">Photopher works entirely on your computer. It never uses the internet.</string>
 
     <string name="start_failed">Photopher couldn&#39;t start, because %1$s</string>
     <string name="start_app_data">it couldn&#39;t find the folder where it keeps its own information.</string>

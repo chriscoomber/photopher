@@ -45,6 +45,16 @@ class SettingsJsonFileTest {
     }
 
     @Test
+    fun `whether full window mode is explained is kept, and a file from before that choice explains it`() = runBlocking<Unit> {
+        file.save(Settings(ShowBy.CAMERA, explainFullWindow = false))
+        assertEquals(SettingsLoad.Ok(Settings(ShowBy.CAMERA, explainFullWindow = false)), SettingsJsonFile(path, Dispatchers.IO).load())
+        Files.writeString(path, """{"showBy":"camera","explainFullWindow":false}""")
+        assertEquals(SettingsLoad.Ok(Settings(ShowBy.CAMERA, explainFullWindow = false)), file.load())
+        Files.writeString(path, """{"showBy":"camera"}""")
+        assertEquals(SettingsLoad.Ok(Settings(ShowBy.CAMERA, explainFullWindow = true)), file.load())
+    }
+
+    @Test
     fun `no file is missing, not damaged, and reading makes none`() = runBlocking<Unit> {
         assertEquals(SettingsLoad.Missing, file.load())
         assertEquals(emptyList(), filesThere())

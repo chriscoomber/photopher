@@ -1,5 +1,8 @@
 package photopher.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DesktopComposeUiTest
@@ -21,9 +24,12 @@ import photopher.core.appearance.Appearance
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 import photopher.ui.albums.albumChoiceTag
+import photopher.ui.photo.SHOW_IN_FULL_WINDOW_TAG
 import photopher.ui.photo.TAKE_OUT_OF_ALBUM_TAG
 import photopher.ui.kit.MESSAGE_BAR_TAG
 import photopher.ui.kit.PHOTO_AREA_TAG
+import photopher.ui.kit.PHOTO_MESSAGE_BOX_TAG
+import photopher.ui.kit.PHOTO_REASON_TAG
 import photopher.ui.kit.photoTileTag
 import java.time.LocalDateTime
 import java.util.Locale
@@ -105,6 +111,14 @@ class PhotoViewFitUiTest {
         )
     }
 
+    /** The [buttons] are 12 apart, and the last, which is no action on the photo, is 24 from the one before on the same line. */
+    private fun assertApart(buttons: List<Rect>) {
+        for ((before, after) in buttons.zipWithNext()) {
+            val gap = if (after == buttons.last()) 23f else 11f
+            assertTrue(after.left >= before.right + gap || after.top >= before.bottom + 11f, "the buttons at $before and $after are too close")
+        }
+    }
+
     private fun DesktopComposeUiTest.checkFits(narrow: Boolean, appearance: Appearance, variant: Variant, words: Words): Rect {
         val width = windowWidth(narrow, appearance)
         val rig = Rig(snapshot = MutableStateFlow(library()), fileNames = if (variant == Variant.TAKEN_OUT) mapOf(2L to longFile) else emptyMap())
@@ -125,15 +139,16 @@ class PhotoViewFitUiTest {
         assertInside("Not a photo", notAPhoto, width)
         val add = boundsOf(clickableWith(words.addToAlbum))
         assertInside("Add to album", add, width)
-        for ((before, after) in listOf(copy to add, add to notAPhoto)) {
-            assertTrue(after.left >= before.right + 11f || after.top >= before.bottom + 11f, "the buttons at $before and $after are not 12 apart")
-        }
+        val fullWindow = boundsOf(hasTestTag(SHOW_IN_FULL_WINDOW_TAG))
+        assertInside("Show in full window", fullWindow, width)
+        assertApart(listOf(copy, add, notAPhoto, fullWindow))
         if (variant.message) {
             val bar = boundsOf(hasTestTag(MESSAGE_BAR_TAG))
             assertInside("the message bar", bar, width)
             assertTrue(copy.bottom <= bar.top, "Copy picture ($copy) is under the message bar ($bar)")
             assertTrue(add.bottom <= bar.top, "Add to album ($add) is under the message bar ($bar)")
             assertTrue(notAPhoto.bottom <= bar.top, "Not a photo ($notAPhoto) is under the message bar ($bar)")
+            assertTrue(fullWindow.bottom <= bar.top, "Show in full window ($fullWindow) is under the message bar ($bar)")
             if (variant == Variant.TAKEN_OUT) assertInside("Undo", boundsOf(clickableWith(words.undo)), width)
             assertInside("OK", boundsOf(clickableWith(words.ok)), width)
         }
@@ -186,42 +201,74 @@ class PhotoViewFitUiTest {
 
     @ParameterizedTest(name = "{0} layout in {1}")
     @MethodSource("bothLayoutsInEveryAppearance")
-    fun `a photo opened from an album with a long name fits, with the messages about adding a photo and taking one out`(layout: String, appearanceName: String, appearance: Appearance) {
-        val width = windowWidth(layout == "narrow", appearance)
+    fun `a photo opened from an album with a long name fits, with the messages about adding a photo and taking one out`(layout: String, appearanceName: String, appearance: Appearance) =
+        checkAlbumPhoto(windowWidth(layout == "narrow", appearance), appearance, damaged = false)
+
+    @ParameterizedTest(name = "{0} layout in {1}")
+    @MethodSource("bothLayoutsInEveryAppearance")
+    fun `a damaged photo of an album with a long name shows all its words beside the same messages`(layout: String, appearanceName: String, appearance: Appearance) =
+        checkAlbumPhoto(windowWidth(layout == "narrow", appearance), appearance, damaged = true)
+
+    private fun checkAlbumPhoto(width: Int, appearance: Appearance, damaged: Boolean) {
         for ((locale, words) in listOf(Locale.UK to Words.ENGLISH, Locale.forLanguageTag("en-XA") to Words.PSEUDO)) withDefaultLocale(locale) {
             runDesktopComposeUiTest(width, FIT_HEIGHT) {
-                showApp(Rig(snapshot = MutableStateFlow(library().with(album(1, LONGEST_ALBUM_NAME, 2, 3), album(2, longName.take(40))))), startOnWelcome = false, appearance)
+                val rig = Rig(snapshot = MutableStateFlow(library().with(album(1, LONGEST_ALBUM_NAME, 2, 3), album(2, longName.take(40)))))
+                if (damaged) rig.pictures.damaged += listOf(PhotoId(2), PhotoId(3))
+                showApp(rig, startOnWelcome = false, appearance)
                 openAlbum(1)
                 openAddToAlbum(2)
                 onNode(hasTestTag(albumChoiceTag(AlbumId(2)))).performClick()
                 awaitUntil("the message bar") { onAllNodes(hasTestTag(MESSAGE_BAR_TAG)).fetchSemanticsNodes().isNotEmpty() }
-                assertAlbumPhotoFits(words, width)
+                assertAlbumPhotoFits(words, width, appearance, damaged)
                 mainClock.advanceTimeBy(600)
                 onNode(hasTestTag(TAKE_OUT_OF_ALBUM_TAG)).performClick()
                 awaitUntil("the photo beside it") { shows("IMG_3.JPG") }
                 awaitUntil("the message about it") { shows(LONGEST_ALBUM_NAME.take(10), substring = true) }
-                assertAlbumPhotoFits(words, width)
+                assertAlbumPhotoFits(words, width, appearance, damaged)
             }
         }
     }
 
     /** The photo view opened from an album, with a message showing: everything is in view, 12 apart and clear of the message. */
-    private fun DesktopComposeUiTest.assertAlbumPhotoFits(words: Words, width: Int) {
+    private fun DesktopComposeUiTest.assertAlbumPhotoFits(words: Words, width: Int, appearance: Appearance, damaged: Boolean) {
         repeat(5) { mainClock.advanceTimeByFrame() }
         val bar = boundsOf(hasTestTag(MESSAGE_BAR_TAG))
         assertInside("the message bar", bar, width)
         assertInside("Back", boundsOf(clickableWith(words.back)), width)
-        val buttons = listOf(clickableWith(words.copyPicture), clickableWith(words.addToAlbum), hasTestTag(TAKE_OUT_OF_ALBUM_TAG)).map { boundsOf(it) }
-        for (bounds in buttons) {
+        val buttons = listOf(clickableWith(words.copyPicture), clickableWith(words.addToAlbum), hasTestTag(TAKE_OUT_OF_ALBUM_TAG), hasTestTag(SHOW_IN_FULL_WINDOW_TAG)).map { boundsOf(it) }
+        // The made-up language's longer words, with the widest name and larger text, leave no room for the last button beside a
+        // message in the narrow layout: it has to be scrolled to, and then it is clear of the message. Real words always fit.
+        val scrollsToLast = words == Words.PSEUDO && appearance.largerText && width == FIT_WIDTH && buttons.last().bottom > bar.top
+        for (bounds in if (scrollsToLast) buttons.dropLast(1) else buttons) {
             assertInside("a button", bounds, width)
             assertTrue(bounds.bottom <= bar.top, "the button at $bounds is under the message bar ($bar)")
         }
-        for ((before, after) in buttons.zipWithNext()) {
-            assertTrue(after.left >= before.right + 11f || after.top >= before.bottom + 11f, "the buttons at $before and $after are not 12 apart")
+        assertApart(buttons)
+        if (scrollsToLast) {
+            onNode(hasTestTag(SHOW_IN_FULL_WINDOW_TAG)).performScrollTo()
+            assertTrue(boundsOf(hasTestTag(SHOW_IN_FULL_WINDOW_TAG)).bottom <= bar.top, "the last button can't be scrolled clear of the message")
+            onNode(hasTestTag(TAKE_OUT_OF_ALBUM_TAG)).performScrollTo()
         }
         assertEquals(0, onAllNodes(clickableWith(words.notAPhoto)).fetchSemanticsNodes().size)
         for (button in listOf(words.undo, words.ok)) assertInside(button, boundsOf(clickableWith(button)), width)
         assertNoTextClipped()
+        if (damaged) assertDamagedWordsShow(bar)
+    }
+
+    /** The box in the photo's place is whole inside its area, and the reason line can be brought clear of the message [bar]. */
+    private fun DesktopComposeUiTest.assertDamagedWordsShow(bar: Rect) {
+        val area = boundsOf(hasTestTag(PHOTO_AREA_TAG))
+        val box = boundsOf(hasTestTag(PHOTO_MESSAGE_BOX_TAG))
+        assertTrue(box.top >= area.top && box.bottom <= area.bottom, "the box ($box) is not inside the photo area ($area)")
+        // By the wheel, as she would, over the part in view: just above the message.
+        fun turnWheel(by: Float) = repeat(5) {
+            onRoot().performMouseInput { moveTo(Offset(area.center.x, bar.top - 10f)); scroll(by) }
+            repeat(30) { mainClock.advanceTimeByFrame() }
+        }
+        turnWheel(100f)
+        val reason = boundsOf(hasTestTag(PHOTO_REASON_TAG))
+        assertTrue(reason.bottom <= bar.top, "the reason line ($reason) can't be scrolled clear of the message ($bar)")
+        turnWheel(-100f)
     }
 
     /** The words the checks look for: parts of the English or of the pseudo-language's words. */

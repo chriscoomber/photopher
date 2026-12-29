@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import photopher.ui.theme.Theme
 
 /** One part of the photo view's path: its words, and whether they are the user's own (a folder name). */
@@ -105,44 +106,47 @@ sealed interface PhotoAreaContent {
 
 /**
  * The photo area's contents, centred across the area and at its bottom edge, so the button row is always just under
- * the photo whatever its shape. The picture keeps its shape, with no edge, rounding or shadow, and is drawn with
- * high-quality filtering (it was decoded for the screen, so resizing the window only scales it). A message box is
- * up to 560 wide, dashed, with 32 padding.
+ * the photo whatever its shape, or where [alignment] says: a photo that fills the window sits in the middle. The
+ * picture keeps its shape, with no edge, rounding or shadow, and is drawn with high-quality filtering (it was decoded
+ * for the screen, so resizing the window only scales it). A message box is up to 560 wide, dashed, with 32 padding; in an
+ * area less than 160 tall it has 16 above and below its words, so they are never cut off.
  */
 @Composable
-fun PhotoArea(content: PhotoAreaContent) {
-    Box(Modifier.fillMaxSize().testTag(PHOTO_AREA_TAG), contentAlignment = Alignment.BottomCenter) {
+fun PhotoArea(content: PhotoAreaContent, alignment: Alignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag(PHOTO_AREA_TAG), contentAlignment = alignment) {
+        val paddingV = if (maxHeight < Theme.sizes.photoMessageBoxRoomyArea) Theme.spacing.s4 else Theme.spacing.s6
         when (content) {
             is PhotoAreaContent.Picture -> Image(
                 content.bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                alignment = Alignment.BottomCenter,
+                alignment = alignment,
                 filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
             )
-            is PhotoAreaContent.Message -> PhotoMessageBox {
+            is PhotoAreaContent.Message -> PhotoMessageBox(paddingV) {
                 KitText(content.heading, TextKind.HEADING, align = TextAlign.Center)
                 KitText(content.body, TextKind.BODY, align = TextAlign.Center)
             }
-            is PhotoAreaContent.Loading -> PhotoMessageBox {
+            is PhotoAreaContent.Loading -> PhotoMessageBox(paddingV) {
                 KitText(content.text, TextKind.BODY, TextTone.MUTED, align = TextAlign.Center)
             }
         }
     }
 }
 
-/** The dashed box that stands where a picture would be: "there is no picture here". */
+/** The dashed box that stands where a picture would be: "there is no picture here". Its words have [paddingV] above and below. */
 @Composable
-internal fun PhotoMessageBox(content: @Composable () -> Unit) {
+internal fun PhotoMessageBox(paddingV: Dp = Theme.spacing.s6, content: @Composable () -> Unit) {
     val spacing = Theme.spacing
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.s2),
         modifier = Modifier
+            .testTag(PHOTO_MESSAGE_BOX_TAG)
             .widthIn(max = Theme.sizes.photoMessageBoxMaxWidth)
             .edged(Theme.shapes.card, Theme.colors.surface, Theme.colors.messageBoxEdge, Theme.shapes.controlEdge, dashed = true)
-            .padding(spacing.s6),
+            .padding(horizontal = spacing.s6, vertical = paddingV),
     ) { content() }
 }
 
@@ -192,12 +196,39 @@ private fun DetailsFieldView(field: DetailsField) {
 /** A step button's words, whether it can be used now, and what it does. */
 class StepButton(val text: String, val enabled: Boolean, val onClick: () -> Unit)
 
-/** The photo view's row of [buttons], 12 apart; the row wraps when they don't fit beside each other. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The photo view's row of [buttons], 12 apart, and then the [last] one, 24 from them: it changes the view and does nothing to
+ * the photo. They wrap when they don't fit beside each other, each new line starting at the row's left edge.
+ */
 @Composable
-fun PhotoButtons(buttons: @Composable () -> Unit) {
-    val gap = Arrangement.spacedBy(Theme.spacing.s3)
-    FlowRow(horizontalArrangement = gap, verticalArrangement = gap) { buttons() }
+fun PhotoButtons(last: @Composable () -> Unit, buttons: @Composable () -> Unit) {
+    val spacing = Theme.spacing
+    // Not a FlowRow: the wider gap would then also be before a last button that starts a line.
+    Layout(contents = listOf(buttons, last)) { (buttonParts, lastPart), constraints ->
+        val gap = spacing.s3.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        var x = 0
+        var top = 0
+        var lineHeight = 0
+        var width = 0
+        val placed = (buttonParts + lastPart).mapIndexed { index, part ->
+            val button = part.measure(loose)
+            if (x > 0) {
+                x += if (index == buttonParts.size) spacing.s5.roundToPx() else gap
+                if (x + button.width > constraints.maxWidth) {
+                    x = 0
+                    top += lineHeight + gap
+                    lineHeight = 0
+                }
+            }
+            val at = IntOffset(x, top)
+            x += button.width
+            lineHeight = maxOf(lineHeight, button.height)
+            width = maxOf(width, x)
+            button to at
+        }
+        layout(width, top + lineHeight) { for ((button, at) in placed) button.place(at) }
+    }
 }
 
 /**
@@ -237,7 +268,7 @@ fun PhotoViewFrame(
         Box(Modifier.fillMaxWidth().height(shownHeight)) {
             val stepKind = if (narrow) IconPlacement.BEFORE else IconPlacement.ABOVE
             val reasonLine = @Composable {
-                Box(Modifier.heightIn(min = sizes.reasonLineHeight)) { if (reason != null) KitText(reason, TextKind.BODY, TextTone.MUTED) }
+                Box(Modifier.testTag(PHOTO_REASON_TAG).heightIn(min = sizes.reasonLineHeight)) { if (reason != null) KitText(reason, TextKind.BODY, TextTone.MUTED) }
             }
             val previousButton = @Composable {
                 KitButton(
@@ -352,14 +383,16 @@ private fun androidx.compose.ui.layout.MeasureScope.frameLayout(
         val reasonTop = buttonsTop + buttons.height + spec.reasonGap
         placed += Triple(reason, spec.side, reasonTop)
         val stepTop = reasonTop + reason.height + spec.side
-        val previous = previousPart.measure(exactly(spec.narrowStepWidth, spec.narrowStepHeight))
-        val next = nextPart.measure(exactly(spec.narrowStepWidth, spec.narrowStepHeight))
+        // Taller, both of them, when the words of either wrap.
+        val stepHeight = maxOf(spec.narrowStepHeight, previousPart.maxIntrinsicHeight(spec.narrowStepWidth), nextPart.maxIntrinsicHeight(spec.narrowStepWidth))
+        val previous = previousPart.measure(exactly(spec.narrowStepWidth, stepHeight))
+        val next = nextPart.measure(exactly(spec.narrowStepWidth, stepHeight))
         val detailsWidth = buttonsWidth - 2 * (spec.narrowStepWidth + gap)
         val details = detailsPart.measure(upTo(detailsWidth).copy(minWidth = detailsWidth.coerceAtLeast(0)))
         placed += Triple(previous, spec.side, stepTop)
         placed += Triple(details, spec.side + spec.narrowStepWidth + gap, stepTop)
         placed += Triple(next, spec.side + buttonsWidth - spec.narrowStepWidth, stepTop)
-        height = stepTop + maxOf(spec.narrowStepHeight, details.height) + spec.bottom
+        height = stepTop + maxOf(stepHeight, details.height) + spec.bottom
     }
     return layout(spec.width, height) { for ((part, x, y) in placed) part.place(x, y) }
 }
@@ -376,3 +409,9 @@ private class FrameParts(private val parts: List<Measurable>) {
 
 /** The test tag of the photo area, for the UI tests that check its size and place. */
 const val PHOTO_AREA_TAG = "photoArea"
+
+/** The test tag of the box that stands where a picture would be. */
+const val PHOTO_MESSAGE_BOX_TAG = "photoMessageBox"
+
+/** The test tag of the line under the photo view's buttons that says why some are greyed out; there also while it is empty. */
+const val PHOTO_REASON_TAG = "photoReason"

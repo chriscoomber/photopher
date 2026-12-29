@@ -229,6 +229,31 @@ class PhotoViewStateTest {
     // ---- Stepping ----
 
     @Test
+    fun `steps say whether there was a photo to go to`() = runTest {
+        val r = rig(open = 2)
+        assertEquals(StepResult.STEPPED, r.state.next()); runCurrent()
+        assertEquals(StepResult.AT_END, r.state.next())
+        assertEquals(StepResult.STEPPED, r.state.previous())
+        assertEquals(StepResult.STEPPED, r.state.previous())
+        assertEquals(StepResult.AT_END, r.state.previous())
+        val alone = rig(open = null)
+        assertEquals(StepResult.NOT_READY, alone.state.next())
+        alone.nav.up(); runCurrent()
+        alone.nav.openPhoto(PhotoId(5)); runCurrent()
+        assertEquals(StepResult.ONLY_PHOTO, alone.state.next())
+        assertEquals(StepResult.ONLY_PHOTO, alone.state.previous())
+    }
+
+    @Test
+    fun `steps quicker than the view follows are all taken`() = runTest {
+        val r = rig(open = 1)
+        r.state.next()
+        r.state.next()
+        runCurrent()
+        assertEquals(3, r.screen.position)
+    }
+
+    @Test
     fun `next and previous step through the group's own photos in order`() = runTest {
         val r = rig(open = 1)
         r.state.next(); runCurrent()
@@ -548,7 +573,7 @@ class PhotoViewStateTest {
 
     @Test
     fun `undo leaves her where she is once she has gone somewhere else`() = runTest {
-        val moves = listOf<Pair<(Rig) -> Unit, Long?>>({ r: Rig -> r.state.previous() } to 1L, { r: Rig -> r.state.back() } to null, { r: Rig -> r.nav.goToLeftOut() } to null)
+        val moves = listOf<Pair<(Rig) -> Unit, Long?>>({ r: Rig -> r.state.previous(); Unit } to 1L, { r: Rig -> r.state.back() } to null, { r: Rig -> r.nav.goToLeftOut() } to null)
         for ((move, photo) in moves) {
             val r = takenOut(2)
             move(r); runCurrent()
@@ -587,7 +612,7 @@ class PhotoViewStateTest {
 
     @Test
     fun `where she goes while waiting for the photo to come back wins`() = runTest {
-        for ((move, photo) in listOf<Pair<(Rig) -> Unit, Long?>>({ r: Rig -> r.state.previous() } to 1L, { r: Rig -> r.state.back() } to null)) {
+        for ((move, photo) in listOf<Pair<(Rig) -> Unit, Long?>>({ r: Rig -> r.state.previous(); Unit } to 1L, { r: Rig -> r.state.back() } to null)) {
             val r = takenOut(2)
             r.marks.onSaved = {}
             r.state.undo(r.takenOut()); runCurrent()

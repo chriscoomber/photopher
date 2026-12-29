@@ -21,19 +21,20 @@ sealed interface PressedTile {
 }
 
 /**
- * Makes a double-click count once around selecting, by where and when the mouse was pressed. A press is the second of a
+ * Makes a double-click count once around selecting and full window mode, by where and when the mouse was pressed. A press is the second of a
  * double-click when it comes within [HOLD_MILLIS] of the last press that counted, at the same spot. Such a press is ignored:
  * - everywhere in the window, when the first one started or stopped selecting: the bar that has appeared under the pointer must
- *   not be pressed, and neither must a photo that has moved there;
+ *   not be pressed, and neither must a photo that has moved there. The same when it entered or left full window mode, which
+ *   changes everything under the pointer;
  * - on the photos and group tiles, while selecting: the photo stays ticked, and nothing is ticked in a group that has just opened
  *   there. Except on another photo than the first press was on: the photos were scrolled in between, by whatever means, so these are
  *   clicks on two photos and both count.
  *
  * It is not [DoublePressGuard], which ignores every press for a while wherever it is: here no quick click on another photo
- * may be lost. Without selecting it ignores nothing. Main thread only.
+ * may be lost, and no quick step to another photo. Anything else it lets through. Main thread only.
  */
 class SameSpotGuard {
-    private class Press(val at: Offset, val millis: Long, val selecting: Boolean) {
+    private class Press(val at: Offset, val millis: Long, val selecting: Boolean, val fullWindow: Boolean) {
         /** Null for a press on no tile, such as one on **Up**. */
         var tile: PressedTile? = null
     }
@@ -44,14 +45,14 @@ class SameSpotGuard {
 
     /**
      * Call it for every press, before anything else sees it: [at] in the window at the time [millis], with whether she is
-     * [selecting] now. Presses closer than [spot] are at the same spot. True when the press must be ignored everywhere.
+     * [selecting] and whether a photo fills the window ([fullWindow]) now. Presses closer than [spot] are at the same spot. True when the press must be ignored everywhere.
      */
-    fun ignoresPress(at: Offset, millis: Long, selecting: Boolean, spot: Float): Boolean {
+    fun ignoresPress(at: Offset, millis: Long, selecting: Boolean, spot: Float, fullWindow: Boolean = false): Boolean {
         val first = counted
         isSecond = first != null && millis - first.millis < HOLD_MILLIS && (at - first.at).getDistance() < spot
         countedBefore = first
-        counted = Press(at, millis, selecting)
-        return ignoredWhen(isSecond && first?.selecting != selecting)
+        counted = Press(at, millis, selecting, fullWindow)
+        return ignoredWhen(isSecond && (first?.selecting != selecting || first.fullWindow != fullWindow))
     }
 
     /** For a press on [tile] that has just been let through by [ignoresPress]: true when it must be ignored there. */
@@ -78,15 +79,15 @@ class SameSpotGuard {
 /**
  * For the whole window: shows [guard] every press of the main mouse button before anything inside sees it, and keeps those it
  * ignores from everything. Presses closer than [spot] are at the same spot: use the gap between two photos, so clicks on two
- * photos never are. [selecting] tells whether she is selecting at that moment. Presses a lock has used up are left out.
+ * photos never are. [selecting] and [fullWindow] tell whether she is selecting, and whether a photo fills the window, at that moment. Presses a lock has used up are left out.
  */
-fun Modifier.ignoresSecondAtSpot(guard: SameSpotGuard, spot: Dp, selecting: () -> Boolean): Modifier = pointerInput(guard, spot) {
+fun Modifier.ignoresSecondAtSpot(guard: SameSpotGuard, spot: Dp, selecting: () -> Boolean, fullWindow: () -> Boolean): Modifier = pointerInput(guard, spot) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (!event.isMainPress()) continue
             val press = event.changes.first()
-            if (guard.ignoresPress(press.position, press.uptimeMillis, selecting(), spot.toPx())) event.changes.forEach { it.consume() }
+            if (guard.ignoresPress(press.position, press.uptimeMillis, selecting(), spot.toPx(), fullWindow())) event.changes.forEach { it.consume() }
         }
     }
 }
