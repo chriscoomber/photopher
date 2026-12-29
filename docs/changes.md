@@ -168,7 +168,7 @@ documents updated in one pass, only when the owner asks) folds the entries in an
 
   No words change.
 - **Changes.** `ux.md` 3.5 (notices), M-19, M-31, M-32, UX-05 step 4, UX-18, UX-33.
-- **Approved.** Awaiting the owner.
+- **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
 
 ### CHG-13: Look for new photos while selecting
 
@@ -178,7 +178,7 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   can: M-07 stays for that.
 - **Changes.** REQ-SCAN-09 ("at any time they can browse" and "always available" are not while selecting), and the same words in section 1.5; `ux.md` 3.3 rule 4, 4.2 rule 1, UX-18 step 2, its steps 4 and 5 (a selection) and its variation "During a scan lock, or
   while editing"; style guide 7.5; the mockups `07-selecting.html` and `my-photos-selecting.html`, which show the button working.
-- **Approved.** Awaiting the owner.
+- **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
 
 ### CHG-14: One message for a group that has gone
 
@@ -187,7 +187,7 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   were removed or moved by another program." There is no separate message when the folder itself was deleted or moved.
 - **Changes.** M-18; `ux.md` 3.5 (the order).
 - **Retires.** M-22.
-- **Approved.** Awaiting the owner.
+- **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
 
 ### CHG-15: Skipped items are announced once, with plainer reasons
 
@@ -200,4 +200,4 @@ documents updated in one pass, only when the owner asks) folds the entries in an
   folder.", not "isn't allowed to open". Photopher can't always tell a permission from another problem, such as a file another program is using, and
   a wrong reason would send her looking for the wrong thing.
 - **Changes.** UX-20 steps 1 to 4, D-10, UX-19 step 6, UX-02 step 4, UX-03 step 4, UX-04, M-05, `ux.md` 3.5 (notices).
-- **Approved.** Awaiting the owner.
+- **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
