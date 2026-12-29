@@ -75,6 +75,9 @@ internal class FolderIndex(
         return ancestryOf(folder)?.map(::realNameOf)
     }
 
+    /** The folders from the top-level root down to [folderId], both included; empty when no top-level root is above it. */
+    fun fromTopDownTo(folderId: FolderId): List<FolderId> = folders[folderId]?.let(::ancestryOf).orEmpty().map { it.id }
+
     /** The friendly name of the top-level root above [folderId], then the real names below it; null when there is none. */
     fun headingOf(folderId: FolderId): List<String>? {
         val folder = folders[folderId] ?: return null

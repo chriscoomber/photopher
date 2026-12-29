@@ -10,7 +10,7 @@ import photopher.core.photo.PhotoId
 
 /** Whether she is selecting. The caller is drawn again only when that changes, not at every tick. */
 @Composable
-fun SelectFlow.selectingNow(): Boolean {
+fun SelectionState.selectingNow(): Boolean {
     val photos = photos.collectAsState()
     val selecting by remember(photos) { derivedStateOf { photos.value != null } }
     return selecting

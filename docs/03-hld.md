@@ -287,7 +287,7 @@ Each component has one responsibility. Interfaces are indicative and settled in 
 | **C-Classifier** | Decide whether an image file is a photo or a non-photo image (REQ-SCAN-07). Pure, best effort (its rule is below the table). | `classify(facts: ImageFacts): Judgement` (photo, left out, or left out if see-through, which the caller looks at) | C-Domain |
 | **C-IdentityRule** | Decide whether a changed file at a known location is **the same photo, edited** or **a different photo** (REQ-SCAN-31, ADR 0007). It compares the stored and new date taken, camera make and camera model. An unrecorded date on either side means different. Pure. | `judge(before: IdentityDetails, now: IdentityDetails): SameOrDifferent` | C-Domain |
 | **C-NameRules** | The name rules for albums (REQ-ALBUM-01, 09) and tracked folders' friendly names (REQ-SCAN-33): drop end spaces, not empty, at most 40 characters, unique ignoring case and end spaces, not the copies group's name (Stretch). Gives each name its comparison key. Pure. | `checkFolderName(text, others, self?)`, `checkAlbumName(...)`: `NameCheck` (Ok, Empty, Taken, TooLong, Reserved); `nameKey(text)` | C-Domain |
-| **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)`; `folderNames(snapshot, folder)` | C-Domain |
+| **C-Grouping** | Turn a library snapshot into what one level of My photos shows, for any Show by (more below the table). Pure, cached per snapshot version. | `level(snapshot, key)` (the key says which Show by); `photoSequence(snapshot, key)`; `nearestExisting(...)`; `levelOrNearest(...)`; `breadcrumb(...)`; `folderNames(snapshot, folder)`; `countPerGroup(snapshot, photos)` | C-Domain |
 
 C-Grouping's output for one level:
 - its key;
@@ -1053,7 +1053,7 @@ C-Instance (built with the startup check; ADR 0016):
 | **C-InputGate** | Decide whether input is allowed. During a lock nothing works (controls, shortcuts, long-click, the mouse back button), except the window's close button, D-11 (Stretch) and D-15. | `allows(input): Boolean`; modifier applied at the window root | C-WorkQueue, C-Dialogs |
 | **C-KeyRouting** | Keyboard and mouse-button meanings by context (ux.md 4.2 rule 9): Escape order, arrows, Ctrl+C, the mouse back button. | `route(event): Action?` | C-Nav, C-Selection, C-Dialogs |
 | **C-Nav** | Where the user is: side bar section, place and scroll positions in My photos, the photo view's source set and position, full window mode, Edit; Up versus Back. | `NavState` | C-Grouping, C-Library |
-| **C-Selection** | The selection across groups, albums and search; undo of Stop selecting; pruning of removed photos (details below the table). | `SelectionState`, `SelectFlow` | C-Library, C-Nav, C-Messages |
+| **C-Selection** | The selection across groups, albums and search, and how many of it each group holds (details below the table). | `SelectionState`, `SelectedPerGroup` | C-Library, C-Grouping |
 | **C-Messages** | The message area rules of ux.md 3.5, including the order of notices (M-29, M-28, M-25, M-27 first) and holding notices back in full window mode. | `MessagesState` | — |
 | **C-AfterChange** | Apply to the UI a change that removed photos or folders (details below the table). | `onOutcome(outcome)`; `onGone(photoId, action)` | C-WorkQueue, C-Nav, C-Selection, C-Messages, C-Grouping |
 | **C-ThumbCache** | In-memory LRU of decoded previews (bounded by bytes), loaded off the UI thread: read on IO, decoded on CPU. A photo with no stored preview yet is not remembered as missing: the cache asks again when C-ThumbStore's `stored` names it (4.16). A preview it already holds is dropped whenever `stored` names that photo again, and a cell showing it loads the new one, so a preview remade by a check replaces the one drawn earlier. | `previews(id): Flow<ImageBitmap?>` (the current preview, then each remade one); `followStored()`, the one listener to `stored` for every cell, run beside the grid on IO: it drops held previews `stored` names again and tells the cells showing them, so no cell subscribes to `stored` and the store's announcements never wait on the UI thread | C-ThumbStore |
@@ -1282,23 +1282,23 @@ search add their own sources later).
   When a dialog closes, the focus goes back to the button that opened it, or to the window when that has gone.
 
 **What selecting builds of the UI.**
-- **C-Selection**: `SelectionState` holds the ticked photos, or nothing while not selecting. It follows the library
-  snapshot and drops a photo that is no longer in it, whatever took it (so a lock needs no rule of its own); M-07 will
-  hang on this. `SelectFlow` is the one way in and out: **Select**, a long-click, a click on a photo, **Stop selecting**
-  with M-17, and bringing a selection back.
+- **C-Selection**: `SelectionState` holds the ticked photos, or nothing while not selecting, and is the one way in and out:
+  **Select**, a long-click, a click on a photo, and **Stop selecting** or Escape, which end it at once. It doesn't look at the
+  library: nothing she can do while selecting starts a lock or takes a photo out. Only a change still being saved when she starts
+  can, and then adding leaves out the photo that has gone. A feature that lets a lock start, or a photo go, while she is
+  selecting must drop those photos from the selection (M-07).
 - **Ticking redraws one tile and the count.** Each tile watches only whether its own photo is ticked; the grid, the level
-  and the window's frame watch only whether she is selecting. Nothing is read or worked out again.
-- **C-Nav**: bringing a selection back goes to My photos from a screen that has no selecting. The rule names every kind of
-  side bar place, so a new one doesn't compile until it says which it is.
-- **C-Messages**: M-17 and M-02 of a selection carry the selection their **Undo** brings back, less any photo not there
-  any more. Starting to select removes either (a second small departure from ux.md 3.5), so an old Undo can't replace a
-  new selection.
+  and the window's frame watch only whether she is selecting. No level is read or worked out again.
+- **How many are selected in each group**: C-Grouping counts the ticked photos into every group they are in, at every level and for
+  every Show by, on the CPU context when the selection or the library changes. The cost grows with the selection, and going to
+  another level needs nothing new. Each group tile watches only its own number, so a tick redraws only the tiles of the groups
+  that hold the photo. The tile always keeps room for the longest its count can become, so it never changes height.
 - **C-AlbumUi**: D-01 and D-02 work on "the photos to add": the open photo or the selection. Selecting stops only once the
   add is saved, so with a full disk she is still selecting.
 - **C-KeyRouting**: Escape is **Stop selecting** after a dialog and before Up; the mouse's back button is as without selecting.
 - **C-Shell, C-Kit**: the selection bar in place of the top bar; Show by at the right end of the path row; the side bar's
   greyed-out entries and their line, last in the pinned part; **Check them** (M-19 and the empty state) greyed out while
-  selecting. The bars change around one grid that stays, so its scroll position does too.
+  selecting; **+ Add a folder** hidden, on the bar and in the empty states. The bars change around one grid that stays, so its scroll position does too.
   A bar's right-hand group moves to a row of its own as a whole when it doesn't fit. The grid always keeps room for about a
   row of photos: under a very long path in a small window, the path row scrolls by itself.
 - **A double-click while selecting counts once**, by the place and time of the mouse presses, not by the double-press guard:
@@ -1617,11 +1617,11 @@ The same place on a different drive can be a separate tracked folder (REQ-SCAN-0
 | Decoded previews | C-ThumbCache | Process, bounded by bytes |
 | Marks with Undo on S-12 | C-ReviewUi | While S-12 is open |
 | The photo view's last **Not a photo**, for its Undo | C-Messages (in M-35) | While M-35 shows |
-| The last photo added to or taken out of an album, for its Undo | C-Messages (in M-02 or M-03) | While that message shows |
+| The photos last added to or taken out of an album, for its Undo | C-Messages (in M-02 or M-03) | While that message shows |
 | The album on screen, and its scroll position while one of its photos is open | C-Nav | While that album is showing |
 | Show by, the place in it, scroll positions, the open photo and the level it was opened from | C-Nav | Process (Show by also in settings) |
 | Prefetched pictures (at most three) | C-PhotoAccess | Process |
-| Selection, messages (M-17 and M-02 of a selection hold the one their Undo brings back) | C-Selection, C-Messages | Process |
+| Selection, messages | C-Selection, C-Messages | Process |
 | Pending edit (Stretch) | C-Edit | Edit session |
 
 ### 3.6 Schema changes before and after the first release
@@ -2102,7 +2102,7 @@ nothing is added. A save that fails changes nothing on screen and is reported on
 
 **Adding a selection to an album** is the same flow for a set of photos, still one catalog write. D-01 greys out an album only when it
 holds every selected photo. Once saved, selecting stops and M-02 says how many were added and how many were there
-already. Its **Undo** takes out only those added, in one write, then brings the selection back, in My photos if she is on a screen without selecting.
+already. Its **Undo** takes out only those added, in one write, and leaves her where she is.
 
 **Tidying an album** (no lock, no file is touched). Each is one catalog write, and what is on screen follows its change set.
 - **Taking a photo out** works as **Not a photo** does (4.10), but the photo leaves this album only. Its **Undo** puts it
@@ -3374,9 +3374,10 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   **Cancel** and what Enter does; My photos' place after a deletion; double-clicks on every button, none of which may open
   a tile behind a dialog; a full disk; a lock.
 - **Selecting**: ticks across a folder, a month and an album; quick ticks, double-clicks on a photo, a tile, **Select** and **Stop
-  selecting**; what is greyed out or hidden; Escape and the back button; the scroll position kept on starting and stopping; adding,
-  with some there already, to a new album, cancelled, with a full disk; both Undos, from the photo view and S-12 too; a lock, and a
-  selected photo gone after it; ticking one of many tiles draws only that one again.
+  selecting**; what is greyed out or hidden, in the empty states too; Escape and the back button; the scroll position kept on
+  starting and stopping; adding, with some there already, to a new album, cancelled, with a full disk, and its Undo; how many are
+  selected in each group, at each level and Show by, with the tile's height unchanged; a tick draws only the photo's tile again,
+  and only the tiles of its groups.
 - **Not a photo in the photo view**: what is shown next in a folder, a month, a model and a loose set, and after the
   only photo; M-35 and its Undo, across moving around, a lock and a mark of the same image in S-12; a
   double-click taking out one photo; a full disk changing nothing.

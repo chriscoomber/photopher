@@ -160,21 +160,6 @@ class NavState(
         sectionState.value = Section.LeftOut
     }
 
-    /**
-     * Makes sure she is where photos can be selected: a group of My photos or an album. From the photo view and from the images
-     * left out it goes to My photos, at the group and scroll position it was left at.
-     */
-    fun goWherePhotosCanBeSelected() {
-        // Every place is named: a new one must say whether it has selecting.
-        val sectionHasSelecting = when (sectionState.value) {
-            Section.MyPhotos, is Section.Album -> true
-            Section.LeftOut -> false
-        }
-        if (sectionHasSelecting && photoState.value == null) return
-        closePhoto()
-        goToMyPhotos()
-    }
-
     /** Goes into the group of a tile on the shown level. The new level starts at the top. */
     fun open(key: GroupKey) {
         val here = shownPlace() ?: return

@@ -26,12 +26,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -42,7 +44,8 @@ import photopher.ui.theme.Theme
 
 /**
  * One group tile of My photos: a 2 by 2 collage of up to four photos, the group's name (which wraps, never cut off)
- * and a count line. [countText] is the finished words, for example "12 photos so far"; [cell] draws one collage
+ * and a count line. [countText] is the finished words, for example "12 photos so far", and [longestCountText] the
+ * longest it can become: the tile keeps room for it, so it never changes height under the user. [cell] draws one collage
  * position for a photo (a position with no photo draws nothing, so it shows the plain tile). [hoverText] (the
  * folder's full place) shows about half a second after the pointer stops over the tile; null shows none.
  *
@@ -52,7 +55,10 @@ import photopher.ui.theme.Theme
  * row of tiles lines up. [modifier] is for the tile itself.
  */
 @Composable
-fun GroupTileView(tile: GroupTile, countText: String, hoverText: String?, onOpen: () -> Unit, modifier: Modifier = Modifier, cell: @Composable (PhotoId) -> Unit) {
+fun GroupTileView(
+    tile: GroupTile, countText: String, longestCountText: String, hoverText: String?, onOpen: () -> Unit, modifier: Modifier = Modifier,
+    cell: @Composable (PhotoId) -> Unit,
+) {
     val colors = Theme.colors
     val shapes = Theme.shapes
     val sizes = Theme.sizes
@@ -93,10 +99,11 @@ fun GroupTileView(tile: GroupTile, countText: String, hoverText: String?, onOpen
                 }
             }
             KitText(tile.name, TextKind.TILE_NAME, userData = true, modifier = Modifier.padding(top = spacing.s2))
-            KitText(
-                countText, TextKind.SMALL, TextTone.MUTED, tabularDigits = true,
-                modifier = Modifier.padding(top = spacing.s1),
-            )
+            Box(Modifier.padding(top = spacing.s1)) {
+                // Only takes up its room: neither seen nor read out.
+                KitText(longestCountText, TextKind.SMALL, tabularDigits = true, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+                KitText(countText, TextKind.SMALL, TextTone.MUTED, tabularDigits = true)
+            }
         }
     }
 }

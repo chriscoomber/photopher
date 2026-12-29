@@ -52,6 +52,7 @@
         <item quantity="one">%1$s photo so far</item>
         <item quantity="other">%1$s photos so far</item>
     </plurals>
+    <string name="tile_selected_count">%1$s of %2$s selected</string>
 
     <string name="back_to">Back to %1$s</string>
     <string name="photo_position">photo %1$s of %2$s</string>
@@ -136,7 +137,6 @@
     <string name="stop_selecting">Stop selecting</string>
     <string name="selecting_help">Click photos to select or unselect them. You can go into other groups and albums and keep selecting.</string>
     <string name="not_available_while_selecting">Not available while selecting</string>
-    <string name="message_stopped_selecting">No longer selecting.</string>
 
     <string name="busy_please_wait">Please wait</string>
     <string name="first_scan_heading">Please wait: Photopher is looking for your photos.</string>

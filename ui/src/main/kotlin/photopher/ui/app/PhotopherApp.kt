@@ -87,7 +87,7 @@ import photopher.ui.nav.Where
 import photopher.ui.photo.PhotoViewState
 import photopher.ui.photo.SkiaPictureConverter
 import photopher.ui.nav.RoutedAction
-import photopher.ui.select.SelectFlow
+import photopher.ui.select.SelectedPerGroup
 import photopher.ui.select.SelectionState
 import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.MessagesState
@@ -183,7 +183,8 @@ private fun AppContent(parts: UiParts) {
         )
     }
     val albums = remember(parts) { AlbumsState(parts.snapshot, nav.section, grouping, parts.dispatchers.cpu, scope) }
-    val selecting = remember(parts) { SelectFlow(SelectionState(parts.snapshot, scope), nav, messages) }
+    val selecting = remember(parts) { SelectionState() }
+    val selectedPerGroup = remember(parts) { SelectedPerGroup(selecting.photos, parts.snapshot, grouping, parts.dispatchers.cpu, scope) }
     val albumFlow = remember(parts) { AlbumFlow(parts.albums, albums.list, nav, messages, selecting, doublePress, parts.lockState, scope) }
     val spots = remember { SameSpotGuard() }
     val focus = remember { FocusVisibility() }
@@ -285,7 +286,7 @@ private fun AppContent(parts: UiParts) {
                         }
                         LaunchedEffect(cache) { cache.followStored() }
                         MyPhotosScreen(
-                            shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow, selecting,
+                            shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, parts.snapshot, albums, albumFlow, selecting, selectedPerGroup,
                             doublePress, spots,
                             // As when a dialog closes: the button goes, and keys must still arrive.
                             onMessagePressed = focusWindow,
@@ -340,7 +341,7 @@ private fun whereIn(nav: NavState): Where = when {
 }
 
 /** Routes a key press after Welcome; true when it did something (the key is then used up). */
-private fun routeKey(event: KeyEvent, nav: NavState, photoView: PhotoViewState, selecting: SelectFlow, locked: Boolean): Boolean {
+private fun routeKey(event: KeyEvent, nav: NavState, photoView: PhotoViewState, selecting: SelectionState, locked: Boolean): Boolean {
     val where = whereIn(nav)
     val action = when {
         event.key == Key.Escape -> KeyRouting.route(BackInput.ESCAPE, where, locked, selecting.isSelecting)
@@ -353,7 +354,7 @@ private fun routeKey(event: KeyEvent, nav: NavState, photoView: PhotoViewState, 
 }
 
 /** Does [action]; true when there was one. */
-private fun act(action: RoutedAction?, nav: NavState, photoView: PhotoViewState, selecting: SelectFlow): Boolean {
+private fun act(action: RoutedAction?, nav: NavState, photoView: PhotoViewState, selecting: SelectionState): Boolean {
     when (action) {
         RoutedAction.Up -> nav.up()
         RoutedAction.Back -> photoView.back()

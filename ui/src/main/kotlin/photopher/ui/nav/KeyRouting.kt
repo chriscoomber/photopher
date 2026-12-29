@@ -29,7 +29,7 @@ sealed interface RoutedAction {
     /** Copy the photo on screen. */
     data object Copy : RoutedAction
 
-    /** End selecting; the photos ticked can be brought back. */
+    /** End selecting. */
     data object StopSelecting : RoutedAction
 
     /** Press the open dialog's safe button (Cancel, or OK in a dialog with one button). */

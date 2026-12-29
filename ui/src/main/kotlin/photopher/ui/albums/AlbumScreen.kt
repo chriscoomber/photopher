@@ -21,7 +21,7 @@ import photopher.ui.kit.AlbumHeading
 import photopher.ui.kit.EmptyStateBlock
 import photopher.ui.kit.KitScrollingGrid
 import photopher.ui.nav.NavState
-import photopher.ui.select.SelectFlow
+import photopher.ui.select.SelectionState
 import photopher.ui.shell.SameSpotGuard
 import photopher.ui.strings.Emphasis
 import photopher.ui.strings.Formats
@@ -42,7 +42,7 @@ import photopher.ui.theme.Theme
  * Nothing is drawn for the moment until the album is worked out.
  */
 @Composable
-fun AlbumScreen(id: AlbumId, state: AlbumsState, nav: NavState, selecting: SelectFlow, spots: SameSpotGuard, cache: ThumbCache, bottomRoom: Dp) {
+fun AlbumScreen(id: AlbumId, state: AlbumsState, nav: NavState, selecting: SelectionState, spots: SameSpotGuard, cache: ThumbCache, bottomRoom: Dp) {
     val open by state.open.collectAsState()
     // For a moment after going from one album to another it is still the old one.
     val album = open?.takeIf { it.id == id } ?: return
@@ -50,7 +50,7 @@ fun AlbumScreen(id: AlbumId, state: AlbumsState, nav: NavState, selecting: Selec
 }
 
 @Composable
-private fun AlbumGrid(album: AlbumView, nav: NavState, selecting: SelectFlow, spots: SameSpotGuard, cache: ThumbCache, bottomRoom: Dp) {
+private fun AlbumGrid(album: AlbumView, nav: NavState, selecting: SelectionState, spots: SameSpotGuard, cache: ThumbCache, bottomRoom: Dp) {
     val spacing = Theme.spacing
     val ticked = selecting.photos.collectAsState()
     val grid = rememberGridAt(nav.albumScroll) { nav.albumScrolled(album.id, it) }

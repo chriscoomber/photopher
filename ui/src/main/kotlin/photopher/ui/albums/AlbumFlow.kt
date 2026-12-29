@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
-import photopher.core.album.AlbumPlace
 import photopher.core.album.PhotosPut
 import photopher.core.photo.PhotoId
 import photopher.core.ports.SaveResult
@@ -16,7 +15,7 @@ import photopher.services.album.AlbumChanges
 import photopher.ui.dialogs.NameBoxState
 import photopher.ui.nav.NavState
 import photopher.ui.nav.Section
-import photopher.ui.select.SelectFlow
+import photopher.ui.select.SelectionState
 import photopher.ui.shell.ActionMessage
 import photopher.ui.shell.DoublePressGuard
 import photopher.ui.shell.InputGate
@@ -30,7 +29,7 @@ import photopher.ui.shell.savedOrReport
  *   leads to the new-album dialog, and the album is made with the photo in it, in one save. She stays on the photo, and a
  *   message in [messages] says where it went, with an **Undo** ([undo]);
  * - **Add to album…** while selecting does the same for every photo ticked in [selecting]. Once they are saved, selecting stops
- *   and the message says how many were added and how many were there already; its **Undo** also brings the selection back.
+ *   and the message says how many were added and how many were there already; its **Undo** takes out only those added.
  *   Until then, and when it can't be saved or is cancelled, she is still selecting;
  * - **Rename album** opens the name box with the album's name in it. There is no message: the name changes in front of her;
  * - **Delete album** asks first, as it has no undo. Then she is in My photos where she last was, and a message says so.
@@ -56,7 +55,7 @@ class AlbumFlow(
     private val albums: StateFlow<List<Album>>,
     private val nav: NavState,
     private val messages: MessagesState,
-    private val selecting: SelectFlow,
+    private val selecting: SelectionState,
     private val doublePress: DoublePressGuard,
     private val lockState: StateFlow<LockState>,
     private val scope: CoroutineScope,
@@ -106,18 +105,11 @@ class AlbumFlow(
         if (doublePress.accepts()) dialogState.value = nameDialog(open.what)
     }
 
-    /** [what] is saved in [album]: says so, and ends selecting. When every photo had gone meanwhile, nothing happened. */
+    /** [what] is saved in [album]: says so, and ends selecting if they were the selection. When every photo had gone meanwhile, nothing happened. */
     private fun wereAdded(what: PhotosToAdd, album: AlbumId, name: String, put: PhotosPut) {
         if (put.added.isEmpty()) return
-        val message = when (what) {
-            is PhotosToAdd.Open -> ActionMessage.AddedToAlbum(name, AlbumPlace(album, what.photo))
-            is PhotosToAdd.Selected -> {
-                // Including a photo ticked while it was being saved: Undo must not lose it.
-                val selection = selecting.finish() ?: what.photos
-                ActionMessage.SelectionAdded(name, album, put.added, put.alreadyIn.size, selection)
-            }
-        }
-        messages.showAction(message)
+        if (what is PhotosToAdd.Selected) selecting.stop()
+        messages.showAction(ActionMessage.AddedToAlbum(name, album, put.added, put.alreadyIn.size))
     }
 
     /** **Rename album** on the album [id]. Does nothing for one that is not in the library (just made, for a moment). */
@@ -170,24 +162,12 @@ class AlbumFlow(
     }
 
     /**
-     * **Undo** on [message]: the photo leaves that album only, wherever the user is now, and the message goes. The album stays.
+     * **Undo** on [message]: the photos it added leave that album only, wherever the user is now, and the message goes. The album stays.
      * Ignored while a change is being saved and for the second press of a double-click.
      */
     fun undo(message: ActionMessage.AddedToAlbum) {
         if (saving || !doublePress.accepts()) return
-        save("undo adding a photo to an album", { changes.undoAdd(message.place.album, setOf(message.place.photo)) }) { messages.dismissAction(message) }
-    }
-
-    /**
-     * **Undo** on [message]: the photos it added leave that album, those that were in it before stay, and the selection is back,
-     * in My photos when she is somewhere without selecting. Ignored as the other [undo] is.
-     */
-    fun undo(message: ActionMessage.SelectionAdded) {
-        if (saving || !doublePress.accepts()) return
-        save("undo adding photos to an album", { changes.undoAdd(message.album, message.added) }) {
-            messages.dismissAction(message)
-            selecting.bringBack(message.selection)
-        }
+        save("undo adding photos to an album", { changes.undoAdd(message.album, message.added) }) { messages.dismissAction(message) }
     }
 
     private fun openAbout(id: AlbumId, dialog: (Album) -> AlbumDialog) {

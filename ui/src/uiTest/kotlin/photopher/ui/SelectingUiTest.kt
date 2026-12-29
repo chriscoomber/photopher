@@ -3,6 +3,8 @@ package photopher.ui
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,7 +24,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performKeyInput
@@ -33,13 +34,13 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
-import java.nio.file.Path
 import java.time.LocalDateTime
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.junit.jupiter.api.AfterEach
@@ -47,11 +48,14 @@ import org.junit.jupiter.api.BeforeEach
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.appearance.Appearance
+import photopher.core.grouping.GroupKey
+import photopher.core.grouping.GroupTile
 import photopher.core.photo.PhotoId
-import photopher.core.work.LockKind
-import photopher.core.work.LockState
 import photopher.ui.albums.DIALOG_NEW_ALBUM_TAG
 import photopher.ui.albums.albumChoiceTag
+import photopher.ui.browse.GroupCell
+import photopher.ui.browse.SkiaPreviewDecoder
+import photopher.ui.browse.ThumbCache
 import photopher.ui.kit.DIALOG_MAIN_TAG
 import photopher.ui.kit.DIALOG_TAG
 import photopher.ui.kit.MESSAGE_BAR_TAG
@@ -59,6 +63,7 @@ import photopher.ui.kit.NAME_BOX_TAG
 import photopher.ui.kit.PHOTO_TILE_TAG_PREFIX
 import photopher.ui.kit.SELECTION_BAR_TAG
 import photopher.ui.kit.TOP_BAR_TAG
+import photopher.ui.kit.TileFlow
 import photopher.ui.kit.photoTileTag
 import photopher.ui.shell.ADD_FOLDER_TAG
 import photopher.ui.shell.ADD_SELECTION_TAG
@@ -67,7 +72,9 @@ import photopher.ui.shell.MY_PHOTOS_TAG
 import photopher.ui.shell.NEW_ALBUM_TAG
 import photopher.ui.shell.SELECT_TAG
 import photopher.ui.shell.STOP_SELECTING_TAG
+import photopher.ui.shell.SameSpotGuard
 import photopher.ui.shell.sideBarAlbumTag
+import photopher.ui.theme.PhotopherTheme
 
 /** Selecting photos and adding them to an album, on the whole window. */
 @OptIn(ExperimentalTestApi::class)
@@ -213,19 +220,6 @@ class SelectingUiTest {
     private fun DesktopComposeUiTest.toTop() { onNode(hasScrollToIndexAction()).performScrollToIndex(0); waitForIdle() }
 
     @Test
-    fun `what has no selecting is greyed out with a line that says so, and Add a folder is not`() = runDesktopComposeUiTest(1024, 640) {
-        start(rig())
-        assertFalse(shows("Not available while selecting"))
-        click(SELECT_TAG)
-        for (tag in listOf(NEW_ALBUM_TAG, LEFT_OUT_TAG)) onNode(hasTestTag(tag)).assertIsNotEnabled()
-        for (tag in listOf(MY_PHOTOS_TAG, ADD_FOLDER_TAG)) onNode(hasTestTag(tag)).assertIsEnabled()
-        assertTrue(shows("Not available while selecting") && shows("2 images left out"))
-        click(STOP_SELECTING_TAG)
-        for (tag in listOf(NEW_ALBUM_TAG, LEFT_OUT_TAG)) onNode(hasTestTag(tag)).assertIsEnabled()
-        assertFalse(shows("Not available while selecting"))
-    }
-
-    @Test
     fun `Show by moves under the path as a whole when it doesn't fit beside it, on one line`() = runDesktopComposeUiTest(1024, 640) {
         start(rig())
         enter("Pictures")
@@ -353,7 +347,7 @@ class SelectingUiTest {
     private fun DesktopComposeUiTest.pressAt(at: Offset) = window().performMouseInput { click(at) }
 
     @Test
-    fun `a double-click on Select or Stop selecting counts once, and its message stays`() = runDesktopComposeUiTest(1024, 640) {
+    fun `a double-click on Select or Stop selecting counts once`() = runDesktopComposeUiTest(1024, 640) {
         start(rig())
         enter("Pictures")
         doubleClickOn(SELECT_TAG)
@@ -364,7 +358,7 @@ class SelectingUiTest {
         doubleClickOn(STOP_SELECTING_TAG)
         assertFalse(selecting())
         assertFalse(there(DIALOG_TAG))
-        assertTrue(shows("No longer selecting."))
+        assertFalse(there(MESSAGE_BAR_TAG))
     }
 
     /** Two clicks at one spot, with the screen drawn in between as it is in the real window. */
@@ -390,69 +384,156 @@ class SelectingUiTest {
         assertSelected("1 photo")
     }
 
-    // ---- Stopping ----
+    // ---- What is there while selecting ----
 
     @Test
-    fun `Stop selecting offers undo, which brings the photos back, and nothing is said when none was ticked`() = runDesktopComposeUiTest(1024, 640) {
+    fun `what has no selecting is greyed out with a line that says so, and Add a folder is gone until she stops`() = runDesktopComposeUiTest(1024, 640) {
         start(rig())
-        enter("Pictures")
+        assertFalse(shows("Not available while selecting"))
         click(SELECT_TAG)
+        for (tag in listOf(NEW_ALBUM_TAG, LEFT_OUT_TAG)) onNode(hasTestTag(tag)).assertIsNotEnabled()
+        onNode(hasTestTag(MY_PHOTOS_TAG)).assertIsEnabled()
+        assertFalse(shows("Add a folder"))
+        assertTrue(shows("Not available while selecting") && shows("2 images left out"))
         click(STOP_SELECTING_TAG)
-        assertFalse(shows("No longer selecting."))
-        click(SELECT_TAG)
-        clickPhotos(1, 2)
-        click(STOP_SELECTING_TAG)
-        assertEquals(null, ticked(1))
-        press("Undo", MESSAGE_BAR_TAG)
-        assertSelected("2 photos")
-        assertEquals(true, ticked(2))
-        assertFalse(there(MESSAGE_BAR_TAG))
-        click(STOP_SELECTING_TAG)
-        click(SELECT_TAG)
-        assertFalse(there(MESSAGE_BAR_TAG), "starting again removes the message")
-        assertSelected("0 photos")
+        for (tag in listOf(NEW_ALBUM_TAG, LEFT_OUT_TAG, ADD_FOLDER_TAG)) onNode(hasTestTag(tag)).assertIsEnabled()
+        assertFalse(shows("Not available while selecting"))
     }
 
     @Test
-    fun `Escape stops selecting where she is, and the mouse's back button only goes up`() = runDesktopComposeUiTest(1024, 640) {
+    fun `where there are no photos, adding a folder is gone too, and Check them waits until she stops`() {
+        val none = snapshotOf(1, leftOut = 0)
+        val noneFound = snapshotOf(1, listOf(trackedFolder(1, pictures, "Pictures")), listOf(folderNode(10, pictures)), leftOut = 3)
+        for ((library, words) in listOf(none to "Add a folder", noneFound to "Add another folder")) runDesktopComposeUiTest(1024, 640) {
+            showApp(Rig(snapshot = MutableStateFlow(library)), startOnWelcome = false)
+            awaitUntil("the empty state") { shows(words) }
+            click(SELECT_TAG)
+            assertFalse(shows("Add a folder") || shows("Add another folder"))
+            if (library === noneFound) onNode(hasText("Check them").and(hasClickAction())).assertIsNotEnabled()
+            click(STOP_SELECTING_TAG)
+            assertTrue(shows(words))
+        }
+    }
+
+    @Test
+    fun `Check them in a message waits until she stops`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = start(rig())
+        raiseFolderAdded(rig, "Scans", photos = 0, leftOut = 3)
+        click(SELECT_TAG)
+        onNode(hasText("Check them").and(hasClickAction())).assertIsNotEnabled()
+        click(STOP_SELECTING_TAG)
+        onNode(hasText("Check them").and(hasClickAction())).assertIsEnabled()
+    }
+
+    // ---- How many are selected in each group ----
+
+    private fun group(name: String) = hasText(name).and(hasClickAction()).and(hasAnyAncestor(hasScrollToIndexAction()))
+
+    /** Whether the tile of [name] says [words] under its name. */
+    private fun DesktopComposeUiTest.assertGroupSays(name: String, words: String) {
+        awaitUntil("$name: $words") { count(group(name).and(hasText(words))) == 1 }
+    }
+
+    @Test
+    fun `a group says how many of its photos are selected, sub-groups included, however they are shown`() = runDesktopComposeUiTest(1024, 640) {
         start(rig())
+        enter("Pictures")
+        click(SELECT_TAG)
+        clickPhotos(1)
+        toTop()
+        assertGroupSays("Trip", "12 photos")
+        enter("Trip")
+        clickPhotos(201, 202)
+        press("Up to Pictures")
+        assertGroupSays("Trip", "2 of 12 selected")
+        press("Up to My photos")
+        assertGroupSays("Pictures", "3 of 102 selected")
+        press("Date taken")
+        assertGroupSays("2019", "3 of 102 selected")
+        press("2019")
+        assertGroupSays("September", "3 of 102 selected")
+        click(STOP_SELECTING_TAG)
+        assertGroupSays("September", "102 photos")
+    }
+
+    @Test
+    fun `a tick on the same screen changes the groups that hold the photo and draws no other tile again`() = runDesktopComposeUiTest(1024, 640) {
+        // Two years, and the photo ticked is loose beside them but in neither; then an album photo changes one year from elsewhere.
+        val rig = start(rig(album(1, "Holiday", 1, 2)))
+        rig.snapshot.update { library ->
+            library.copy(version = 2, photos = library.photos.mapValues { (id, photo) -> if (id.value > 200) photo.copy(takenAt = taken(1).plusYears(1)) else photo })
+        }
+        press("Date taken")
+        awaitUntil("the years") { shows("2020") }
+        click(sideBarAlbumTag(AlbumId(1)))
+        awaitUntil("the album") { shows("Album: Holiday") }
+        select(1)
+        click(MY_PHOTOS_TAG)
+        assertGroupSays("2019", "1 of 90 selected")
+        assertGroupSays("2020", "12 photos")
+        val drawn = drawnDuring { click(STOP_SELECTING_TAG); assertGroupSays("2019", "90 photos") }
+        assertEquals(1, drawn.count { it.contains(".GroupTileView ") }, "group tiles drawn again")
+        assertEquals(0, drawn.count { it.contains(".LevelGrid ") }, "grids drawn again")
+    }
+
+    @Test
+    fun `a group's tile keeps its height however many are selected, also with larger text`() {
+        for (larger in listOf(false, true)) for (photos in listOf(1, 12, 120, 1_200, 12_000, 120_000)) runDesktopComposeUiTest(1024, 640) {
+            val key = GroupKey.Year(2019)
+            val selected = mutableStateOf(emptyMap<GroupKey, Int>())
+            setContent {
+                val cache = remember { ThumbCache(FakeStore(), SkiaPreviewDecoder(Dispatchers.Unconfined), Dispatchers.Unconfined) }
+                PhotopherTheme(Appearance.DEFAULT.copy(largerText = larger)) {
+                    TileFlow(listOf(GroupTile(key, "2019", photos, emptyList(), place = null))) { GroupCell(it, false, selected, SameSpotGuard(), cache) {} }
+                }
+            }
+            fun height() = onNode(hasText("2019")).fetchSemanticsNode().size.height
+            val before = height()
+            for (count in listOf(1, photos / 2, photos).filter { it > 0 }) {
+                selected.value = mapOf(key to count)
+                waitForIdle()
+                assertTrue(shows("%,d of %,d selected".format(count, photos)))
+                assertEquals(before, height(), "larger $larger, $count of $photos")
+            }
+        }
+    }
+
+    private fun DesktopComposeUiTest.press(words: String) { onNode(hasText(words).and(hasClickAction())).performMouseInput { click() }; later() }
+
+    // ---- Stopping ----
+
+    @Test
+    fun `Stop selecting and Escape end it at once with no message, where she is, and nothing stays ticked`() {
+        for (escape in listOf(false, true)) runDesktopComposeUiTest(1024, 640) {
+            start(rig())
+            enter("Pictures")
+            click(SELECT_TAG)
+            clickPhotos(1, 2)
+            if (escape) key(Key.Escape) else click(STOP_SELECTING_TAG)
+            assertFalse(selecting())
+            assertFalse(there(MESSAGE_BAR_TAG))
+            assertEquals(null, ticked(1), "still in the same group")
+            click(SELECT_TAG)
+            assertSelected("0 photos")
+        }
+    }
+
+    @Test
+    fun `the mouse's back button goes up and keeps selecting, and does nothing in an album`() = runDesktopComposeUiTest(1024, 640) {
+        start(rig(album(1, "Holiday", 1)))
+        fun back() { window().performMouseInput { click(position = center, button = MouseButton(BACK_BUTTON)) }; later() }
         enter("Pictures")
         enter("Trip")
         click(SELECT_TAG)
         clickPhotos(201)
-        window().performMouseInput { click(position = center, button = MouseButton(BACK_BUTTON)) }
-        later()
-        awaitUntil("the folder above") { shows("Photos in this folder") || shows("Trip") }
+        back()
+        awaitUntil("the folder above") { shows("Trip") && shows("Photos in this folder") }
         assertSelected("1 photo")
-        key(Key.Escape)
-        assertFalse(selecting())
-        assertTrue(shows("No longer selecting."))
-        assertEquals(null, ticked(1), "still in the same group")
-    }
-
-    @Test
-    fun `undo from a photo and from the images left out goes to My photos where she was`() {
-        for (leftOut in listOf(false, true)) runDesktopComposeUiTest(1024, 640) {
-            start(rig(album(1, "Holiday", 1)))
-            enter("Pictures")
-            click(SELECT_TAG)
-            clickPhotos(1, 40)
-            click(STOP_SELECTING_TAG)
-            val before = firstInView()
-            if (leftOut) {
-                click(LEFT_OUT_TAG)
-            } else {
-                click(sideBarAlbumTag(AlbumId(1)))
-                awaitUntil("the album") { shows("Album: Holiday") }
-                clickPhotos(1)
-            }
-            awaitUntil("a screen without the bars") { !there(TOP_BAR_TAG) }
-            press("Undo", MESSAGE_BAR_TAG)
-            awaitUntil("the group") { tilesInView().isNotEmpty() }
-            assertEquals(before, firstInView())
-            assertSelected("2 photos")
-            assertEquals(1, count(hasText("Up to My photos").and(hasClickAction())))
-        }
+        click(sideBarAlbumTag(AlbumId(1)))
+        awaitUntil("the album") { shows("Album: Holiday") }
+        back()
+        assertTrue(shows("Album: Holiday"))
+        assertSelected("1 photo")
     }
 
     @Test
@@ -490,7 +571,7 @@ class SelectingUiTest {
     private fun DesktopComposeUiTest.select(vararg ids: Long) { click(SELECT_TAG); clickPhotos(*ids) }
 
     @Test
-    fun `adding says how many were added and how many were there, and undo takes out only those and selects all again`() = runDesktopComposeUiTest(1024, 640) {
+    fun `adding says how many were added and how many were there, and undo takes out only those`() = runDesktopComposeUiTest(1024, 640) {
         val rig = start(rig(album(1, "Holiday", 1, 2, 3), album(2, "Everything", *(1L..12L).toList().toLongArray())))
         enter("Pictures")
         select(*(1L..12L).toList().toLongArray())
@@ -502,10 +583,10 @@ class SelectingUiTest {
         awaitUntil("the message") { shows("Added 9 photos to Holiday. 3 were already in it.") }
         assertFalse(selecting())
         press("Undo", MESSAGE_BAR_TAG)
-        awaitUntil("the selection") { there(SELECTION_BAR_TAG) }
-        assertSelected("12 photos")
+        awaitUntil("the undo") { !there(MESSAGE_BAR_TAG) }
+        assertFalse(selecting())
+        assertEquals(1, count(hasText("Up to My photos").and(hasClickAction())), "still in the same group")
         assertEquals(setOf(1L, 2L, 3L), rig.snapshot.value.albums.getValue(AlbumId(1)).photos.map { it.value }.toSet())
-        assertFalse(there(MESSAGE_BAR_TAG))
     }
 
     @Test
@@ -563,36 +644,6 @@ class SelectingUiTest {
         assertFalse(shows("Added", substring = true))
     }
 
-    // ---- Adding a folder ----
-
-    @Test
-    fun `Escape closes the add-folder dialog first, and adding a folder from the selection bar keeps the selection`() = runDesktopComposeUiTest(1024, 640) {
-        val rig = start(rig().also { it.picker.next = Path.of("C:\\Scans") })
-        enter("Pictures")
-        select(1, 2)
-        click(ADD_FOLDER_TAG)
-        awaitUntil("the dialog") { there(DIALOG_TAG) }
-        key(Key.Escape)
-        assertFalse(there(DIALOG_TAG))
-        assertSelected("2 photos")
-        assertEquals(emptyList(), rig.adding.added.toList())
-        click(ADD_FOLDER_TAG)
-        awaitUntil("the dialog again") { there(DIALOG_TAG) }
-        click(DIALOG_MAIN_TAG)
-        awaitUntil("the add") { rig.adding.added.isNotEmpty() }
-        mainClock.autoAdvance = false
-        rig.lock.value = lockedAt(0, kind = LockKind.FOLDER_ADDED)
-        awaitUntil("the lock") { count(hasTestTag(STOP_SELECTING_TAG).and(isEnabled())) == 0 }
-        assertSelected("2 photos")
-        rig.snapshot.update { it.copy(version = 2, photos = it.photos + (PhotoId(300) to photoSummary(300, 20, "new.jpg"))) }
-        rig.lock.value = LockState.Idle
-        awaitUntil("the lock to end") { count(hasTestTag(STOP_SELECTING_TAG).and(isEnabled())) == 1 }
-        mainClock.autoAdvance = true
-        waitForIdle()
-        assertSelected("2 photos")
-        assertEquals(listOf(true, true, false), listOf(1L, 2L, 3L).map { ticked(it) })
-    }
-
     // ---- The path row ----
 
     @Test
@@ -628,64 +679,6 @@ class SelectingUiTest {
         onNode(hasText("Up to ${names[2]}")).assertIsNotDisplayed()
         open(names[4])
         onNode(hasText("Up to ${names[3]}")).assertIsDisplayed()
-    }
-
-    // ---- During a lock ----
-
-    @Test
-    fun `after a folder was added while selecting she is still selecting, and Check them waits until she stops`() = runDesktopComposeUiTest(1024, 640) {
-        val rig = start(rig())
-        enter("Pictures")
-        select(1, 2)
-        raiseFolderAdded(rig, "Scans", photos = 0, leftOut = 3)
-        assertSelected("2 photos")
-        onNode(hasText("Check them").and(hasClickAction())).assertIsNotEnabled()
-        click(STOP_SELECTING_TAG)
-        onNode(hasText("Check them").and(hasClickAction())).assertIsEnabled()
-    }
-
-    @Test
-    fun `in an album the mouse's back button does nothing, and undo of an add from the photo view goes to My photos`() = runDesktopComposeUiTest(1024, 640) {
-        val rig = start(rig(album(1, "Holiday", 1, 2, 3), album(2, "Pets")))
-        click(sideBarAlbumTag(AlbumId(1)))
-        awaitUntil("the album") { shows("Album: Holiday") }
-        select(1, 2)
-        window().performMouseInput { click(position = center, button = MouseButton(BACK_BUTTON)) }
-        later()
-        assertTrue(shows("Album: Holiday"))
-        assertSelected("2 photos")
-        click(ADD_SELECTION_TAG)
-        click(albumChoiceTag(AlbumId(2)))
-        awaitUntil("the message") { shows("Added 2 photos to Pets.") }
-        clickPhotos(3)
-        awaitUntil("the photo view") { !there(TOP_BAR_TAG) }
-        press("Undo", MESSAGE_BAR_TAG)
-        awaitUntil("the selection") { there(SELECTION_BAR_TAG) }
-        assertSelected("2 photos")
-        assertFalse(shows("Album: Holiday"))
-        assertEquals(emptySet(), rig.snapshot.value.albums.getValue(AlbumId(2)).photos)
-    }
-
-    @Test
-    fun `during a lock the bar stays and does nothing, and a ticked photo that went is no longer ticked`() = runDesktopComposeUiTest(1024, 640) {
-        val rig = start(rig())
-        enter("Pictures")
-        select(1, 2, 3)
-        mainClock.autoAdvance = false
-        rig.lock.value = lockedAt(0)
-        awaitUntil("the lock") { count(hasTestTag(STOP_SELECTING_TAG).and(isEnabled())) == 0 }
-        assertSelected("3 photos")
-        window().performKeyInput { pressKey(Key.Escape) }
-        onNode(tile(4)).performMouseInput { click() }
-        repeat(5) { mainClock.advanceTimeByFrame() }
-        assertSelected("3 photos")
-        rig.snapshot.update { it.copy(version = 2, photos = it.photos - PhotoId(2)) }
-        rig.lock.value = LockState.Idle
-        awaitUntil("the smaller selection") { shows("2 photos selected") }
-        mainClock.autoAdvance = true
-        waitForIdle()
-        assertTrue(selecting())
-        assertFalse(there(MESSAGE_BAR_TAG), "nothing is said about it")
     }
 
     private companion object {

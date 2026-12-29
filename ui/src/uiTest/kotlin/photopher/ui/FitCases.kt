@@ -6,6 +6,7 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -475,27 +476,39 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "selecting in a folder with photos ticked", false,
         uiTexts = listOf(
-            "Selecting photos", "3 photos selected", "Add to album…", "Stop selecting", "Add a folder", "Show by:", "Not available while selecting",
+            "Selecting photos", "3 photos selected", "Add to album…", "Stop selecting", "Show by:", "Not available while selecting",
             "Click photos to select or unselect them. You can go into other groups and albums and keep selecting.",
         ),
-        userTexts = listOf(PICTURES), clickables = 14, enter = listOf("Pictures"), act = { selectPhotos(1, 2, 3) },
+        userTexts = listOf(PICTURES), clickables = 13, enter = listOf("Pictures"), act = { selectPhotos(1, 2, 3) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().copy(leftOutCount = 2))) },
+    FitCase(
+        "selecting at the groups with photos ticked in one", false,
+        uiTexts = listOf("Selecting photos", "3 photos selected", "3 of 43 selected"), userTexts = listOf("Pictures"), clickables = 9, enter = listOf("Pictures"),
+        act = {
+            selectPhotos(1, 2, 3)
+            // The mouse's back button goes up, whatever the language.
+            onRoot().performMouseInput { click(center, androidx.compose.ui.test.MouseButton(3)) }
+            awaitUntil("the group") { onAllNodes(hasText("Pictures").and(hasClickAction())).fetchSemanticsNodes().isNotEmpty() }
+            mainClock.advanceTimeBy(600)
+            waitForIdle()
+        },
+    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "selecting three folders deep with nothing ticked", false,
         uiTexts = listOf("Selecting photos", "0 photos selected", "Stop selecting", "Show by:"),
-        userTexts = listOf("$LONG_NAME three"), clickables = 13, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
+        userTexts = listOf("$LONG_NAME three"), clickables = 12, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
         act = { selectPhotos() },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(deepLibrary())) },
     FitCase(
         "selecting in an album with a long name", false,
         uiTexts = listOf("Selecting photos", "2 photos selected", "Stop selecting", "Album: $LONGEST_ALBUM_NAME"),
-        userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 7, act = { openAlbum(1); selectPhotos(1, 2) },
+        userTexts = listOf(LONGEST_ALBUM_NAME), clickables = 6, act = { openAlbum(1); selectPhotos(1, 2) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, *(1L..40L).toList().toLongArray())))) },
     FitCase(
         "adding a selection with thirty albums with long names, one holding it", false,
         uiTexts = listOf("Add 1 photo to which album?", "New album…", "Already in this album", "Cancel"), userTexts = emptyList(),
-        // The window: the side bar's 33, three on the selection bar, three of Show by, Up, the path and three folders. The dialog: 31 rows and Cancel.
-        clickables = 76, enter = listOf("Pictures"), act = { selectPhotos(1); addSelection() },
+        // The window: the side bar's 33, two on the selection bar, three of Show by, Up, the path and three folders. The dialog: 31 rows and Cancel.
+        clickables = 75, enter = listOf("Pictures"), act = { selectPhotos(1); addSelection() },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(*longAlbums(30, holding = 1)))) },
     FitCase(
         "after adding a selection to an album with the longest name", false,
@@ -507,15 +520,6 @@ val fitCases: List<FitCase> = listOf(
             awaitMessageAtTop()
         },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, 1)))) },
-    FitCase(
-        "after stopping with photos ticked", false,
-        uiTexts = listOf("No longer selecting.", "Undo", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 15, enter = listOf("Pictures"),
-        act = {
-            selectPhotos(1, 2)
-            onNode(hasTestTag(photopher.ui.shell.STOP_SELECTING_TAG)).performClick()
-            awaitMessageAtTop()
-        },
-    ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "My photos after an album with the longest name was deleted", false,
         uiTexts = listOf("OK", "Photos in this folder", "No albums yet."), userTexts = listOf(PICTURES), clickables = 14, enter = listOf("Pictures"),
