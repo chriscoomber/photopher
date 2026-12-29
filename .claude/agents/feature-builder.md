@@ -59,6 +59,9 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    - **Check the fit as soon as you add a photo view button.** Run
      `./gradlew :ui:uiTest --tests "*PhotoViewFitUiTest"` straight away, before building more on the
      new layout. It checks that everything still fits in a small window with larger text.
+   - **Check long words as soon as you add a button to a shared bar** (the top bar, the path row, the
+     selecting bar). Run `./gradlew :ui:uiTest --tests "*PseudoLanguageUiTest"` straight after the first
+     layout. It takes about a minute, and finds squeezed buttons before the full UI run does.
 5. **Green build.** Run the build and tests so they really execute:
    `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` and
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
