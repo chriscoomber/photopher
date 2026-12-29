@@ -50,11 +50,14 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
    prescribes for this feature.
    - **Look at the screens you changed.** When the feature adds or changes a screen or dialog, draw
      only those states with `./gradlew :ui:screenSheets -Pstates="part of a name,another"` and look
-     at the pictures in `ui/build/screen-sheets`, once near the end. The fit tests miss faults that
-     are plain to see. Draw a state again only if you fixed something in it.
+     at the pictures in `ui/build/screen-sheets`, as soon as a new layout exists, before building on
+     it. Look at the finished states once more near the end. The fit tests miss faults that are
+     plain to see. Otherwise draw a state again only if you fixed something in it.
 5. **Green build.** Run the build and tests so they really execute:
    `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` and
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
+   On the owner's machine the UI tests take about 4 minutes and the full `check` about 7. If a run
+   goes well past that, look for a hang instead of waiting.
 6. **Run the app on a small library, safely.** Start the app once against a **temp copy** of the
    throwaway library that the last feature's owner check left: the newest folder in
    `build/owner-check/` that holds `appdata` and `pictures`. The app finds its data folder as
