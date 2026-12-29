@@ -227,9 +227,9 @@ class FakeAdding(@Volatile var namesInUse: List<String> = emptyList()) : FolderA
     }
 }
 
-/** A settings file in memory that starts with [showBy]; while [full], no save works. */
-class FakeSettings(showBy: ShowBy) : SettingsFile {
-    @Volatile var content = Settings(showBy)
+/** A settings file in memory that starts with [showBy] and [explainFullWindow]; while [full], no save works. */
+class FakeSettings(showBy: ShowBy, explainFullWindow: Boolean = true) : SettingsFile {
+    @Volatile var content = Settings(showBy, explainFullWindow)
         private set
     @Volatile var full = false
 
@@ -407,6 +407,7 @@ class Rig(
     val adding: FakeAdding = FakeAdding(),
     val outcomes: MutableSharedFlow<LockOutcome> = MutableSharedFlow(extraBufferCapacity = 16),
     showBy: ShowBy = ShowBy.FOLDER,
+    explainFullWindow: Boolean = true,
     leftOut: List<LeftOutFolder> = emptyList(),
     fileNames: Map<Long, String> = emptyMap(),
 ) {
@@ -415,7 +416,7 @@ class Rig(
     private val places = FakeAlbumPlaces(snapshot.value.albums.values)
     val marks = FakeMarks(snapshot, review, places, facts::nameOf)
     val albums = FakeAlbums(snapshot, places)
-    val settingsFile = FakeSettings(showBy)
+    val settingsFile = FakeSettings(showBy, explainFullWindow)
 
     fun parts(startOnWelcome: Boolean) = UiParts(
         tracking, adding, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),

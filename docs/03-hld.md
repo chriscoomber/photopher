@@ -1171,7 +1171,8 @@ search add their own sources later).
   action (with whether the main one works now).
 - **C-KeyRouting**: with a dialog open, Escape is its safe action and, in its name box, Enter is its
   main action when that is not greyed out (elsewhere Enter presses the control with the focus, see "The keyboard in
-  a dialog"); nothing else routes. During a lock neither does anything. This comes first in
+  a dialog"). The mouse's back button is the same as Escape, wherever the pointer is. Nothing else routes, except the
+  left and right arrows in the full window explanation, which close it and step. During a lock neither does anything. This comes first in
   the Escape order (ux.md 4.2 rule 9) and applies on Welcome too.
 - **The add-a-folder flow** (a state holder in C-BrowseUi, used by the top bar and the empty states):
   picker, `checkAdd`, then D-13 or D-16 (C-NameRules checks the name as she types), then
@@ -1193,7 +1194,7 @@ search add their own sources later).
   message below it. The order is one rule over every kind of notice, including those later features
   raise. The set of notices is closed (sealed), so each feature that adds one must give it its row in
   the message bar or the build fails. Other buttons on a notice (**Show them**) leave it in place.
-  Holding notices back in full window mode comes with that mode.
+  In full window mode the message area isn't drawn: what is in it, or raised meanwhile, shows on leaving.
 - **C-AfterChange, its first part**: it follows the work queue's outcomes and turns a finished
   FolderAdded into M-19 from the scanner's summary: photos found (with **Show them**), nothing
   found, or already in Photopher inside the named folder. **Show them** closes any open photo and
@@ -1308,6 +1309,33 @@ search add their own sources later).
   the photos had moved under the pointer in between, as by a scroll. So nothing that ticks, and neither
   **Select** nor **Stop selecting**, may use the double-press guard. That guard now also covers the bars over the photos, as
   D-01 can cover them.
+
+**What full window mode builds of the UI.**
+- **C-Nav** also holds whether the open photo fills the window. It never does without an open photo, so whatever
+  closes the photo view (its photo gone, another place) ends the mode too. Settings is a fourth kind of side bar
+  place; there Escape and the back button do nothing.
+- **C-FullWindowUi** has no set of photos of its own. It steps through `PhotoSteps`, a small interface of the photo
+  view, whose answer says whether there was a photo on that side, none, or none on either side (M-23's three
+  wordings). So a new set of photos needs building in the photo view only. It draws the photo view's picture, boxes
+  and prefetching, at the window's size.
+- **Every quick step counts**: a step starts from the photo last stepped to, not from the one drawn. No step, and
+  neither the hold after a dialog nor the double-press guard, waits for anything in the mode, also just after D-14.
+- `EdgeControlsState` holds which edge control is in, with the 300 ms before it goes; `EdgeStrips` is the pure rule
+  for where the pointer counts as near an edge.
+- **C-Shell**: the screen in the mode replaces the side bar and content; their scroll positions are kept for the
+  return. A second press at the same spot within half a second of entering or leaving is ignored, so a double-click on
+  **Show in full window** can't act on what comes under the pointer, nor one on **Leave full window**.
+- **C-KeyRouting**: full window mode comes after selecting and before Back in the Escape order. The controls in the mode
+  take no keyboard focus, so Tab, Enter and Space do nothing there. The back button is seen before any control
+  under the pointer, on Welcome's dialogs too.
+- **D-14** is an ordinary dialog to the window root and the keyboard, but has no scrim, and the controls of the mode
+  stay usable around it. D-15 must come above it.
+- **C-SettingsUi**: the page as sections, of which this builds Full window and About. Later settings add a section each.
+- **C-Prefs**: the choice is saved before it counts. When that fails, D-14 still closes and shows again next time.
+- **C-Kit**: a button's words may wrap, with ordinary line spacing and padding, so **‹ Back to …** fits any album's name.
+  With **Show in full window** the photo view's buttons take two lines more often. So that they stay clear of the message
+  bar with a very long name and larger text, the photo area may shrink to 112 there (the style guide's 160 was
+  "never reached" before). Narrow Previous and Next grow together when their words wrap.
 
 #### ai (AI edition only)
 
@@ -1619,9 +1647,11 @@ The same place on a different drive can be a separate tracked folder (REQ-SCAN-0
 | The photo view's last **Not a photo**, for its Undo | C-Messages (in M-35) | While M-35 shows |
 | The photos last added to or taken out of an album, for its Undo | C-Messages (in M-02 or M-03) | While that message shows |
 | The album on screen, and its scroll position while one of its photos is open | C-Nav | While that album is showing |
-| Show by, the place in it, scroll positions, the open photo and the level it was opened from | C-Nav | Process (Show by also in settings) |
+| Show by, the place in it, scroll positions, the open photo, the level it was opened from and whether it fills the window | C-Nav | Process (Show by also in settings) |
 | Prefetched pictures (at most three) | C-PhotoAccess | Process |
 | Selection, messages | C-Selection, C-Messages | Process |
+| D-14 and M-23 while open | C-FullWindowUi | One visit to full window mode |
+| "Done." after asking for D-14 again | C-SettingsUi | While Settings is showing |
 | Pending edit (Stretch) | C-Edit | Edit session |
 
 ### 3.6 Schema changes before and after the first release
@@ -2116,7 +2146,7 @@ already. Its **Undo** takes out only those added, in one write, and leaves her w
 
 C-PhotoUi asks for the photo sequence (from C-Grouping, the album or the search result) and asks
 C-PhotoAccess for the picture at the display size, with the previous and next photos prefetched.
-Full window mode reuses the sequence and position. The sequence is recomputed from each new
+Full window mode steps through the photo view's own sequence and position (2.3), so leaving shows the photo reached. The sequence is recomputed from each new
 snapshot.
 
 ```mermaid
@@ -2710,7 +2740,7 @@ and an atomic move.
 | Show by | Folder, DateTaken, Camera, Country | Folder | REQ-BROWSE-03, REQ-SETTINGS-02 |
 | Text size | FollowComputer, UserChoice(Normal / Larger) | FollowComputer | REQ-NFR-USE-07, 11 |
 | High contrast | FollowComputer, UserChoice(Off / On) | FollowComputer | REQ-NFR-USE-08, 11 |
-| Full window explanation | Show, DontShow | Show | REQ-BROWSE-11, REQ-SETTINGS-04 |
+| Full window explanation | true, false (`explainFullWindow`) | true (shown) | REQ-BROWSE-11, REQ-SETTINGS-04 |
 
 These four are exactly the settings REQ-NFR-REL-02 resets to defaults when they are damaged with no
 usable backup. Previews have one fixed quality, with no setting (6.6, REQ-NFR-DISK-01).
@@ -3331,7 +3361,8 @@ albums, clipboard, rename and stop tracking, marks, tagging and repair.
 
 ### 7.3 UI tests
 
-Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake services.
+Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake services. End to end, the choice about D-14
+lasts over a restart, both ways.
 
 - **Flows**:
   - the main paths and UI variations of each UX flow;
@@ -3340,7 +3371,11 @@ Compose Multiplatform UI testing (`runComposeUiTest`) on JUnit 5, with fake serv
   - message stacking order, including M-25 to M-29, M-31 and M-32, and holding notices back in
     full window mode (3.5);
   - Up versus Back;
-  - full window keys, strips and M-23; D-14;
+  - full window mode: the photo's place and size in the window, stepping in each kind of set, quick steps, the edge
+    controls and their 300 ms in virtual time, M-23's three wordings and what removes it, every way of closing D-14
+    and of leaving, and the same scroll position after Back;
+  - the back button in every dialog, over its name box and beside it, on Welcome, while selecting and during a lock;
+  - Settings: the three states of the explanation, a full disk, a lock, and Undo of a selection pressed there;
   - browsing by folder: into tiles and chains, path parts, Up, Escape and the mouse back button,
     the scroll position kept per level, hover text, and previews filling in while a folder of
     several thousand photos is scrolled, with the loads of cells scrolled away cancelled (a fake

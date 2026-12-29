@@ -92,6 +92,30 @@ data class PhotoScreen(
     val canCopy: Boolean get() = picture !is PictureView.Damaged
 }
 
+/** What came of a step to the photo beside the open one. */
+enum class StepResult {
+    /** It is open now. */
+    STEPPED,
+
+    /** There is none on that side. */
+    AT_END,
+
+    /** There is none on either side. */
+    ONLY_PHOTO,
+
+    /** No photo is open, or its place among the others is still being worked out, for a moment. */
+    NOT_READY,
+}
+
+/** Stepping through the photos the open one was opened from, in the order shown. Main thread only. */
+interface PhotoSteps {
+    /** Opens the photo before the open one, if there is one. */
+    fun previous(): StepResult
+
+    /** Opens the photo after the open one, if there is one. */
+    fun next(): StepResult
+}
+
 /** Turns a decoded picture into something Compose can draw. */
 fun interface PictureConverter {
     /** [picture] as a bitmap. */
@@ -142,7 +166,7 @@ class PhotoViewState(
     private val cpu: CoroutineDispatcher,
     private val scope: CoroutineScope,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
-) {
+) : PhotoSteps {
     /** Where the open photo sits in its group, worked out from one snapshot. */
     private data class Placed(
         val open: OpenPhoto,
@@ -198,11 +222,9 @@ class PhotoViewState(
         }
     }
 
-    /** Steps to the previous photo of the group; nothing at the first. */
-    fun previous() = stepBy(-1)
+    override fun previous(): StepResult = stepBy(-1)
 
-    /** Steps to the next photo of the group; nothing at the last. */
-    fun next() = stepBy(1)
+    override fun next(): StepResult = stepBy(1)
 
     /** Leaves the photo view for the group it was opened from. */
     fun back() = nav.closePhoto()
@@ -328,11 +350,15 @@ class PhotoViewState(
         }
     }
 
-    private fun stepBy(offset: Int) {
-        val place = placed.value ?: return
-        val index = place.sequence.indexOf(place.open.photo)
-        if (index < 0) return
-        place.sequence.getOrNull(index + offset)?.let(nav::stepTo)
+    private fun stepBy(offset: Int): StepResult {
+        val place = placed.value ?: return StepResult.NOT_READY
+        // From the photo last stepped to, whose place may still be being worked out: quick steps must all count.
+        val open = nav.photo.value?.takeIf { it.from == place.open.from } ?: return StepResult.NOT_READY
+        val index = place.sequence.indexOf(open.photo)
+        if (index < 0) return StepResult.NOT_READY
+        val beside = place.sequence.getOrNull(index + offset) ?: return if (place.sequence.size == 1) StepResult.ONLY_PHOTO else StepResult.AT_END
+        nav.stepTo(beside)
+        return StepResult.STEPPED
     }
 
     private fun place(snapshot: LibrarySnapshot, open: OpenPhoto): Placed? {

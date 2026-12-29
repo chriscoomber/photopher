@@ -86,4 +86,19 @@ class SameSpotGuardTest {
         // And the one that counted last is what the next is held against.
         assertTrue(press(here, 550, selecting = true))
     }
+
+    @Test
+    fun `the second press after one that opened or left full window mode is ignored everywhere, but not one elsewhere`() {
+        for (fullWindow in listOf(false, true)) {
+            val guard = SameSpotGuard()
+            assertFalse(guard.ignoresPress(here, 0, selecting = false, 8f, fullWindow))
+            assertTrue(guard.ignoresPress(here, 200, selecting = false, 8f, !fullWindow))
+            assertFalse(guard.ignoresPress(here + Offset(50f, 0f), 250, selecting = false, 8f, !fullWindow))
+        }
+    }
+
+    @Test
+    fun `quick presses on Next in full window mode all count`() {
+        for (millis in 0L..1000L step 100) assertFalse(guard.ignoresPress(here, millis, selecting = false, 8f, fullWindow = true))
+    }
 }

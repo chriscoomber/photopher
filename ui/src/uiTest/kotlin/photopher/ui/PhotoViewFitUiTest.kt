@@ -21,6 +21,7 @@ import photopher.core.appearance.Appearance
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 import photopher.ui.albums.albumChoiceTag
+import photopher.ui.photo.SHOW_IN_FULL_WINDOW_TAG
 import photopher.ui.photo.TAKE_OUT_OF_ALBUM_TAG
 import photopher.ui.kit.MESSAGE_BAR_TAG
 import photopher.ui.kit.PHOTO_AREA_TAG
@@ -105,6 +106,14 @@ class PhotoViewFitUiTest {
         )
     }
 
+    /** The [buttons] are 12 apart, and the last, which is no action on the photo, is 24 from the one before on the same line. */
+    private fun assertApart(buttons: List<Rect>) {
+        for ((before, after) in buttons.zipWithNext()) {
+            val gap = if (after == buttons.last()) 23f else 11f
+            assertTrue(after.left >= before.right + gap || after.top >= before.bottom + 11f, "the buttons at $before and $after are too close")
+        }
+    }
+
     private fun DesktopComposeUiTest.checkFits(narrow: Boolean, appearance: Appearance, variant: Variant, words: Words): Rect {
         val width = windowWidth(narrow, appearance)
         val rig = Rig(snapshot = MutableStateFlow(library()), fileNames = if (variant == Variant.TAKEN_OUT) mapOf(2L to longFile) else emptyMap())
@@ -125,15 +134,16 @@ class PhotoViewFitUiTest {
         assertInside("Not a photo", notAPhoto, width)
         val add = boundsOf(clickableWith(words.addToAlbum))
         assertInside("Add to album", add, width)
-        for ((before, after) in listOf(copy to add, add to notAPhoto)) {
-            assertTrue(after.left >= before.right + 11f || after.top >= before.bottom + 11f, "the buttons at $before and $after are not 12 apart")
-        }
+        val fullWindow = boundsOf(hasTestTag(SHOW_IN_FULL_WINDOW_TAG))
+        assertInside("Show in full window", fullWindow, width)
+        assertApart(listOf(copy, add, notAPhoto, fullWindow))
         if (variant.message) {
             val bar = boundsOf(hasTestTag(MESSAGE_BAR_TAG))
             assertInside("the message bar", bar, width)
             assertTrue(copy.bottom <= bar.top, "Copy picture ($copy) is under the message bar ($bar)")
             assertTrue(add.bottom <= bar.top, "Add to album ($add) is under the message bar ($bar)")
             assertTrue(notAPhoto.bottom <= bar.top, "Not a photo ($notAPhoto) is under the message bar ($bar)")
+            assertTrue(fullWindow.bottom <= bar.top, "Show in full window ($fullWindow) is under the message bar ($bar)")
             if (variant == Variant.TAKEN_OUT) assertInside("Undo", boundsOf(clickableWith(words.undo)), width)
             assertInside("OK", boundsOf(clickableWith(words.ok)), width)
         }
@@ -211,13 +221,20 @@ class PhotoViewFitUiTest {
         val bar = boundsOf(hasTestTag(MESSAGE_BAR_TAG))
         assertInside("the message bar", bar, width)
         assertInside("Back", boundsOf(clickableWith(words.back)), width)
-        val buttons = listOf(clickableWith(words.copyPicture), clickableWith(words.addToAlbum), hasTestTag(TAKE_OUT_OF_ALBUM_TAG)).map { boundsOf(it) }
-        for (bounds in buttons) {
+        val buttons = listOf(clickableWith(words.copyPicture), clickableWith(words.addToAlbum), hasTestTag(TAKE_OUT_OF_ALBUM_TAG), hasTestTag(SHOW_IN_FULL_WINDOW_TAG)).map { boundsOf(it) }
+        // The made-up language's longer words, with the widest name and larger text, leave no room for the last button beside a
+        // message in the narrow layout: it has to be scrolled to, and then it is clear of the message. Real words always fit.
+        val scrollsToLast = words == Words.PSEUDO && width == FIT_WIDTH && buttons.last().bottom > bar.top
+        for (bounds in if (scrollsToLast) buttons.dropLast(1) else buttons) {
             assertInside("a button", bounds, width)
             assertTrue(bounds.bottom <= bar.top, "the button at $bounds is under the message bar ($bar)")
         }
-        for ((before, after) in buttons.zipWithNext()) {
-            assertTrue(after.left >= before.right + 11f || after.top >= before.bottom + 11f, "the buttons at $before and $after are not 12 apart")
+        assertApart(buttons)
+        if (scrollsToLast) {
+            val last = onNode(hasTestTag(SHOW_IN_FULL_WINDOW_TAG))
+            last.performScrollTo()
+            assertTrue(boundsOf(hasTestTag(SHOW_IN_FULL_WINDOW_TAG)).bottom <= bar.top, "the last button can't be scrolled clear of the message")
+            onNode(hasTestTag(TAKE_OUT_OF_ALBUM_TAG)).performScrollTo()
         }
         assertEquals(0, onAllNodes(clickableWith(words.notAPhoto)).fetchSemanticsNodes().size)
         for (button in listOf(words.undo, words.ok)) assertInside(button, boundsOf(clickableWith(button)), width)

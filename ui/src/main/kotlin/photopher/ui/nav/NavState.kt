@@ -30,6 +30,9 @@ sealed interface Section {
 
     /** The album [id]. */
     data class Album(val id: AlbumId) : Section
+
+    /** Settings. */
+    data object Settings : Section
 }
 
 /** What a photo was opened from: whose photos the photo view steps through, and where Back goes. */
@@ -61,11 +64,12 @@ data class OpenPhoto(val from: PhotoSource, val photo: PhotoId)
  * and a path that changed shape (a chain that split or formed) is taken from the level worked out.
  *
  * Images left out keeps nothing here: going there closes an open photo and leaves the place in My photos and its
- * scroll positions alone, so coming back shows the same group where it was. An album does the same, and has a scroll
+ * scroll positions alone, so coming back shows the same group where it was. Settings does the same. An album does the same, and has a scroll
  * position of its own ([albumScroll]): it opens at its top, and keeps the position while one of its photos is open.
  *
  * It also holds the open photo, if any ([photo]): opening one leaves the place and the scroll positions alone, so
- * closing it shows the same level at the same position.
+ * closing it shows the same level at the same position. While one is open it can fill the window ([fullWindow]); that ends
+ * with the photo, whatever closes it.
  *
  * Scroll positions: a level opened from a tile starts at the top; going up or to a path part returns to the
  * position the level had; the positions of levels below the place are forgotten. Changing Show by forgets them all.
@@ -104,6 +108,7 @@ class NavState(
     private val shownState = MutableStateFlow<Shown?>(null)
     private val spots = HashMap<GroupKey, ScrollSpot>()
     private val photoState = MutableStateFlow<OpenPhoto?>(null)
+    private val fullWindowState = MutableStateFlow(false)
 
     /** Where the grid of the album on screen is scrolled to, and so where it starts again after its photo closes. */
     var albumScroll: ScrollSpot = ScrollSpot.TOP
@@ -117,6 +122,9 @@ class NavState(
 
     /** The photo open in the photo view, or null while My photos shows a level. */
     val photo: StateFlow<OpenPhoto?> get() = photoState
+
+    /** Whether the open photo fills the window. Never true while no photo is open. */
+    val fullWindow: StateFlow<Boolean> get() = fullWindowState
 
     /** How the photos are shown, or about to be: the [shown] level follows a moment after a change. */
     val showBy: ShowBy get() = place.value.showBy
@@ -158,6 +166,12 @@ class NavState(
     fun goToLeftOut() {
         closePhoto()
         sectionState.value = Section.LeftOut
+    }
+
+    /** Shows Settings. An open photo closes, so My photos comes back to its group. */
+    fun goToSettings() {
+        closePhoto()
+        sectionState.value = Section.Settings
     }
 
     /** Goes into the group of a tile on the shown level. The new level starts at the top. */
@@ -222,8 +236,19 @@ class NavState(
         photoState.value = open.copy(photo = id)
     }
 
-    /** Leaves the photo view for the level or album it was opened from. */
+    /** Fills the window with the open photo. Does nothing while none is open. */
+    fun enterFullWindow() {
+        if (photoState.value != null) fullWindowState.value = true
+    }
+
+    /** Back to the photo view, at the photo open now. */
+    fun leaveFullWindow() {
+        fullWindowState.value = false
+    }
+
+    /** Leaves the photo view, and full window mode with it, for the level or album the photo was opened from. */
     fun closePhoto() {
+        leaveFullWindow()
         photoState.value = null
     }
 

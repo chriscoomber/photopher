@@ -35,7 +35,7 @@ internal fun photopherSizes(larger: Boolean): PhotopherSizes {
         photoViewSwitchContentWidth = size(1048, 1192), bigStepWidth = size(88, 104), bigStepMinHeight = size(160),
         narrowStepWidth = size(128, 160), narrowStepHeight = size(44, 52), detailsPanelWidth = size(280, 320),
         reasonLineHeight = size(24, 30), messageRoom = size(68, 76),
-        photoMessageBoxMaxWidth = size(560), detailsColumnMinWidth = size(240, 300), photoAreaMinHeight = size(160),
+        photoMessageBoxMaxWidth = size(560), detailsColumnMinWidth = size(240, 300), photoAreaMinHeight = size(112),
         fullWindowStripWidth = size(120, 136),
         fullWindowStripTop = size(76, 84), fullWindowStepWidth = size(88, 104), fullWindowStepHeight = size(160, 184),
         leftOutSwitchContentWidth = size(1028, 1186), leftOutListWidth = size(624, 740),

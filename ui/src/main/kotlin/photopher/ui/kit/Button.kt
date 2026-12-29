@@ -32,9 +32,10 @@ import photopher.ui.theme.Theme
 /**
  * The kinds of button: the one main action of a screen, every other action, an earlier part of the "where am I"
  * path (a secondary button with heading-size words and less padding), the action of a risky dialog, whose safe button
- * is the primary one, and the main and other buttons on the dark message bar.
+ * is the primary one, the main and other buttons on the dark message bar, and a button over a photo that fills the window,
+ * whose edge and shadow set it off from a photo of any colour.
  */
-enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, CAUTION, ON_INK_MAIN, ON_INK }
+enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, CAUTION, ON_INK_MAIN, ON_INK, OVER_PHOTO }
 
 /** Where a button's icon sits: before the words, after them, or above them (the photo view's big Previous and Next). */
 enum class IconPlacement { BEFORE, AFTER, ABOVE }
@@ -102,7 +103,11 @@ fun KitButton(
             else -> ControlColors(colors.surface, colors.error, colors.error)
         }
         else -> {
-            val resting = if (onTint) colors.borderOnTint else colors.border
+            val resting = when {
+                kind == ButtonKind.OVER_PHOTO -> colors.text
+                onTint -> colors.borderOnTint
+                else -> colors.border
+            }
             when {
                 pressed -> ControlColors(colors.pressed, colors.pressedEdge, colors.pressedText)
                 hovered -> ControlColors(colors.hover, colors.hoverEdge, colors.hoverText)
@@ -115,9 +120,15 @@ fun KitButton(
     val textColor by fadedTo(look.text)
     val style = when {
         kind == ButtonKind.PATH_PART -> if (active) Theme.type.heading else Theme.type.headingDisabled
-        else -> if (active) Theme.type.label else Theme.type.labelDisabled
+        // As far apart as in ordinary text, for words that wrap; one line of them sits in the middle of the button either way.
+        else -> (if (active) Theme.type.label else Theme.type.labelDisabled).copy(lineHeight = Theme.type.body.lineHeight)
     }
-    val padding = if (kind == ButtonKind.PATH_PART) Theme.spacing.s3 else sizes.buttonPaddingH
+    val padding = when {
+        kind == ButtonKind.PATH_PART -> Theme.spacing.s3
+        // The big step buttons have a fixed width, in which "Previous" needs the room.
+        iconPlacement == IconPlacement.ABOVE -> Theme.spacing.s2
+        else -> sizes.buttonPaddingH
+    }
 
     // In high contrast the fill stays black under the pointer, so the thicker edge is what shows it.
     val edgeWidth = if (kind == ButtonKind.CAUTION && active && (hovered || pressed)) shapes.cautionActiveEdge else shapes.controlEdge
@@ -130,10 +141,18 @@ fun KitButton(
             .heightIn(min = if (tall) sizes.primaryTallHeight else sizes.minTarget)
             .pointerHoverIcon(if (active) PointerIcon.Hand else PointerIcon.Default)
             .focusRing(focused, shapes.control, ringColor)
+            .then(
+                if (kind == ButtonKind.OVER_PHOTO) {
+                    Modifier.elevated(Theme.elevation.level2, shapes.control).outlined(shapes.control, colors.overPhotoOutline, shapes.controlEdge)
+                } else {
+                    Modifier
+                },
+            )
             .edged(shapes.control, fill, edge, edgeWidth, dashed = !active && shapes.disabledEdgeDashed)
             .hoverable(interaction, enabled = active)
             .clickable(interaction, indication = null, enabled = active, role = Role.Button, onClick = onClick)
-            .padding(horizontal = padding),
+            // The height is for words that wrap: one line fits in the least height with it.
+            .padding(horizontal = padding, vertical = Theme.spacing.s2),
     ) {
         val words = @Composable { ThemedText(AnnotatedString(text), style, textColor, TextAlign.Center, userData) }
         if (iconPlacement == IconPlacement.ABOVE) {

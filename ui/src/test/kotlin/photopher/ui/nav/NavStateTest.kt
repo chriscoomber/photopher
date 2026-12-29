@@ -635,4 +635,48 @@ class NavStateTest {
         r.nav.openAlbumPhoto(PhotoId(1))
         assertNull(r.nav.photo.value)
     }
+
+    // ---- Settings and full window mode ----
+
+    @Test
+    fun `going to Settings closes an open photo, and My photos comes back to its group`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.openPhoto(PhotoId(1))
+        r.nav.goToSettings()
+        assertEquals(Section.Settings, r.nav.section.value)
+        assertNull(r.nav.photo.value)
+        r.nav.goToMyPhotos()
+        assertEquals(listOf("Pictures"), r.pathNames)
+    }
+
+    @Test
+    fun `full window mode is entered from an open photo only, and left at the photo reached`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.enterFullWindow()
+        assertEquals(false, r.nav.fullWindow.value)
+        r.nav.openPhoto(PhotoId(1))
+        r.nav.enterFullWindow()
+        assertEquals(true, r.nav.fullWindow.value)
+        r.nav.stepTo(PhotoId(2))
+        r.nav.leaveFullWindow()
+        assertEquals(false, r.nav.fullWindow.value)
+        assertEquals(PhotoId(2), r.nav.photo.value?.photo)
+    }
+
+    @Test
+    fun `closing the photo by any way ends full window mode`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        for (close in listOf(r.nav::closePhoto, r.nav::goToLeftOut, r.nav::goToSettings, { r.nav.changeShowBy(ShowBy.CAMERA) }, { r.nav.goToAlbum(photopher.core.album.AlbumId(1)) })) {
+            r.nav.goToMyPhotos()
+            r.nav.changeShowBy(ShowBy.FOLDER); runCurrent()
+            r.nav.openPhoto(PhotoId(1))
+            r.nav.enterFullWindow()
+            assertEquals(true, r.nav.fullWindow.value)
+            close()
+            assertEquals(false, r.nav.fullWindow.value)
+        }
+    }
 }

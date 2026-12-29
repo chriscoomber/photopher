@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import photopher.ui.theme.Theme
 
 /** One part of the photo view's path: its words, and whether they are the user's own (a folder name). */
@@ -105,19 +106,19 @@ sealed interface PhotoAreaContent {
 
 /**
  * The photo area's contents, centred across the area and at its bottom edge, so the button row is always just under
- * the photo whatever its shape. The picture keeps its shape, with no edge, rounding or shadow, and is drawn with
- * high-quality filtering (it was decoded for the screen, so resizing the window only scales it). A message box is
- * up to 560 wide, dashed, with 32 padding.
+ * the photo whatever its shape, or where [alignment] says: a photo that fills the window sits in the middle. The
+ * picture keeps its shape, with no edge, rounding or shadow, and is drawn with high-quality filtering (it was decoded
+ * for the screen, so resizing the window only scales it). A message box is up to 560 wide, dashed, with 32 padding.
  */
 @Composable
-fun PhotoArea(content: PhotoAreaContent) {
-    Box(Modifier.fillMaxSize().testTag(PHOTO_AREA_TAG), contentAlignment = Alignment.BottomCenter) {
+fun PhotoArea(content: PhotoAreaContent, alignment: Alignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().testTag(PHOTO_AREA_TAG), contentAlignment = alignment) {
         when (content) {
             is PhotoAreaContent.Picture -> Image(
                 content.bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                alignment = Alignment.BottomCenter,
+                alignment = alignment,
                 filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -192,12 +193,39 @@ private fun DetailsFieldView(field: DetailsField) {
 /** A step button's words, whether it can be used now, and what it does. */
 class StepButton(val text: String, val enabled: Boolean, val onClick: () -> Unit)
 
-/** The photo view's row of [buttons], 12 apart; the row wraps when they don't fit beside each other. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The photo view's row of [buttons], 12 apart, and then the [last] one, 24 from them: it changes the view and does nothing to
+ * the photo. They wrap when they don't fit beside each other, each new line starting at the row's left edge.
+ */
 @Composable
-fun PhotoButtons(buttons: @Composable () -> Unit) {
-    val gap = Arrangement.spacedBy(Theme.spacing.s3)
-    FlowRow(horizontalArrangement = gap, verticalArrangement = gap) { buttons() }
+fun PhotoButtons(last: @Composable () -> Unit, buttons: @Composable () -> Unit) {
+    val spacing = Theme.spacing
+    // Not a FlowRow: the wider gap would then also be before a last button that starts a line.
+    Layout(contents = listOf(buttons, last)) { (buttonParts, lastPart), constraints ->
+        val gap = spacing.s3.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        var x = 0
+        var top = 0
+        var lineHeight = 0
+        var width = 0
+        val placed = (buttonParts + lastPart).mapIndexed { index, part ->
+            val button = part.measure(loose)
+            if (x > 0) {
+                x += if (index == buttonParts.size) spacing.s5.roundToPx() else gap
+                if (x + button.width > constraints.maxWidth) {
+                    x = 0
+                    top += lineHeight + gap
+                    lineHeight = 0
+                }
+            }
+            val at = IntOffset(x, top)
+            x += button.width
+            lineHeight = maxOf(lineHeight, button.height)
+            width = maxOf(width, x)
+            button to at
+        }
+        layout(width, top + lineHeight) { for ((button, at) in placed) button.place(at) }
+    }
 }
 
 /**
@@ -352,14 +380,16 @@ private fun androidx.compose.ui.layout.MeasureScope.frameLayout(
         val reasonTop = buttonsTop + buttons.height + spec.reasonGap
         placed += Triple(reason, spec.side, reasonTop)
         val stepTop = reasonTop + reason.height + spec.side
-        val previous = previousPart.measure(exactly(spec.narrowStepWidth, spec.narrowStepHeight))
-        val next = nextPart.measure(exactly(spec.narrowStepWidth, spec.narrowStepHeight))
+        // Taller, both of them, when the words of either wrap.
+        val stepHeight = maxOf(spec.narrowStepHeight, previousPart.maxIntrinsicHeight(spec.narrowStepWidth), nextPart.maxIntrinsicHeight(spec.narrowStepWidth))
+        val previous = previousPart.measure(exactly(spec.narrowStepWidth, stepHeight))
+        val next = nextPart.measure(exactly(spec.narrowStepWidth, stepHeight))
         val detailsWidth = buttonsWidth - 2 * (spec.narrowStepWidth + gap)
         val details = detailsPart.measure(upTo(detailsWidth).copy(minWidth = detailsWidth.coerceAtLeast(0)))
         placed += Triple(previous, spec.side, stepTop)
         placed += Triple(details, spec.side + spec.narrowStepWidth + gap, stepTop)
         placed += Triple(next, spec.side + buttonsWidth - spec.narrowStepWidth, stepTop)
-        height = stepTop + maxOf(spec.narrowStepHeight, details.height) + spec.bottom
+        height = stepTop + maxOf(stepHeight, details.height) + spec.bottom
     }
     return layout(spec.width, height) { for ((part, x, y) in placed) part.place(x, y) }
 }

@@ -54,6 +54,8 @@ data class PhotopherColors(
     val smallSpinnerOnInkTrack: Color, val smallSpinnerOnInkArc: Color,
     val hoverTextFill: Color, val hoverTextText: Color, val hoverTextOutline: Color,
     val messageBarEdge: Color, val messageBarOutline: Color, val messageBoxEdge: Color,
+    /** The line round the edge of a control over a photo, where high contrast's white edge could vanish on a white one. */
+    val overPhotoOutline: Color,
     /** The edge round a dialog: none where its shadow sets it apart, white in high contrast (which has no shadows). */
     val dialogEdge: Color,
     /** The strength (alpha) of a photo faded under a [background] overlay. */
@@ -118,6 +120,7 @@ internal fun normalColors(): PhotopherColors {
         smallSpinnerOnInkTrack = inkLine, smallSpinnerOnInkArc = white,
         hoverTextFill = ink, hoverTextText = white, hoverTextOutline = Color.Transparent,
         messageBarEdge = Color.Transparent, messageBarOutline = Color.Transparent, messageBoxEdge = border,
+        overPhotoOutline = Color.Transparent,
         dialogEdge = Color.Transparent,
         fadedPhotoStrength = 0.40f,
         veil = background.copy(alpha = 0.60f), scrim = text.copy(alpha = 0.50f),
@@ -169,6 +172,7 @@ internal fun highContrastColors(): PhotopherColors {
         smallSpinnerOnInkTrack = grey, smallSpinnerOnInkArc = black,
         hoverTextFill = white, hoverTextText = black, hoverTextOutline = black,
         messageBarEdge = white, messageBarOutline = black, messageBoxEdge = white,
+        overPhotoOutline = black,
         dialogEdge = white,
         fadedPhotoStrength = 0.35f,
         veil = black.copy(alpha = 0.60f), scrim = black.copy(alpha = 0.75f),

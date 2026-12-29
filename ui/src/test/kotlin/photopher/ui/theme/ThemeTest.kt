@@ -122,6 +122,7 @@ class ThemeTest {
         noneNormal("hoverTextOutline", { it.hoverTextOutline }, 0x000000),
         noneNormal("messageBarEdge", { it.messageBarEdge }, 0xFFFFFF),
         noneNormal("messageBarOutline", { it.messageBarOutline }, 0x000000),
+        noneNormal("overPhotoOutline", { it.overPhotoOutline }, 0x000000),
         c("messageBoxEdge", { it.messageBoxEdge }, 0x7A828C, 0xFFFFFF),
     )
 
