@@ -38,7 +38,7 @@ class SettingsJsonFileTest {
 
     @Test
     fun `the names in the file are fixed, so older files stay readable`() = runBlocking<Unit> {
-        for ((name, showBy) in listOf("folder" to ShowBy.FOLDER, "dateTaken" to ShowBy.DATE_TAKEN, "camera" to ShowBy.CAMERA)) {
+        for ((name, showBy) in listOf("folder" to ShowBy.FOLDER, "dateTaken" to ShowBy.DATE_TAKEN, "camera" to ShowBy.CAMERA, "allPhotos" to ShowBy.ALL_PHOTOS)) {
             Files.writeString(path, """{"showBy":"$name"}""")
             assertEquals(SettingsLoad.Ok(Settings(showBy)), file.load())
         }
@@ -69,7 +69,14 @@ class SettingsJsonFileTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["", "   ", "{", "null", "[]", "not json", """{"showBy":"moon"}""", """{"showBy":null}""", """{"showBy":"cam""", "\u0000\u0000\u0000\u0000"])
+    @ValueSource(strings = ["\"moon\"", "null"])
+    fun `a choice this version doesn't know gets its default, and the other settings are kept`(choice: String) = runBlocking<Unit> {
+        Files.writeString(path, """{"showBy":$choice,"explainFullWindow":false}""")
+        assertEquals(SettingsLoad.Ok(Settings(ShowBy.FOLDER, explainFullWindow = false)), file.load())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "   ", "{", "null", "[]", "not json", """{"showBy":"cam""", "\u0000\u0000\u0000\u0000"])
     fun `a file that can't be understood is damaged, is left as it is, and the next save replaces it`(content: String) = runBlocking<Unit> {
         Files.writeString(path, content)
         assertIs<SettingsLoad.Damaged>(file.load())

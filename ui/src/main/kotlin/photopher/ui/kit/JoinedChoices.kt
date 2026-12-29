@@ -6,6 +6,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -32,14 +34,21 @@ data class JoinedChoice(val text: String, val chosen: Boolean, val onChoose: () 
 /**
  * A question with its few answers always in view: [label], then the [choices] joined in one row, sharing their edges
  * with only the outer corners rounded. The one in force has the chosen look and a tick, so it doesn't rely on colour.
+ * Where the two don't fit beside each other (long words in larger text), the choices go under the label as a whole.
+ *
  * Every choice calls its action when pressed, the one in force too: the caller decides that nothing happens then.
  *
  * During a lock ([LocalInputLocked]) every choice is greyed out and ignores clicks; the one in force keeps its tick.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JoinedChoices(label: String, choices: List<JoinedChoice>) {
     val radius = Theme.shapes.control
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Theme.spacing.s3)) {
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Theme.spacing.s3),
+        verticalArrangement = Arrangement.spacedBy(Theme.spacing.s2),
+    ) {
         KitText(label, TextKind.BODY_SEMIBOLD)
         // Overlapping by one edge's width makes neighbours share it.
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(-Theme.shapes.controlEdge)) {

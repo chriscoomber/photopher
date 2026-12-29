@@ -149,6 +149,16 @@ private fun detailsLibrary(): LibrarySnapshot {
     return snapshotOf(1, listOf(trackedFolder(1, PICTURES, "Pictures")), listOf(folderNode(10, PICTURES)), photos)
 }
 
+/** The list of all photos of [detailsLibrary]. */
+private fun allPhotosRig() = Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.ALL_PHOTOS)
+
+/** Scrolls the list of all photos to its end. */
+@OptIn(ExperimentalTestApi::class)
+private fun DesktopComposeUiTest.toLastPhotos() {
+    onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasTestTag("${PHOTO_TILE_TAG_PREFIX}6"))
+    waitForIdle()
+}
+
 /** Pictures with no photo in it, and four images left out. */
 private fun onlyLeftOutLibrary(): LibrarySnapshot =
     snapshotOf(1, listOf(trackedFolder(1, PICTURES, "Pictures")), listOf(folderNode(10, PICTURES)), leftOut = 4)
@@ -212,39 +222,39 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(tracking = FakeTracking(longSuggestions(), kotlinx.coroutines.CompletableDeferred())) },
     FitCase(
         "My photos with twelve tiles with long names", false,
-        uiTexts = listOf("My photos", "Add a folder"), userTexts = listOf("$LONG_NAME 1"), clickables = 22,
+        uiTexts = listOf("My photos", "Add a folder"), userTexts = listOf("$LONG_NAME 1"), clickables = 23,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(tileLibrary())) },
     FitCase(
         "a folder with sub-folder tiles and photos", false,
         uiTexts = listOf("Up to My photos", "Photos in this folder"), userTexts = listOf("$LONG_NAME 1", PICTURES),
-        clickables = 15, enter = listOf("Pictures"),
+        clickables = 16, enter = listOf("Pictures"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "a combined chain with long names at the top level", false,
-        uiTexts = listOf("My photos"), userTexts = listOf(CHAIN_TILE), clickables = 11,
+        uiTexts = listOf("My photos"), userTexts = listOf(CHAIN_TILE), clickables = 12,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(chainLibrary())) },
     FitCase(
         "inside a combined chain with long names", false,
         uiTexts = listOf("Up to My photos", "Photos in this folder"), userTexts = listOf(CHAIN_TILE, CHAIN_PLACE),
-        clickables = 13, enter = listOf(CHAIN_TILE),
+        clickables = 14, enter = listOf(CHAIN_TILE),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(chainLibrary())) },
     FitCase(
         "a long path three folders deep", false,
         uiTexts = listOf("Up to $LONG_NAME two", "Photos in this folder"),
         userTexts = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
-        clickables = 14, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
+        clickables = 15, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(deepLibrary())) },
     FitCase(
         "the no folders empty state", false,
-        uiTexts = listOf("No photos yet.", "Tell Photopher which folder your photos are in.", "Add a folder"), userTexts = emptyList(), clickables = 11,
+        uiTexts = listOf("No photos yet.", "Tell Photopher which folder your photos are in.", "Add a folder"), userTexts = emptyList(), clickables = 12,
     ) { Rig() },
     FitCase(
         "the nothing found empty state", false,
-        uiTexts = listOf("We didn't find any photos in your folders.", "Add another folder"), userTexts = emptyList(), clickables = 11,
+        uiTexts = listOf("We didn't find any photos in your folders.", "Add another folder"), userTexts = emptyList(), clickables = 12,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked = listOf(trackedFolder(1, "C:\\Photos\\none", "Empty"))))) },
     FitCase(
         "the lock with the busy sign", false,
-        uiTexts = listOf("Please wait"), userTexts = listOf("$LONG_NAME 1"), clickables = 12,
+        uiTexts = listOf("Please wait"), userTexts = listOf("$LONG_NAME 1"), clickables = 13,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -255,7 +265,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the lock with the panel showing 1,250 of about 8,000", false,
         uiTexts = listOf("Please wait: Photopher is looking for your photos.", "1,250 of about 8,000 · You can look around once this is finished."),
-        userTexts = emptyList(), clickables = 12,
+        userTexts = emptyList(), clickables = 13,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -266,7 +276,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the startup check's panel over tiles showing 3,214 of about 8,000", false,
         uiTexts = listOf("Please wait: Photopher is checking your folders for changes.", "You can look around once this is finished.", "3,214 of about 8,000"),
-        userTexts = emptyList(), clickables = 12,
+        userTexts = emptyList(), clickables = 13,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -277,7 +287,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the startup check's panel with no tiles before anything is checked", false,
         uiTexts = listOf("Please wait: Photopher is checking your folders for changes.", "You can look around once this is finished."),
-        userTexts = emptyList(), clickables = 10,
+        userTexts = emptyList(), clickables = 11,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1, tracked = listOf(trackedFolder(1, "C:\\Photos\\none", "Empty"))))).also {
@@ -288,12 +298,12 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the naming dialog at forty letters with a long place", false,
         uiTexts = listOf("Name this folder", "What would you like to call this folder in Photopher?", "A name can't be longer than 40 letters.", "Cancel", "Add folder"),
-        userTexts = emptyList(), clickables = 14, act = { openAddFolder() },
+        userTexts = emptyList(), clickables = 15, act = { openAddFolder() },
     ) { Rig(picker = FakePicker(Path.of("$LONG_PLACE\\$LONG_NAME"))) },
     FitCase(
         "the naming dialog with an empty box", false,
         uiTexts = listOf("Name this folder", "Type a name for this folder to carry on.", "Cancel", "Add folder"),
-        userTexts = emptyList(), clickables = 14,
+        userTexts = emptyList(), clickables = 15,
         act = {
             openAddFolder()
             onNode(hasTestTag(NAME_BOX_TAG)).performTextClearance()
@@ -303,11 +313,11 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "the naming dialog with a name already used", false,
         uiTexts = listOf("Name this folder", "You already have a folder called Pictures in Photopher. Please type a different name.", "Cancel", "Add folder"),
-        userTexts = emptyList(), clickables = 14, act = { openAddFolder() },
+        userTexts = emptyList(), clickables = 15, act = { openAddFolder() },
     ) { Rig(picker = FakePicker(Path.of(PICTURES)), adding = FakeAdding(namesInUse = listOf("Pictures"))) },
     FitCase(
         "the already-in dialog with a long name and place", false,
-        uiTexts = listOf("Already in Photopher", "OK"), userTexts = emptyList(), clickables = 12, act = { openAddFolder() },
+        uiTexts = listOf("Already in Photopher", "OK"), userTexts = emptyList(), clickables = 13, act = { openAddFolder() },
     ) {
         val place = Path.of("$LONG_PLACE\\$LONG_NAME")
         Rig(picker = FakePicker(place)).also {
@@ -329,7 +339,7 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(tracking = FakeTracking(emptyList()), picker = FakePicker(Path.of("$LONG_PLACE\\$LONG_NAME"))) },
     FitCase(
         "the message bar with a folder-added notice above an action message", false,
-        uiTexts = listOf("Show them", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 18,
+        uiTexts = listOf("Show them", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 19,
         enter = listOf("Pictures"),
         act = { rig ->
             raiseFolderAdded(rig, LONG_NAME.take(40), 340)
@@ -338,7 +348,7 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "the folder-added lock's panel with a long name", false,
-        uiTexts = listOf("You can look around once this is finished."), userTexts = emptyList(), clickables = 12,
+        uiTexts = listOf("You can look around once this is finished."), userTexts = emptyList(), clickables = 13,
     ) {
         mainClock.autoAdvance = false
         Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(lockedTileLibrary())).also {
@@ -349,40 +359,57 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "by date taken with years and photos with no date", false,
         uiTexts = listOf("Show by:", "Folder", "Date taken", "Camera", "Date not known", "These photos don't have the date they were taken saved in them."),
-        userTexts = listOf("2021"), clickables = 12,
+        userTexts = listOf("2021"), clickables = 13,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.DATE_TAKEN) },
     FitCase(
+        "all photos with a heading for each month", false,
+        uiTexts = listOf("Show by:", "Folder", "Date taken", "Camera", "All photos", "December 2019", "September 2019", "May 2021"),
+        userTexts = emptyList(), clickables = 11,
+    ) { allPhotosRig() },
+    FitCase(
+        "all photos at the end with those with no date", false,
+        uiTexts = listOf("Date not known", "These photos don't have the date they were taken saved in them."),
+        userTexts = emptyList(), clickables = 11,
+        act = { toLastPhotos() },
+    ) { allPhotosRig() },
+    FitCase(
+        "selecting in all photos with one ticked", false,
+        uiTexts = listOf("Selecting photos", "1 photo selected", "Stop selecting", "Show by:", "Folder", "Date taken", "Camera", "All photos", "May 2021"),
+        userTexts = emptyList(), clickables = 11,
+        act = { selectPhotos(1) },
+    ) { allPhotosRig() },
+    FitCase(
         "the months of a year", false,
-        uiTexts = listOf("Up to My photos"), userTexts = listOf("December", "September"), clickables = 14, enter = listOf("2019"),
+        uiTexts = listOf("Up to My photos"), userTexts = listOf("December", "September"), clickables = 15, enter = listOf("2019"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.DATE_TAKEN) },
     FitCase(
         "the photos of a month", false,
-        uiTexts = listOf("Up to 2019", "Photos taken in September 2019"), userTexts = listOf("September"), clickables = 13,
+        uiTexts = listOf("Up to 2019", "Photos taken in September 2019"), userTexts = listOf("September"), clickables = 14,
         enter = listOf("2019", "September"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.DATE_TAKEN) },
     FitCase(
         "by camera with a long make and photos with no camera", false,
         uiTexts = listOf("Camera not known", "These photos don't have the camera saved in them."),
-        userTexts = listOf(LONG_MAKE), clickables = 12,
+        userTexts = listOf(LONG_MAKE), clickables = 13,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.CAMERA) },
     FitCase(
         "the models of a long make and photos with no model", false,
         uiTexts = listOf("Up to My photos", "Model not known", "These photos were taken with an $LONG_MAKE, but the camera model isn't saved in them."),
-        userTexts = listOf(LONG_MODEL), clickables = 13, enter = listOf(LONG_MAKE),
+        userTexts = listOf(LONG_MODEL), clickables = 14, enter = listOf(LONG_MAKE),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.CAMERA) },
     FitCase(
         "the photos of a camera with a long make and model", false,
         uiTexts = listOf("Up to $LONG_MAKE", "Photos taken with an $LONG_MAKE $LONG_MODEL"),
-        userTexts = listOf(LONG_MODEL), clickables = 13, enter = listOf(LONG_MAKE, LONG_MODEL),
+        userTexts = listOf(LONG_MODEL), clickables = 14, enter = listOf(LONG_MAKE, LONG_MODEL),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(detailsLibrary()), showBy = ShowBy.CAMERA) },
     FitCase(
         "the nothing found empty state with images left out", false,
         uiTexts = listOf("4 images were left out because they don't look like photos. You can check them.", "Add another folder", "Check them", "4 images left out"),
-        userTexts = emptyList(), clickables = 12,
+        userTexts = emptyList(), clickables = 13,
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(onlyLeftOutLibrary())) },
     FitCase(
         "the message bar when only left-out images were found", false,
-        uiTexts = listOf("Check them", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 17, enter = listOf("Pictures"),
+        uiTexts = listOf("Check them", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 18, enter = listOf("Pictures"),
         act = { rig -> raiseFolderAdded(rig, LONG_NAME.take(40), photos = 0, leftOut = 1250) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
@@ -417,7 +444,7 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig() },
     FitCase(
         "the side bar with thirty albums with long names", false,
-        uiTexts = listOf("Albums", "New album", "2 images left out"), userTexts = listOf(PICTURES), clickables = 45, enter = listOf("Pictures"),
+        uiTexts = listOf("Albums", "New album", "2 images left out"), userTexts = listOf(PICTURES), clickables = 46, enter = listOf("Pictures"),
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(*longAlbums(30)).copy(leftOutCount = 2))) },
     FitCase(
         "an album with a long name and photos", false,
@@ -443,18 +470,18 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary())) },
     FitCase(
         "the new-album dialog with an empty box", false,
-        uiTexts = listOf("New album", "What would you like to call it?", "You can change the name later.", "Cancel", "Make album"), userTexts = emptyList(), clickables = 14,
+        uiTexts = listOf("New album", "What would you like to call it?", "You can change the name later.", "Cancel", "Make album"), userTexts = emptyList(), clickables = 15,
         act = { openNewAlbum() },
     ) { Rig() },
     FitCase(
         "the new-album dialog with a name already used", false,
         uiTexts = listOf("You can't make two albums with the same name. You already have an album called $LONGEST_ALBUM_NAME.", "Cancel", "Make album"),
-        userTexts = emptyList(), clickables = 15, act = { openNewAlbum(LONGEST_ALBUM_NAME) },
+        userTexts = emptyList(), clickables = 16, act = { openNewAlbum(LONGEST_ALBUM_NAME) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(snapshotOf(1).with(album(1, LONGEST_ALBUM_NAME)))) },
     FitCase(
         "the new-album dialog at forty letters", false,
         uiTexts = listOf("A name can't be longer than 40 letters.", "You can change the name later.", "Cancel", "Make album"),
-        userTexts = emptyList(), clickables = 14,
+        userTexts = emptyList(), clickables = 15,
         act = { openNewAlbum("$LONG_NAME and more") },
     ) { Rig() },
     FitCase(
@@ -498,11 +525,11 @@ val fitCases: List<FitCase> = listOf(
             "Selecting photos", "3 photos selected", "Add to album…", "Stop selecting", "Show by:", "Not available while selecting",
             "Click photos to select or unselect them. You can go into other groups and albums and keep selecting.",
         ),
-        userTexts = listOf(PICTURES), clickables = 15, enter = listOf("Pictures"), act = { selectPhotos(1, 2, 3) },
+        userTexts = listOf(PICTURES), clickables = 16, enter = listOf("Pictures"), act = { selectPhotos(1, 2, 3) },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().copy(leftOutCount = 2))) },
     FitCase(
         "selecting at the groups with photos ticked in one", false,
-        uiTexts = listOf("Selecting photos", "3 photos selected", "3 of 43 selected"), userTexts = listOf("Pictures"), clickables = 11, enter = listOf("Pictures"),
+        uiTexts = listOf("Selecting photos", "3 photos selected", "3 of 43 selected"), userTexts = listOf("Pictures"), clickables = 12, enter = listOf("Pictures"),
         act = {
             selectPhotos(1, 2, 3)
             // The mouse's back button goes up, whatever the language.
@@ -515,7 +542,7 @@ val fitCases: List<FitCase> = listOf(
     FitCase(
         "selecting three folders deep with nothing ticked", false,
         uiTexts = listOf("Selecting photos", "0 photos selected", "Stop selecting", "Show by:"),
-        userTexts = listOf("$LONG_NAME three"), clickables = 14, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
+        userTexts = listOf("$LONG_NAME three"), clickables = 15, enter = listOf(LONGEST_FRIENDLY_NAME, "$LONG_NAME two", "$LONG_NAME three"),
         act = { selectPhotos() },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(deepLibrary())) },
     FitCase(
@@ -527,11 +554,11 @@ val fitCases: List<FitCase> = listOf(
         "adding a selection with thirty albums with long names, one holding it", false,
         uiTexts = listOf("Add 1 photo to which album?", "New album…", "Already in this album", "Cancel"), userTexts = emptyList(),
         // The window: the side bar's 35, two on the selection bar, three of Show by, Up, the path and three folders. The dialog: 31 rows and Cancel.
-        clickables = 77, enter = listOf("Pictures"), act = { selectPhotos(1); addSelection() },
+        clickables = 78, enter = listOf("Pictures"), act = { selectPhotos(1); addSelection() },
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(*longAlbums(30, holding = 1)))) },
     FitCase(
         "after adding a selection to an album with the longest name", false,
-        uiTexts = listOf("Undo", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 18, enter = listOf("Pictures"),
+        uiTexts = listOf("Undo", "OK", "Photos in this folder"), userTexts = listOf(PICTURES), clickables = 19, enter = listOf("Pictures"),
         act = {
             selectPhotos(1, 2, 3)
             addSelection()
@@ -541,7 +568,7 @@ val fitCases: List<FitCase> = listOf(
     ) { Rig(snapshot = kotlinx.coroutines.flow.MutableStateFlow(levelLibrary().with(album(1, LONGEST_ALBUM_NAME, 1)))) },
     FitCase(
         "My photos after an album with the longest name was deleted", false,
-        uiTexts = listOf("OK", "Photos in this folder", "No albums yet."), userTexts = listOf(PICTURES), clickables = 16, enter = listOf("Pictures"),
+        uiTexts = listOf("OK", "Photos in this folder", "No albums yet."), userTexts = listOf(PICTURES), clickables = 17, enter = listOf("Pictures"),
         act = {
             openAlbum(1)
             openDeleteAlbum()
@@ -729,6 +756,8 @@ fun DesktopComposeUiTest.assertInsideWindow(
         // A lazy grid may not have placed an item below the fold, so ask the grid to bring it in by what it shows.
         val grids = onAllNodes(hasScrollToIndexAction())
         if (!underPlainScroll() && grids.fetchSemanticsNodes().isNotEmpty()) grids[0].performScrollToNode(matcher!!) else node.performScrollTo()
+        // That brings in the item it is part of. All tiles are one item, which can be taller than the grid.
+        if (!inside() && !tallerThanItsGridButShown(node)) node.performScrollTo()
     }
     node.assertIsDisplayed()
     assertTrue(inside() || tallerThanItsGridButShown(node), "$description is not inside the $FIT_WIDTH x $FIT_HEIGHT window: ${node.getUnclippedBoundsInRoot()}")
@@ -736,8 +765,8 @@ fun DesktopComposeUiTest.assertInsideWindow(
 
 /**
  * True when [node] sits in the tile grid, is taller than the grid's visible height (so no layout of the bars above
- * could show it whole), and is scrolled so that its top is in view and it fills the grid down to the window's
- * bottom: as much of it as can be shown is shown. Only extreme cases reach this: a very long folder name on a tile
+ * could show it whole), and is scrolled so that it fills the grid down to the window's bottom, from its own top or from
+ * further down: as much of it as can be shown is shown. Only extreme cases reach this: a very long folder name on a tile
  * with larger text, under a long path.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -748,7 +777,7 @@ private fun DesktopComposeUiTest.tallerThanItsGridButShown(node: androidx.compos
     // Unclipped, in pixels like the grid's bounds: the clipped bounds would stop at the window's edge.
     val bounds = with(density) { node.getUnclippedBoundsInRoot().let { androidx.compose.ui.geometry.Rect(it.left.toPx(), it.top.toPx(), it.right.toPx(), it.bottom.toPx()) } }
     val insideGridSideways = bounds.left >= grid.left && bounds.right <= grid.right
-    return insideGridSideways && bounds.height > grid.height && bounds.top >= grid.top && bounds.top < grid.bottom && bounds.bottom >= grid.bottom
+    return insideGridSideways && bounds.height > grid.height && bounds.top < grid.bottom && bounds.bottom >= grid.bottom
 }
 
 /** No text of the window is cut off: every text node reports that its layout did not overflow. */

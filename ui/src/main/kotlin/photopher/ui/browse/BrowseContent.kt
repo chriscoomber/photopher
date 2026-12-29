@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import photopher.core.grouping.GroupKey
+import photopher.core.grouping.GroupLevel
 import photopher.core.grouping.GroupTile
 import photopher.core.grouping.ShowBy
 import photopher.core.photo.Camera
@@ -33,8 +34,11 @@ import photopher.core.photo.PhotoId
 import photopher.ui.kit.ButtonKind
 import photopher.ui.kit.CollageCell
 import photopher.ui.kit.EmptyStateBlock
+import photopher.ui.kit.GridPart
 import photopher.ui.kit.GroupTileView
+import photopher.ui.kit.HeadingWords
 import photopher.ui.kit.KitButton
+import photopher.ui.kit.KitHeadedGrid
 import photopher.ui.kit.KitIcon
 import photopher.ui.kit.KitScrollingGrid
 import photopher.ui.kit.PhotoTile
@@ -65,6 +69,7 @@ import photopher.ui.strings.empty_nothing_found_body
 import photopher.ui.strings.empty_nothing_found_heading
 import photopher.ui.strings.empty_nothing_found_left_out
 import photopher.ui.strings.model_not_known
+import photopher.ui.strings.month_heading
 import photopher.ui.strings.model_not_known_reason_a
 import photopher.ui.strings.model_not_known_reason_an
 import photopher.ui.strings.photos_in_this_folder
@@ -75,6 +80,7 @@ import photopher.ui.strings.tile_photo_count
 import photopher.ui.strings.tile_photo_count_so_far
 import photopher.ui.strings.tile_selected_count
 import photopher.ui.theme.Theme
+import java.time.YearMonth
 
 /**
  * What the content area of My photos shows for [state]: an empty state, nothing (while the scan is still looking), or
@@ -139,7 +145,7 @@ private fun NothingFound(leftOut: Int, isSelecting: Boolean, onAddFolder: () -> 
 /**
  * One level in one lazy grid: the group tiles as a single full-width item (they wrap in rows, each row as tall as its
  * tallest tile), then the heading, then one cell per photo. The grid is made afresh for each level, starting where
- * [nav] says, and tells [nav] where it is scrolled to. Cells scrolled out of the grid leave composition, which
+ * [nav] says, and tells [nav] where it is scrolled to. The list of all photos is a grid with its own headings instead. Cells scrolled out of the grid leave composition, which
  * cancels their preview loads.
  */
 @Composable
@@ -151,25 +157,53 @@ private fun LevelGrid(
     val spacing = Theme.spacing
     val ticked = selecting.photos.collectAsState()
     val selectedCounts = selectedPerGroup.counts.collectAsState()
+    val padding = PaddingValues(start = spacing.s4, end = spacing.s4, top = spacing.s2, bottom = spacing.s4 + bottomRoom)
+    val photoCell: @Composable (PhotoId) -> Unit = { id -> PhotoCell(id, cache, selecting, spots, ticked, onOpen = { nav.openPhoto(id) }) }
     key(levelKey) {
         val grid = rememberGridAt(nav.scrollFor(levelKey)) { nav.scrolled(levelKey, it) }
-        KitScrollingGrid(
-            state = grid,
-            cellSize = Theme.sizes.photoTile,
-            gap = spacing.s2,
-            padding = PaddingValues(start = spacing.s4, end = spacing.s4, top = spacing.s2, bottom = spacing.s4 + bottomRoom),
-        ) {
-            if (level.tiles.isNotEmpty()) {
-                item(key = TILES_ITEM, span = { GridItemSpan(maxLineSpan) }) {
-                    TileFlow(level.tiles) { tile -> GroupCell(tile, view.soFar, selectedCounts, spots, cache, onOpen = { nav.open(tile.key) }) }
+        if (level.headings.isNotEmpty()) {
+            MonthsGrid(grid, level, padding, photoCell)
+        } else {
+            KitScrollingGrid(state = grid, cellSize = Theme.sizes.photoTile, gap = spacing.s2, padding = padding) {
+                if (level.tiles.isNotEmpty()) {
+                    item(key = TILES_ITEM, span = { GridItemSpan(maxLineSpan) }) {
+                        TileFlow(level.tiles) { tile -> GroupCell(tile, view.soFar, selectedCounts, spots, cache, onOpen = { nav.open(tile.key) }) }
+                    }
                 }
+                if (level.photos.isNotEmpty()) {
+                    item(key = HEADING_ITEM, span = { GridItemSpan(maxLineSpan) }) { PhotosHeading(levelKey) }
+                }
+                items(level.photos, key = { it.value }) { id -> photoCell(id) }
             }
-            if (level.photos.isNotEmpty()) {
-                item(key = HEADING_ITEM, span = { GridItemSpan(maxLineSpan) }) { PhotosHeading(levelKey) }
-            }
-            items(level.photos, key = { it.value }) { id -> PhotoCell(id, cache, selecting, spots, ticked, onOpen = { nav.openPhoto(id) }) }
         }
     }
+}
+
+/** The list of all photos: those of each month under its heading, then those with no date and why. Each is drawn by [photoCell]. */
+@Composable
+private fun MonthsGrid(grid: LazyGridState, level: GroupLevel, padding: PaddingValues, photoCell: @Composable (PhotoId) -> Unit) {
+    val undated = HeadingWords(stringResource(Res.string.date_not_known), stringResource(Res.string.date_not_known_reason))
+    val parts = remember(level) {
+        level.headings.mapIndexed { index, heading ->
+            val end = level.headings.getOrNull(index + 1)?.at ?: level.photos.size
+            GridPart(heading.month ?: NO_MONTH, end - heading.at)
+        }
+    }
+    KitHeadedGrid(
+        state = grid,
+        parts = parts,
+        cells = level.photos,
+        cellKey = { it.value },
+        reasonOf = { if (it.key == NO_MONTH) undated.reason else null },
+        headingOf = { part ->
+            val month = part.key as? YearMonth
+            if (month == null) undated else HeadingWords(stringResource(Res.string.month_heading, Formats.month(month.month), month.year.toString()))
+        },
+        cellSize = Theme.sizes.photoTile,
+        gap = Theme.spacing.s2,
+        padding = padding,
+        cell = photoCell,
+    )
 }
 
 /**
@@ -232,6 +266,8 @@ private fun PhotosHeading(key: GroupKey) {
             ShowBy.CAMERA -> SectionHeading(stringResource(Res.string.camera_not_known), stringResource(Res.string.camera_not_known_reason))
             // By folder every photo is in a folder's group, so the top level has none to head.
             ShowBy.FOLDER -> Unit
+            // The list of all photos has its own headings among the photos.
+            ShowBy.ALL_PHOTOS -> Unit
         }
         // Every dated photo has a month, so a year has none of its own to head.
         is GroupKey.Year -> Unit
@@ -262,3 +298,6 @@ internal fun rememberPreview(id: PhotoId, cache: ThumbCache): ImageBitmap? {
 
 private const val TILES_ITEM = "tiles"
 private const val HEADING_ITEM = "heading"
+
+/** Stands for the month of the photos whose date is not known. */
+private const val NO_MONTH = "no month"

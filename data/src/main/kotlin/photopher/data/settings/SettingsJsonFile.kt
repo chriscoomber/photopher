@@ -37,7 +37,8 @@ class SettingsJsonFile(
     private val temporary: Path = folder.resolve("${path.fileName}.tmp")
 
     // Unknown keys are ignored because a later version, or the other edition, may have written settings of its own.
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+    // For the same reason a choice this version doesn't know gives that setting its default, and the others are kept.
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true; prettyPrint = true }
 
     override suspend fun load(): SettingsLoad = withContext(io) {
         try {

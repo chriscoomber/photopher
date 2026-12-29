@@ -106,7 +106,7 @@ class ShowByEndToEndTest {
         start { app ->
             assertEquals(LockKind.STARTUP_CHECK, assertIs<LockState.Locked>(app.parts.lockState.value).kind)
             Window(app).use { window ->
-                window.await { it.tiles.isNotEmpty() }
+                window.await { it.tiles.isNotEmpty() || it.photos.isNotEmpty() }
                 app.awaitScanEnd()
                 assertEquals(setOf<GroupKey>(GroupKey.Top(showBy)), window.levels.map { it.key }.toSet())
             }

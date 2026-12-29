@@ -1,8 +1,5 @@
 package photopher.ui
 
-import androidx.compose.runtime.Composer
-import androidx.compose.runtime.CompositionTracer
-import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -224,7 +221,7 @@ class SelectingUiTest {
         start(rig())
         enter("Pictures")
         click(SELECT_TAG)
-        val choices = listOf("Folder", "Date taken", "Camera").map { onNode(hasText(it).and(hasClickAction())).fetchSemanticsNode().boundsInRoot }
+        val choices = listOf("Folder", "Date taken", "Camera", "All photos").map { onNode(hasText(it).and(hasClickAction())).fetchSemanticsNode().boundsInRoot }
         assertEquals(1, choices.map { it.top to it.bottom }.distinct().size, "one row, none squeezed")
         assertTrue(choices.last().right > 1000f, "at the right end")
     }
@@ -238,23 +235,9 @@ class SelectingUiTest {
         // Under the pointer already, so the looks of hovering are not counted.
         onNode(tile(2)).performMouseInput { moveTo(center) }
         later()
-        val drawn = drawnDuring { onNode(tile(2)).performMouseInput { press() }; waitForIdle(); onNode(tile(2)).performMouseInput { release() }; waitForIdle() }
+        val drawn = compositionsDuring { onNode(tile(2)).performMouseInput { press() }; waitForIdle(); onNode(tile(2)).performMouseInput { release() }; waitForIdle() }
         assertEquals(1, drawn.count { it.contains(".PhotoTile ") }, "tiles drawn again")
         assertEquals(0, drawn.count { it.contains(".LevelGrid ") || it.contains(".MyPhotosScreen ") || it.contains(".SideBar ") }, "frames drawn again")
-    }
-
-    /** The names of the composables that ran during [body]. */
-    @OptIn(InternalComposeTracingApi::class)
-    private fun drawnDuring(body: () -> Unit): List<String> {
-        val names = java.util.Collections.synchronizedList(mutableListOf<String>())
-        var on = true
-        Composer.setTracer(object : CompositionTracer {
-            override fun isTraceInProgress() = on
-            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { names += info }
-            override fun traceEventEnd() = Unit
-        })
-        try { body() } finally { on = false }
-        return names.toList()
     }
 
     // ---- Double-clicks and quick clicks ----
@@ -471,7 +454,7 @@ class SelectingUiTest {
         click(MY_PHOTOS_TAG)
         assertGroupSays("2019", "1 of 90 selected")
         assertGroupSays("2020", "12 photos")
-        val drawn = drawnDuring { click(STOP_SELECTING_TAG); assertGroupSays("2019", "90 photos") }
+        val drawn = compositionsDuring { click(STOP_SELECTING_TAG); assertGroupSays("2019", "90 photos") }
         assertEquals(1, drawn.count { it.contains(".GroupTileView ") }, "group tiles drawn again")
         assertEquals(0, drawn.count { it.contains(".LevelGrid ") }, "grids drawn again")
     }
