@@ -193,6 +193,12 @@
     <string name="open_photo_removed">The photo you were looking at, %1$s, has been removed, moved or replaced by another program, so Photopher no longer shows it.</string>
     <!-- open_photo_removed for a photo that was opened from an album. -->
     <string name="open_photo_removed_from_album">The photo you were looking at, %1$s, has been removed, moved or replaced by another program, so Photopher no longer shows it. It is no longer shown in your album %2$s either.</string>
+    <!-- A photo whose file turned out to have gone when the user opened, stepped to or copied it. -->
+    <string name="photo_gone_open">Photopher couldn&#39;t open %1$s, because it has been removed or moved by another program since Photopher last looked. It is no longer shown.</string>
+    <string name="photo_gone_show">Photopher couldn&#39;t show %1$s, because it has been removed or moved by another program since Photopher last looked. It is no longer shown.</string>
+    <string name="photo_gone_copy">Photopher couldn&#39;t copy %1$s, because it has been removed or moved by another program since Photopher last looked. It is no longer shown.</string>
+    <!-- Added to any of those three for a photo that was opened from an album. -->
+    <string name="photo_gone_from_album">It is no longer shown in your album %1$s either.</string>
     <string name="group_emptied">The group you were looking at is now empty, because its photos were removed or moved by another program.</string>
     <plurals name="folder_added_found">
         <item quantity="one">Finished looking in %1$s. %2$s photo found.</item>
@@ -255,6 +261,7 @@
     <!-- The word in the place is the button's own (left_out_show). -->
     <string name="left_out_nothing_shown">Press %1$s next to an image to see it here.</string>
     <string name="left_out_damaged_heading">This image can&#39;t be shown.</string>
+    <string name="left_out_gone">%1$s has been removed or moved by another program since Photopher last looked, so it is no longer listed.</string>
     <string name="left_out_none_waiting">There are no images waiting to be checked. When Photopher leaves out an image because it doesn&#39;t look like a photo, you&#39;ll find it here.</string>
 
     <string name="folders">Folders</string>

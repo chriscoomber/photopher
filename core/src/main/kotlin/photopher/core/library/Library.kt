@@ -71,6 +71,11 @@ data class ChangeSet(
     val photosReturned: List<PhotoSummary> = emptyList(),
     /** Rows now missing: kept in the catalog, out of the snapshot, their previews deleted. */
     val photosMadeMissing: List<PhotoId> = emptyList(),
+    /**
+     * As [photosMadeMissing], but found by something the user did with the image rather than by a check. She is told, or not, there
+     * and then, so the end of a check never tells of these, whenever this comes: exactly one of the two takes a photo away.
+     */
+    val photosFoundGone: List<PhotoId> = emptyList(),
     /** Rows deleted because a different file took their place. */
     val photosReplaced: List<PhotoId> = emptyList(),
     /** Rows deleted with nothing in their place: all that was known of a folder no longer used, missing images included. */
@@ -106,7 +111,7 @@ data class ChangeSet(
     val mark: ChangeMark? = null,
 ) {
     /** Every row this change takes out of the snapshot, as a photo or as a left-out image: made missing, replaced or removed. */
-    val photosGone: List<PhotoId> get() = photosMadeMissing + photosReplaced + photosRemoved
+    val photosGone: List<PhotoId> get() = photosMadeMissing + photosFoundGone + photosReplaced + photosRemoved
 
     /** Every row that must have no stored preview after this change: those gone, and those that are not photos. */
     val previewsGone: List<PhotoId> get() = photosGone + imagesLeftOut + imagesNotPhotos
@@ -121,7 +126,8 @@ class ChangeMark
 /**
  * The library at a moment it was asked to be up to date: [snapshot] has every change written before that moment. [wentAway] are the photos that
  * left it since the moment asked for before, and are not in it now, because of their files: gone, a different file in their
- * place, or changed so that they no longer look like photos. Photos the user took out herself, or that belonged to a folder she stopped using, are never among them.
+ * place, or changed so that they no longer look like photos. Photos the user took out herself, that belonged to a folder she stopped using, or that she
+ * found gone herself ([ChangeSet.photosFoundGone]), are never among them.
  * [changed] are the photos in it whose files were read again since then: they may look different, though nothing about them in the snapshot need differ.
  */
 data class UpToDateLibrary(val snapshot: LibrarySnapshot, val wentAway: List<PhotoSummary>, val changed: Set<PhotoId> = emptySet())

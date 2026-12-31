@@ -2,6 +2,9 @@ package photopher.ui.review
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -9,11 +12,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
 import photopher.core.ports.SaveResult
 import photopher.core.ports.TargetSize
+import photopher.services.gone.GoneFiles
+import photopher.services.gone.GoneResult
 import photopher.services.photo.ImageResult
 import photopher.services.review.ImageMarks
 import photopher.services.review.LeftOutFolder
@@ -28,10 +34,11 @@ import photopher.ui.shell.MessagesState
 import photopher.ui.shell.savedOrReport
 
 /**
- * The image in the picture area. [press] counts the presses of **Show** since the screen opened, so the screen can
+ * The image in the picture area. With [gone] its file turned out to have gone, and the picture area says so instead; its row goes, and [place] is where
+ * it was: how many headings and rows of the list were above it, or above its heading when that goes with it. [press] counts the presses of **Show** since the screen opened, so the screen can
  * tell a new press on the same row (it brings the row into view again).
  */
-data class ShownImage(val item: LeftOutItem, val picture: PictureView, val press: Int)
+data class ShownImage(val item: LeftOutItem, val picture: PictureView, val press: Int, val place: Int, val gone: Boolean = false)
 
 /**
  * The state holder of Images left out: the list, the one image shown, and the user's marks.
@@ -40,6 +47,10 @@ data class ShownImage(val item: LeftOutItem, val picture: PictureView, val press
  * list stays meanwhile). Images marked during the visit keep their rows, with what they were marked as; leaving forgets
  * the marks, the list and the image shown, and cancels any read still going, but never a save. No image is opened until
  * [show]; one is read to fit [viewTarget] (the screen's size), so resizing the window needs no new read.
+ *
+ * When there is no file for the image to show, [gone] settles it: one whose file has gone leaves the library, and so the list, and the picture area says so
+ * until another is shown. That is finished also when she has gone on meanwhile. An image that stays is shown as damaged.
+ * As the row goes, the next one's **Show** moves under the pointer, so the second click of a double-click is ignored then.
  *
  * A mark or undo changes the list only once it is saved through [marks]. When it can't be (a full disk, or any other
  * failure) the list stays as it was and [reportProblem] is told. A press is ignored while its image or folder is being
@@ -55,6 +66,7 @@ class ReviewState(
     section: StateFlow<Section>,
     snapshot: StateFlow<LibrarySnapshot>,
     private val review: LeftOutReview,
+    private val gone: GoneFiles,
     private val marks: ImageMarks,
     private val messages: MessagesState,
     private val doublePress: DoublePressGuard,
@@ -67,6 +79,9 @@ class ReviewState(
     private val shownState = MutableStateFlow<ShownImage?>(null)
     private var reading: Job? = null
     private var presses = 0
+
+    /** The press whose image is being found gone, or not, until that is known: its row may go first, and the image shown must not go with it. */
+    private var settling: Int? = null
 
     /** The list as last read, without the marks; null until read. */
     private var folders: List<LeftOutFolder>? = null
@@ -92,18 +107,58 @@ class ReviewState(
         }
     }
 
-    /** Shows [item] in place of the image shown now, if any, and cancels that one's read if it is still going. */
+    /**
+     * Shows [item] in place of the image shown now, if any, and cancels that one's read if it is still going. Ignored as the second press of
+     * a double-click when the image shown is being found gone, or just has been.
+     */
     fun show(item: LeftOutItem) {
+        if (isSecondPress(item)) return
         reading?.cancel()
-        val loading = ShownImage(item, PictureView.Loading, ++presses)
+        val loading = ShownImage(item, PictureView.Loading, ++presses, placeOf(item.id))
         shownState.value = loading
         reading = scope.launch {
-            val picture = when (val result = review.show(item.id, viewTarget)) {
-                is ImageResult.Loaded -> PictureView.Shown(converter.toBitmap(result.picture))
-                ImageResult.Damaged -> PictureView.Damaged
+            val answer = when (val result = review.show(item.id, viewTarget)) {
+                is ImageResult.Loaded -> loading.copy(picture = PictureView.Shown(converter.toBitmap(result.picture)))
+                ImageResult.Damaged -> loading.copy(picture = PictureView.Damaged)
+                ImageResult.NotThere -> {
+                    settling = loading.press
+                    if (hasGone(item.id)) loading.copy(gone = true).also { doublePress.accepts() } else loading.copy(picture = PictureView.Damaged)
+                }
             }
-            shownState.value = loading.copy(picture = picture)
+            settling = null
+            shownState.value = answer
+            dropShownWithoutRow()
         }
+    }
+
+    /**
+     * Whether a press on **Show** of [item] belongs to the press before, whose image has gone. Only then: otherwise quick presses on one row
+     * after another all count.
+     */
+    private fun isSecondPress(item: LeftOutItem): Boolean {
+        val shown = shownState.value ?: return false
+        if (shown.gone) return doublePress.isHolding
+        // Not known yet: its row is still there, or the next one has taken its place.
+        return shown.press == settling && (item.id == shown.item.id || !isListed(shown.item.id))
+    }
+
+    private fun isListed(id: PhotoId): Boolean = folders.orEmpty().any { folder -> folder.images.any { it.id == id } }
+
+    private fun placeOf(id: PhotoId): Int {
+        var above = 0
+        for (group in (listState.value as? LeftOutList.Loaded)?.groups.orEmpty()) {
+            val row = group.rows.indexOfFirst { it.item.id == id }
+            if (row >= 0) return if (group.rows.size == 1) above else above + 1 + row
+            above += 1 + group.rows.size
+        }
+        return above
+    }
+
+    private suspend fun hasGone(id: PhotoId): Boolean {
+        val result = withContext(NonCancellable) { savedOrReport("take out an image whose file has gone", reportProblem) { gone.markGone(id) } }
+        // She may have left, or shown another, in the meantime.
+        currentCoroutineContext().ensureActive()
+        return result is GoneResult.MarkedMissing || result == GoneResult.AlreadyGone
     }
 
     /** **It's a photo** on the row of [id]. */
@@ -170,12 +225,18 @@ class ReviewState(
     private fun publish() {
         val folders = folders ?: return
         listState.value = visit.over(folders)
-        val shown = shownState.value ?: return
-        if (folders.none { folder -> folder.images.any { it.id == shown.item.id } }) dropShown()
+        dropShownWithoutRow()
+    }
+
+    /** An image whose row is not in the list any more isn't shown any more, unless it is being found gone or the words say that it has. */
+    private fun dropShownWithoutRow() {
+        val shown = shownState.value?.takeUnless { it.gone || it.press == settling } ?: return
+        if (!isListed(shown.item.id)) dropShown()
     }
 
     private fun dropShown() {
         reading?.cancel()
+        settling = null
         shownState.value = null
     }
 

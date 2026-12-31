@@ -214,10 +214,10 @@ class LeftOutImagesWiredTest {
             assertIs<ImageResult.Loaded>(runBlocking { review.show(id, target) })
             // The guard answers before opening: the file itself is still there and whole, so opening it would show it.
             rig.onlineOnly.add(pictures.resolve("STK-20240102-WA0003.webp"))
-            assertEquals(ImageResult.Damaged, runBlocking { review.show(id, target) })
+            assertEquals(ImageResult.NotThere, runBlocking { review.show(id, target) })
             fixture("problems/random-bytes.jpg", pictures, spoilt.fileName.toString())
             assertEquals(ImageResult.Damaged, runBlocking { review.show(rig.leftOutId("toolbar-icon.png"), target) })
-            assertEquals(2, rig.leftOut().single().images.size, "the rows stay")
+            assertEquals(2, rig.leftOut().single().images.size, "showing alone changes nothing")
         }
     }
 }

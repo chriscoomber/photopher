@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -102,13 +101,14 @@ fun reviewHeadingTag(id: Long): String = "reviewHeading-$id"
 /** The test tag of the row of image [id]. */
 fun reviewRowTag(id: Long): String = "reviewRow-$id"
 
-/** The review page while it has no list to show: the [title] alone, or with [emptyText] in a tinted block under it. */
+/** The review page while it has no list to show: the [title] alone, or with [emptyText] in a tinted block under it, after what has [gone] if that emptied it. */
 @Composable
-fun ReviewPageWithoutList(title: String, emptyText: String?) {
+fun ReviewPageWithoutList(title: String, emptyText: String?, gone: AnnotatedString? = null) {
     val spacing = Theme.spacing
     KitVerticalScroll {
         Column(Modifier.padding(spacing.s5)) {
             KitText(title, TextKind.TITLE)
+            if (gone != null) KitText(gone, TextKind.BODY, modifier = Modifier.padding(top = spacing.s4))
             if (emptyText != null) {
                 Box(Modifier.padding(top = spacing.s4)) { GlowBlock { KitText(emptyText, TextKind.BODY, align = TextAlign.Center) } }
             }
@@ -117,12 +117,20 @@ fun ReviewPageWithoutList(title: String, emptyText: String?) {
 }
 
 /**
+ * The [words] that the image last asked for has gone, and its [place] in the list before: how many headings and rows were above it.
+ * [press] is as for [ReviewShown].
+ */
+data class ReviewGone(val words: AnnotatedString, val place: Int, val press: Int)
+
+/**
  * The review page: the [title], the [explanation], the [count] line, then the [groups] of rows, all scrolling together,
- * and the picture area with the image [shown] (null: none yet, and [startLine] says how to show one).
+ * and the picture area with the image [shown] (null: none yet, and [startLine] says how to show one). When the last image
+ * asked for turned out to have [gone], those words are in the picture area instead.
  *
  * Two layouts, chosen from the page's width only. Wide: the list on the left, and on the right a picture card level
  * with the first group, which stays in view while the list scrolls. Narrow: the list takes the width, and the picture
- * opens under its row, tall enough that both fit in view together; each press of **Show** brings the row to the top.
+ * opens under its row, tall enough that both fit in view together; each press of **Show** brings the row to the top. The words that an image has
+ * [gone] take the place of its row.
  *
  * [barHeight] is the message bar's height while one shows: the picture and the end of the list stay clear of it. Only
  * the rows in view are made.
@@ -135,6 +143,7 @@ fun ReviewPage(
     startLine: AnnotatedString,
     groups: List<ReviewGroup>,
     shown: ReviewShown?,
+    gone: ReviewGone?,
     barHeight: Dp?,
 ) {
     val sizes = Theme.sizes
@@ -147,11 +156,14 @@ fun ReviewPage(
         val viewport = maxHeight
         var headerHeight by remember { mutableStateOf<Int?>(null) }
 
+        val gap = with(density) { spacing.s4.roundToPx() }
         if (narrow && shown != null) {
             val index = indexOfShown(groups)
-            val gap = with(density) { spacing.s4.roundToPx() }
             LaunchedEffect(shown.press) { if (index != null) list.scrollToItem(index, -gap) }
         }
+        // The page's item where the words go: the header comes first, and the list may have become shorter meanwhile.
+        val goneAt = gone?.takeIf { narrow }?.let { 1 + it.place.coerceAtMost(groups.sumOf { group -> 1 + group.rows.size }) }
+        if (goneAt != null) LaunchedEffect(gone.press) { list.scrollToItem(goneAt, -gap) }
         LazyColumn(
             state = list,
             // The scroll bar's room is always kept, so the list never changes width.
@@ -163,21 +175,36 @@ fun ReviewPage(
                     KitText(title, TextKind.TITLE)
                     KitText(explanation, TextKind.BODY, modifier = Modifier.padding(top = spacing.s3).widthIn(max = 780.dp))
                     KitText(count, TextKind.BODY_SEMIBOLD, tabularDigits = true, modifier = Modifier.padding(top = spacing.s3))
-                    if (narrow && shown == null) {
+                    if (narrow && shown == null && gone == null) {
                         KitText(startLine, TextKind.BODY, TextTone.MUTED, modifier = Modifier.padding(top = spacing.s2))
                     }
                 }
             }
             val column = if (narrow) Modifier.fillMaxWidth() else Modifier.width(sizes.leftOutListWidth)
+            val goneWords = { item(key = "gone") { GoneWords(checkNotNull(gone).words, column) } }
+            var place = 1
             groups.forEachIndexed { groupIndex, group ->
+                if (place == goneAt) goneWords()
                 item(key = "group-${group.id}") { GroupHeading(group, first = groupIndex == 0, column) }
-                itemsIndexed(group.rows, key = { _, row -> row.id }) { index, row ->
+                val firstRow = place + 1
+                fun rows(range: IntRange) = items(range.count(), key = { group.rows[range.first + it].id }) {
+                    val index = range.first + it
+                    val row = group.rows[index]
                     ReviewRowItem(
                         row, first = index == 0, last = index == group.rows.lastIndex,
                         shown = shown.takeIf { narrow && row.shown }, visibleHeight = viewport - barRoom, modifier = column,
                     )
                 }
+                if (goneAt != null && goneAt in firstRow..<firstRow + group.rows.size) {
+                    rows(0..<goneAt - firstRow)
+                    goneWords()
+                    rows(goneAt - firstRow..group.rows.lastIndex)
+                } else {
+                    rows(group.rows.indices)
+                }
+                place = firstRow + group.rows.size
             }
+            if (place == goneAt) goneWords()
         }
         // The card is drawn over the scrolling page's empty right side. It takes no input, so the wheel over it
         // still scrolls the page.
@@ -186,7 +213,7 @@ fun ReviewPage(
             val below = if (barHeight == null) spacing.s4 else barRoom + spacing.s3
             val height = (viewport - with(density) { header.toDp() } - below).coerceAtLeast(MIN_PICTURE_HEIGHT)
             PictureCard(
-                shown, startLine,
+                shown, gone?.words ?: startLine,
                 Modifier
                     .offset { IntOffset(left.roundToPx(), cardTop(list, header, spacing.s4.roundToPx())) }
                     .width(this@BoxWithConstraints.maxWidth - left - spacing.s5 - sizes.scrollBarWidth)
@@ -214,6 +241,14 @@ private fun indexOfShown(groups: List<ReviewGroup>): Int? {
 /** The picture card's top: level with the first group until that would go above [gap] from the page's top. */
 private fun cardTop(list: LazyListState, header: Int, gap: Int): Int =
     if (list.firstVisibleItemIndex > 0) gap else maxOf(gap, header - list.firstVisibleItemScrollOffset)
+
+/** Narrow layout: the words that an image has gone, where its row was. */
+@Composable
+private fun GoneWords(words: AnnotatedString, modifier: Modifier) {
+    Box(modifier.padding(vertical = Theme.spacing.s3), contentAlignment = Alignment.Center) {
+        PhotoMessageBox { KitText(words, TextKind.BODY, TextTone.MUTED, align = TextAlign.Center) }
+    }
+}
 
 /** A folder's heading and place, with its end level with their last line, or under them when it doesn't fit beside. */
 @Composable

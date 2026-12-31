@@ -125,7 +125,7 @@ class PhotoAccessWiredTest {
     }
 
     @Test
-    fun `a photo whose file has gone, or whose bytes are no longer a picture, can't be shown and can't be copied`() {
+    fun `a photo whose file has gone, and one whose bytes are no longer a picture, can't be shown and can't be copied, and are told apart`() {
         val root = temp.resolve("library")
         writePicture(root.resolve("gone.jpg"))
         writePicture(root.resolve("spoilt.jpg"))
@@ -133,11 +133,12 @@ class PhotoAccessWiredTest {
             Files.delete(root.resolve("gone.jpg"))
             Files.write(root.resolve("spoilt.jpg"), fixture("problems/random-bytes.jpg"))
             val share = Share(access, KeepingClipboard())
-            for (name in listOf("gone.jpg", "spoilt.jpg")) {
-                val id = checkNotNull(ids[name])
-                assertEquals(ImageResult.Damaged, runBlocking { access.load(id, view) }, name)
-                assertEquals(CopyResult.Damaged, runBlocking { share.copy(id) }, name)
-            }
+            val spoilt = checkNotNull(ids["spoilt.jpg"])
+            assertEquals(ImageResult.Damaged, runBlocking { access.load(spoilt, view) })
+            assertEquals(CopyResult.Damaged, runBlocking { share.copy(spoilt) })
+            val gone = checkNotNull(ids["gone.jpg"])
+            assertEquals(ImageResult.NotThere, runBlocking { access.load(gone, view) })
+            assertEquals(CopyResult.NotThere, runBlocking { share.copy(gone) })
         }
     }
 

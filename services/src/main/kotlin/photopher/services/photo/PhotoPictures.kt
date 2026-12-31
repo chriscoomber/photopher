@@ -9,11 +9,14 @@ sealed interface ImageResult {
     /** The picture, upright and scaled to the size asked for. */
     data class Loaded(val picture: RgbaPicture) : ImageResult
 
-    /**
-     * The picture can't be shown: the file can't be read or decoded now. Until the gone-file and unreachable
-     * features exist, a file that has gone, is stored only online or can't be reached gives this too.
-     */
+    /** The picture can't be shown: the file is there, but can't be read or decoded now. */
     data object Damaged : ImageResult
+
+    /**
+     * There is no file to read: it isn't there, or is stored only online, or its whole folder can't be reached. Nothing has been done about
+     * it: only `GoneFiles` tells these apart and takes the photo out. So a picture read ahead never takes a photo away.
+     */
+    data object NotThere : ImageResult
 }
 
 /** The pictures of photos, for the photo view and the clipboard. */

@@ -21,7 +21,7 @@ internal class PictureRead(val result: ImageResult, val fingerprint: Fingerprint
  * gateway (so the allowed-places and online-only guards apply), reads its orientation from those bytes and decodes
  * them. Keeps nothing. Works for any image in the catalog, photo or not.
  *
- * Every expected problem gives [ImageResult.Damaged]; an unexpected one (the catalog can't be read) is thrown. The
+ * A file that isn't there gives [ImageResult.NotThere] and every other expected problem [ImageResult.Damaged]; an unexpected one (the catalog can't be read) is thrown. The
  * ports switch context themselves, so it may be called from the UI thread.
  */
 class PictureReader(
@@ -32,14 +32,14 @@ class PictureReader(
 ) {
     /** The picture of image [id], upright and scaled to [target], with what is needed to tell if its file changes later. */
     internal suspend fun read(id: PhotoId, target: TargetSize): PictureRead {
-        // An image the catalog no longer has: until the gone-file feature, shown like a damaged one.
-        val image = catalog.image(id) ?: return PictureRead(ImageResult.Damaged, null, null)
+        val image = catalog.image(id) ?: return PictureRead(ImageResult.NotThere, null, null)
         val path = Path.of(image.location.folderPath, image.location.fileName)
         val fingerprint = (files.attributes(path) as? FileResult.Ok)?.value?.fingerprint
         val bytes = when (val result = files.read(path)) {
             is FileResult.Ok -> result.value
-            // Not there, not allowed, online only, refused or failed: all "can't be shown" for now.
-            else -> return PictureRead(ImageResult.Damaged, fingerprint, path)
+            // The gateway says so of a file stored only online too, without opening it.
+            FileResult.Absent -> return PictureRead(ImageResult.NotThere, fingerprint, path)
+            FileResult.NotAllowed, FileResult.Refused, is FileResult.Failed -> return PictureRead(ImageResult.Damaged, fingerprint, path)
         }
         // Details that can't be read now don't stop the picture: it is shown as stored.
         val orientation = when (val details = metadata.read(bytes)) {

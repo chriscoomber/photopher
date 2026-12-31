@@ -50,7 +50,7 @@ internal class WorkingModel(contents: LibraryContents) {
      */
     fun apply(change: ChangeSet): Boolean {
         var movedAny = false
-        // By cause, not by what is missing afterwards: what the user takes out or stops using is no news to her. A shown photo is
+        // By cause, not by what is missing afterwards: what the user takes out, stops using or finds gone herself is no news to her. A shown photo is
         // left out by a check that judged its changed file, or by undoing a mark in Images left out, where no photo or group is open.
         (change.photosMadeMissing + change.photosReplaced + change.imagesLeftOut).forEach { id -> photos[id]?.let { wentAway[id] = it } }
         change.photosChanged.forEach { changedFiles += it.id }

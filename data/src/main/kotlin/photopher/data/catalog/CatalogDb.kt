@@ -176,6 +176,12 @@ class CatalogDb private constructor(
         Written(made.toList(), if (made.isEmpty()) null else ChangeSet(photosMadeMissing = made.toList()))
     }
 
+    override suspend fun markFoundGone(id: PhotoId): SaveResult<Boolean> = write {
+        val present = queries.presentImageFolder(id.value).executeAsOneOrNull() != null
+        if (present) queries.markImageMissing(id.value)
+        Written(present, if (present) ChangeSet(photosFoundGone = listOf(id)) else null)
+    }
+
     override suspend fun addTrackedFolders(
         folders: List<NewTrackedFolder>,
         completingWelcome: Boolean,

@@ -83,8 +83,8 @@ data class Whereabouts(val section: Section, val group: GroupKey, val photo: Ope
  * Scroll positions: a level opened from a tile starts at the top; going up or to a path part returns to the
  * position the level had; the positions of levels below the place are forgotten. Changing Show by forgets them all.
  *
- * When the library itself moves her (her group or photo is no longer there), it remembers where she was, so that a lock's
- * end can explain it ([whereSheWas]).
+ * When the library itself moves her (her group or photo is no longer there), it remembers where she was, so that a message
+ * can explain it ([whereSheWas]).
  *
  * It only moves; saving the Show by chosen is the caller's, before it calls [changeShowBy].
  *
@@ -274,6 +274,14 @@ class NavState(
         photoState.value = null
     }
 
+    /**
+     * Leaves the photo view as [closePhoto] does if photo [id] is open in it, because its file has gone. Doesn't wait for a snapshot without
+     * it.
+     */
+    fun closeIfOpen(id: PhotoId) {
+        if (photoState.value?.photo == id) closePhoto()
+    }
+
     /** Leaves the photo view as [closePhoto] does, because the library's snapshot [version] no longer has the open photo in its group. */
     fun photoLeft(version: Long) {
         movedByLibrary += MovedByLibrary(version, whereabouts())
@@ -283,11 +291,12 @@ class NavState(
     /**
      * Where she was before any snapshot after version [versionBefore] moved her, wherever she has gone since; where she is
      * when none has (yet). Snapshots only move her a moment after they are published, so the screen may still show the old place.
-     * Forgets the moves up to that version.
      */
-    fun whereSheWas(versionBefore: Long): Whereabouts {
-        movedByLibrary.removeAll { it.version <= versionBefore }
-        return movedByLibrary.firstOrNull()?.from ?: whereabouts()
+    fun whereSheWas(versionBefore: Long): Whereabouts = movedByLibrary.firstOrNull { it.version > versionBefore }?.from ?: whereabouts()
+
+    /** Forgets the moves made for snapshots up to [version], which nothing will ask about any more. */
+    fun forgetMovesUpTo(version: Long) {
+        movedByLibrary.removeAll { it.version <= version }
     }
 
     private fun whereabouts() = Whereabouts(sectionState.value, place.value.key, photoState.value)

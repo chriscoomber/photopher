@@ -15,6 +15,7 @@ import photopher.ui.kit.DIALOG_MAIN_TAG
 import photopher.ui.kit.DIALOG_TAG
 import photopher.ui.kit.EdgeSide
 import photopher.ui.kit.FULL_WINDOW_TAG
+import photopher.ui.kit.MESSAGE_BAR_TAG
 import photopher.ui.kit.SETTINGS_PAGE_TAG
 import photopher.ui.kit.edgeControlTag
 import photopher.ui.kit.photoTileTag
@@ -37,6 +38,17 @@ fun DesktopComposeUiTest.openPhotoTile(id: Long) {
     // Long enough that the next press is one of its own.
     mainClock.advanceTimeBy(600)
     waitForIdle()
+}
+
+/** Clicks the tile of photo [id], whose file has gone, and waits until it is away. The clock has hardly moved since the click. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.clickGoneTile(id: Long) {
+    val tile = hasTestTag(photoTileTag(PhotoId(id)))
+    awaitUntil("the photos") { onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty() }
+    onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(tile)
+    onNode(tile).performClick()
+    // The tile is away while the photo view shows, too.
+    awaitUntil("the message") { isThere(MESSAGE_BAR_TAG) && !isThere(SHOW_IN_FULL_WINDOW_TAG) && !isThere(photoTileTag(PhotoId(id))) }
 }
 
 /** Presses **Show in full window** in the photo view, and closes the explanation unless it is to stay ([explained]). */

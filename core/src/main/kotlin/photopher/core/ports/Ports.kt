@@ -188,6 +188,13 @@ interface CatalogWriter {
     suspend fun markMissing(drive: DriveIdentity, findings: WalkFindings): SaveResult<List<PhotoId>>
 
     /**
+     * One transaction: marks `MISSING` the one row [id], whose file something the user did has found gone. It keeps its choice and
+     * its albums. False when it is not present any more: a check has taken it away, or it was deleted with its folder; then nothing changes. The change set
+     * names it as found gone. DiskFull changes nothing.
+     */
+    suspend fun markFoundGone(id: PhotoId): SaveResult<Boolean>
+
+    /**
      * One transaction: stores [choice] as the user's choice for each of [ids] that is present and now counts as
      * [from]; the others are left alone. Returns the choices made, in the order of [ids], for [undoChoices]. The
      * change set lists the images by what they now are (none changed: no change set). DiskFull changes nothing.

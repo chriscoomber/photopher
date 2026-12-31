@@ -29,6 +29,7 @@ import photopher.core.place.FolderId
 import photopher.core.place.covers
 import photopher.core.scan.WalkFindings
 import photopher.core.place.DriveIdentity
+import photopher.core.place.ImageLocation
 import photopher.core.place.PathKey
 import photopher.core.place.PathKeyPolicy
 import photopher.core.place.TrackedFolderId
@@ -126,6 +127,8 @@ class FakeTree(private val allowed: AllowedPlaces? = null) : FileSystemPort {
     private val failedReads = mutableSetOf<Path>()
     private val refusedLists = mutableSetOf<Path>()
     private val refusedReads = mutableSetOf<Path>()
+    /** What asking for the attributes of these paths gives instead. */
+    val attributesProblem = mutableMapOf<Path, FileResult<Nothing>>()
     var onRead: suspend (Path) -> Unit = {}
     var onList: suspend (Path) -> Unit = {}
     var onAttributes: suspend (Path) -> Unit = {}
@@ -182,6 +185,7 @@ class FakeTree(private val allowed: AllowedPlaces? = null) : FileSystemPort {
     override suspend fun attributes(path: Path): FileResult<DirEntry> {
         attributeCalls.add(path)
         onAttributes(path)
+        attributesProblem[path]?.let { return it }
         return nodes[path]?.let { FileResult.Ok(entryOf(path, it)) } ?: FileResult.Absent
     }
 
@@ -282,7 +286,7 @@ class FakeAnalyzer(private val outcome: () -> AnalysisResult = { AnalysisResult.
 
 /** The catalog's rows in memory. Hooks let tests cancel or fill the disk at exact moments. */
 class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) : CatalogReader, CatalogWriter {
-    class Row(val id: PhotoId, var record: ImageRecord, val folder: String, val name: String) {
+    class Row(val id: PhotoId, var record: ImageRecord, val folder: String, val name: String, val drive: DriveIdentity) {
         var presence: Presence = Presence.PRESENT
 
         /** The user's own choice, which wins over the record's verdict. */
@@ -375,7 +379,7 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
                 existing.presence = Presence.PRESENT
                 existing.id
             } else {
-                PhotoId(nextId++).also { rows[key] = Row(it, item.record, item.location.folderPath, item.location.fileName); added += it }
+                PhotoId(nextId++).also { rows[key] = Row(it, item.record, item.location.folderPath, item.location.fileName, item.location.drive); added += it }
             }
         }
         val leftOut = ids.filter { checkNotNull(rowById(it)).verdict == Verdict.LEFT_OUT }.distinct()
@@ -518,7 +522,17 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         return SaveResult.Ok(made.map { it.id })
     }
 
-    override suspend fun image(id: PhotoId): CatalogImage? = null
+    override suspend fun markFoundGone(id: PhotoId): SaveResult<Boolean> {
+        yield()
+        if (diskFullOnMissing) return SaveResult.DiskFull
+        val row = rowById(id)?.takeIf { it.presence == Presence.PRESENT } ?: return SaveResult.Ok(false)
+        row.presence = Presence.MISSING
+        changeSets += ChangeSet(photosFoundGone = listOf(id))
+        return SaveResult.Ok(true)
+    }
+
+    override suspend fun image(id: PhotoId): CatalogImage? =
+        rowById(id)?.let { CatalogImage(it.id, ImageLocation(it.drive, it.folder, it.name), it.presence, it.record, it.choice) }
 
     override suspend fun storedFilesIn(drive: DriveIdentity, folderPath: String): List<StoredFile> {
         queriedFolders.add(folderPath)

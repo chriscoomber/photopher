@@ -184,6 +184,17 @@ private fun DesktopComposeUiTest.lookingFor(rig: Rig) {
     repeat(20) { mainClock.advanceTimeByFrame() }
 }
 
+/** Presses **Show** for left-out image [id] of [rig] after its file was deleted, and waits until its row has gone. */
+@OptIn(ExperimentalTestApi::class)
+fun DesktopComposeUiTest.findGone(rig: Rig, id: Long) {
+    rig.deleteFiles(id)
+    leftOutButton(photopher.ui.kit.reviewRowTag(id), 0).performClick()
+    awaitUntil("the row to go") { !isThere(photopher.ui.kit.reviewRowTag(id)) }
+    // Long enough that the next press is one of its own.
+    mainClock.advanceTimeBy(600)
+    waitForIdle()
+}
+
 /** The longest name an album can have, in wide letters with no space to wrap at. */
 internal val LONGEST_ALBUM_NAME = "W".repeat(40)
 
@@ -454,6 +465,17 @@ val fitCases: List<FitCase> = listOf(
         uiTexts = listOf("This image can't be shown.", "The file may be damaged."), userTexts = listOf(LONG_FILE), clickables = 6, leftOutParts = leftOutButtons(1, 3, 3),
         act = { openLeftOut(); pressShow(1) },
     ) { leftOutRig().also { it.pictures.damaged += photopher.core.photo.PhotoId(1) } },
+    FitCase(
+        "the left-out images with one whose file has gone", false,
+        uiTexts = listOf("1 image, in 1 folder", "$LONG_FILE has been removed or moved by another program since Photopher last looked, so it is no longer listed."),
+        userTexts = emptyList(), clickables = 6, leftOutParts = mapOf(photopher.ui.kit.reviewHeadingTag(10) to 1, photopher.ui.kit.reviewRowTag(2) to 3),
+        act = { rig -> openLeftOut(); findGone(rig, 1) },
+    ) { leftOutRig() },
+    FitCase(
+        "the left-out images when the last one's file has gone", false,
+        uiTexts = listOf("No images left out", "$LONG_FILE has been removed or moved by another program since Photopher last looked, so it is no longer listed."),
+        userTexts = emptyList(), clickables = 6, act = { rig -> openLeftOut(); findGone(rig, 2); findGone(rig, 1) },
+    ) { leftOutRig() },
     FitCase(
         "the left-out images with one marked as a photo", false,
         uiTexts = listOf("1 image, in 1 folder", "Marked as a photo. It is now in My photos.", "Undo", "None of these are photos"),
@@ -803,6 +825,33 @@ val fitCases: List<FitCase> = listOf(
                         trackedFolder(2, "D:\\a", LONGEST_FOLDER_NAME), trackedFolder(3, "D:\\b", LONGEST_FRIENDLY_NAME), trackedFolder(4, "D:\\c", "Weddings"),
                     ),
                 ),
+            ),
+        )
+    },
+    FitCase(
+        "opening a photo of an album whose file has gone, after one that emptied its group", false,
+        uiTexts = listOf(
+            "Photopher couldn't open $LONG_FILE, because it has been removed or moved by another program since Photopher last looked. " +
+                "It is no longer shown. It is no longer shown in your album $LONGEST_ALBUM_NAME either.",
+            "The group you were looking at is now empty, because its photos were removed or moved by another program.", "OK", "Rename album",
+        ),
+        // The side bar's 7, the top bar's 4, and an OK for each message.
+        userTexts = emptyList(), clickables = 13, enter = listOf("Pictures", "At sea"),
+        act = { rig ->
+            rig.deleteFiles(500, 501)
+            clickGoneTile(500)
+            mainClock.advanceTimeBy(600)
+            openAlbum(1)
+            clickGoneTile(501)
+        },
+    ) {
+        val library = levelLibrary()
+        Rig(
+            snapshot = kotlinx.coroutines.flow.MutableStateFlow(
+                library.copy(
+                    folders = library.folders + folderNode(20, "$PICTURES\\At sea", parent = 10).let { it.id to it },
+                    photos = library.photos + listOf(photoSummary(500, 20, "at sea.jpg"), photoSummary(501, 10, LONG_FILE)).associateBy { it.id },
+                ).with(album(1, LONGEST_ALBUM_NAME, 1, 2, 501)),
             ),
         )
     },

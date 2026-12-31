@@ -181,11 +181,12 @@ class ReviewTest {
     }
 
     @Test
-    fun `an image that can't be read or decoded now, or that the catalog no longer has, can't be shown`() = runTest {
+    fun `an image that can't be read or decoded now can't be shown, and one with no file, or that the catalog no longer has, is said not to be there`() = runTest {
         val review = review(StandardTestDispatcher(testScheduler))
         catalog.add(1, "damaged.jpg"); files.put(photoPath("damaged.jpg"), photoBytes(1, 0))
         catalog.add(2, "gone.jpg")
         catalog.add(3, "refused.jpg"); files.fail(photoPath("refused.jpg"), FileResult.NotAllowed)
-        for (id in 1L..4) assertEquals(ImageResult.Damaged, review.show(PhotoId(id), target), "image $id")
+        for (id in listOf(1L, 3L)) assertEquals(ImageResult.Damaged, review.show(PhotoId(id), target), "image $id")
+        for (id in listOf(2L, 4L)) assertEquals(ImageResult.NotThere, review.show(PhotoId(id), target), "image $id")
     }
 }

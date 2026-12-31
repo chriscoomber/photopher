@@ -94,6 +94,9 @@ class FakePhotoFiles : FileSystemPort {
     /** Files stored only online: listed as such, and never read. */
     val onlineOnly = mutableSetOf<Path>()
 
+    /** Files with a link in their place, which has their size and time here: listed as such, and never read. */
+    val links = mutableSetOf<Path>()
+
     fun put(path: Path, bytes: ByteArray, modifiedAt: Long = 1) {
         problems.remove(path)
         files[path] = Stored(bytes, Fingerprint(bytes.size.toLong(), modifiedAt))
@@ -112,14 +115,17 @@ class FakePhotoFiles : FileSystemPort {
         problems[path]?.let { return it }
         val stored = files[path] ?: return FileResult.Absent
         return FileResult.Ok(
-            DirEntry(path.fileName.toString(), EntryKind.FILE, stored.fingerprint.sizeBytes, stored.fingerprint.modifiedAtMillis, false, false, path in onlineOnly),
+            DirEntry(
+                path.fileName.toString(), if (path in links) EntryKind.LINK else EntryKind.FILE, stored.fingerprint.sizeBytes, stored.fingerprint.modifiedAtMillis,
+                false, false, path in onlineOnly,
+            ),
         )
     }
 
     override suspend fun read(path: Path): FileResult<ByteArray> {
         reads[path] = readsOf(path) + 1
         problems[path]?.let { return it }
-        if (path in onlineOnly) return FileResult.Absent
+        if (path in onlineOnly || path in links) return FileResult.Absent
         return files[path]?.let { FileResult.Ok(it.bytes) } ?: FileResult.Absent
     }
 }

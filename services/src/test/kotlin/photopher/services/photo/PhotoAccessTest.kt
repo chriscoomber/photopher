@@ -58,8 +58,8 @@ class PhotoAccessTest {
     }
 
     @Test
-    fun `every problem reading the file gives damaged`() = runTest {
-        val problems = listOf(FileResult.Absent, FileResult.NotAllowed, FileResult.Refused, FileResult.Failed("disk error"))
+    fun `every problem reading a file that is there gives damaged`() = runTest {
+        val problems = listOf(FileResult.NotAllowed, FileResult.Refused, FileResult.Failed("disk error"))
         for (problem in problems) {
             photo(1)
             files.fail(photoPath("p1.jpg"), problem)
@@ -75,8 +75,18 @@ class PhotoAccessTest {
     }
 
     @Test
-    fun `a photo the catalog no longer has gives damaged`() = runTest {
-        assertIs<ImageResult.Damaged>(access().load(PhotoId(99), view))
+    fun `a file that is not there, or is stored only online, is said not to be there, and the online one is not opened`() = runTest {
+        photo(1); photo(2)
+        files.fail(photoPath("p1.jpg"), FileResult.Absent)
+        files.onlineOnly.add(photoPath("p2.jpg"))
+        assertIs<ImageResult.NotThere>(access().load(PhotoId(1), view))
+        assertIs<ImageResult.NotThere>(access().load(PhotoId(2), view))
+        assertTrue(decoder.calls.isEmpty())
+    }
+
+    @Test
+    fun `a photo the catalog no longer has is said not to be there`() = runTest {
+        assertIs<ImageResult.NotThere>(access().load(PhotoId(99), view))
     }
 
     @Test
@@ -112,6 +122,48 @@ class PhotoAccessTest {
 
         assertLoadedMarked(42, access.load(PhotoId(2), view))
         assertEquals(2, readsOf(2))
+    }
+
+    @Test
+    fun `a prefetched photo whose file has gone since is said not to be there, although its picture was kept`() = runTest {
+        photo(1)
+        val access = access()
+        access.prefetch(ids(1), view)
+        runCurrent()
+        files.fail(photoPath("p1.jpg"), FileResult.Absent)
+        assertIs<ImageResult.NotThere>(access.load(PhotoId(1), view))
+    }
+
+    @Test
+    fun `a picture kept in memory is not used once its file is stored only online, or a link is in its place`() = runTest {
+        val changes = listOf<(java.nio.file.Path) -> Unit>({ files.onlineOnly.add(it) }, { files.links.add(it) })
+        for (change in changes) {
+            photo(1); photo(2)
+            files.onlineOnly.clear()
+            val access = access()
+            // Photo 1 was the last one viewed, photo 2 its neighbour read ahead. Neither's size or time changes.
+            access.load(PhotoId(1), view)
+            access.prefetch(ids(2), view)
+            runCurrent()
+            for (id in 1L..2) {
+                change(photoPath("p$id.jpg"))
+                assertIs<ImageResult.NotThere>(access.load(PhotoId(id), view), "photo $id")
+            }
+        }
+    }
+
+    @Test
+    fun `a neighbour that could not be read ahead is read afresh when it is opened, as its file may be there by then`() = runTest {
+        photo(1); photo(2)
+        files.onlineOnly.add(photoPath("p1.jpg"))
+        files.fail(photoPath("p2.jpg"), FileResult.NotAllowed)
+        val access = access()
+        access.prefetch(ids(1, 2), view)
+        runCurrent()
+        files.onlineOnly.clear()
+        files.put(photoPath("p2.jpg"), photoBytes(1, 2))
+        assertLoadedMarked(1, access.load(PhotoId(1), view))
+        assertLoadedMarked(2, access.load(PhotoId(2), view))
     }
 
     @Test

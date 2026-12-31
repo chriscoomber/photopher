@@ -21,6 +21,7 @@ import photopher.core.place.FolderId
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
 import photopher.core.ports.TargetSize
+import photopher.services.gone.GoneResult
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoFacts
@@ -29,6 +30,7 @@ import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
 import photopher.ui.folderNode
 import photopher.ui.FakeAlbums
+import photopher.ui.FakeGoneFiles
 import photopher.ui.FakeMarks
 import photopher.ui.nav.NavState
 import photopher.ui.nav.Section
@@ -38,7 +40,11 @@ import photopher.ui.previewBitmap
 import photopher.ui.shell.ActionMessage
 import photopher.ui.shell.CantCopyReason
 import photopher.ui.shell.DoublePressGuard
+import photopher.ui.shell.GoneOnUse
+import photopher.ui.shell.Notice
 import photopher.ui.shell.MessagesState
+import photopher.ui.shell.PhotoFileGoneNotice
+import photopher.ui.shell.PhotoUse
 import photopher.ui.snapshotOf
 import photopher.ui.trackedFolder
 import java.time.LocalDateTime
@@ -59,6 +65,7 @@ class PhotoViewStateTest {
     /** Pictures for each photo, by default a 1 x 1 picture; a photo listed in [damaged] is damaged; [gates] hold loads. */
     private class FakePictures : PhotoPictures {
         val damaged = mutableSetOf<PhotoId>()
+        val notThere = mutableSetOf<PhotoId>()
         val gates = HashMap<PhotoId, CompletableDeferred<Unit>>()
         val loads = mutableListOf<Pair<PhotoId, TargetSize>>()
         val prefetches = mutableListOf<Pair<List<PhotoId>, TargetSize>>()
@@ -66,6 +73,7 @@ class PhotoViewStateTest {
         override suspend fun load(id: PhotoId, target: TargetSize): ImageResult {
             loads += id to target
             gates[id]?.await()
+            if (id in notThere) return ImageResult.NotThere
             return if (id in damaged) ImageResult.Damaged else ImageResult.Loaded(RgbaPicture(1, 1, ByteArray(4)))
         }
 
@@ -112,6 +120,7 @@ class PhotoViewStateTest {
         val sharing: FakeSharing,
         val marks: FakeMarks,
         val albums: FakeAlbums,
+        val gone: FakeGoneFiles,
         val problems: List<String>,
         val messages: MessagesState,
         val state: PhotoViewState,
@@ -131,8 +140,11 @@ class PhotoViewStateTest {
         val marks = FakeMarks()
         val albums = FakeAlbums()
         val problems = mutableListOf<String>()
+        val gone = FakeGoneFiles()
+        val doublePress = DoublePressGuard(backgroundScope)
+        val onUse = GoneOnUse(gone, nav, snapshot, grouping, messages, doublePress, dispatcher, backgroundScope) { problems += it }
         val state = PhotoViewState(
-            nav, snapshot, grouping, pictures, FakeFacts(), sharing, marks, albums, { previewBitmap(1) }, messages, DoublePressGuard(backgroundScope), viewTarget, dispatcher, backgroundScope,
+            nav, snapshot, grouping, pictures, FakeFacts(), sharing, onUse, marks, albums, { previewBitmap(1) }, messages, doublePress, viewTarget, dispatcher, backgroundScope,
         ) { problems += it }
         runCurrent()
         nav.open(GroupKey.Folder(FolderId(10))); runCurrent()
@@ -141,7 +153,7 @@ class PhotoViewStateTest {
             nav.openPhoto(PhotoId(open))
             runCurrent()
         }
-        return Rig(snapshot, nav, pictures, sharing, marks, albums, problems, messages, state)
+        return Rig(snapshot, nav, pictures, sharing, marks, albums, gone, problems, messages, state)
     }
 
     // ---- What the view shows ----
@@ -306,6 +318,141 @@ class PhotoViewStateTest {
         assertNull(r.nav.photo.value)
     }
 
+    // ---- A photo whose file has gone ----
+
+    private fun goneNotice(id: Int, use: PhotoUse) = PhotoFileGoneNotice("IMG_$id.JPG", use, album = null)
+
+    @Test
+    fun `opening a photo whose file has gone says it couldn't be opened, and stepping to one that it couldn't be shown`() = runTest {
+        val r = rig(open = null)
+        r.pictures.notThere += listOf(PhotoId(1), PhotoId(2))
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(1, PhotoUse.OPEN)), r.messages.notices.value)
+        assertNull(r.nav.photo.value)
+        // Opened, stepped to, and opened again: how it was come to counts, not what was read before.
+        r.nav.openPhoto(PhotoId(3)); runCurrent()
+        r.state.previous(); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(2, PhotoUse.SHOW)), r.messages.notices.value)
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(1, PhotoUse.OPEN)), r.messages.notices.value)
+    }
+
+    @Test
+    fun `neighbours whose files have gone are only read ahead, and nothing is asked about them`() = runTest {
+        val r = rig(open = null)
+        r.pictures.notThere += listOf(PhotoId(1), PhotoId(3))
+        r.nav.openPhoto(PhotoId(2)); runCurrent()
+        assertEquals(emptyList(), r.gone.asked)
+    }
+
+    @Test
+    fun `the view goes on loading until it is known whether the file has gone, also when a check was first`() = runTest {
+        val r = rig(open = null)
+        r.pictures.notThere += PhotoId(1)
+        val gate = CompletableDeferred<Unit>()
+        r.gone.answer = { gate.await(); SaveResult.Ok(GoneResult.AlreadyGone) }
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        assertIs<PictureView.Loading>(r.screen.picture)
+        gate.complete(Unit); runCurrent()
+        assertIs<PictureView.Loading>(r.screen.picture)
+        // The check's change closes the view, and its message is told elsewhere.
+        r.snapshot.value = library(version = 2, christmas = listOf(2, 3)); runCurrent()
+        assertNull(r.nav.photo.value)
+        assertTrue(r.messages.notices.value.isEmpty())
+    }
+
+    @Test
+    fun `a photo with no file that stays, or that can't be taken out, is shown as damaged`() = runTest {
+        val answers = listOf<suspend (PhotoId) -> SaveResult<GoneResult>>(
+            { SaveResult.Ok(GoneResult.FolderUnreachable) }, { SaveResult.Ok(GoneResult.StillThere) }, { SaveResult.DiskFull }, { error("a bug") },
+        )
+        for (answer in answers) {
+            val r = rig(open = null)
+            r.pictures.notThere += PhotoId(1)
+            r.gone.answer = answer
+            r.nav.openPhoto(PhotoId(1)); runCurrent()
+            assertIs<PictureView.Damaged>(r.screen.picture)
+            assertTrue(r.messages.notices.value.isEmpty())
+        }
+    }
+
+    @Test
+    fun `when the library lets go of the photo before it is known that it has gone, the message still comes`() = runTest {
+        val r = rig(open = null)
+        r.pictures.notThere += PhotoId(1)
+        val gate = CompletableDeferred<Unit>()
+        r.gone.answer = { gate.await(); SaveResult.Ok(GoneResult.MarkedMissing("IMG_1.JPG")) }
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.snapshot.value = library(version = 2, christmas = listOf(2, 3)); runCurrent()
+        assertNull(r.nav.photo.value)
+        gate.complete(Unit); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(1, PhotoUse.OPEN)), r.messages.notices.value)
+    }
+
+    @Test
+    fun `an open photo read again after its file changed, and gone by then, couldn't be shown`() = runTest {
+        val r = rig(open = 1)
+        r.pictures.notThere += PhotoId(1)
+        r.state.filesChanged(setOf(PhotoId(1))); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(1, PhotoUse.SHOW)), r.messages.notices.value)
+        assertNull(r.nav.photo.value)
+    }
+
+    @Test
+    fun `copying a photo whose file has gone says it couldn't be copied, and nothing about the clipboard`() = runTest {
+        val r = rig(open = 1)
+        r.sharing.answer = CopyResult.NotThere
+        r.state.copy(); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(1, PhotoUse.COPY)), r.messages.notices.value)
+        assertNull(r.messages.action.value)
+        assertNull(r.nav.photo.value)
+        // Another copy works: the first is over.
+        r.sharing.answer = CopyResult.Copied
+        r.nav.openPhoto(PhotoId(2)); runCurrent()
+        r.state.copy(); runCurrent()
+        assertEquals(ActionMessage.Copied, r.messages.action.value)
+    }
+
+    @Test
+    fun `a copy that finds the file gone after she has stepped on leaves her on the photo she is on`() = runTest {
+        val r = rig(open = 1)
+        r.sharing.answer = CopyResult.NotThere
+        val gate = CompletableDeferred<Unit>()
+        r.sharing.gate = gate
+        r.state.copy(); runCurrent()
+        r.state.next(); runCurrent()
+        gate.complete(Unit); runCurrent()
+        r.snapshot.value = library(version = 2, christmas = listOf(2, 3)); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(1, PhotoUse.COPY)), r.messages.notices.value)
+        assertEquals(PhotoId(2), r.screen.photo)
+    }
+
+    @Test
+    fun `a copy of a photo with no file that stays says it can't be copied, as for a damaged one`() = runTest {
+        val r = rig(open = 1)
+        r.sharing.answer = CopyResult.NotThere
+        r.gone.answer = { SaveResult.Ok(GoneResult.FolderUnreachable) }
+        r.state.copy(); runCurrent()
+        assertEquals(ActionMessage.CantCopy(CantCopyReason.DAMAGED), r.messages.action.value)
+        assertEquals(PhotoId(1), r.screen.photo)
+    }
+
+    @Test
+    fun `copying a photo shown as damaged asks whether its file has gone since, and says so, without trying the copy`() = runTest {
+        val r = rig(open = 1)
+        r.pictures.damaged += PhotoId(1)
+        r.state.filesChanged(setOf(PhotoId(1))); runCurrent()
+        assertIs<PictureView.Damaged>(r.screen.picture)
+        r.gone.answer = { SaveResult.Ok(GoneResult.StillThere) }
+        r.state.copy(); runCurrent()
+        assertEquals(ActionMessage.CantCopy(CantCopyReason.DAMAGED), r.messages.action.value)
+        r.gone.answer = { SaveResult.Ok(GoneResult.MarkedMissing("IMG_1.JPG")) }
+        r.state.copy(); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(1, PhotoUse.COPY)), r.messages.notices.value)
+        assertNull(r.nav.photo.value)
+        assertTrue(r.sharing.copied.isEmpty())
+    }
+
     // ---- Copying ----
 
     @Test
@@ -321,6 +468,7 @@ class PhotoViewStateTest {
         val r = rig(open = null)
         r.pictures.damaged += PhotoId(1)
         r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.gone.answer = { SaveResult.Ok(GoneResult.StillThere) }
         r.state.copy(); runCurrent()
         assertEquals(ActionMessage.CantCopy(CantCopyReason.DAMAGED), r.messages.action.value)
         assertTrue(r.sharing.copied.isEmpty())

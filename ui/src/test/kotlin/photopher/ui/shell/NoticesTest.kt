@@ -113,6 +113,16 @@ class NoticesTest {
     private fun looked(photos: Int) = LookedForNewPhotosNotice(LookedForNewPhotosNotice.Outcome.Looked(photos, 0, emptyList()))
 
     @Test
+    fun `a photo whose file has gone takes the place of the one before, equal or not, and leaves other notices alone`() {
+        val messages = MessagesState()
+        val removed = OpenPhotoRemovedNotice("a.jpg", null)
+        listOf(PhotoFileGoneNotice("a.jpg", PhotoUse.OPEN, null), GroupEmptiedNotice, removed, PhotoFileGoneNotice("b.jpg", PhotoUse.COPY, "Holiday")).forEach(messages::addNotice)
+        assertEquals(listOf(removed, PhotoFileGoneNotice("b.jpg", PhotoUse.COPY, "Holiday"), GroupEmptiedNotice), messages.notices.value)
+        messages.addNotice(PhotoFileGoneNotice("b.jpg", PhotoUse.COPY, "Holiday"))
+        assertEquals(3, messages.notices.value.size)
+    }
+
+    @Test
     fun `the end of a look takes the place of the one before, equal or not, and leaves other notices alone`() {
         val messages = MessagesState()
         messages.addNotice(added)

@@ -231,6 +231,23 @@ class CatalogDbStartupCheckTest {
     }
 
     @Test
+    fun `one row found gone is marked missing alone, is announced as found gone, and only the first time`() {
+        open().use { catalog ->
+            collecting(catalog) { sets ->
+                val (gone, other) = put(catalog, fotos, "a.jpg", "b.jpg")
+                assertEquals(SaveResult.Ok(true), catalog.markFoundGone(gone))
+                assertEquals(SaveResult.Ok(false), catalog.markFoundGone(gone))
+                assertEquals(SaveResult.Ok(false), catalog.markFoundGone(PhotoId(999)))
+                assertEquals("MISSING" to "PRESENT", presenceOf(gone) to presenceOf(other))
+                // A check that finds the same file gone has nothing left to say about it.
+                assertEquals(emptyList(), ids(catalog.markMissing(drive, findings(listed = setOf(fotos), notFound = setOf(gone)))))
+                sets.awaitCount(2)
+                assertEquals(listOf(ChangeSet(photosFoundGone = listOf(gone))), sets.drop(1))
+            }
+        }
+    }
+
+    @Test
     fun `missing rows are left out of the library load and keep their place in the stored files`() = runBlocking<Unit> {
         val catalog = open()
         val (a, b) = put(catalog, fotos, "a.jpg", "b.jpg")

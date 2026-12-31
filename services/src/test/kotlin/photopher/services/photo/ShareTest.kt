@@ -52,6 +52,13 @@ class ShareTest {
     }
 
     @Test
+    fun `a photo whose file is not there is not copied, says so, and the clipboard is left alone`() = runTest {
+        val clipboard = RecordingClipboard()
+        assertIs<CopyResult.NotThere>(Share(FakePictures(ImageResult.NotThere), clipboard).copy(PhotoId(3)))
+        assertTrue(clipboard.put.isEmpty())
+    }
+
+    @Test
     fun `a clipboard another program is holding is reported as busy`() = runTest {
         val clipboard = RecordingClipboard(ClipboardResult.Busy)
         assertIs<CopyResult.ClipboardBusy>(Share(FakePictures(ImageResult.Loaded(picture)), clipboard).copy(PhotoId(3)))
