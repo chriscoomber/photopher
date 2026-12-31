@@ -2323,12 +2323,22 @@ within about half a second before it reports `Busy`.
 
   Only photos in the snapshot are searched. The search re-runs when the snapshot changes during a
   lock (ux.md 3.4).
-- **Shutdown**: closing the window is allowed at any time. It cancels the application scope:
+- **Shutdown**: closing the window is allowed at any time. What the user has already asked to
+  have saved is saved first; then the application scope is cancelled:
   - the scan stops;
   - the open transaction rolls back;
   - the databases close;
   - C-SessionMarker removes `session.open`;
-  - the instance lock is released.
+  - the instance lock is released;
+  - the process ends.
+
+  The window goes at once; the rest waits up to five seconds in all for the saves and for running
+  work to stop. Work still running then is cut off by the process ending, with nothing closed under it. Compose must be told
+  not to end the process itself when the window closes, or none of this runs.
+
+  The window's own coroutines are cancelled as it closes, so a save must not depend on them. C-Root
+  hands the window every service that saves for the user wrapped so that each save runs to its end in
+  a scope of its own (`UserSaves`). **A new service the window saves through needs the same wrapping.**
 
   With an unsaved edit (Stretch), D-11 is shown first.
 
@@ -2698,7 +2708,7 @@ so other CPU work queues behind them:
 so tests run them in virtual time.
 
 **Cancellation and failure.** There is one application scope with a `SupervisorJob`, cancelled on
-window close. A failure in a job is caught at the job boundary and reported to C-Failures; it does
+window close, after the user's saves, which have a scope of their own, have finished (4.12). A failure in a job is caught at the job boundary and reported to C-Failures; it does
 not cancel siblings.
 
 ---

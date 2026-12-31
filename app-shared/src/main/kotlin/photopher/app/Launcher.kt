@@ -15,12 +15,9 @@ import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import photopher.app.start.StartProblem
 import photopher.app.start.StartProblemScreen
@@ -49,7 +46,7 @@ import photopher.ui.theme.PhotopherTheme
 import java.awt.Dimension
 import java.util.concurrent.atomic.AtomicReference
 import java.awt.GraphicsEnvironment
-import kotlin.time.Duration.Companion.seconds
+import kotlin.system.exitProcess
 
 /** What start-up made: the window's content, or why there is none. */
 private sealed interface Started {
@@ -58,14 +55,15 @@ private sealed interface Started {
 }
 
 /**
- * The entry both editions' `main` call. Blocks until the window closes.
+ * The entry both editions' `main` call. Runs until the window closes, then ends the process; it returns only when
+ * another Photopher is running already.
  *
  * Start-up runs on the calling thread, never the UI thread: locate the folders, take the single-instance lock
  * (when another Photopher holds it, ask that one to come to the front and return at once, having opened nothing),
  * point the native libraries at the app's own copies (before anything loads one), open and wire everything (see
  * [AppRoot]), start each analyzer's preparation, show the window. While the window is open, each later launch
- * brings it to the front. Afterwards it waits up to five seconds for running work, closes the analyzers, then the
- * stores.
+ * brings it to the front. Afterwards it waits up to five seconds for the user's saves and running work, closes the analyzers, then the
+ * stores (see [Shutdown]), and lets the lock go.
  *
  * @param buildFeatures builds the edition's parts; it runs after the library paths are set, so it
  *   may construct classes that load native code later
@@ -79,9 +77,11 @@ fun launchPhotopher(buildFeatures: (EditionContext) -> EditionFeatures) {
     val located = AppBootstrap.locate(location, System::getProperty)
     val appData = (located as? BootstrapResult.Located)?.dirs?.appData
     // When another Photopher is running, it is asked forward and nothing below runs: no store, context or window.
-    LaunchGate.passOrExit(appData, SingleInstance(PlatformPorts.foregroundHandover(os)), System.err::println) { running ->
+    val ran = LaunchGate.passOrExit(appData, SingleInstance(PlatformPorts.foregroundHandover(os)), System.err::println) { running ->
         runPhotopher(os, userHome, located, running, buildFeatures)
     }
+    // Everything is closed and the lock is free. Ending here means no thread left over can keep a windowless Photopher alive.
+    if (ran) exitProcess(0)
 }
 
 /** Everything after the instance lock: see [launchPhotopher]. [running] is the held lock, or null without the guard. */
@@ -97,6 +97,8 @@ private fun runPhotopher(
     val dispatchers = ProductionDispatchers.create()
     // Long-lived coordination (the work queue, the library) must never queue behind file reads or use Default.
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val saves = UserSaves()
 
     // The main window, for the folder picker to be modal to; set once the window exists.
     val mainWindow = AtomicReference<java.awt.Window?>(null)
@@ -119,7 +121,7 @@ private fun runPhotopher(
             )
             val appRoot = AppRoot(
                 located.dirs, dispatchers, pathKeys, ProductionOpeners(pathKeys, dispatchers), platform,
-                features, ProductionDispatchers.workerCounts(),
+                features, ProductionDispatchers.workerCounts(), saves = saves,
             )
             root = appRoot
             when (val opened = runBlocking { appRoot.open(appScope) }) {
@@ -140,7 +142,8 @@ private fun runPhotopher(
     }
 
     val usable = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
-    application {
+    // By default Compose ends the process as soon as the window closes, and nothing after this would run.
+    application(exitProcessOnExit = false) {
         val windowState = rememberWindowState(
             position = WindowPosition.Aligned(Alignment.Center),
             size = WindowSizing.opening(DpSize(usable.width.dp, usable.height.dp)),
@@ -183,10 +186,7 @@ private fun runPhotopher(
         }
     }
 
-    // Running work gets five seconds to stop; stores are closed only after it, never under a write.
-    runBlocking { withTimeoutOrNull(5.seconds) { appScope.coroutineContext.job.cancelAndJoin() } }
-    features.analyzers.forEach { it.close() }
-    root?.close()
+    runBlocking { Shutdown.stop(saves, appScope, features.analyzers + listOfNotNull(root), System.err::println) }
 }
 
 private const val WINDOW_SHOWING_POLL_MILLIS = 20L

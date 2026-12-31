@@ -8,11 +8,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
@@ -75,8 +77,16 @@ class AppRootStartupOrderTest {
     }
 
     private class Opened(val root: AppRoot, val parts: UiParts, val appScope: CoroutineScope, val files: RecordingFiles, val log: List<String>, val allowedAtFirstLibraryWork: Boolean?) {
+        /**
+         * Waits for the cancelled work before closing, as the launcher does: a catalog read that has begun keeps the
+         * database file open, and then the temp folder can't be deleted. Past the limit it only says so, so that a
+         * test's own failure is never hidden.
+         */
         fun close() {
-            appScope.cancel()
+            runBlocking {
+                withTimeoutOrNull(STOP_LIMIT) { appScope.coroutineContext.job.cancelAndJoin() }
+                    ?: System.err.println("The app's work was still running $STOP_LIMIT after it was cancelled")
+            }
             root.close()
         }
     }
@@ -255,5 +265,10 @@ class AppRootStartupOrderTest {
     /** A clipboard that only says it took each picture: tests never touch the computer's clipboard. */
     private object TakingClipboard : Clipboard {
         override suspend fun putImage(picture: RgbaPicture): ClipboardResult = ClipboardResult.Put
+    }
+
+    private companion object {
+        /** Longer than the app's own limit: a busy computer must not fail a test. */
+        val STOP_LIMIT = 30.seconds
     }
 }
