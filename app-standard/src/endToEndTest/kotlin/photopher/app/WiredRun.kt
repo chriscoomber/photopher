@@ -4,11 +4,13 @@ import kotlinx.coroutines.CoroutineScope
 import photopher.platform.picker.NoFolderPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.files.DirEntry
 import photopher.core.files.FileResult
@@ -90,9 +92,24 @@ class WiredRun(
             val opened = assertIs<RootOpenResult.Opened>(result, "the app did not open: $result")
             return body(StartedApp(opened.parts, recording, dirs))
         } finally {
-            appScope.cancel()
+            stopWork(appScope)
             root.close()
         }
+    }
+
+    /**
+     * Cancels the app's work and waits for it to end, as the launcher does. A catalog read that has begun can't be
+     * cancelled: until it returns, its connection keeps the database files open and the temp folder can't be deleted.
+     * Past the limit it only says so, so that a test's own failure is never hidden.
+     */
+    private fun stopWork(appScope: CoroutineScope) = runBlocking {
+        withTimeoutOrNull(STOP_LIMIT) { appScope.coroutineContext.job.cancelAndJoin() }
+            ?: System.err.println("The app's work was still running $STOP_LIMIT after it was cancelled")
+    }
+
+    private companion object {
+        /** Longer than the app's own limit: a busy computer must not fail a test. */
+        val STOP_LIMIT = 30.seconds
     }
 }
 
