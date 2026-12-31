@@ -62,7 +62,7 @@ private sealed interface Started {
  * (when another Photopher holds it, ask that one to come to the front and return at once, having opened nothing),
  * point the native libraries at the app's own copies (before anything loads one), open and wire everything (see
  * [AppRoot]), start each analyzer's preparation, show the window. While the window is open, each later launch
- * brings it to the front. Afterwards it waits up to five seconds for running work, closes the analyzers, then the
+ * brings it to the front. Afterwards it waits up to five seconds for the user's saves and running work, closes the analyzers, then the
  * stores (see [Shutdown]), and lets the lock go.
  *
  * @param buildFeatures builds the edition's parts; it runs after the library paths are set, so it
@@ -98,6 +98,8 @@ private fun runPhotopher(
     // Long-lived coordination (the work queue, the library) must never queue behind file reads or use Default.
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    val saves = UserSaves()
+
     // The main window, for the folder picker to be modal to; set once the window exists.
     val mainWindow = AtomicReference<java.awt.Window?>(null)
     var features = EditionFeatures(emptyList())
@@ -119,7 +121,7 @@ private fun runPhotopher(
             )
             val appRoot = AppRoot(
                 located.dirs, dispatchers, pathKeys, ProductionOpeners(pathKeys, dispatchers), platform,
-                features, ProductionDispatchers.workerCounts(),
+                features, ProductionDispatchers.workerCounts(), saves = saves,
             )
             root = appRoot
             when (val opened = runBlocking { appRoot.open(appScope) }) {
@@ -184,7 +186,7 @@ private fun runPhotopher(
         }
     }
 
-    runBlocking { Shutdown.stop(appScope, features.analyzers + listOfNotNull(root), System.err::println) }
+    runBlocking { Shutdown.stop(saves, appScope, features.analyzers + listOfNotNull(root), System.err::println) }
 }
 
 private const val WINDOW_SHOWING_POLL_MILLIS = 20L
