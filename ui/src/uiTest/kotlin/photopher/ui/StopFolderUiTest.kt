@@ -124,7 +124,7 @@ class StopFolderUiTest {
     }
 
     private val body = "Its photos will no longer be shown in Photopher. Nothing on your computer will be moved, changed or deleted."
-    private val holidaysStay = "Photos in Holidays will stay, because you also chose that folder."
+    private val holidaysStay = "Photos in Holidays will stay, because you've also added that folder separately."
     private val choicesGo = "Photopher will also forget which of its images you said are photos or not photos."
 
     // ---- What the dialog says ----
@@ -159,9 +159,9 @@ class StopFolderUiTest {
     fun `it says that choices are forgotten, and which chosen folders inside stay`() {
         assertEquals(listOf(body, choicesGo, holidaysStay), bodyFor(1, library(), choices = true))
         val two = library().let { it.copy(trackedFolders = it.trackedFolders + trackedFolder(4, "$pictures\\May", "Scans", reachedByOuter = true)) }
-        assertEquals(listOf(body, "Photos in Holidays and Scans will stay, because you also chose those folders."), bodyFor(1, two))
+        assertEquals(listOf(body, "Photos in Holidays and Scans will stay, because you've also added those folders separately."), bodyFor(1, two))
         val three = two.copy(trackedFolders = two.trackedFolders + trackedFolder(5, "$pictures\\New", "New", reachedByOuter = true))
-        assertEquals("Photos in Holidays, New and Scans will stay, because you also chose those folders.", bodyFor(1, three).last())
+        assertEquals("Photos in Holidays, New and Scans will stay, because you've also added those folders separately.", bodyFor(1, three).last())
     }
 
     @Test

@@ -255,8 +255,8 @@
     <string name="stop_using_choices">Photopher will also forget which of its images you said are photos or not photos.</string>
     <!-- The place is one or more folders, joined by name_list and name_list_last. -->
     <plurals name="stop_using_staying">
-        <item quantity="one">Photos in %1$s will stay, because you also chose that folder.</item>
-        <item quantity="other">Photos in %1$s will stay, because you also chose those folders.</item>
+        <item quantity="one">Photos in %1$s will stay, because you&#39;ve also added that folder separately.</item>
+        <item quantity="other">Photos in %1$s will stay, because you&#39;ve also added those folders separately.</item>
     </plurals>
     <string name="stop_using_still_shown">Its photos will still be shown, because %1$s is inside %2$s, which Photopher also looks in.</string>
     <!-- The place is stop_using_nothing_lost_computer, in semibold. -->

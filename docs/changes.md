@@ -203,3 +203,12 @@ CHG-11 was reserved and never used.
   a wrong reason would send her looking for the wrong thing.
 - **Changes.** UX-20 steps 1 to 4, D-10, UX-19 step 6, UX-02 step 4, UX-03 step 4, UX-04, M-05, `ux.md` 3.5 (notices).
 - **Approved.** Owner, Step 4 review of F15 to F18 (2026-12-29).
+
+### CHG-16: Why the photos of folders inside a stopped one stay
+
+- **Date.** 2026-12-31
+- **Change.** When she stops using a folder that has other chosen folders inside it, D-08 gives the reason in plainer words: "Photos in *Holidays*
+  will stay, because you've also added that folder separately." The baseline said "because you also chose that folder", which doesn't say how.
+  For several folders: "Photos in *Holidays* and *Scans* will stay, because you've also added those folders separately."
+- **Changes.** UX-05 (the variation with a chosen folder inside), D-08, the mockups `11-folders.html` and `visual/mockups/dialog-stop-using.html`.
+- **Approved.** Owner, F15 review (2026-12-31).
