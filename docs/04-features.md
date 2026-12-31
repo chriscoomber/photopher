@@ -13,8 +13,8 @@
 >
 > **Two levels.** Section 2 lists **every** feature on one line, and section 3 maps every
 > requirement to the features that deliver it. Section 5 holds the detailed sections: F00 (walking
-> skeleton), F01 (performance baseline) and F02 to F15 and F35, all built and merged; and **the
-> rest of this batch, F16 to F18**. Batches are detailed two or three at a time, just before they are built, using what the built
+> skeleton), F01 (performance baseline) and F02 to F16 and F35, all built and merged; and **the
+> rest of this batch, F17 and F18**. Batches are detailed two or three at a time, just before they are built, using what the built
 > ones showed (`docs/process.md` §5); this one has four, as F18 is small and rests on F15 and F16. The one-line list may
 > be re-planned with each batch. Where a section relies on a feature not yet built, it says "check when
 > Fnn is built".
@@ -37,7 +37,7 @@
 2. Feature list
 3. Requirement coverage
 4. Rules every feature follows
-5. Detailed features: F00 to F15 and F35 (built); F16 to F18 (the rest of this batch)
+5. Detailed features: F00 to F16 and F35 (built); F17 and F18 (the rest of this batch)
 
 ---
 
@@ -96,17 +96,17 @@ lists only direct dependencies.
 | F16 | Look for new photos | She presses **Look for new photos** after copying photos in, and is told what was found; an open photo stays open, or she is told why it has gone. | REQ-SCAN-09 (p), 10 (p), 26 (p); REQ-BROWSE-02 (p); REQ-NFR-PERF-03 (p); REQ-NFR-USE-06 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F05, F12, F14 | Must |
 | F17 | A photo's file has gone | A photo deleted by another program since Photopher last looked disappears with a plain explanation when she tries to use it. | REQ-SCAN-09 (p), 26 (p), 32 (p); REQ-NFR-SAFE-01 (p), 02 (p) | F16 | Must |
 | F18 | Files and folders that couldn't be read | She is told, in plain words, when something couldn't be read, and can see what. | REQ-SCAN-11 (p), 19; REQ-NFR-SAFE-01 (p), 02 (p) | F05, F14, F15, F16 | Must |
-| F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. **From F13:** full window mode takes the place of the whole screen, so a lock starting there shows nothing yet, though input is held back. F19 draws the veil and panel over it. **From F15 to F18:** its plug-in check is the only lock that can start while selecting, so it takes the photos that have gone out of the selection and builds M-07 (CHG-13). It also builds D-08's words for a folder that can't be reached, and its recount after a lock; and M-09 in place of the damaged box for a photo in such a folder. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p), 07 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F15, F16, F17 | Must |
+| F19 | Folders that can't be reached | Photos on an unplugged drive stay, faded, and come back by themselves when it is plugged in; another drive in its place is never mistaken for it. **From F13:** full window mode takes the place of the whole screen, so a lock starting there shows nothing yet, though input is held back. F19 draws the veil and panel over it. **From F15 to F18:** its plug-in check is the only lock that can start while selecting, so it takes the photos that have gone out of the selection and builds M-07 (CHG-13). It also builds D-08's words for a folder that can't be reached, and its recount after a lock; and M-09 in place of the damaged box for a photo in such a folder. **From F16:** only the button is kept from starting a look under a dialog, so the plug-in check needs its own rule for that. | REQ-SCAN-09 (p), 23 (p), 26 (p); REQ-GROUP-04 (p); REQ-ALBUM-06 (p), 07 (p); REQ-BROWSE-10 (p); REQ-NFR-PLAT-07 (p) | F13, F14, F15, F16, F17 | Must |
 | F20 | Whole drives and the same place on another drive | She can add a whole drive after a warning, and two drives with the same folder are told apart. | REQ-SCAN-01 (p), 04 (p), 23 (p), 24, 33 (p) | F19 | Must |
 | F21 | Files kept only online | Photos kept only online are never downloaded or shown, and the Folders screen says so in one plain line. **From F14:** a row has room for one line under its count today, so this feature makes room for a second: M-34 goes below "Inside *Pictures*, …" when both apply. (F18's note is on the page, not in a row.) | REQ-SCAN-01 (p), 30 (p), 32 (p) | F14, F17 | Must |
 | F22 | Larger text and high contrast | She makes the text larger or the colours stronger, and Photopher follows her computer's own settings. **Owner check carried from F03:** with Windows high contrast on, a folder tile's hover text is a white box with black words and a black outline (style guide 7.13). | REQ-NFR-USE-07 (p), 08 (p), 11; REQ-SETTINGS-02 (p) | F13 | Must |
-| F23 | When Photopher itself goes wrong | A full disk, a stopped scan or a crash is explained in plain words, and nothing of hers is affected. **From F15, to settle when detailed:** if Photopher can't work out what stopping a folder would lose, **Stop using this folder** does nothing and says nothing. Give that a message too (needs a `CHG-…`). | REQ-NFR-REL-01; REQ-NFR-USE-03 (p) | F16 | Must |
+| F23 | When Photopher itself goes wrong | A full disk, a stopped scan or a crash is explained in plain words, and nothing of hers is affected. **From F15, to settle when detailed:** if Photopher can't work out what stopping a folder would lose, **Stop using this folder** does nothing and says nothing. Give that a message too (needs a `CHG-…`). **From F16:** a look that stops early says nothing yet, though the last look's message has gone by then. | REQ-NFR-REL-01; REQ-NFR-USE-03 (p) | F16 | Must |
 | F24 | Backup and automatic repair | If Photopher's own information is damaged, it repairs itself from a backup, or starts again safely. | REQ-NFR-REL-02 | F23 | Must |
 | F25 | Show by country | She groups photos by the country they were taken in. **To settle when detailed:** it makes five choices in Show by, before **All photos** (CHG-09). The style guide allows for four. **From F35:** four take about 600 of the 720 px there are at 1024 wide with larger text, and Country needs roughly 115 more, so look at that layout first. | REQ-GROUP-07 (p), 08, 09 (p); REQ-BROWSE-03 (p), 05 (p); REQ-NFR-OFF-02 (p) | F07 | Should |
 | F26 | See images she said are not photos | She finds an image she wrongly said is not a photo and marks it as a photo after all. | REQ-SCAN-28 | F09 | Stretch |
 | F27 | RAW camera files | Her Canon, Nikon and Sony RAW files appear as photos. | REQ-SCAN-14 | F04 | Stretch |
 | F28 | Videos | Her MP4 videos appear among her photos, marked as videos, and she can play and copy them. **From F13, to settle when detailed:** controls in full window mode take no keyboard focus, and Space and Enter do nothing there, so decide how the play controls work with the keyboard. | REQ-SCAN-15; REQ-BROWSE-08, 09, 10 (p); REQ-SHARE-01 (p) | F13 | Stretch |
-| F29 | Edit: turn, crop and save a copy | She turns or crops a photo and saves the result as a copy, which appears in **Photopher copies** and in the original's albums. **From F14:** the Folders screen lists every tracked folder with **Change name** and **Stop using this folder**, so the copies folder needs a row of its own kind. Settle too what happens to copies whose originals are forgotten with a stopped folder. | REQ-EDIT-01, 02, 03, 04, 06; REQ-SHARE-03, 05, 06; REQ-GROUP-12; REQ-SCAN-07 (p), 09 (p) | F10, F16 | Stretch |
+| F29 | Edit: turn, crop and save a copy | She turns or crops a photo and saves the result as a copy, which appears in **Photopher copies** and in the original's albums. **From F14:** the Folders screen lists every tracked folder with **Change name** and **Stop using this folder**, so the copies folder needs a row of its own kind. Settle too what happens to copies whose originals are forgotten with a stopped folder. **From F16:** **Look for new photos** is greyed out while editing, and an open photo changed by another program is read again after a check, so settle what that does to an unsaved edit. | REQ-EDIT-01, 02, 03, 04, 06; REQ-SHARE-03, 05, 06; REQ-GROUP-12; REQ-SCAN-07 (p), 09 (p) | F10, F16 | Stretch |
 | F30 | Change the original | She applies an edit to her original after confirming, safely even if interrupted. | REQ-EDIT-05; REQ-NFR-USE-05; REQ-NFR-SAFE-03 | F29 | Stretch |
 | F31 | AI edition: work out what is in each photo | In the AI edition, each photo's contents are worked out during the scan, offline. | REQ-AI-01 (p), 02, 03; REQ-NFR-OFF-02 (p) | F05 | Stretch |
 | F32 | AI edition: search by what is in photos | She types "cat" and sees her photos of cats. | REQ-AI-04, 05; REQ-BROWSE-06 (p); REQ-SCAN-03 (p); REQ-ALBUM-07 (p), 11 (p) | F12, F31 | Stretch |
@@ -287,12 +287,13 @@ These apply to every feature, so they are not repeated in each section.
     are always those of ux.md section 2 and V-D47, so nothing moves when a later entry arrives.
 12. **What she asked to save is saved, even if she closes the window straight after.** A new service the window saves
     through is wrapped as the others are (HLD 4.12). A check of her folders is not such a save: closing stops it.
+13. **A new dialog says when it is under way**, so that no look for new photos starts under it (`DialogFlow`, HLD 4.3).
 
 ---
 
 ## 5. Detailed features
 
-F00 to F15 and F35 are built and merged; their sections are kept as built. F16 to F18 are the rest of this
+F00 to F16 and F35 are built and merged; their sections are kept as built. F17 and F18 are the rest of this
 batch, in build order.
 
 ### F00 Walking skeleton
@@ -2904,9 +2905,9 @@ built: the list of all photos is a top level like any other, so it never brings 
 **Priority.** Must.
 
 **Deferred questions.**
-1. **M-31's singular and joined forms.** Suggested: "1 image was left out because it doesn't look like a photo." and "*A*, *B* and *C* can't be
+1. **M-31's singular and joined forms.** Settled by the owner as suggested: "1 image was left out because it doesn't look like a photo." and "*A*, *B* and *C* can't be
    reached right now, so Photopher couldn't look in them."
-2. **An open photo that the filter leaves out after a change to its file.** Rare. Suggested: treat it as removed, with M-06, though the image is
+2. **An open photo that the filter leaves out after a change to its file.** Rare. Settled by the owner as suggested: treat it as removed, with M-06, though the image is
    then in Images left out.
 
 ---
@@ -2929,6 +2930,8 @@ looking damaged.
   - The last photo of its group: M-18 (F16) shows with it, below it.
   - A copy that finds the file gone after she has stepped on: the photo goes, and M-32 says so, but she stays on the photo she is on.
   - **A new M-32 replaces the one showing** (CHG-12). Several photos deleted together would otherwise fill the window with messages.
+- **One explanation per photo.** A photo can be found gone just as a look starts, or when the open photo is read again after one (F16). She gets M-06 or M-32
+  for it, never both, and M-18 at most once.
 - **A double-click on the tile** must not open the photo that moves into the gap: the view opens and closes so fast that the second click lands in the grid.
 - **In Images left out**, **Show** on an image whose file has gone (UX-10): the row goes, the count goes down, and the picture area says so
   in the words of UX-10. No M-32.
@@ -2969,7 +2972,7 @@ C-Nav (p), C-Review (p), C-ReviewUi (p), C-Messages (p), C-Strings. C-FullWindow
 8. With the whole chosen folder gone, nothing is marked missing, and the photo shows M-10 until F19.
 9. **Show** in Images left out, on an image whose file has gone, takes the row away, lowers the count, and shows UX-10's words in the picture area
    until another image is shown.
-10. With a full disk the photo stays, shown as damaged. After M-32 Escape and the arrow keys work at once.
+10. A photo found gone as a look starts, or in the reading after it, brings one message about it, not two. With a full disk the photo stays, shown as damaged. After M-32 Escape and the arrow keys work at once.
 11. M-32 with a long file name and a 40-letter album name, together with M-18, fits at 1024 × 640 in all four appearance combinations.
 12. The hash test passes. The build, all automated tests and the build checks pass on the development machine.
 13. **Owner check** in the running app: with Photopher open, delete three photos in Explorer. Click one, step to one in full window mode, and copy one
@@ -2978,6 +2981,8 @@ C-Nav (p), C-Review (p), C-ReviewUi (p), C-Messages (p), C-Strings. C-FullWindow
 **Depends on.** F16 (M-18, the way back, the button). Checked against F14 as built: full window mode already ends at the group when its photo leaves the library,
 which is what UX-29 asks. Checked against F35 as built: the list of all photos is a place to go back to like any other.
 Checked against F15 as built: since a folder can be stopped, a photo may be gone from the catalog altogether, so marking it missing must cope with finding nothing.
+Checked against F16 as built: its rule for M-18 (did her group lose its last photo?), its memory of where she was, and the file name it keeps serve here too. That rule
+is asked only when a lock ends, so F17 asks it without one.
 
 **Priority.** Must.
 
@@ -2992,8 +2997,11 @@ Checked against F15 as built: since a folder can be stopped, a photo may be gone
 **Scope: in.**
 - **M-05** after any lock, with **See which** and **OK**, below M-19 or M-31. It shows only when the check skipped something that was not on the list before
   (CHG-15): a damaged file is skipped at every start, and would otherwise bring the same message every time.
+- **M-05 is never lost at startup.** How a check ended is told only to whoever is listening at that moment, and a very short startup check can end before the
+  window listens. Until now nothing depended on it; M-05 does. **The builder settles this first.**
 - **The note on the Folders screen**: "Some items were skipped the last time Photopher checked your folders." with **See which**, a grey note
   under the last row, as in the mockup. It shows while anything is on the list, and goes by itself when nothing is.
+  A check that changes only this list brings no new library snapshot today, so the note needs its own way to hear of it.
 - **D-10**, opened by either **See which**: what was skipped, each with its name, where it is, and the reason. "Where" starts with the name in Photopher of the chosen
   folder whose top-level group it is in, then the real folder names ("in Pictures › Old"). By place, then name, A to Z. At the end, UX-20's last
   sentences. One button, **OK**, with the focus. As in the mockup, it starts with "Photopher couldn't read these, so they are not shown:", and a folder's
@@ -3025,7 +3033,7 @@ C-FoldersUi (p), C-Dialogs (p), C-Kit (p: grey note), C-Shell (p), C-Strings.
 
 **Acceptance criteria.**
 1. After a first scan, an added folder, a look for new photos and a startup check that skip a damaged file and a folder Photopher may not open, M-05 shows once,
-   in its place in the stack, and all other photos are there.
+   in its place in the stack, and all other photos are there. That includes a startup check that ends before the window is ready.
 2. The next check with the same two items shows no M-05, and the note stays. With one more damaged file M-05 shows, and D-10 lists all three.
 3. **See which**, on M-05 from any screen and on the note, opens D-10 with the right names, places and reasons, in order. That includes an item in a chosen folder
    inside another, in one inside a hidden folder, and one directly in a chosen folder.
@@ -3041,7 +3049,7 @@ C-FoldersUi (p), C-Dialogs (p), C-Kit (p: grey note), C-Shell (p), C-Strings.
 11. **Owner check** in the running app: rename a text file to `broken.jpg` in a chosen folder, press **Look for new photos**, and see which was
     skipped. Press it again: no M-05. Delete the file and press once more: the note has gone.
 
-**Depends on.** F05, F14, F15 (stopping removes items), F16 (M-31's place in the stack, and the after-lock step). Checked against F14 and F15 as
+**Depends on.** F05, F14, F15 (stopping removes items), F16 (M-31's place in the stack, and the after-lock step). Checked against F14, F15 and F16 as
 built: what is left to do after a stop is taking down the note and any M-05 when the list is empty.
 
 **Priority.** Must.
