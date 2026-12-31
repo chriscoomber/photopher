@@ -29,4 +29,16 @@ class AllowedPlaceSet(private val pathKeys: PathKeyPolicy) : AllowedPlaces {
     fun add(paths: Collection<Path>) {
         current.updateAndGet { places(it.paths + paths) }
     }
+
+    /**
+     * Takes back one allowing of [path]. It stays allowed while it is inside another allowed place, or was allowed twice: the
+     * same place can be tracked on two drives.
+     */
+    fun remove(path: Path) {
+        val key = pathKeys.keyOf(path.toString())
+        current.updateAndGet { known ->
+            val index = known.paths.indexOfFirst { pathKeys.keyOf(it.toString()) == key }
+            if (index < 0) known else places(known.paths.filterIndexed { at, _ -> at != index })
+        }
+    }
 }

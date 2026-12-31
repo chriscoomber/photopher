@@ -44,6 +44,7 @@ import photopher.ui.dialogs.AddFolderFlow
 import photopher.ui.folders.ChangeNameFlow
 import photopher.ui.folders.FoldersScreen
 import photopher.ui.folders.FoldersState
+import photopher.ui.folders.StopFolderFlow
 import photopher.ui.kit.BusySign
 import photopher.ui.kit.BarsOverGrid
 import photopher.ui.kit.ButtonKind
@@ -86,6 +87,7 @@ import photopher.ui.strings.message_album_deleted_empty
 import photopher.ui.strings.message_cant_copy
 import photopher.ui.strings.message_cant_copy_with_reason
 import photopher.ui.strings.message_copied
+import photopher.ui.strings.message_folder_stopped
 import photopher.ui.strings.message_ok
 import photopher.ui.strings.message_photos_added
 import photopher.ui.strings.message_photos_already_in
@@ -179,7 +181,7 @@ fun sideBarAlbumTag(id: AlbumId): String = "sideBarAlbum-${id.value}"
 /**
  * The window after Welcome: the side bar and the place it shows, My photos (the path row and the content), an album
  * ([albums], with **Rename album**, **Delete album** and **+ Add a folder** in its top bar), Images left out ([review]), Folders
- * ([folders], whose rows open [changeName]'s dialog, which the caller draws over all this) or Settings ([settings]), with the scan lock over them.
+ * ([folders], whose rows open [changeName]'s and [stopFolder]'s dialogs, which the caller draws over all this) or Settings ([settings]), with the scan lock over them.
  * While locked a veil covers the side bar and the main column; the busy sign sits in the content area and the progress panel at the top
  * of the main column, above the veil. [nav] is where the user is; the path row and the tiles move it. The top bar,
  * over the path row at every level and over the empty states, holds Show by ([showBy]), **Select** and **+ Add a folder**
@@ -210,6 +212,7 @@ fun MyPhotosScreen(
     review: ReviewState,
     folders: FoldersState,
     changeName: ChangeNameFlow,
+    stopFolder: StopFolderFlow,
     settings: SettingsState,
     snapshot: StateFlow<LibrarySnapshot>,
     albums: AlbumsState,
@@ -246,7 +249,7 @@ fun MyPhotosScreen(
                     }
                 } else if (section is Section.Folders) {
                     Box(Modifier.fillMaxSize()) {
-                        FoldersScreen(folders, gridMessageRoom(barHeight), addFolder::start, changeName::open)
+                        FoldersScreen(folders, gridMessageRoom(barHeight), addFolder::start, changeName::open, stopFolder::open)
                         if (locked) Veil(Modifier.matchParentSize())
                         if (overlay == LockOverlay.BusySign) BusySign()
                     }
@@ -498,6 +501,9 @@ private fun actionRow(message: ActionMessage, messages: MessagesState, photoView
             }
             MessageRow(Emphasis.fill(words, Emphasis.name(message.album)), listOf(ok))
         }
+        is ActionMessage.FolderStopped -> MessageRow(
+            Emphasis.fill(stringResource(Res.string.message_folder_stopped), Emphasis.name(message.name)), listOf(ok),
+        )
         ActionMessage.Copied -> MessageRow(AnnotatedString(stringResource(Res.string.message_copied)), listOf(ok))
         is ActionMessage.CantCopy -> {
             val words = when (message.reason) {
@@ -557,7 +563,7 @@ private fun folderAddedRow(notice: FolderAddedNotice, ok: MessageButton, after: 
             listOf(ok),
         )
         is FolderAddedNotice.AlreadyInside -> MessageRow(
-            Emphasis.fill(stringResource(Res.string.folder_added_already_inside), Emphasis.name(notice.name), Emphasis.name(outcome.outer)),
+            Emphasis.fill(stringResource(Res.string.folder_added_already_inside), Emphasis.name(notice.name), Emphasis.name(outcome.outerName)),
             listOf(ok),
         )
     }

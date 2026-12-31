@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import photopher.core.files.EntryKind
 import photopher.core.files.FileResult
+import photopher.core.library.LibrarySnapshot
 import photopher.core.library.TrackedFolder
 import photopher.core.place.PathKeyPolicy
 import photopher.core.place.TrackedFolderId
@@ -28,6 +29,8 @@ import photopher.core.tracking.AddCheck
 import photopher.core.tracking.NameRules
 import photopher.core.tracking.NewTrackedFolder
 import photopher.core.tracking.PickedFolder
+import photopher.core.tracking.StopImpact
+import photopher.core.tracking.StopPlan
 import photopher.core.tracking.Suggestion
 import photopher.core.work.LockJob
 import java.nio.file.Path
@@ -72,9 +75,26 @@ fun interface FolderNaming {
     suspend fun rename(id: TrackedFolderId, name: String): SaveResult<Boolean>
 }
 
+/** What stopping to use a tracked folder needs of tracking. Neither call looks at a file or folder, so both work for one that is gone. */
+interface FolderStopping {
+    /**
+     * What the user would lose by stopping to use [id], judged by the [library] she sees and the choices in the catalog; null
+     * when it is not tracked there. Any failure to read the catalog is thrown.
+     */
+    suspend fun stopImpact(library: LibrarySnapshot, id: TrackedFolderId): StopImpact?
+
+    /**
+     * Stops using the folder [id] and forgets all that was known of it, but for what another tracked folder reaches (see
+     * [StopPlan]), in one catalog transaction; then nothing in its place may be read any more unless it is inside another tracked
+     * folder. No look starts and no lock is on. False when it is not tracked. DiskFull changes nothing; any other failure is
+     * thrown, with nothing changed.
+     */
+    suspend fun stop(id: TrackedFolderId): SaveResult<Boolean>
+}
+
 /**
  * Decides which folders are tracked: offers the system's known folders, checks and records the chosen or picked
- * ones, changes their names, and keeps the allowed places in step. It is the only code that writes [allowed].
+ * ones, changes their names, stops using them, and keeps the allowed places in step. It is the only code that writes [allowed].
  *
  * The checks behind [suggestions] run in a scope owned by this class, not the caller's: a folder redirected
  * to a network share that can't be reached can block a system call for tens of seconds, and a blocked call
@@ -92,7 +112,7 @@ class Tracking(
     private val clock: Clock,
     private val io: CoroutineDispatcher,
     private val lockJobs: LockJobs,
-) : FolderTracking, FolderAdding, FolderNaming {
+) : FolderTracking, FolderAdding, FolderNaming, FolderStopping {
     private val checkScope = CoroutineScope(SupervisorJob() + io)
     private val rule = SuggestionRule(pathKeys)
     private val reachedByOuter = ReachedByOuter(files)
@@ -200,6 +220,21 @@ class Tracking(
     override suspend fun rename(id: TrackedFolderId, name: String): SaveResult<Boolean> {
         val stored = name.trim().also { require(it.isNotEmpty()) { "A folder must have a name" } }
         return catalogWriter.renameTrackedFolder(id, stored, NameRules.nameKey(stored))
+    }
+
+    override suspend fun stopImpact(library: LibrarySnapshot, id: TrackedFolderId): StopImpact? = withContext(io) {
+        val plan = StopPlan.of(id, library.trackedFolders) ?: return@withContext null
+        val stopped = plan.stopped
+        val losesChoices = plan.stillInside == null && catalogReader.anyChoiceUnder(stopped.drive, stopped.path, plan.keptPlaces)
+        StopImpact.of(plan, library, losesChoices)
+    }
+
+    override suspend fun stop(id: TrackedFolderId): SaveResult<Boolean> = withContext(io) {
+        val folder = catalogReader.trackedFolders().find { it.id == id } ?: return@withContext SaveResult.Ok(false)
+        val saved = catalogWriter.forgetTrackedFolder(id)
+        // Only after the commit: until then its photos are still shown, and may be read.
+        if (saved == SaveResult.Ok(true)) allowed.remove(Path.of(folder.path))
+        saved
     }
 
     /** True when the innermost tracked or chosen folder around [suggestion] on its drive walks into it. */

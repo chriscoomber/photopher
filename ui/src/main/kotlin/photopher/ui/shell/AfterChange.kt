@@ -44,7 +44,7 @@ class AfterChange(
         val summary = (outcome as? LockOutcome.Finished)?.result?.addedFolder ?: return
         val outer = summary.alreadyInsideOf
         val found = when {
-            outer != null -> FolderAddedNotice.AlreadyInside(outer)
+            outer != null -> FolderAddedNotice.AlreadyInside(outer.id, outer.name)
             summary.photos > 0 -> FolderAddedNotice.Found(summary.photos)
             summary.leftOut > 0 -> FolderAddedNotice.OnlyLeftOut(summary.leftOut)
             else -> FolderAddedNotice.NothingFound

@@ -219,7 +219,7 @@ class AddFolderUiTest {
         start(rig)
         raiseFolderAdded(rig, "Empty folder", 0)
         assertTrue(shows("Finished looking in Empty folder. No photos or images were found in it."))
-        raiseFolderAdded(rig, "Holidays", 0, alreadyInsideOf = "Pictures")
+        raiseFolderAdded(rig, "Holidays", 0, alreadyInsideOf = trackedFolder(1, "C:\\Pictures", "Pictures"))
         awaitUntil("the second message") { shows("Holidays has been added. Its photos were already in Photopher, inside Pictures.") }
         assertFalse(shows("Show them"))
         assertEquals(2, onAllNodes(hasText("OK").and(hasClickAction())).fetchSemanticsNodes().size)

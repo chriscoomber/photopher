@@ -1,6 +1,7 @@
 package photopher.ui.shell
 
 import photopher.core.photo.PhotoId
+import photopher.core.place.TrackedFolderId
 import photopher.core.photo.Verdict
 import photopher.core.ports.ChoiceMade
 import photopher.services.review.Mark
@@ -56,5 +57,20 @@ class MessagesStateTest {
         messages.showAction(ActionMessage.Copied)
         messages.imagesMarked(setOf(PhotoId(1)))
         assertEquals(ActionMessage.Copied, messages.action.value)
+    }
+
+    @Test
+    fun `stopping to use a folder replaces the message showing, and takes away what was said of adding that folder or of its photos being inside it`() {
+        val pictures = TrackedFolderId(1)
+        fun added(folder: Long, outcome: FolderAddedNotice.Outcome) = FolderAddedNotice(TrackedFolderId(folder), "Folder $folder", outcome)
+        val messages = MessagesState()
+        messages.showAction(takenOut(1))
+        val others = listOf(added(4, FolderAddedNotice.Found(1)), added(5, FolderAddedNotice.AlreadyInside(TrackedFolderId(4), "Pictures")))
+        for (notice in others + added(1, FolderAddedNotice.Found(3)) + added(3, FolderAddedNotice.AlreadyInside(pictures, "Name before"))) messages.addNotice(notice)
+        messages.folderStopped(pictures, "Pictures")
+        assertEquals(ActionMessage.FolderStopped("Pictures"), messages.action.value)
+        assertEquals<List<Notice>>(others, messages.notices.value)
+        messages.ok()
+        assertNull(messages.action.value)
     }
 }

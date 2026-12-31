@@ -346,6 +346,40 @@ class LibraryTest {
     }
 
     @Test
+    fun `a folder no longer used goes with its folders, photos and left-out images, and one that stays is linked under nothing`() = runTest {
+        val inner = folder(3, "C:\\A\\B", parent = 2)
+        val rig = rig(
+            LibraryContents(
+                listOf(photo(1, folder = 2), photo(2, folder = 3)), listOf(folder(2, "C:\\A"), inner),
+                listOf(tracked(1, "C:\\A", "A"), tracked(2, "C:\\A\\B", "B", reachedByOuter = true)), leftOut = setOf(PhotoId(8), PhotoId(9)),
+                albums = listOf(Album(AlbumId(1), "Best", setOf(PhotoId(1), PhotoId(2)))),
+            ),
+        )
+        rig.library.start(backgroundScope); runCurrent()
+        val alone = tracked(2, "C:\\A\\B", "B")
+        send(
+            rig,
+            ChangeSet(
+                photosRemoved = listOf(PhotoId(1), PhotoId(8)), foldersPut = listOf(inner.copy(parent = null)), foldersRemoved = listOf(FolderId(2)),
+                trackedFoldersChanged = listOf(alone), trackedFoldersRemoved = listOf(TrackedFolderId(1)),
+            ),
+        )
+        assertEquals(setOf(PhotoId(2)), rig.snapshot.photos.keys)
+        assertEquals(listOf(inner.copy(parent = null)), rig.snapshot.folders.values.toList())
+        assertEquals(listOf(alone), rig.snapshot.trackedFolders)
+        assertEquals(1, rig.snapshot.leftOutCount)
+        assertEquals(setOf(PhotoId(2)), rig.snapshot.albums.getValue(AlbumId(1)).photos)
+    }
+
+    @Test
+    fun `a folder that held nothing is published as gone too`() = runTest {
+        val rig = rig(LibraryContents(emptyList(), emptyList(), listOf(tracked(1, "C:\\A", "A"))))
+        rig.library.start(backgroundScope); runCurrent()
+        send(rig, ChangeSet(trackedFoldersRemoved = listOf(TrackedFolderId(1))))
+        assertEquals(emptyList(), rig.snapshot.trackedFolders)
+    }
+
+    @Test
     fun `publishes at once when no lock is on`() = runTest {
         val rig = rig()
         rig.library.start(backgroundScope)

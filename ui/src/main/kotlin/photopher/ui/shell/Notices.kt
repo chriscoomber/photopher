@@ -52,8 +52,8 @@ data class FolderAddedNotice(val folder: TrackedFolderId, val name: String, val 
     /** No photos or images at all. */
     data object NothingFound : Outcome
 
-    /** The folder lies inside the tracked folder [outer] (its name), whose walk already reaches it. */
-    data class AlreadyInside(val outer: String) : Outcome
+    /** The folder lies inside the tracked folder [outer], called [outerName], whose walk already reaches it. */
+    data class AlreadyInside(val outer: TrackedFolderId, val outerName: String) : Outcome
 }
 
 /** The rule notices stack by, kept apart from [Notice] so it can be checked for every kind before each has a notice. */

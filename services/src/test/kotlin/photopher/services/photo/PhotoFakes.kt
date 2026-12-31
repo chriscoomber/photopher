@@ -69,6 +69,7 @@ class FakePhotoCatalog : CatalogReader {
     override suspend fun trackedFolders(): List<TrackedFolder> = error("unused")
     override suspend fun appState(): AppState = error("unused")
     override suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts = error("unused")
+    override suspend fun anyChoiceUnder(drive: DriveIdentity, root: String, except: List<String>): Boolean = error("unused")
     /** The images [leftOutImages] was asked for besides the waiting ones, at each call. */
     val alsoAsked = mutableListOf<Set<PhotoId>>()
 

@@ -422,6 +422,30 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
         return SaveResult.Ok(true)
     }
 
+    /** Each folder forgotten, in order; the fake drops its row only. */
+    val forgotten: MutableList<TrackedFolderId> = Collections.synchronizedList(mutableListOf())
+
+    /** Runs inside forgetTrackedFolder, before it commits. */
+    var onForget: () -> Unit = {}
+
+    override suspend fun forgetTrackedFolder(id: TrackedFolderId): SaveResult<Boolean> {
+        yield()
+        onForget()
+        if (diskFullOnTrackedFolders) return SaveResult.DiskFull
+        if (!tracked.removeIf { it.id == id }) return SaveResult.Ok(false)
+        forgotten.add(id)
+        return SaveResult.Ok(true)
+    }
+
+    /** What anyChoiceUnder answers, and each call of it: the root and the places left out of the question. */
+    var choicesMade = false
+    val choiceQuestions: MutableList<Pair<String, List<String>>> = Collections.synchronizedList(mutableListOf())
+
+    override suspend fun anyChoiceUnder(drive: DriveIdentity, root: String, except: List<String>): Boolean {
+        choiceQuestions.add(root to except)
+        return choicesMade
+    }
+
     /** Each call of [linkInnerFolders]: the outer folder's path and the inner ones linked under it. */
     val links = java.util.concurrent.ConcurrentLinkedQueue<Pair<String, List<String>>>()
 

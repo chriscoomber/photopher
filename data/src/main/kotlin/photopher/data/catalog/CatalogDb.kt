@@ -33,6 +33,7 @@ import photopher.core.place.covers
 import photopher.core.scan.SkippedItem
 import photopher.core.scan.WalkFindings
 import photopher.core.tracking.NewTrackedFolder
+import photopher.core.tracking.StopPlan
 import photopher.core.place.ImageLocation
 import photopher.core.place.PathKey
 import photopher.core.place.PathKeyPolicy
@@ -209,6 +210,38 @@ class CatalogDb private constructor(
         val renamed = readTrackedFolders().find { it.id == id }?.copy(name = name)
         if (renamed != null) queries.renameTrackedFolder(name, nameKey, id.value)
         Written(renamed != null, renamed?.let { ChangeSet(trackedFoldersChanged = listOf(it)) })
+    }
+
+    override suspend fun forgetTrackedFolder(id: TrackedFolderId): SaveResult<Boolean> = write {
+        val tracked = readTrackedFolders()
+        val plan = StopPlan.of(id, tracked) ?: return@write Written(false, null)
+        val drive = plan.stopped.drive
+        val driveId = queries.driveIdByIdentity(drive.value).executeAsOne()
+        val flagsChanged = applyReachedByOuter(plan.flagChanges)
+        val rows = queries.folderLinksOnDrive(driveId).executeAsList()
+        val going = rows.filter { plan.forgets(PathKey(it.path_key)) }.mapTo(LinkedHashSet()) { it.id }
+        val images = going.flatMap { queries.imagesIn(it).executeAsList() }.map(::PhotoId)
+        // Their album places go with them (the schema's cascade).
+        going.forEach { queries.deleteImagesIn(it) }
+        // Links first, those among the rows that go too: a row that another still hangs under can't be deleted.
+        val hanging = rows.filter { it.parent_id in going }
+        hanging.forEach { queries.setFolderParent(null, it.id) }
+        going.forEach { queries.deleteFolder(it) }
+        val skipped = queries.skippedItemKeysOn(driveId).executeAsList().filter { plan.forgets(PathKey(it.path_key)) }
+        skipped.forEach { queries.deleteSkippedItem(it.id) }
+        queries.deleteTrackedFolder(id.value)
+        queries.deleteDriveIfUnused(driveId)
+        Written(
+            true,
+            ChangeSet(
+                photosRemoved = images,
+                foldersPut = hanging.filter { it.id !in going }.map { FolderNode(FolderId(it.id), drive, it.path, PathKey(it.path_key), parent = null) },
+                foldersRemoved = going.map(::FolderId),
+                trackedFoldersChanged = flagsChanged,
+                trackedFoldersRemoved = listOf(id),
+                skippedItemsReplaced = skipped.isNotEmpty(),
+            ),
+        )
     }
 
     override suspend fun linkInnerFolders(drive: DriveIdentity, outer: String, inners: List<String>): SaveResult<Unit> = write {
@@ -453,17 +486,26 @@ class CatalogDb private constructor(
     override suspend fun trackedFolders(): List<TrackedFolder> = withContext(dispatchers.io) { readTrackedFolders() }
 
     override suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts = withContext(dispatchers.io) {
-        val driveId = queries.driveIdByIdentity(drive.value).executeAsOneOrNull() ?: return@withContext ImageCounts(0, 0)
+        val counts = foldersUnder(drive, root, except).map { queries.presentImageCountsIn(it).executeAsOne() }
+        ImageCounts(counts.sumOf { it.photos }.toInt(), counts.sumOf { it.left_out }.toInt())
+    }
+
+    override suspend fun anyChoiceUnder(drive: DriveIdentity, root: String, except: List<String>): Boolean = withContext(dispatchers.io) {
+        foldersUnder(drive, root, except).any { queries.presentChoicesIn(it).executeAsOne() > 0 }
+    }
+
+    /** The IDs of the folder rows on [drive] covered by [root] and by none of [except]. */
+    private fun foldersUnder(drive: DriveIdentity, root: String, except: List<String>): List<Long> {
+        val driveId = queries.driveIdByIdentity(drive.value).executeAsOneOrNull() ?: return emptyList()
         val separator = PathText.separatorOf(root)
         val rootKey = pathKeys.keyOf(root)
         val exceptKeys = except.map { pathKeys.keyOf(it) }
-        val counts = queries.foldersOnDrive(driveId).executeAsList()
+        return queries.foldersOnDrive(driveId).executeAsList()
             .filter { folder ->
                 val key = PathKey(folder.path_key)
                 rootKey.covers(key, separator) && exceptKeys.none { it.covers(key, separator) }
             }
-            .map { queries.presentImageCountsIn(it.id).executeAsOne() }
-        ImageCounts(counts.sumOf { it.photos }.toInt(), counts.sumOf { it.left_out }.toInt())
+            .map { it.id }
     }
 
     private fun readTrackedFolders(): List<TrackedFolder> = queries.allTrackedFolders().executeAsList().map {

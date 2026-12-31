@@ -34,4 +34,13 @@ class EmphasisTest {
     fun `text with no places is kept as it is`() {
         assertEquals("OK", Emphasis.fill("OK").text)
     }
+
+    @Test
+    fun `a list of names is joined as its templates say, with only the names in semibold`() {
+        fun joined(vararg names: String) = Emphasis.names(names.toList(), between = "%1\$s, %2\$s", last = "%1\$s and %2\$s")
+        assertEquals(listOf("A", "A and B", "A, B and C%1\$s"), listOf(joined("A"), joined("A", "B"), joined("A", "B", "C%1\$s")).map { it.text.text })
+        val sentence = Emphasis.fill("Photos in %1\$s will stay.", joined("Holidays", "Scans"))
+        assertEquals("Photos in Holidays and Scans will stay.", sentence.text)
+        assertEquals(listOf("Holidays", "Scans"), sentence.spanStyles.map { sentence.text.substring(it.start, it.end) })
+    }
 }

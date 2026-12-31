@@ -157,6 +157,15 @@ interface CatalogWriter {
     suspend fun renameTrackedFolder(id: TrackedFolderId, name: String, nameKey: String): SaveResult<Boolean>
 
     /**
+     * One transaction: stops tracking [id] and deletes all that is known below it that no other tracked folder keeps (see
+     * [photopher.core.tracking.StopPlan]): image rows, present or missing, with the user's choices and their places in albums,
+     * folder rows, skipped items, and the drive's row when nothing uses it any more. Folder rows that stay no longer hang under
+     * one that goes, and the reached-by-outer flags of the folders right inside are brought up to date. Albums stay, even
+     * empty. No file is read. False when it is not tracked. The change set names every row that went. DiskFull changes nothing.
+     */
+    suspend fun forgetTrackedFolder(id: TrackedFolderId): SaveResult<Boolean>
+
+    /**
      * One transaction: links each folder in [inners] (tracked folders the walk of [outer] reaches) into the folder
      * tree under [outer] on [drive], writing any missing folder rows between them and correcting parent links, so
      * the outer folder's group holds the inner folders' photos. Rows already linked are left alone; the change set
@@ -260,6 +269,12 @@ interface CatalogReader {
      * and by none of [except] (raw paths; the catalog keys them with its own policy).
      */
     suspend fun imageCountsUnder(drive: DriveIdentity, root: String, except: List<String>): ImageCounts
+
+    /**
+     * Whether the user has said of any present image that it is, or is not, a photo, among those on [drive] in folders
+     * covered by [root] and by none of [except] (raw paths, as for [imageCountsUnder]).
+     */
+    suspend fun anyChoiceUnder(drive: DriveIdentity, root: String, except: List<String>): Boolean
 
     /**
      * Every present image that is left out and waits for the user to look at it, by her own choice or the app's

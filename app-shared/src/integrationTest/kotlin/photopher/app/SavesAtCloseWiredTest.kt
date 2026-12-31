@@ -5,8 +5,10 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
@@ -18,6 +20,10 @@ import photopher.core.ports.Clipboard
 import photopher.core.ports.ClipboardResult
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.TargetSize
+import photopher.core.tracking.AddCheck
+import photopher.core.ports.SaveResult
+import photopher.core.place.TrackedFolderId
+import photopher.core.work.LockState
 import photopher.data.AppDirs
 import photopher.data.StoreOpenResult
 import photopher.data.catalog.CatalogDb
@@ -37,6 +43,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.seconds
 
 /** Closing the window while what the user changed still waits behind other writes, over the real stores in a temp folder. */
 @EnabledOnOs(OS.WINDOWS)
@@ -111,6 +118,22 @@ class SavesAtCloseWiredTest {
             assertEquals(listOf("Holiday"), parts.snapshot.value.albums.values.map { it.name })
             assertEquals(ShowBy.CAMERA, parts.prefs.settings.value.showBy)
         }
+    }
+
+    @Test
+    fun `a folder she stops using just before the window closes is forgotten at the next start`() {
+        val pictures = Files.createDirectories(temp.resolve("Pictures"))
+        withApp { parts ->
+            val picked = assertIs<AddCheck.CanAdd>(parts.adding.checkAdd(pictures)).picked
+            val added = assertIs<SaveResult.Ok<TrackedFolderId>>(parts.adding.add(picked, "Pictures")).value
+            withTimeout(60.seconds) { parts.lockState.first { it is LockState.Idle } }
+            val free = occupy(dispatchers)
+            val window = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            window.launch(start = CoroutineStart.UNDISPATCHED) { parts.stopping.stop(added) }
+            window.cancel()
+            free.countDown()
+        }
+        withApp { parts -> assertEquals(emptyList(), parts.snapshot.value.trackedFolders) }
     }
 
     private companion object {

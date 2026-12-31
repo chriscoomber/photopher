@@ -7,7 +7,7 @@ import photopher.core.place.DriveIdentity
 import photopher.core.place.FolderId
 import photopher.core.place.PathKey
 import photopher.core.place.TrackedFolderId
-import photopher.core.place.covers
+import photopher.core.tracking.nearestReaching
 
 /**
  * The folder rules worked out once for one [snapshot]: which tracked folders are top-level tiles, the folder tree
@@ -66,7 +66,7 @@ internal class FolderIndex(
     /** Every tracked folder, A to Z by its friendly name (see [Grouping.chosenFolders]). */
     fun chosenFolders(): List<ChosenFolder> = snapshot.trackedFolders
         .sortedWith(compareBy(nameOrder, TrackedFolder::name).thenBy(TrackedFolder::name))
-        .map { ChosenFolder(it, rowOf(it)?.let(::countOf) ?: 0, reachedFrom(it, snapshot.trackedFolders)?.name) }
+        .map { ChosenFolder(it, rowOf(it)?.let(::countOf) ?: 0, snapshot.trackedFolders.nearestReaching(it)?.name) }
 
     /** The level of [folderId], or null when it is not a level (see [Grouping.level]). */
     fun folderLevel(folderId: FolderId): GroupLevel? {
@@ -220,15 +220,7 @@ internal class FolderIndex(
      * A tracked folder is a top-level tile unless another tracked folder surrounds it and the outer one's walk
      * reaches it. A flag saying "reached by the outer walk" only counts while a tracked folder still surrounds it.
      */
-    private fun isTopLevel(folder: TrackedFolder, tracked: List<TrackedFolder>): Boolean = reachedFrom(folder, tracked) == null
-
-    /** The nearest of [tracked] around [folder], when its walk goes into [folder]; null when none does. */
-    private fun reachedFrom(folder: TrackedFolder, tracked: List<TrackedFolder>): TrackedFolder? {
-        if (!folder.reachedByOuter) return null
-        return tracked
-            .filter { it.id != folder.id && it.drive == folder.drive && it.pathKey != folder.pathKey && it.pathKey.covers(folder.pathKey) }
-            .maxByOrNull { it.pathKey.value.length }
-    }
+    private fun isTopLevel(folder: TrackedFolder, tracked: List<TrackedFolder>): Boolean = tracked.nearestReaching(folder) == null
 
     /** The row of tracked folder [folder] itself; null while nothing has been found in it. */
     private fun rowOf(folder: TrackedFolder): FolderNode? = rowByPlace[folder.drive to folder.pathKey]

@@ -52,12 +52,14 @@ internal class WorkingModel(contents: LibraryContents) {
         // These rows are deleted, and their album places with them; a missing row keeps its places.
         (change.photosReplaced + change.photosRemoved).forEach { gone -> albumPhotos.values.forEach { it.remove(gone) } }
         if (applyAlbums(change)) movedAny = true
+        change.foldersRemoved.forEach { folders.remove(it) }
         change.foldersPut.forEach { folders[it.id] = it }
         change.trackedFoldersAdded.forEach { trackedFolders[it.id] = it }
         change.trackedFoldersChanged.forEach { trackedFolders[it.id] = it }
+        change.trackedFoldersRemoved.forEach { trackedFolders.remove(it) }
         return movedAny || change.photosAdded.isNotEmpty() || change.photosChanged.isNotEmpty() ||
             change.photosReturned.isNotEmpty() || change.foldersPut.isNotEmpty() || change.trackedFoldersAdded.isNotEmpty() ||
-            change.trackedFoldersChanged.isNotEmpty()
+            change.trackedFoldersChanged.isNotEmpty() || change.trackedFoldersRemoved.isNotEmpty() || change.foldersRemoved.isNotEmpty()
     }
 
     /** Applies the albums' part of [change]; true when it changed anything. */

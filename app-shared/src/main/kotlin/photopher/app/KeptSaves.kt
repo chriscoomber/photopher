@@ -2,7 +2,9 @@ package photopher.app
 
 import photopher.core.album.AlbumId
 import photopher.core.album.AlbumPlace
+import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
+import photopher.core.place.TrackedFolderId
 import photopher.core.ports.SettingsFile
 import photopher.core.settings.Settings
 import photopher.core.tracking.PickedFolder
@@ -12,6 +14,7 @@ import photopher.services.review.ImageMarks
 import photopher.services.review.Mark
 import photopher.services.tracking.FolderAdding
 import photopher.services.tracking.FolderNaming
+import photopher.services.tracking.FolderStopping
 import photopher.services.welcome.WelcomeActions
 import java.nio.file.Path
 
@@ -47,6 +50,12 @@ internal class KeptFolderAdding(private val inner: FolderAdding, private val sav
 
 /** [inner], with each new name saved once asked for. */
 internal fun keptFolderNaming(inner: FolderNaming, saves: UserSaves) = FolderNaming { id, name -> saves.keep { inner.rename(id, name) } }
+
+/** [inner], with stopping to use a folder finished once asked for. Working out what she would lose saves nothing, so it stops with the window. */
+internal class KeptFolderStopping(private val inner: FolderStopping, private val saves: UserSaves) : FolderStopping {
+    override suspend fun stopImpact(library: LibrarySnapshot, id: TrackedFolderId) = inner.stopImpact(library, id)
+    override suspend fun stop(id: TrackedFolderId) = saves.keep { inner.stop(id) }
+}
 
 /** [inner], with Welcome's choice saved once made. */
 internal class KeptWelcomeActions(private val inner: WelcomeActions, private val saves: UserSaves) : WelcomeActions {

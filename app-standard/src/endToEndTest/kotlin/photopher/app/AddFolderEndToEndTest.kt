@@ -149,7 +149,7 @@ class AddFolderEndToEndTest {
             app.completeWelcome()
             val before = app.parts.snapshot.value.photos.keys
             val summary = app.add(holidays, "Holiday snaps")
-            assertEquals("Pictures", summary.alreadyInsideOf)
+            assertEquals("Pictures", summary.alreadyInsideOf?.name)
             assertEquals(listOf("Pictures"), app.tileNames())
             assertEquals(before, app.parts.snapshot.value.photos.keys, "the photos changed")
         }
