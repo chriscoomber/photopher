@@ -51,7 +51,7 @@ sealed interface ScanResult {
         val unreachable: List<TrackedFolderId>,
         /** Became unreachable part-way: stopped. */
         val goneDuringScan: List<TrackedFolderId>,
-        /** New rows judged photos, a different file at a known place included. New left-out images are not counted. */
+        /** New rows judged photos, a different file at a known place included; one that came back is not new. */
         val newPhotos: Int,
         val skippedItems: Int,
         /** Present rows marked missing. */
@@ -60,6 +60,13 @@ sealed interface ScanResult {
         val replaced: Int = 0,
         /** For the first look in an added folder, what it found; null for every other job. */
         val addedFolder: AddedFolderSummary? = null,
+        /** New rows judged no photos, counted as [newPhotos] is. */
+        val newLeftOut: Int = 0,
+        /**
+         * For a look the user asked for, every tracked folder it couldn't look in: unreachable, gone part-way, or inside one of those, or no
+         * longer there inside one that was walked. Empty for every other job.
+         */
+        val notReached: Set<TrackedFolderId> = emptySet(),
     ) : ScanResult
 
     /** The scan stopped because there was no room to write. */

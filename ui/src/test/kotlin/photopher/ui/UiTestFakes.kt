@@ -223,7 +223,7 @@ fun folderNode(id: Long, path: String, parent: Long? = null, drive: DriveIdentit
     FolderNode(FolderId(id), drive, path, UpperCaseUtf16PathKeys.keyOf(path), parent?.let { FolderId(it) })
 
 fun photoSummary(id: Long, folder: Long, fileName: String, takenAt: LocalDateTime? = null, camera: Camera = Camera.NOT_RECORDED) =
-    PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(fileName), takenAt, camera)
+    PhotoSummary(PhotoId(id), FolderId(folder), fileName, UpperCaseUtf16PathKeys.keyOf(fileName), takenAt, camera)
 
 fun snapshotOf(
     version: Long,

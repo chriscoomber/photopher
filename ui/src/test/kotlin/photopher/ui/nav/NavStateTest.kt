@@ -681,4 +681,49 @@ class NavStateTest {
             assertEquals(false, r.nav.fullWindow.value)
         }
     }
+
+    // ---- Where she was before the library moved her ----
+
+    private val withoutHolidays = picturePhotos.filter { it.folder == FolderId(10) || it.folder == FolderId(14) }
+
+    @Test
+    fun `where she was is where she is while the library has moved nothing`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.openPhoto(PhotoId(1))
+        assertEquals(Whereabouts(Section.MyPhotos, key(10), OpenPhoto(PhotoSource.Level(key(10)), PhotoId(1))), r.nav.whereSheWas(versionBefore = 1))
+    }
+
+    @Test
+    fun `after the library took the group and the photo away in steps, she was where she was before the first`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.nav.open(key(12)); runCurrent()
+        r.nav.openPhoto(PhotoId(3))
+        r.nav.photoLeft(version = 2)
+        r.snapshot.value = library(2, photos = picturePhotos.filter { it.folder != FolderId(12) }); runCurrent()
+        r.snapshot.value = library(3, photos = withoutHolidays); runCurrent()
+        assertEquals(listOf("Pictures"), r.pathNames)
+        assertEquals(Whereabouts(Section.MyPhotos, key(12), OpenPhoto(PhotoSource.Level(key(12)), PhotoId(3))), r.nav.whereSheWas(versionBefore = 1))
+    }
+
+    @Test
+    fun `a move made for an earlier library is no longer where she was`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.snapshot.value = library(2, photos = withoutHolidays); runCurrent()
+        assertEquals(Whereabouts(Section.MyPhotos, key(10), null), r.nav.whereSheWas(versionBefore = 2))
+    }
+
+    @Test
+    fun `where she goes herself after the library moved her does not change where she was`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.open(key(11)); runCurrent()
+        r.snapshot.value = library(2, photos = withoutHolidays); runCurrent()
+        r.nav.goToSettings()
+        assertEquals(Whereabouts(Section.MyPhotos, key(11), null), r.nav.whereSheWas(versionBefore = 1))
+    }
 }

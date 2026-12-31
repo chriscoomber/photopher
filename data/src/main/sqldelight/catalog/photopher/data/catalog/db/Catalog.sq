@@ -227,7 +227,7 @@ ON CONFLICT(drive_id, path_key) DO UPDATE SET
   path = excluded.path, kind = excluded.kind, reason = excluded.reason, found_at = excluded.found_at;
 
 libraryPhotos:
-SELECT id, folder_id, name_key, taken_at, camera_make, camera_model FROM image_file
+SELECT id, folder_id, name, name_key, taken_at, camera_make, camera_model FROM image_file
 WHERE presence = 'PRESENT'
   AND (user_verdict = 'PHOTO' OR (user_verdict IS NULL AND auto_verdict = 'PHOTO'));
 
@@ -261,17 +261,17 @@ JOIN folder ON folder.id = image_file.folder_id
 JOIN drive ON drive.id = folder.drive_id
 WHERE image_file.presence = 'PRESENT' AND COALESCE(image_file.user_verdict, image_file.auto_verdict) = 'LEFT_OUT';
 
--- The same columns for given images, whatever they are now.
+-- The same columns for given images, whatever they are now, as long as they are still there.
 listedImagesById:
 SELECT image_file.id, image_file.folder_id, image_file.name, folder.path AS folder_path, drive.identity AS drive_identity
 FROM image_file
 JOIN folder ON folder.id = image_file.folder_id
 JOIN drive ON drive.id = folder.drive_id
-WHERE image_file.id IN ?;
+WHERE image_file.presence = 'PRESENT' AND image_file.id IN ?;
 
 -- What a user's choice about an image needs to know of it and to announce.
 presentImageForChoice:
-SELECT id, folder_id, name_key, taken_at, camera_make, camera_model, auto_verdict, user_verdict FROM image_file
+SELECT id, folder_id, name, name_key, taken_at, camera_make, camera_model, auto_verdict, user_verdict FROM image_file
 WHERE id = ? AND presence = 'PRESENT';
 
 setUserVerdict:

@@ -208,6 +208,16 @@ class CatalogDbChoicesTest {
         }
     }
 
+    @Test
+    fun `an image whose file has gone is not listed, although asked for`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val (marked, gone) = catalog.put(leftOut("a.png"), leftOut("b.png"))
+            catalog.choose(Verdict.LEFT_OUT, Verdict.NOT_PHOTO, listOf(marked, gone))
+            catalog.miss(gone)
+            assertEquals(listOf(marked), catalog.leftOutImages(also = setOf(marked, gone)).map { it.id })
+        }
+    }
+
     // ---- Later checks ----
 
     @Test

@@ -10,6 +10,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
+import photopher.core.library.LibrarySnapshot
+import photopher.core.library.UpToDateLibrary
 import photopher.core.work.LockJob
 import photopher.core.work.LockOutcome
 import photopher.core.work.LockState
@@ -87,7 +89,7 @@ class TrackedFolderTreesTest {
             val scope = CoroutineScope(Job())
             try {
                 runBlocking {
-                    queue.start(scope)
+                    queue.start(scope) { UpToDateLibrary(LibrarySnapshot.EMPTY, emptyList()) }
                     val outcome = scope.let {
                         val waiting = kotlinx.coroutines.CompletableDeferred<LockOutcome>()
                         val collector = it.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { waiting.complete(queue.outcomes.first()) }

@@ -14,6 +14,7 @@ import photopher.core.tracking.StopImpact
 import photopher.core.work.LockState
 import photopher.services.tracking.FolderStopping
 import photopher.ui.dialogs.FolderDialog
+import photopher.ui.dialogs.DialogFlow
 import photopher.ui.nav.Section
 import photopher.ui.shell.InputGate
 import photopher.ui.shell.MessagesState
@@ -45,7 +46,7 @@ class StopFolderFlow(
     private val scope: CoroutineScope,
     private val otherDialogOpen: () -> Boolean,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
-) {
+) : DialogFlow {
     private class Open(val folder: TrackedFolderId, val dialog: FolderDialog.StopUsing)
 
     private var open: Open? = null
@@ -54,6 +55,8 @@ class StopFolderFlow(
 
     /** The dialog open now, or null. */
     val dialog: StateFlow<FolderDialog.StopUsing?> get() = dialogState
+
+    override fun isUnderWay(): Boolean = busy || open != null
 
     /** **Stop using this folder** in the row of [folder]. Does nothing when it is no longer there. */
     fun open(folder: TrackedFolderId) {

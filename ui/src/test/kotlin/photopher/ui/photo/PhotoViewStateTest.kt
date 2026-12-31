@@ -904,4 +904,67 @@ class PhotoViewStateTest {
             assertEquals(inAlbum, r.takenOut().wasInAlbum)
         }
     }
+
+    @Test
+    fun `a photo that left the library closes the view, and where she was still has it`() = runTest {
+        val r = rig(open = 2)
+        val open = r.nav.photo.value
+        r.snapshot.value = library(version = 2, christmas = listOf(1, 3)); runCurrent()
+        assertNull(r.nav.photo.value)
+        assertEquals(open, r.nav.whereSheWas(versionBefore = 1).photo)
+        assertNull(r.nav.whereSheWas(versionBefore = 2).photo)
+    }
+
+    // ---- The open photo's file has changed ----
+
+    @Test
+    fun `the open photo is read again when its file changed, and what is on screen stays until the new picture is ready`() = runTest {
+        val r = rig(open = 1)
+        val before = r.screen
+        val gate = CompletableDeferred<Unit>()
+        r.pictures.gates[PhotoId(1)] = gate
+        r.state.filesChanged(setOf(PhotoId(1), PhotoId(7))); runCurrent()
+        assertEquals(before, r.screen)
+        assertEquals(2, r.pictures.loads.count { it.first == PhotoId(1) })
+        r.pictures.damaged += PhotoId(1)
+        gate.complete(Unit); runCurrent()
+        assertIs<PictureView.Damaged>(r.screen.picture)
+        assertNotNull(r.screen.details)
+    }
+
+    @Test
+    fun `changed files of other photos, or with none open, read nothing`() = runTest {
+        val r = rig(open = 1)
+        val loads = r.pictures.loads.size
+        r.state.filesChanged(setOf(PhotoId(2))); runCurrent()
+        r.state.back(); runCurrent()
+        r.state.filesChanged(setOf(PhotoId(1))); runCurrent()
+        assertEquals(loads, r.pictures.loads.size)
+    }
+
+    @Test
+    fun `a photo changed while it is still being read shows as loading until the later read is done`() = runTest {
+        val r = rig(open = null)
+        val gate = CompletableDeferred<Unit>()
+        r.pictures.gates[PhotoId(1)] = gate
+        r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.state.filesChanged(setOf(PhotoId(1))); runCurrent()
+        assertIs<PictureView.Loading>(r.screen.picture)
+        gate.complete(Unit); runCurrent()
+        assertIs<PictureView.Shown>(r.screen.picture)
+    }
+
+    @Test
+    fun `stepping on while the open photo is read again shows the next one as loading, not the late picture`() = runTest {
+        val r = rig(open = 1)
+        r.pictures.gates[PhotoId(1)] = CompletableDeferred()
+        val next = CompletableDeferred<Unit>()
+        r.pictures.gates[PhotoId(2)] = next
+        r.state.filesChanged(setOf(PhotoId(1))); runCurrent()
+        r.state.next(); runCurrent()
+        assertEquals(PhotoId(2), r.screen.photo)
+        assertIs<PictureView.Loading>(r.screen.picture)
+        next.complete(Unit); runCurrent()
+        assertIs<PictureView.Shown>(r.screen.picture)
+    }
 }

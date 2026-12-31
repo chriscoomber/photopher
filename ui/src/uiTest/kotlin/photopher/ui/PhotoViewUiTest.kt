@@ -33,6 +33,10 @@ import photopher.core.appearance.Appearance
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 import photopher.services.photo.CopyResult
+import photopher.core.scan.ScanResult
+import photopher.core.work.LibraryChange
+import photopher.core.work.LockJob
+import photopher.core.work.LockOutcome
 import photopher.ui.app.PhotopherApp
 import photopher.ui.kit.PHOTO_AREA_TAG
 import photopher.ui.kit.photoTileTag
@@ -196,6 +200,25 @@ class PhotoViewUiTest {
         openPhoto(3)
         onRoot().performMouseInput { click(position = center, button = BackButton) }
         awaitUntil("the folder after the back button") { shows("Up to Pictures") }
+    }
+
+    @Test
+    fun `after a lock that took the open photo and its whole folder, two messages say so, each until its OK`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = start()
+        openPhoto(2)
+        val before = rig.snapshot.value
+        val after = pictures(version = 2, ids = emptyList())
+        val change = LibraryChange(before.version, after, before.photos.values.filter { it.id !in after.photos })
+        // The outcome first, as it can come before the window has the library's last snapshot.
+        rig.outcomes.tryEmit(LockOutcome.Finished(LockJob.StartupCheck, ScanResult.Finished(emptyList(), emptyList(), 0, 0), change))
+        rig.snapshot.value = after
+        val photo = "The photo you were looking at, IMG_2.JPG, has been removed, moved or replaced by another program, so Photopher no longer shows it."
+        val group = "The group you were looking at is now empty, because its photos were removed or moved by another program."
+        awaitUntil("both messages") { shows(photo) && shows(group) }
+        awaitUntil("the nearest folder left") { !shows("Back to Christmas 2019") && shows("Up to My photos") }
+        onAllNodes(hasText("OK").and(hasClickAction()))[0].performClick()
+        awaitUntil("the first message to go") { !shows(photo) }
+        assertTrue(shows(group))
     }
 
     @Test

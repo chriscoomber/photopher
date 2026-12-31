@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
+import photopher.core.library.ChangeMark
 import photopher.core.library.ChangeSet
 import photopher.core.photo.PhotoId
 import photopher.core.photo.Presence
@@ -76,6 +77,21 @@ class CatalogDbStartupCheckTest {
     }
 
     private suspend fun List<ChangeSet>.awaitCount(count: Int) = withTimeout(10_000) { while (size < count) delay(10) }
+
+    @Test
+    fun `a mark comes after the change sets of the writes before it, and alone`() {
+        val catalog = open()
+        collecting(catalog) { sets ->
+            put(catalog, fotos, "a.jpg")
+            catalog.markMissing(drive, findings())
+            val mark = ChangeMark()
+            catalog.announce(mark)
+            sets.awaitCount(3)
+            assertEquals(listOf(null, null, mark), sets.map { it.mark })
+            assertEquals(ChangeSet(mark = mark), sets[2])
+        }
+        catalog.close()
+    }
 
     // ---- the batch write's kinds of change ----
 

@@ -162,7 +162,12 @@ class FoldersUiTest {
                     "system folders. It never moves, changes or deletes anything in them.",
             ),
         )
-        assertTrue(shows("Photopher checks these folders each time it starts."))
+        assertTrue(
+            shows(
+                "Photopher checks these folders each time it starts. If you add, change or delete photos while Photopher is open, " +
+                    "press Look for new photos.",
+            ),
+        )
     }
 
     @Test

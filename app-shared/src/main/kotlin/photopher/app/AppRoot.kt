@@ -114,7 +114,7 @@ class AppRoot(
             platform.knownFolders, files, platform.drives, opened.catalog, opened.catalog, allowed, pathKeys, clock, dispatchers.io,
             workQueue,
         )
-        val library = Library(opened.catalog, opened.catalog.changes, workQueue.lockState, dispatchers.library)
+        val library = Library(opened.catalog, opened.catalog.changes, opened.catalog, workQueue.lockState, dispatchers.library)
         val welcome = Welcome(tracking, opened.catalog, opened.catalog, workQueue)
 
         // These three read the catalog. If one fails the stores are closed and nothing has been started in
@@ -132,7 +132,7 @@ class AppRoot(
         } catch (e: LinkageError) {
             return failedToRead(e)
         }
-        workQueue.start(appScope)
+        workQueue.start(appScope, library)
         // Every start with folders tracked checks them for changes; the lock is on as soon as this returns.
         if (anyTracked) workQueue.send(LockJob.StartupCheck)
         // The photo view and the left-out images read through the same guarded file port, metadata reader and decoder as
@@ -156,6 +156,7 @@ class AppRoot(
                 pathKeys = pathKeys,
                 welcome = KeptWelcomeActions(welcome, saves),
                 lockState = workQueue.lockState,
+                lockJobs = workQueue,
                 outcomes = workQueue.outcomes,
                 snapshot = library.snapshot,
                 previews = opened.previews,

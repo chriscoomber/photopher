@@ -32,7 +32,7 @@ class AddFolderFlow(
     private val lockState: StateFlow<LockState>,
     private val scope: CoroutineScope,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
-) {
+) : DialogFlow {
     private val pickStep = FolderPickStep(picker, adding, reportProblem)
     private val dialogState = MutableStateFlow<FolderDialog.AfterPicking?>(null)
     private var busy = false
@@ -40,6 +40,8 @@ class AddFolderFlow(
 
     /** The dialog open now, or null. */
     val dialog: StateFlow<FolderDialog.AfterPicking?> get() = dialogState
+
+    override fun isUnderWay(): Boolean = busy
 
     /** **+ Add a folder**: opens the picker and goes on from what was picked. */
     fun start() {

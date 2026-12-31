@@ -494,7 +494,7 @@ class FakeCatalog(private val pathKeys: PathKeyPolicy = UpperCaseUtf16PathKeys) 
 
     private fun summaryOf(id: PhotoId): PhotoSummary {
         val row = checkNotNull(rowById(id))
-        return PhotoSummary(id, FolderId(0), pathKeys.keyOf(row.name), row.record.details.takenAt, row.record.details.camera)
+        return PhotoSummary(id, FolderId(0), row.name, pathKeys.keyOf(row.name), row.record.details.takenAt, row.record.details.camera)
     }
 
     override suspend fun chooseImages(ids: List<PhotoId>, from: Verdict, choice: Verdict): SaveResult<List<ChoiceMade>> = error("the scanner makes no choices")

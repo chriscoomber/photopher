@@ -1,5 +1,8 @@
 package photopher.core.work
 
+import photopher.core.library.LibrarySnapshot
+import photopher.core.library.PhotoSummary
+import photopher.core.photo.PhotoId
 import photopher.core.place.TrackedFolderId
 import photopher.core.scan.ScanResult
 import java.time.Instant
@@ -14,6 +17,9 @@ enum class LockKind {
 
     /** The first look in a folder the user has just added. */
     FOLDER_ADDED,
+
+    /** The look in every tracked folder that the user asks for. */
+    LOOK_FOR_NEW_PHOTOS,
 }
 
 /** A piece of work that locks the app. */
@@ -41,6 +47,11 @@ sealed interface LockJob {
     data class FolderAdded(val folder: TrackedFolderId, val name: String) : LockJob {
         override val kind: LockKind get() = LockKind.FOLDER_ADDED
         override val folderName: String get() = name
+    }
+
+    /** The look the user asks for: every tracked folder, as at the start of the app. */
+    data object LookForNewPhotos : LockJob {
+        override val kind: LockKind get() = LockKind.LOOK_FOR_NEW_PHOTOS
     }
 }
 
@@ -75,14 +86,35 @@ sealed interface JobResult {
 /** Why a job stopped early. */
 enum class StopReason { DISK_FULL, UNEXPECTED }
 
+/**
+ * What a lock job did to the library: the snapshot versions up to [versionBefore] were published before it ran, and [after] has all of
+ * its changes. [wentAway] are the photos whose files took them away meanwhile, and [changed] those still there whose files were read
+ * again (see [photopher.core.library.UpToDateLibrary]).
+ */
+data class LibraryChange(
+    val versionBefore: Long, val after: LibrarySnapshot, val wentAway: List<PhotoSummary>, val changed: Set<PhotoId> = emptySet(),
+) {
+    companion object {
+        /** Nothing is known to have changed. */
+        val NONE = LibraryChange(0, LibrarySnapshot.EMPTY, emptyList())
+    }
+}
+
 /** How a lock job ended. */
 sealed interface LockOutcome {
     /** The job this is about. */
     val job: LockJob
 
+    /** What it changed in the library, also when it stopped early. */
+    val library: LibraryChange
+
     /** The job ran to its end. */
-    data class Finished(override val job: LockJob, val result: ScanResult.Finished) : LockOutcome
+    data class Finished(
+        override val job: LockJob, val result: ScanResult.Finished, override val library: LibraryChange = LibraryChange.NONE,
+    ) : LockOutcome
 
     /** The job stopped early for [reason]. */
-    data class JobStopped(override val job: LockJob, val reason: StopReason) : LockOutcome
+    data class JobStopped(
+        override val job: LockJob, val reason: StopReason, override val library: LibraryChange = LibraryChange.NONE,
+    ) : LockOutcome
 }

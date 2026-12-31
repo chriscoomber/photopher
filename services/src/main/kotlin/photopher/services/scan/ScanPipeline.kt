@@ -88,7 +88,7 @@ class ScanPipeline(
             val goneRoots = gone.all()
             PipelineResult.Finished(
                 summary, counter.skippedItems(), goneRoots, counter.refusedCount(), counter.newPhotoCount(), counter.replacedCount(),
-                findings.all().filterKeys { it !in goneRoots },
+                findings.all().filterKeys { it !in goneRoots }, counter.newLeftOutCount(),
             )
         }
     }

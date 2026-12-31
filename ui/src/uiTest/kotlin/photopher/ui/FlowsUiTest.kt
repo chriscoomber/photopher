@@ -18,6 +18,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import photopher.core.library.LibrarySnapshot
+import photopher.core.library.UpToDateLibrary
 import photopher.core.place.TrackedFolderId
 import photopher.core.ports.KnownFolderKind
 import photopher.core.ports.SaveResult
@@ -200,7 +202,7 @@ class FlowsUiTest {
         }
         val queue = WorkQueue(listOf(runner), SystemClock)
         val queueScope = CoroutineScope(Job())
-        queue.start(queueScope)
+        queue.start(queueScope) { UpToDateLibrary(LibrarySnapshot.EMPTY, emptyList()) }
         val rig = Rig(tracking = FakeTracking(threeSuggestions), lock = kotlinx.coroutines.flow.MutableStateFlow(LockState.Idle))
         val seen = java.util.concurrent.CopyOnWriteArrayList<BrowseView>()
         val recorderScope = CoroutineScope(Job())

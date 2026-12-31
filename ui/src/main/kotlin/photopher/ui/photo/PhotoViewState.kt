@@ -135,7 +135,8 @@ class SkiaPictureConverter(private val cpu: CoroutineDispatcher) : PictureConver
  * group's sequence (its own or its loose photos, or an album's, in the order shown), the photo's position and the
  * folder's real names; it asks [pictures] for the picture at [viewTarget] and prefetches the neighbours, and [facts]
  * for the details. A load or read for a photo the user has already left is cancelled, so its result never shows. When
- * a new snapshot no longer has the open photo in its group, the view closes back to the group.
+ * a new snapshot no longer has the open photo in its group, the view closes back to the group. When its file has changed ([filesChanged]) it is
+ * read again without a sign of loading.
  *
  * Copying goes through [sharing] and says how it went in [messages]: copied, or can't be copied (with the reason for
  * a damaged photo). While one copy runs, another is ignored.
@@ -191,6 +192,8 @@ class PhotoViewState(
     private val placed = MutableStateFlow<Placed?>(null)
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val screenState = MutableStateFlow<PhotoScreen?>(null)
+    /** Counted up to have the open photo read again although it is the same one. */
+    private val rereads = MutableStateFlow(0)
     private var copying = false
     private var saving = false
 
@@ -210,12 +213,12 @@ class PhotoViewState(
     init {
         scope.launch {
             combine(snapshot, nav.photo) { current, open -> current to open }
-                .mapLatest { (current, open) -> open?.let { withContext(cpu) { place(current, it) } } to open }
-                .collect { (place, open) -> onPlaced(place, open) }
+                .mapLatest { (current, open) -> Triple(open?.let { withContext(cpu) { place(current, it) } }, open, current.version) }
+                .collect { (place, open, version) -> onPlaced(place, open, version) }
         }
         scope.launch {
             // A new photo cancels the reads of the one before, so a late result is never shown.
-            nav.photo.map { it?.photo }.distinctUntilChanged().mapLatest { id -> id?.let { read(it) } }.collect { result ->
+            combine(nav.photo.map { it?.photo }.distinctUntilChanged(), rereads) { id, _ -> id }.mapLatest { id -> id?.let { read(it) } }.collect { result ->
                 loaded.value = result
                 publish()
             }
@@ -225,6 +228,14 @@ class PhotoViewState(
     override fun previous(): StepResult = stepBy(-1)
 
     override fun next(): StepResult = stepBy(1)
+
+    /**
+     * The files of the photos [ids] have changed. If the open one is among them, its picture and details are read again; those on screen stay
+     * until the new ones are ready.
+     */
+    fun filesChanged(ids: Set<PhotoId>) {
+        if (nav.photo.value?.photo in ids) rereads.value++
+    }
 
     /** Leaves the photo view for the group it was opened from. */
     fun back() = nav.closePhoto()
@@ -372,7 +383,8 @@ class PhotoViewState(
         return Placed(open, sequence, path.lastOrNull(), path, names)
     }
 
-    private fun onPlaced(place: Placed?, open: OpenPhoto?) {
+    /** Shows [open] at its [place] in the snapshot [version], or moves on when it has none there. */
+    private fun onPlaced(place: Placed?, open: OpenPhoto?, version: Long) {
         val takenOut = open != null && open == leaving?.open
         // Put back before the snapshot without it came: the one with it follows, so the photo just stays on screen.
         if (takenOut && place == null && leaving?.putBack == true) return
@@ -382,7 +394,7 @@ class PhotoViewState(
             // Taken out by the user: on to the photo beside it. Otherwise the photo, or its group, is no longer there:
             // back to the group (or the nearest level that still exists).
             val beside = if (takenOut) besideOpen() else null
-            if (beside != null) nav.stepTo(beside) else nav.closePhoto()
+            if (beside != null) nav.stepTo(beside) else nav.photoLeft(version)
             // An older move must not stay behind: the undo of this photo could go back on it.
             if (takenOut) moved = beside?.let { Moved(open, open.copy(photo = it)) }
             return
@@ -419,12 +431,18 @@ class PhotoViewState(
     }
 
     private suspend fun read(id: PhotoId): Loaded {
-        loaded.value = Loaded(id, PictureView.Loading, null)
-        publish()
+        // Read again: what is shown stays until all of it can be replaced at once.
+        val isShown = loaded.value?.let { it.photo == id && it.picture != PictureView.Loading } == true
+        if (!isShown) {
+            loaded.value = Loaded(id, PictureView.Loading, null)
+            publish()
+        }
         val factsRead = facts.facts(id)
         val details = factsRead?.let { PhotoDetailsView(it.takenAt, emptyList(), it.folderPlace, it.camera, it.fileName) }
-        loaded.value = Loaded(id, PictureView.Loading, details)
-        publish()
+        if (!isShown) {
+            loaded.value = Loaded(id, PictureView.Loading, details)
+            publish()
+        }
         val picture = when (val result = pictures.load(id, viewTarget)) {
             is ImageResult.Loaded -> PictureView.Shown(converter.toBitmap(result.picture))
             ImageResult.Damaged -> PictureView.Damaged

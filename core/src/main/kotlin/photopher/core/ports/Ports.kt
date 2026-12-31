@@ -20,6 +20,7 @@ import photopher.core.place.LocationKey
 import photopher.core.place.PathKey
 import photopher.core.place.TrackedFolderId
 import photopher.core.library.AppState
+import photopher.core.library.ChangeMark
 import photopher.core.library.ChangeSet
 import photopher.core.library.LibraryContents
 import photopher.core.library.TrackedFolder
@@ -112,6 +113,12 @@ data class ImageCounts(val photos: Int, val leftOut: Int)
 
 /** One image of the left-out list, with the row of the [folder] that holds it. */
 data class LeftOutImage(val id: PhotoId, val folder: FolderId, val location: ImageLocation)
+
+/** Puts marks among the catalog's change sets. */
+fun interface ChangeMarks {
+    /** Announces a change set with nothing but [mark], after those of every write that has returned. Writes nothing. */
+    suspend fun announce(mark: ChangeMark)
+}
 
 /** The catalog's write side. The single writer: every call runs on the writer context. */
 interface CatalogWriter {
@@ -278,7 +285,7 @@ interface CatalogReader {
 
     /**
      * Every present image that is left out and waits for the user to look at it, by her own choice or the app's
-     * verdict; and those of the images [also] that the catalog has, whatever they are now. Each once, in no
+     * verdict; and the present ones of the images [also], whatever they are now. Each once, in no
      * particular order.
      */
     suspend fun leftOutImages(also: Set<PhotoId> = emptySet()): List<LeftOutImage>

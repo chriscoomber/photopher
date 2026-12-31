@@ -16,7 +16,6 @@ enum class NoticeKind {
     OPEN_PHOTO_REMOVED,
     PHOTO_FILE_GONE,
     GROUP_GONE,
-    FOLDER_GONE,
     SELECTION_CHANGED,
     FOLDER_ADDED,
     LOOKED_FOR_NEW_PHOTOS,
@@ -26,7 +25,7 @@ enum class NoticeKind {
 
 /**
  * A notice: news the user didn't cause, or the end of work that took a while. It stays until its **OK**. Two equal
- * notices are the same notice, which is never shown twice at once, so implementations are data classes.
+ * notices are the same notice, which is never shown twice at once, so implementations are data classes or data objects.
  *
  * Sealed, so the message bar's `when` over notices must give each one a row: a new notice without one fails to
  * compile instead of failing in the window.
@@ -34,6 +33,19 @@ enum class NoticeKind {
 sealed interface Notice {
     /** Where it goes in the stack. */
     val kind: NoticeKind
+}
+
+/**
+ * The photo [fileName] she had open went away during a lock: its file is gone, or a different one is in its place. [album] is the name of the
+ * album she had opened it from, where it is no longer shown either; null when it was opened from My photos.
+ */
+data class OpenPhotoRemovedNotice(val fileName: String, val album: String?) : Notice {
+    override val kind: NoticeKind get() = NoticeKind.OPEN_PHOTO_REMOVED
+}
+
+/** The group of My photos she was in went during a lock: none of its photos is left, at any depth. */
+data object GroupEmptiedNotice : Notice {
+    override val kind: NoticeKind get() = NoticeKind.GROUP_GONE
 }
 
 /** The end of an added folder's first look: [name] is its name in Photopher, [outcome] what was found. */
@@ -54,6 +66,23 @@ data class FolderAddedNotice(val folder: TrackedFolderId, val name: String, val 
 
     /** The folder lies inside the tracked folder [outer], called [outerName], whose walk already reaches it. */
     data class AlreadyInside(val outer: TrackedFolderId, val outerName: String) : Outcome
+}
+
+/** The end of a look for new photos the user asked for: what the [outcome] was. Only the last look has one. */
+data class LookedForNewPhotosNotice(val outcome: Outcome) : Notice {
+    override val kind: NoticeKind get() = NoticeKind.LOOKED_FOR_NEW_PHOTOS
+
+    /** What came of the look. */
+    sealed interface Outcome {
+        /**
+         * It found [newPhotos] and left out [newLeftOut] more images, either perhaps none. [notReached] are the names of the chosen
+         * folders it couldn't look in, A to Z, perhaps none, but not all of them.
+         */
+        data class Looked(val newPhotos: Int, val newLeftOut: Int, val notReached: List<String>) : Outcome
+
+        /** It could look in no folder at all. */
+        data object NothingReached : Outcome
+    }
 }
 
 /** The rule notices stack by, kept apart from [Notice] so it can be checked for every kind before each has a notice. */

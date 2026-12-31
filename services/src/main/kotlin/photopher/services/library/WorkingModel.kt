@@ -29,6 +29,12 @@ internal class WorkingModel(contents: LibraryContents) {
      */
     private val albumPhotos = HashMap<AlbumId, HashSet<PhotoId>>()
 
+    /** The photos whose files took them out of the library since [takeWentAway], those that came back included. */
+    private val wentAway = LinkedHashMap<PhotoId, PhotoSummary>()
+
+    /** The photos whose files were read again since [takeChanged], those that left the library after that included. */
+    private val changedFiles = HashSet<PhotoId>()
+
     init {
         contents.albums.forEach(::putAlbum)
         contents.photos.forEach { photos[it.id] = it }
@@ -42,6 +48,10 @@ internal class WorkingModel(contents: LibraryContents) {
      */
     fun apply(change: ChangeSet): Boolean {
         var movedAny = false
+        // By cause, not by what is missing afterwards: what the user takes out or stops using is no news to her. A shown photo is
+        // left out by a check that judged its changed file, or by undoing a mark in Images left out, where no photo or group is open.
+        (change.photosMadeMissing + change.photosReplaced + change.imagesLeftOut).forEach { id -> photos[id]?.let { wentAway[id] = it } }
+        change.photosChanged.forEach { changedFiles += it.id }
         change.photosGone.forEach { if ((photos.remove(it) != null) or leftOut.remove(it)) movedAny = true }
         for (photo in change.photosAdded + change.photosChanged + change.photosReturned) {
             photos[photo.id] = photo
@@ -61,6 +71,12 @@ internal class WorkingModel(contents: LibraryContents) {
             change.photosReturned.isNotEmpty() || change.foldersPut.isNotEmpty() || change.trackedFoldersAdded.isNotEmpty() ||
             change.trackedFoldersChanged.isNotEmpty() || change.trackedFoldersRemoved.isNotEmpty() || change.foldersRemoved.isNotEmpty()
     }
+
+    /** The photos that went away because of their files since the last call and are not back, as they were before they went. */
+    fun takeWentAway(): List<PhotoSummary> = wentAway.values.filter { it.id !in photos }.also { wentAway.clear() }
+
+    /** The photos in the library whose files were read again since the last call. */
+    fun takeChanged(): Set<PhotoId> = changedFiles.filterTo(HashSet()) { it in photos }.also { changedFiles.clear() }
 
     /** Applies the albums' part of [change]; true when it changed anything. */
     private fun applyAlbums(change: ChangeSet): Boolean {

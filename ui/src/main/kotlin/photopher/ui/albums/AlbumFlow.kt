@@ -12,6 +12,7 @@ import photopher.core.ports.SaveResult
 import photopher.core.tracking.NameRules
 import photopher.core.work.LockState
 import photopher.services.album.AlbumChanges
+import photopher.ui.dialogs.DialogFlow
 import photopher.ui.dialogs.NameBoxState
 import photopher.ui.nav.NavState
 import photopher.ui.nav.Section
@@ -60,12 +61,14 @@ class AlbumFlow(
     private val lockState: StateFlow<LockState>,
     private val scope: CoroutineScope,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
-) {
+) : DialogFlow {
     private val dialogState = MutableStateFlow<AlbumDialog?>(null)
     private var saving = false
 
     /** The dialog open now, or null. */
     val dialog: StateFlow<AlbumDialog?> get() = dialogState
+
+    override fun isUnderWay(): Boolean = saving || dialogState.value != null
 
     /** **+ New album** in the side bar. */
     fun newAlbum() {

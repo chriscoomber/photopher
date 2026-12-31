@@ -1,5 +1,9 @@
 package photopher.ui
 
+import photopher.core.scan.ScanResult
+import photopher.core.ports.LockJobs
+import photopher.core.work.LibraryChange
+import photopher.core.work.LockJob
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.Composer
@@ -202,13 +206,14 @@ class FakeSharing(var answer: CopyResult = CopyResult.Copied) : PhotoSharing {
     }
 }
 
-/** A folder picker that gives [next] each time (null: the user cancelled) and counts the opens. */
-class FakePicker(@Volatile var next: Path? = null) : FolderPicker {
+/** A folder picker that gives [next] each time (null: the user cancelled), once [gate] is open, and counts the opens. */
+class FakePicker(@Volatile var next: Path? = null, private val gate: CompletableDeferred<Unit>? = null) : FolderPicker {
     @Volatile var opens = 0
         private set
 
     override suspend fun pickFolder(): Path? {
         opens++
+        gate?.await()
         return next
     }
 }
@@ -489,8 +494,15 @@ class Rig(
     val naming = FakeNaming(snapshot)
     val stopping = FakeStopping(snapshot, review, places)
 
+    /** The looks asked for with the button. Each puts the lock on, as the work queue does; [lookEnds] ends it. */
+    val looks: MutableList<LockJob> = java.util.Collections.synchronizedList(mutableListOf())
+    private val lockJobs = LockJobs { job ->
+        looks += job
+        lock.value = LockState.Locked(job.kind, 0, 0, clock.now())
+    }
+
     fun parts(startOnWelcome: Boolean) = UiParts(
-        tracking, adding, naming, stopping, picker, UpperCaseUtf16PathKeys, welcome, lock, outcomes, snapshot, store, testDispatchers(),
+        tracking, adding, naming, stopping, picker, UpperCaseUtf16PathKeys, welcome, lock, lockJobs, outcomes, snapshot, store, testDispatchers(),
         Clock { clock.now() }, startOnWelcome, pictures, facts, sharing, TargetSize.FitWithin(1920, 1080),
         runBlocking { Prefs.load(settingsFile) }, review, marks, albums,
     )
@@ -503,6 +515,24 @@ fun DesktopComposeUiTest.virtualClock(): Clock = Clock { Instant.EPOCH.plusMilli
 fun lockedAt(millis: Long, done: Int = 0, total: Int = 0, kind: LockKind = LockKind.FIRST_SCAN) =
     LockState.Locked(kind, done, total, Instant.EPOCH.plusMillis(millis))
 
+/**
+ * Ends a look for new photos in [rig] as the work queue does: [after] is the library first, then the lock goes, then the outcome comes.
+ * [wentAway] are the photos their files took away, [changed] those read again, and [notReached] the chosen folders it couldn't look in.
+ */
+fun lookEnds(
+    rig: Rig, after: LibrarySnapshot = rig.snapshot.value, wentAway: List<PhotoSummary> = emptyList(), changed: Set<Long> = emptySet(),
+    newPhotos: Int = 0, newLeftOut: Int = 0, notReached: Set<Long> = emptySet(),
+) {
+    val before = rig.snapshot.value.version
+    rig.snapshot.value = after
+    rig.lock.value = LockState.Idle
+    val result = ScanResult.Finished(
+        emptyList(), emptyList(), newPhotos, 0, newLeftOut = newLeftOut, notReached = notReached.map(::TrackedFolderId).toSet(),
+    )
+    val change = LibraryChange(before, after, wentAway, changed.map(::PhotoId).toSet())
+    check(rig.outcomes.tryEmit(LockOutcome.Finished(LockJob.LookForNewPhotos, result, change)))
+}
+
 // Snapshot builders. All folders sit on one drive.
 
 val snapshotDrive = DriveIdentity("D1")
@@ -514,7 +544,7 @@ fun folderNode(id: Long, path: String, parent: Long? = null) =
     FolderNode(FolderId(id), snapshotDrive, path, UpperCaseUtf16PathKeys.keyOf(path), parent?.let { FolderId(it) })
 
 fun photoSummary(id: Long, folder: Long, fileName: String, takenAt: LocalDateTime? = null, camera: Camera = Camera.NOT_RECORDED) =
-    PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(fileName), takenAt, camera)
+    PhotoSummary(PhotoId(id), FolderId(folder), fileName, UpperCaseUtf16PathKeys.keyOf(fileName), takenAt, camera)
 
 fun snapshotOf(
     version: Long,

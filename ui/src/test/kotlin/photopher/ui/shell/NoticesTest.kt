@@ -68,7 +68,7 @@ class NoticesTest {
         assertEquals(
             listOf(
                 NoticeKind.INFORMATION_REPAIRED, NoticeKind.STOPPED_LAST_TIME, NoticeKind.DISK_FULL, NoticeKind.WORK_STOPPED,
-                NoticeKind.OPEN_PHOTO_REMOVED, NoticeKind.PHOTO_FILE_GONE, NoticeKind.GROUP_GONE, NoticeKind.FOLDER_GONE,
+                NoticeKind.OPEN_PHOTO_REMOVED, NoticeKind.PHOTO_FILE_GONE, NoticeKind.GROUP_GONE,
                 NoticeKind.SELECTION_CHANGED,
                 NoticeKind.FOLDER_ADDED, NoticeKind.LOOKED_FOR_NEW_PHOTOS,
                 NoticeKind.ITEMS_SKIPPED, NoticeKind.ORIGINAL_NOT_CHANGED,
@@ -108,5 +108,15 @@ class NoticesTest {
             listOf<MessageSlot>(MessageSlot.OfNotice(added), MessageSlot.OfAction(ActionMessage.Copied)),
             MessageSlot.stackOf(messages.notices.value, messages.action.value),
         )
+    }
+
+    private fun looked(photos: Int) = LookedForNewPhotosNotice(LookedForNewPhotosNotice.Outcome.Looked(photos, 0, emptyList()))
+
+    @Test
+    fun `the end of a look takes the place of the one before, equal or not, and leaves other notices alone`() {
+        val messages = MessagesState()
+        messages.addNotice(added)
+        for (photos in listOf(1, 2, 2)) messages.addNotice(looked(photos))
+        assertEquals(listOf(added, looked(2)), messages.notices.value)
     }
 }
