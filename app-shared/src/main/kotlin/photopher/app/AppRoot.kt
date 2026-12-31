@@ -151,7 +151,7 @@ class AppRoot(
                 tracking = tracking,
                 adding = KeptFolderAdding(tracking, saves),
                 naming = keptFolderNaming(tracking, saves),
-                stopping = tracking,
+                stopping = KeptFolderStopping(tracking, saves),
                 picker = platform.picker,
                 pathKeys = pathKeys,
                 welcome = KeptWelcomeActions(welcome, saves),
