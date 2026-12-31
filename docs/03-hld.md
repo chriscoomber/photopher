@@ -2304,7 +2304,12 @@ within about half a second before it reports `Busy`.
   - the open transaction rolls back;
   - the databases close;
   - C-SessionMarker removes `session.open`;
-  - the instance lock is released.
+  - the instance lock is released;
+  - the process ends.
+
+  The window goes at once; the rest waits up to five seconds for running work to stop. Work still
+  running then is cut off by the process ending, with nothing closed under it. Compose must be told
+  not to end the process itself when the window closes, or none of this runs.
 
   With an unsaved edit (Stretch), D-11 is shown first.
 
