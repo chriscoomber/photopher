@@ -162,6 +162,10 @@ delegates steps, relays questions and keeps the process moving, and it has two s
      that the document's IDs are unique and its cross-references resolve. The reviewer stays
      a separate agent so that its check is independent of the main session, which has seen
      everything.
+   - **A small library for the next builder.** For a feature's owner check, the main session also
+     leaves a small throwaway library in the check's folder under `build/owner-check/`: a few made
+     pictures in `pictures`, beside an `appdata` that tracks only that folder. The next builder starts
+     the app on a copy of it. The check itself may use another library, such as the 10,000 photos.
 7. **Merge.** On approval, the main session commits and merges into `main` (`--no-ff`, so each
    step stays visible as one unit in history). **Only the owner pushes** to GitHub.
 

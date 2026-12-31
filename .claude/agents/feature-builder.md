@@ -66,7 +66,7 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
 5. **Green build.** Run the build and tests so they really execute:
    `./gradlew cleanTest cleanIntegrationTest cleanUiTest cleanEndToEndTest check` and
    `./gradlew :build-logic:test --rerun`, with the output kept out of your context (see Rules).
-   On the owner's machine the UI tests take about 4 minutes and the full `check` about 8. If a run
+   On the owner's machine the UI tests take about 8 minutes and the full `check` about 12. If a run
    goes well past that, look for a hang instead of waiting.
 6. **Run the app on a small library, safely.** Start the app once against a **temp copy** of the
    throwaway library that the last feature's owner check left: the newest folder in
