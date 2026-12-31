@@ -65,6 +65,7 @@ data class PlatformParts(
  * [open] and [close] are meant for the start-up thread, one after the other (no concurrent use).
  *
  * @param features the edition's parts (its analyzers run in the scan); none by default
+ * @param saves keeps what the user changes in the window being saved when it closes; whoever closes the window waits for it
  * @param workers how many workers each context has, which sizes the scan's processing stage
  */
 class AppRoot(
@@ -76,6 +77,7 @@ class AppRoot(
     private val features: EditionFeatures = EditionFeatures(emptyList()),
     private val workers: WorkerCounts = ProductionDispatchers.workerCounts(),
     private val clock: Clock = SystemClock,
+    private val saves: UserSaves = UserSaves(),
 ) : AutoCloseable {
     private var parts: RootParts? = null
 
@@ -96,7 +98,7 @@ class AppRoot(
      * Blocks on the stores; call it off the UI thread.
      */
     suspend fun open(appScope: CoroutineScope): RootOpenResult {
-        val prefs = Prefs.load(SettingsJsonFile(dirs.settingsFile, dispatchers.io))
+        val prefs = Prefs.load(KeptSettingsFile(SettingsJsonFile(dirs.settingsFile, dispatchers.io), saves))
         val opened = when (val result = RootParts.open(dirs, openers)) {
             is RootPartsResult.Opened -> result.parts
             is RootPartsResult.Failed -> return RootOpenResult.Failed(result.problem)
@@ -147,11 +149,11 @@ class AppRoot(
         return RootOpenResult.Opened(
             UiParts(
                 tracking = tracking,
-                adding = tracking,
-                naming = tracking,
+                adding = KeptFolderAdding(tracking, saves),
+                naming = keptFolderNaming(tracking, saves),
                 picker = platform.picker,
                 pathKeys = pathKeys,
-                welcome = welcome,
+                welcome = KeptWelcomeActions(welcome, saves),
                 lockState = workQueue.lockState,
                 outcomes = workQueue.outcomes,
                 snapshot = library.snapshot,
@@ -165,8 +167,8 @@ class AppRoot(
                 viewTarget = platform.viewTarget,
                 prefs = prefs,
                 review = review,
-                marks = marks,
-                albums = Albums(opened.catalog, clock),
+                marks = KeptImageMarks(marks, saves),
+                albums = KeptAlbumChanges(Albums(opened.catalog, clock), saves),
             ),
         )
     }

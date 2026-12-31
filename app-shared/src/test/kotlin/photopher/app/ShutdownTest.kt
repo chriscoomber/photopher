@@ -1,9 +1,11 @@
 package photopher.app
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CopyOnWriteArrayList
@@ -14,6 +16,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class ShutdownTest {
     private val log = CopyOnWriteArrayList<String>()
+    private val saves = UserSaves()
     private val reports = mutableListOf<String>()
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val parts = listOf(AutoCloseable { log += "analyzer closed" }, AutoCloseable { log += "stores closed" })
@@ -35,7 +38,7 @@ class ShutdownTest {
             Thread.sleep(200)
             log += "work ended"
         }
-        runBlocking { Shutdown.stop(work, parts, reports::add) }
+        runBlocking { Shutdown.stop(saves, work, parts, reports::add) }
         assertEquals(listOf("work ended", "analyzer closed", "stores closed"), log)
         assertEquals(emptyList(), reports)
     }
@@ -43,7 +46,7 @@ class ShutdownTest {
     @Test
     fun `stops work that would never end by itself`() {
         startWork { awaitCancellation() }
-        runBlocking { Shutdown.stop(work, parts, reports::add) }
+        runBlocking { Shutdown.stop(saves, work, parts, reports::add) }
         assertEquals(listOf("analyzer closed", "stores closed"), log)
     }
 
@@ -52,11 +55,36 @@ class ShutdownTest {
         val release = CountDownLatch(1)
         startWork { release.await() }
         try {
-            runBlocking { Shutdown.stop(work, parts, reports::add, limit = 50.milliseconds) }
+            runBlocking { Shutdown.stop(saves, work, parts, reports::add, limit = 50.milliseconds) }
             assertEquals(emptyList(), log)
             assertEquals(1, reports.size)
         } finally {
             release.countDown()
         }
+    }
+
+    @Test
+    fun `lets the user's saves finish before it stops running work`() {
+        startWork {
+            try {
+                awaitCancellation()
+            } finally {
+                log += "work stopped"
+            }
+        }
+        runBlocking {
+            val asked = CompletableDeferred<Unit>()
+            val window = launch(Dispatchers.IO) {
+                saves.keep {
+                    asked.complete(Unit)
+                    delay(200)
+                    log += "saved"
+                }
+            }
+            asked.await()
+            window.cancel()
+            Shutdown.stop(saves, work, parts, reports::add)
+        }
+        assertEquals(listOf("saved", "work stopped", "analyzer closed", "stores closed"), log)
     }
 }
