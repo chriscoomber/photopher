@@ -120,7 +120,8 @@ or the HLD says a choice is "left to the LLD" or "the LLD decides", that choice 
 - **One Gradle build at a time.** Wait for a build to finish before starting the next. Builds share
   the same output folders, so two at once can disturb each other and give misleading failures.
 - **Keep a progress note** in the scratchpad (never in the repo), so a run interrupted by a
-  shutdown can resume cheaply without re-reading everything.
+  shutdown can resume cheaply without re-reading everything. Write each finished test run's result
+  in it straight away (what ran, passed or failed), so no run has to be repeated just to know.
 - Before finishing, run `git status --ignored` and check no source file you wrote is ignored.
 - Never stage or commit.
 
