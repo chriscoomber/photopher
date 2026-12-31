@@ -869,7 +869,8 @@ snapshot only drops (made missing, replaced, removed) carry IDs only.
 
 **What the left-out images step adds to the catalog.** No schema change: the verdict columns are
 already there. The batch write stores each row's verdict. A row it leaves present and left out is
-listed by ID in the change set (**left out**), whether it is new or was a photo before; a row judged a
+listed by ID in the change set (**left out**), whether it is new or was a photo before; a row she said is no photo is
+listed (**not a photo**) only when it was missing and is back; a row judged a
 photo is listed as added, changed or returned, with its summary. Reads: the left-out images with their
 folders for S-12, the IDs of the present ones for the snapshot's load, and a tracked folder's counts
 of photos and left-out images. The development generation is raised once, so that every image is
@@ -1458,7 +1459,7 @@ search add their own sources later).
 - **C-AfterChange**: M-31, and passing on the photos whose files changed. M-18 serves for a folder too (CHG-14).
 - **C-Messages**: at most one M-31. The next look, or its press, takes it away.
 - **C-PhotoUi**: reading the open photo again without going through "Loading…". C-PhotoAccess needs no change: it uses a kept picture only while its file is as it was.
-- **C-ReviewUi**: no change: the list is read again for each new snapshot. C-CatalogDb no longer lists a marked image whose file has gone, so its row drops out.
+- **C-ReviewUi**: no change: the list is read again for each new snapshot. C-CatalogDb no longer lists a marked image whose file has gone, so its row drops out (4.9).
 - **C-Selection**: no change, as no lock can start while she is selecting yet.
 - **C-Kit**: the side bar's action button with the look-again icon; several more lines in the empty-state block.
 
@@ -2020,7 +2021,8 @@ that begins it to its end, and `LookForNewPhotosFlow` asks all of them. **A flow
 needs no list: sending puts the lock on before the press returns, and every flow looks at the lock before it begins and before it opens a dialog.
 
 **M-31.** The scanner names every tracked folder it couldn't look in: roots that were unreachable or went away part-way, the tracked folders inside those,
-and a tracked folder that has gone from inside a root that was walked. When that is all of them, M-31 says only that none could be reached. A press takes
+and a tracked folder that has gone from inside a root that was walked. When that is all of them, M-31 says only that none could be reached,
+unless something was found or left out before the last one went away: then it gives the numbers and names them all. A press takes
 away the M-31 of the look before (CHG-12). A look that stops early says nothing until M-25 and M-27 exist.
 
 ### 4.4 A drive unplugged, plugged back in, or swapped
@@ -2233,7 +2235,8 @@ sequenceDiagram
   is left out, including those in unreachable folders.
 - **The list itself** comes from the catalog, not the snapshot: C-Review re-reads it when a change
   set touches images (during a lock, at most as often as the snapshot is republished).
-  - The signal is the new snapshot itself, so the headings are worked out from the same library.
+  - The signal is the new snapshot itself, so the headings are worked out from the same library. So C-Library also publishes one when
+    an image she said is no photo goes, or comes back, though the snapshot holds nothing of it: its marked row goes, or is back.
   - Each read also asks for the images she marked during this visit, or is marking now, so their rows keep
     their places by the same ordering rule; the screen draws their status over them. A read that began before
     a mark is done again. Leaving S-12 forgets the marks.

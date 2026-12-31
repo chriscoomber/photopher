@@ -43,7 +43,9 @@ internal class WorkingModel(contents: LibraryContents) {
     }
 
     /**
-     * Applies [change]; true when it changed anything a snapshot shows. Rows that leave (made missing, replaced,
+     * Applies [change]; true when a new snapshot is due: it changed something a snapshot shows, or an image went or is one the user
+     * said is no photo. Such an image is in no snapshot, but Images left out may be showing it with its mark, and reads its list again for each new one.
+     * Rows that leave (made missing, replaced,
      * removed) go before those that arrive, so a replacement's new row is never dropped by its own change set.
      */
     fun apply(change: ChangeSet): Boolean {
@@ -52,13 +54,19 @@ internal class WorkingModel(contents: LibraryContents) {
         // left out by a check that judged its changed file, or by undoing a mark in Images left out, where no photo or group is open.
         (change.photosMadeMissing + change.photosReplaced + change.imagesLeftOut).forEach { id -> photos[id]?.let { wentAway[id] = it } }
         change.photosChanged.forEach { changedFiles += it.id }
-        change.photosGone.forEach { if ((photos.remove(it) != null) or leftOut.remove(it)) movedAny = true }
+        change.photosGone.forEach {
+            photos.remove(it)
+            leftOut.remove(it)
+        }
         for (photo in change.photosAdded + change.photosChanged + change.photosReturned) {
             photos[photo.id] = photo
             leftOut.remove(photo.id)
         }
         change.imagesLeftOut.forEach { if ((photos.remove(it) != null) or leftOut.add(it)) movedAny = true }
-        change.imagesNotPhotos.forEach { if ((photos.remove(it) != null) or leftOut.remove(it)) movedAny = true }
+        change.imagesNotPhotos.forEach {
+            photos.remove(it)
+            leftOut.remove(it)
+        }
         // These rows are deleted, and their album places with them; a missing row keeps its places.
         (change.photosReplaced + change.photosRemoved).forEach { gone -> albumPhotos.values.forEach { it.remove(gone) } }
         if (applyAlbums(change)) movedAny = true
@@ -67,7 +75,7 @@ internal class WorkingModel(contents: LibraryContents) {
         change.trackedFoldersAdded.forEach { trackedFolders[it.id] = it }
         change.trackedFoldersChanged.forEach { trackedFolders[it.id] = it }
         change.trackedFoldersRemoved.forEach { trackedFolders.remove(it) }
-        return movedAny || change.photosAdded.isNotEmpty() || change.photosChanged.isNotEmpty() ||
+        return movedAny || change.photosGone.isNotEmpty() || change.imagesNotPhotos.isNotEmpty() || change.photosAdded.isNotEmpty() || change.photosChanged.isNotEmpty() ||
             change.photosReturned.isNotEmpty() || change.foldersPut.isNotEmpty() || change.trackedFoldersAdded.isNotEmpty() ||
             change.trackedFoldersChanged.isNotEmpty() || change.trackedFoldersRemoved.isNotEmpty() || change.foldersRemoved.isNotEmpty()
     }

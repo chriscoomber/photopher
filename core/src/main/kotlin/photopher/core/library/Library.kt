@@ -77,7 +77,10 @@ data class ChangeSet(
     val photosRemoved: List<PhotoId> = emptyList(),
     /** Rows this transaction leaves present and left out of the photos, whether new or known, and photos before or not. */
     val imagesLeftOut: List<PhotoId> = emptyList(),
-    /** Rows the user has just said are no photos: out of the snapshot altogether, neither photos nor left out. */
+    /**
+     * Rows the user has just said are no photos, and those she said so of before that were missing and are present again: out of the
+     * snapshot altogether, neither photos nor left out.
+     */
     val imagesNotPhotos: List<PhotoId> = emptyList(),
     /** New rows and rows whose parent link changed. */
     val foldersPut: List<FolderNode> = emptyList(),

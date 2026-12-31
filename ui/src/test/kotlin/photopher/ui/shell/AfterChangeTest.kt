@@ -341,6 +341,15 @@ class AfterChangeTest {
     }
 
     @Test
+    fun `when no folder could be reached at the end but something was found before, it says what, and names the folders`() = runTest {
+        for ((photos, leftOut) in listOf(3 to 0, 0 to 2, 3 to 2)) {
+            val r = rig()
+            r.outcomes.emit(looked(photos, leftOut, 1, 2)); runCurrent()
+            assertEquals(LookedForNewPhotosNotice(LookedForNewPhotosNotice.Outcome.Looked(photos, leftOut, listOf("Holidays", "Pictures"))), r.messages.notices.value.single())
+        }
+    }
+
+    @Test
     fun `it names the folders it couldn't look in, A to Z, or says it could look in none`() = runTest {
         val r = rig()
         r.outcomes.emit(looked(3, 0, 1)); runCurrent()

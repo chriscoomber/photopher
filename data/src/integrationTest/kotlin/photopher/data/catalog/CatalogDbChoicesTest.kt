@@ -221,6 +221,17 @@ class CatalogDbChoicesTest {
     // ---- Later checks ----
 
     @Test
+    fun `an image said to be no photo is announced when its file comes back, and not when it is only read again`() = runBlocking<Unit> {
+        open().use { catalog ->
+            val a = catalog.put(leftOut("a.png")).single()
+            catalog.choose(Verdict.LEFT_OUT, Verdict.NOT_PHOTO, a)
+            assertEquals(emptyList(), catalog.changesOf { catalog.put(leftOut("a.png")) }.flatMap { it.imagesNotPhotos })
+            catalog.miss(a)
+            assertEquals(listOf(a), catalog.changesOf { catalog.put(leftOut("a.png")) }.flatMap { it.imagesNotPhotos })
+        }
+    }
+
+    @Test
     fun `a choice stays with its image when the file is read again, and goes when a different file takes its place`() = runBlocking<Unit> {
         for (choice in Verdict.entries) open().use { catalog ->
             val name = "$choice.png"

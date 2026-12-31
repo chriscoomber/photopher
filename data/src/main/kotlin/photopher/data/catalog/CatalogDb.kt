@@ -113,6 +113,7 @@ class CatalogDb private constructor(
             val returned = mutableListOf<PhotoSummary>()
             val replaced = mutableListOf<PhotoId>()
             val leftOut = mutableListOf<PhotoId>()
+            val notPhotos = mutableListOf<PhotoId>()
             val ids = items.map { item ->
                 queries.insertDriveIfAbsent(item.location.drive.value, null)
                 val driveId = queries.driveIdByIdentity(item.location.drive.value).executeAsOne()
@@ -132,8 +133,8 @@ class CatalogDb private constructor(
                 val verdict = effectiveVerdict(before?.user_verdict, item.record.autoVerdict)
                 when {
                     verdict == Verdict.LEFT_OUT -> leftOut += summary.id
-                    // The user said it is no photo: it is already out of everything the snapshot holds.
-                    verdict == Verdict.NOT_PHOTO -> Unit
+                    // The user said it is no photo, so the snapshot doesn't hold it; only that it is back is news, for the list of images left out.
+                    verdict == Verdict.NOT_PHOTO -> if (before?.presence == Presence.MISSING) notPhotos += summary.id
                     before == null -> added += summary
                     before.presence == Presence.MISSING -> returned += summary
                     else -> changed += summary
@@ -144,7 +145,7 @@ class CatalogDb private constructor(
                 ids,
                 ChangeSet(
                     photosAdded = added, photosChanged = changed, photosReturned = returned, photosReplaced = replaced,
-                    imagesLeftOut = leftOut, foldersPut = chains.foldersPut(),
+                    imagesLeftOut = leftOut, imagesNotPhotos = notPhotos, foldersPut = chains.foldersPut(),
                 ),
             )
         }

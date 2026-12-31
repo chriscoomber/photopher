@@ -80,7 +80,9 @@ class AfterChange(
             val library = snapshot.value
             withContext(cpu) { grouping.chosenFolders(library) }.map { it.folder }.filter { it.id in result.notReached }
         }
-        val nothingReached = notReached.isNotEmpty() && notReached.size == snapshot.value.trackedFolders.size
+        // The last folder may have gone part-way, after something was found in it: then that is what she is told.
+        val nothingReached = result.newPhotos == 0 && result.newLeftOut == 0 &&
+            notReached.isNotEmpty() && notReached.size == snapshot.value.trackedFolders.size
         messages.addNotice(
             LookedForNewPhotosNotice(
                 if (nothingReached) LookedForNewPhotosNotice.Outcome.NothingReached

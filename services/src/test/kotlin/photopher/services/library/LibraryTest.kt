@@ -161,11 +161,26 @@ class LibraryTest {
     }
 
     @Test
-    fun `a change set naming only photos the snapshot does not hold publishes nothing new`() = runTest {
+    fun `an image that is neither a photo nor waiting is published too when it goes, or comes back`() = runTest {
+        // Images left out may be showing it with the mark that made it so, and reads its list again for each new snapshot.
+        val changes = listOf(
+            ChangeSet(photosMadeMissing = listOf(PhotoId(9))), ChangeSet(photosReplaced = listOf(PhotoId(9))), ChangeSet(imagesNotPhotos = listOf(PhotoId(9))),
+        )
+        for (change in changes) {
+            val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList()))
+            rig.library.start(backgroundScope)
+            val before = rig.snapshot
+            send(rig, change)
+            assertEquals(before.copy(version = before.version + 1), rig.snapshot, "$change")
+        }
+    }
+
+    @Test
+    fun `a change set that says nothing of images, folders or albums publishes nothing new`() = runTest {
         val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList()))
         rig.library.start(backgroundScope)
         val version = rig.snapshot.version
-        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(9))))
+        send(rig, ChangeSet(skippedItemsReplaced = true))
         assertEquals(version, rig.snapshot.version)
     }
 

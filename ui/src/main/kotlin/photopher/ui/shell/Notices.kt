@@ -76,11 +76,11 @@ data class LookedForNewPhotosNotice(val outcome: Outcome) : Notice {
     sealed interface Outcome {
         /**
          * It found [newPhotos] and left out [newLeftOut] more images, either perhaps none. [notReached] are the names of the chosen
-         * folders it couldn't look in, A to Z, perhaps none, but not all of them.
+         * folders it couldn't look in, or not to the end, A to Z, perhaps none. They are all of them only when it found something before the last went away.
          */
         data class Looked(val newPhotos: Int, val newLeftOut: Int, val notReached: List<String>) : Outcome
 
-        /** It could look in no folder at all. */
+        /** No folder could be reached, and nothing was found. */
         data object NothingReached : Outcome
     }
 }
