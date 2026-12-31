@@ -276,9 +276,11 @@ class NavState(
 
     /**
      * Leaves the photo view as [closePhoto] does if photo [id] is open in it, because its file has gone. Doesn't wait for a snapshot without
-     * it. True when it was open.
+     * it.
      */
-    fun closeIfOpen(id: PhotoId): Boolean = (photoState.value?.photo == id).also { if (it) closePhoto() }
+    fun closeIfOpen(id: PhotoId) {
+        if (photoState.value?.photo == id) closePhoto()
+    }
 
     /** Leaves the photo view as [closePhoto] does, because the library's snapshot [version] no longer has the open photo in its group. */
     fun photoLeft(version: Long) {

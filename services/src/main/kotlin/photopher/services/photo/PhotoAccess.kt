@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
+import photopher.core.files.EntryKind
 import photopher.core.files.FileResult
 import photopher.core.photo.PhotoId
 import photopher.core.ports.FileSystemPort
@@ -78,7 +79,7 @@ class PhotoAccess(
 
     /**
      * The kept read, once finished, if it is still good: it gave a picture, and its file has the fingerprint it had when it was read. Null
-     * when it was stopped or the file changed. A failure inside the prefetch is thrown here.
+     * when it was stopped, or the file changed or can't be read here any more: one now stored only online keeps its size and time. A failure inside the prefetch is thrown here.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun reuse(entry: Kept): PictureRead? {
@@ -87,8 +88,9 @@ class PhotoAccess(
         val read = entry.read.getCompleted()
         if (read.result !is ImageResult.Loaded) return null
         val path = read.path ?: return null
-        val now = (files.attributes(path) as? FileResult.Ok)?.value?.fingerprint ?: return null
-        return read.takeIf { it.fingerprint == now }
+        val now = (files.attributes(path) as? FileResult.Ok)?.value ?: return null
+        if (now.onlineOnly || now.kind == EntryKind.LINK) return null
+        return read.takeIf { it.fingerprint == now.fingerprint }
     }
 
     /** Keeps [entry] for [id] as the newest, then lets the oldest go while more than the photo and its neighbours are kept. */

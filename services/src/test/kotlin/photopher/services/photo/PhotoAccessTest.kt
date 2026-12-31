@@ -135,6 +135,24 @@ class PhotoAccessTest {
     }
 
     @Test
+    fun `a picture kept in memory is not used once its file is stored only online, or a link is in its place`() = runTest {
+        val changes = listOf<(java.nio.file.Path) -> Unit>({ files.onlineOnly.add(it) }, { files.links.add(it) })
+        for (change in changes) {
+            photo(1); photo(2)
+            files.onlineOnly.clear()
+            val access = access()
+            // Photo 1 was the last one viewed, photo 2 its neighbour read ahead. Neither's size or time changes.
+            access.load(PhotoId(1), view)
+            access.prefetch(ids(2), view)
+            runCurrent()
+            for (id in 1L..2) {
+                change(photoPath("p$id.jpg"))
+                assertIs<ImageResult.NotThere>(access.load(PhotoId(id), view), "photo $id")
+            }
+        }
+    }
+
+    @Test
     fun `a neighbour that could not be read ahead is read afresh when it is opened, as its file may be there by then`() = runTest {
         photo(1); photo(2)
         files.onlineOnly.add(photoPath("p1.jpg"))

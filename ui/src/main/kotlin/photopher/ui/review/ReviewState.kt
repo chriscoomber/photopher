@@ -50,6 +50,7 @@ data class ShownImage(val item: LeftOutItem, val picture: PictureView, val press
  *
  * When there is no file for the image to show, [gone] settles it: one whose file has gone leaves the library, and so the list, and the picture area says so
  * until another is shown. That is finished also when she has gone on meanwhile. An image that stays is shown as damaged.
+ * As the row goes, the next one's **Show** moves under the pointer, so the second click of a double-click is ignored then.
  *
  * A mark or undo changes the list only once it is saved through [marks]. When it can't be (a full disk, or any other
  * failure) the list stays as it was and [reportProblem] is told. A press is ignored while its image or folder is being
@@ -79,7 +80,7 @@ class ReviewState(
     private var reading: Job? = null
     private var presses = 0
 
-    /** The press whose image is being found gone, or not: its row may go first, and the image shown must not go with it. */
+    /** The press whose image is being found gone, or not, until that is known: its row may go first, and the image shown must not go with it. */
     private var settling: Int? = null
 
     /** The list as last read, without the marks; null until read. */
@@ -106,22 +107,42 @@ class ReviewState(
         }
     }
 
-    /** Shows [item] in place of the image shown now, if any, and cancels that one's read if it is still going. */
+    /**
+     * Shows [item] in place of the image shown now, if any, and cancels that one's read if it is still going. Ignored as the second press of
+     * a double-click when the image shown is being found gone, or just has been.
+     */
     fun show(item: LeftOutItem) {
+        if (isSecondPress(item)) return
         reading?.cancel()
         val loading = ShownImage(item, PictureView.Loading, ++presses, placeOf(item.id))
         shownState.value = loading
         reading = scope.launch {
-            shownState.value = when (val result = review.show(item.id, viewTarget)) {
+            val answer = when (val result = review.show(item.id, viewTarget)) {
                 is ImageResult.Loaded -> loading.copy(picture = PictureView.Shown(converter.toBitmap(result.picture)))
                 ImageResult.Damaged -> loading.copy(picture = PictureView.Damaged)
                 ImageResult.NotThere -> {
                     settling = loading.press
-                    if (hasGone(item.id)) loading.copy(gone = true) else loading.copy(picture = PictureView.Damaged)
+                    if (hasGone(item.id)) loading.copy(gone = true).also { doublePress.accepts() } else loading.copy(picture = PictureView.Damaged)
                 }
             }
+            settling = null
+            shownState.value = answer
+            dropShownWithoutRow()
         }
     }
+
+    /**
+     * Whether a press on **Show** of [item] belongs to the press before, whose image has gone. Only then: otherwise quick presses on one row
+     * after another all count.
+     */
+    private fun isSecondPress(item: LeftOutItem): Boolean {
+        val shown = shownState.value ?: return false
+        if (shown.gone) return doublePress.isHolding
+        // Not known yet: its row is still there, or the next one has taken its place.
+        return shown.press == settling && (item.id == shown.item.id || !isListed(shown.item.id))
+    }
+
+    private fun isListed(id: PhotoId): Boolean = folders.orEmpty().any { folder -> folder.images.any { it.id == id } }
 
     private fun placeOf(id: PhotoId): Int {
         var above = 0
@@ -204,8 +225,13 @@ class ReviewState(
     private fun publish() {
         val folders = folders ?: return
         listState.value = visit.over(folders)
+        dropShownWithoutRow()
+    }
+
+    /** An image whose row is not in the list any more isn't shown any more, unless it is being found gone or the words say that it has. */
+    private fun dropShownWithoutRow() {
         val shown = shownState.value?.takeUnless { it.gone || it.press == settling } ?: return
-        if (folders.none { folder -> folder.images.any { it.id == shown.item.id } }) dropShown()
+        if (!isListed(shown.item.id)) dropShown()
     }
 
     private fun dropShown() {

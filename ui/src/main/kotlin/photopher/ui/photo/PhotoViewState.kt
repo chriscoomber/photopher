@@ -250,21 +250,19 @@ class PhotoViewState(
 
     /**
      * Copies the photo on screen. A photo already known to be damaged is not tried: the message says why it can't
-     * be copied. Ignored while a copy is running. When its file turns out to have gone, the photo goes, also when she has
+     * be copied, unless its file has gone since. Ignored while a copy is running. When its file turns out to have gone, the photo goes, also when she has
      * stepped on meanwhile: then she stays on the photo she is on.
      */
     fun copy() {
         val shown = screenState.value ?: return
-        if (shown.picture is PictureView.Damaged) {
-            messages.showAction(ActionMessage.CantCopy(CantCopyReason.DAMAGED))
-            return
-        }
         if (copying) return
         val place = nav.photo.value?.copy(photo = shown.photo) ?: return
         copying = true
         scope.launch {
             try {
-                val message = when (sharing.copy(shown.photo)) {
+                // For a damaged one it is only asked whether its file is there.
+                val result = if (shown.picture is PictureView.Damaged) CopyResult.NotThere else sharing.copy(shown.photo)
+                val message = when (result) {
                     CopyResult.NotThere -> if (gone.hasGone(place, PhotoUse.COPY)) return@launch else ActionMessage.CantCopy(CantCopyReason.DAMAGED)
                     CopyResult.Copied -> ActionMessage.Copied
                     CopyResult.Damaged -> ActionMessage.CantCopy(CantCopyReason.DAMAGED)

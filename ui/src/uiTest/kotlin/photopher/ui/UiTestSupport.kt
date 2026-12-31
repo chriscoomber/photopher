@@ -407,15 +407,18 @@ class FakeMarks(private val snapshot: MutableStateFlow<LibrarySnapshot>, private
 
 /**
  * Takes a photo or image that is asked about out of [snapshot], or of [review]'s list, as the real library does when its file has gone. It
- * leaves its albums in [places] with it. While [folderUnreachable], every one stays.
+ * leaves its albums in [places] with it. One that [pictures] has as damaged is there and stays, and while [folderUnreachable], every one does.
  */
-class FakeGone(private val snapshot: MutableStateFlow<LibrarySnapshot>, private val review: FakeReview, private val places: FakeAlbumPlaces) : GoneFiles {
+class FakeGone(
+    private val snapshot: MutableStateFlow<LibrarySnapshot>, private val review: FakeReview, private val places: FakeAlbumPlaces, private val pictures: FakePictures,
+) : GoneFiles {
     val asked: MutableList<PhotoId> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile var folderUnreachable = false
 
     override suspend fun markGone(id: PhotoId): SaveResult<GoneResult> {
         asked += id
         if (folderUnreachable) return SaveResult.Ok(GoneResult.FolderUnreachable)
+        if (id in pictures.damaged) return SaveResult.Ok(GoneResult.StillThere)
         val image = review.folders.flatMap { it.images }.find { it.id == id }
         val fileName = image?.fileName ?: snapshot.value.photos[id]?.fileName ?: return SaveResult.Ok(GoneResult.AlreadyGone)
         if (image != null) review.folders = review.folders.map { folder -> folder.copy(images = folder.images - image) }.filter { it.images.isNotEmpty() }
@@ -520,7 +523,7 @@ class Rig(
     val settingsFile = FakeSettings(showBy, explainFullWindow)
     val naming = FakeNaming(snapshot)
     val stopping = FakeStopping(snapshot, review, places)
-    val gone = FakeGone(snapshot, review, places)
+    val gone = FakeGone(snapshot, review, places, pictures)
 
     /** The files of these photos or images are deleted: opening, showing and copying find nothing. */
     fun deleteFiles(vararg ids: Long) { pictures.notThere += ids.map(::PhotoId) }

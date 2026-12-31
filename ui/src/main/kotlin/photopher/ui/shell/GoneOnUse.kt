@@ -24,8 +24,8 @@ import photopher.ui.nav.PhotoSource
  * Exactly one explanation for each photo: the catalog lets only one of all that may find it gone take it out, and that one tells. When it is this,
  * the end of a check doesn't mention the photo; when a check was first, the message after it does, and nothing is said here.
  *
- * Closing the photo view counts as a press for [doublePress]: it happens so soon after a click on a tile that the second click of a
- * double-click would land on the photo that has moved into the gap.
+ * An open photo found gone counts as a press for [doublePress], also when the library has closed the view already: that happens so soon after a
+ * click on a tile that the second click of a double-click would land on the photo that has moved into the gap.
  *
  * When the photo can't be taken out (a full disk, or any other failure) [reportProblem] is told and it stays. Main thread only: [scope] runs on the main thread, and
  * the grouping work on [cpu].
@@ -60,15 +60,17 @@ class GoneOnUse(
 
     /** [known] is what the library had of the photo before, in its version [versionBefore]; null when it wasn't among the photos any more. */
     private suspend fun tell(place: OpenPhoto, use: PhotoUse, fileName: String, known: PhotoSummary?, versionBefore: Long) {
-        // Worked out first, so that going back and both notices come in one step.
         val was = nav.whereSheWas(versionBefore)
+        // At once: the library may have closed the view by now, and the tiles have moved before the rest is worked out.
+        if (was.photo?.photo == place.photo) doublePress.accepts()
+        // Before going back, so that going back and both notices come in one step.
         val emptied = known?.let {
             // The library lets go of the photo a moment later, so it is taken out here.
             val now = snapshot.value
             withContext(cpu) { rule.groupEmptied(was, LibraryChange(versionBefore, now.copy(photos = now.photos - it.id), listOf(it))) }
         }
         val album = (place.from as? PhotoSource.Album)?.let { snapshot.value.albums[it.id]?.name }
-        if (nav.closeIfOpen(place.photo)) doublePress.accepts()
+        nav.closeIfOpen(place.photo)
         messages.addNotice(PhotoFileGoneNotice(fileName, use, album))
         emptied?.let(messages::addNotice)
     }

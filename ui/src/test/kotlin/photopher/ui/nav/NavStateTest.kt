@@ -726,12 +726,11 @@ class NavStateTest {
         r.nav.open(key(10)); runCurrent()
         r.nav.openPhoto(PhotoId(1))
         r.nav.enterFullWindow()
-        assertEquals(false, r.nav.closeIfOpen(PhotoId(2)))
+        r.nav.closeIfOpen(PhotoId(2))
         assertEquals(PhotoId(1), r.nav.photo.value?.photo)
-        assertEquals(true, r.nav.closeIfOpen(PhotoId(1)))
+        r.nav.closeIfOpen(PhotoId(1))
         assertEquals(null, r.nav.photo.value)
         assertEquals(false, r.nav.fullWindow.value)
-        assertEquals(false, r.nav.closeIfOpen(PhotoId(1)))
     }
 
     @Test

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -258,6 +259,25 @@ class ReviewUiTest {
             awaitUntil("the next image") { !shows(gone("icon-30.png")) && countOf(REVIEW_PICTURE_TAG) == 1 }
         }
     }
+
+    @Test
+    fun `beside a wide list a double-click on Show of a gone image leaves its words, although the next row is under the second click`() =
+        runDesktopComposeUiTest(1400, 640) {
+            val rig = rig()
+            showApp(rig, startOnWelcome = false)
+            openLeftOut()
+            val show = leftOutButton(reviewRowTag(101), 0).fetchSemanticsNode().boundsInRoot.center
+            rig.deleteFiles(101)
+            leftOutButton(reviewRowTag(101), 0).performMouseInput { click() }
+            awaitUntil("the words") { shows(gone("icon.png")) && countOf(reviewRowTag(101)) == 0 }
+            onAllNodes(isRoot())[0].performMouseInput { click(show) }
+            waitForIdle()
+            assertTrue(shows(gone("icon.png")))
+            mainClock.advanceTimeBy(600)
+            onAllNodes(isRoot())[0].performMouseInput { click(show) }
+            awaitUntil("a click of its own to show the next image") { !shows(gone("icon.png")) }
+            assertTrue(102L in rig.review.shown.map { it.value }, "the second click was not on the next row's button")
+        }
 
     @Test
     fun `the last image of a folder and of the list say so too, and leaving the screen forgets it`() = runDesktopComposeUiTest(1024, 640) {

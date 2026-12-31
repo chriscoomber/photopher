@@ -153,9 +153,84 @@ class ReviewStateTest {
         assertEquals(icon, r.state.shown.value?.item)
         r.libraryChanged(); runCurrent()
         assertEquals(true, r.state.shown.value?.gone, "it goes only when another is shown")
+        laterOn()
         r.state.show(logo); runCurrent()
         assertEquals(ShownImage(logo, assertIs<PictureView.Shown>(r.state.shown.value?.picture), 2, place = 0), r.state.shown.value)
         assertTrue(r.messages.notices.value.isEmpty())
+    }
+
+    @Test
+    fun `an image that could not be taken out gives way to the start line when its row goes later`() = runTest {
+        for (result in listOf(GoneResult.StillThere, GoneResult.FolderUnreachable)) {
+            val r = rig()
+            r.review.notThere += icon.id
+            r.gone.answer = { SaveResult.Ok(result) }
+            r.state.show(icon); runCurrent()
+            assertIs<PictureView.Damaged>(r.state.shown.value?.picture)
+            r.review.folders = listOf(downloads.copy(images = listOf(logo)))
+            r.libraryChanged(); runCurrent()
+            assertNull(r.state.shown.value, "$result")
+        }
+    }
+
+    @Test
+    fun `an image that is still there, but whose row went meanwhile for another reason, gives way to the start line`() = runTest {
+        val r = rig()
+        r.review.notThere += icon.id
+        val gate = CompletableDeferred<Unit>()
+        r.gone.answer = { gate.await(); SaveResult.Ok(GoneResult.StillThere) }
+        r.state.show(icon); runCurrent()
+        r.review.folders = listOf(downloads.copy(images = listOf(logo)))
+        r.libraryChanged(); runCurrent()
+        gate.complete(Unit); runCurrent()
+        assertNull(r.state.shown.value)
+    }
+
+    @Test
+    fun `the second click of a double-click shows no other image just after one is found gone, and a later one does`() = runTest {
+        val r = rig()
+        showGone(r, icon)
+        r.state.show(logo); runCurrent()
+        assertEquals(icon, r.state.shown.value?.item)
+        assertEquals(true, r.state.shown.value?.gone)
+        laterOn()
+        r.state.show(logo); runCurrent()
+        assertEquals(logo, r.state.shown.value?.item)
+    }
+
+    @Test
+    fun `a second click while an image is being found gone changes nothing, on its own row or on the one that has taken its place`() = runTest {
+        for (second in listOf(icon, logo)) {
+            val r = rig()
+            r.review.notThere += icon.id
+            val written = CompletableDeferred<Unit>()
+            val answered = CompletableDeferred<Unit>()
+            r.gone.answer = {
+                written.await()
+                r.review.folders = listOf(downloads.copy(images = listOf(logo)))
+                r.libraryChanged()
+                answered.await()
+                SaveResult.Ok(GoneResult.MarkedMissing("icon.png"))
+            }
+            r.state.show(icon); runCurrent()
+            // On its own row the click comes before the row goes, on the next one after.
+            if (second == icon) { r.state.show(icon); runCurrent() }
+            written.complete(Unit); runCurrent()
+            if (second == logo) { r.state.show(logo); runCurrent() }
+            answered.complete(Unit); runCurrent()
+            assertEquals(icon, r.state.shown.value?.item, second.fileName)
+            assertEquals(true, r.state.shown.value?.gone, second.fileName)
+            assertEquals(1, r.gone.asked.size)
+        }
+    }
+
+    @Test
+    fun `quick presses of Show, also just after a mark, all count while no image is found gone`() = runTest {
+        val r = rig()
+        for (item in listOf(icon, logo, icon)) { r.state.show(item); runCurrent(); assertEquals(item, r.state.shown.value?.item) }
+        r.state.markNotPhoto(icon.id); runCurrent()
+        r.state.show(logo); runCurrent()
+        assertEquals(logo, r.state.shown.value?.item)
     }
 
     @Test

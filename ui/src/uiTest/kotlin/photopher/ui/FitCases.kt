@@ -190,6 +190,8 @@ fun DesktopComposeUiTest.findGone(rig: Rig, id: Long) {
     rig.deleteFiles(id)
     leftOutButton(photopher.ui.kit.reviewRowTag(id), 0).performClick()
     awaitUntil("the row to go") { !isThere(photopher.ui.kit.reviewRowTag(id)) }
+    // Long enough that the next press is one of its own.
+    mainClock.advanceTimeBy(600)
     waitForIdle()
 }
 

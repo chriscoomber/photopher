@@ -437,6 +437,22 @@ class PhotoViewStateTest {
         assertEquals(PhotoId(1), r.screen.photo)
     }
 
+    @Test
+    fun `copying a photo shown as damaged asks whether its file has gone since, and says so, without trying the copy`() = runTest {
+        val r = rig(open = 1)
+        r.pictures.damaged += PhotoId(1)
+        r.state.filesChanged(setOf(PhotoId(1))); runCurrent()
+        assertIs<PictureView.Damaged>(r.screen.picture)
+        r.gone.answer = { SaveResult.Ok(GoneResult.StillThere) }
+        r.state.copy(); runCurrent()
+        assertEquals(ActionMessage.CantCopy(CantCopyReason.DAMAGED), r.messages.action.value)
+        r.gone.answer = { SaveResult.Ok(GoneResult.MarkedMissing("IMG_1.JPG")) }
+        r.state.copy(); runCurrent()
+        assertEquals(listOf<Notice>(goneNotice(1, PhotoUse.COPY)), r.messages.notices.value)
+        assertNull(r.nav.photo.value)
+        assertTrue(r.sharing.copied.isEmpty())
+    }
+
     // ---- Copying ----
 
     @Test
@@ -452,6 +468,7 @@ class PhotoViewStateTest {
         val r = rig(open = null)
         r.pictures.damaged += PhotoId(1)
         r.nav.openPhoto(PhotoId(1)); runCurrent()
+        r.gone.answer = { SaveResult.Ok(GoneResult.StillThere) }
         r.state.copy(); runCurrent()
         assertEquals(ActionMessage.CantCopy(CantCopyReason.DAMAGED), r.messages.action.value)
         assertTrue(r.sharing.copied.isEmpty())

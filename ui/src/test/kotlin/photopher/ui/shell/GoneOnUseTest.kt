@@ -1,6 +1,8 @@
 package photopher.ui.shell
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +32,10 @@ import photopher.ui.nav.PhotoSource
 import photopher.ui.photoSummary
 import photopher.ui.snapshotOf
 import photopher.ui.trackedFolder
+import java.time.LocalDateTime
+import java.time.Month
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,7 +59,15 @@ class GoneOnUseTest {
         val doublePress: DoublePressGuard, val cpu: RecordingDispatcher, val onUse: GoneOnUse, val problems: List<String>,
     )
 
-    private fun TestScope.rig(): Rig {
+    /** Keeps work back until [run]. */
+    private class HeldDispatcher : CoroutineDispatcher() {
+        private val held = mutableListOf<Runnable>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) { held += block }
+        fun run() = held.toList().also { held.clear() }.forEach(Runnable::run)
+    }
+
+    /** [groupingWork] is where the notice about her group is worked out, when not with the rest of the grouping. */
+    private fun TestScope.rig(groupingWork: CoroutineDispatcher? = null): Rig {
         val snapshot = MutableStateFlow(library(1, photos))
         val cpu = RecordingDispatcher(StandardTestDispatcher(testScheduler))
         val grouping = Grouping(Locale.ROOT)
@@ -63,7 +76,7 @@ class GoneOnUseTest {
         val messages = MessagesState()
         val doublePress = DoublePressGuard(backgroundScope)
         val problems = mutableListOf<String>()
-        val onUse = GoneOnUse(gone, nav, snapshot, grouping, messages, doublePress, cpu, backgroundScope) { problems += it }
+        val onUse = GoneOnUse(gone, nav, snapshot, grouping, messages, doublePress, groupingWork ?: cpu, backgroundScope) { problems += it }
         runCurrent()
         return Rig(snapshot, gone, nav, messages, doublePress, cpu, onUse, problems)
     }
@@ -104,6 +117,48 @@ class GoneOnUseTest {
         assertTrue(async { r.onUse.hasGone(place, PhotoUse.OPEN) }.await())
         assertEquals(folder(10), r.nav.shown.value?.level?.key)
         assertEquals(listOf(PhotoFileGoneNotice("b.jpg", PhotoUse.OPEN, null), GroupEmptiedNotice), r.messages.notices.value)
+        assertTrue(r.doublePress.isHolding, "the tiles have moved, so the second click of a double-click would open another photo")
+    }
+
+    @Test
+    fun `the second click is held back as soon as the photo is known to have gone, while her group is still being looked at`() = runTest {
+        val grouping = HeldDispatcher()
+        val r = rig(grouping)
+        val place = openInParty(r)
+        val asking = async { r.onUse.hasGone(place, PhotoUse.OPEN) }
+        runCurrent()
+        assertTrue(r.doublePress.isHolding)
+        assertTrue(r.messages.notices.value.isEmpty(), "the messages come with going back")
+        grouping.run(); runCurrent()
+        assertTrue(asking.await())
+        assertEquals(2, r.messages.notices.value.size)
+    }
+
+    @Test
+    fun `when she has gone back herself before it is known, no press is held back`() = runTest {
+        val r = rig()
+        val place = openInParty(r)
+        r.gone.answer = { r.nav.closePhoto(); SaveResult.Ok(GoneResult.MarkedMissing("b.jpg")) }
+        async { r.onUse.hasGone(place, PhotoUse.OPEN) }.await()
+        assertFalse(r.doublePress.isHolding)
+        assertEquals(2, r.messages.notices.value.size)
+    }
+
+    @Test
+    fun `the last photo of a month brings both messages, and she is at the nearest level left`() = runTest {
+        val r = rig()
+        val dated = listOf(
+            photoSummary(1, 10, "a.jpg", LocalDateTime.of(2024, 1, 2, 9, 0)), photoSummary(2, 11, "b.jpg", LocalDateTime.of(2024, 3, 4, 9, 0)),
+        )
+        r.snapshot.value = library(2, dated); runCurrent()
+        r.nav.changeShowBy(ShowBy.DATE_TAKEN); runCurrent()
+        r.nav.open(GroupKey.Year(2024)); runCurrent()
+        r.nav.open(GroupKey.Month(2024, Month.MARCH)); runCurrent()
+        r.nav.openPhoto(PhotoId(2)); runCurrent()
+        async { r.onUse.hasGone(assertNotNull(r.nav.photo.value), PhotoUse.OPEN) }.await()
+        assertEquals(listOf(PhotoFileGoneNotice("IMG_2.JPG", PhotoUse.OPEN, null), GroupEmptiedNotice), r.messages.notices.value)
+        r.snapshot.value = library(3, dated.take(1)); runCurrent()
+        assertEquals(GroupKey.Year(2024), r.nav.shown.value?.level?.key)
     }
 
     @Test

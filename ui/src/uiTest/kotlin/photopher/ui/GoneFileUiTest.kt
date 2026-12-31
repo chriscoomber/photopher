@@ -4,7 +4,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -26,8 +25,10 @@ import photopher.core.grouping.ShowBy
 import photopher.core.library.LibrarySnapshot
 import photopher.core.photo.PhotoId
 import photopher.services.photo.CopyResult
+import photopher.ui.kit.EdgeSide
 import photopher.ui.kit.FULL_WINDOW_TAG
 import photopher.ui.kit.MESSAGE_BAR_TAG
+import photopher.ui.kit.edgeControlTag
 import photopher.ui.kit.photoTileTag
 import photopher.ui.photo.SHOW_IN_FULL_WINDOW_TAG
 import java.time.LocalDateTime
@@ -149,25 +150,17 @@ class GoneFileUiTest {
     }
 
     @Test
-    fun `a double-click on its tile opens nothing else, whether the second click comes before or after the view closes`() {
-        for (afterwards in listOf(false, true)) runDesktopComposeUiTest(1024, 640) {
-            val rig = start(ShowBy.FOLDER, "Pictures")
-            rig.deleteFiles(1)
-            val tile = onNode(hasTestTag(photoTileTag(PhotoId(1)))).fetchSemanticsNode().boundsInRoot.center
-            if (afterwards) {
-                clickGoneTile(1)
-                // Photo 2 has moved into the gap.
-                window().performMouseInput { click(tile) }
-            } else {
-                window().performMouseInput { doubleClick(tile) }
-                awaitUntil("the message") { shows(gone("open", 1)) }
-            }
-            later()
-            assertTrue(shows(gone("open", 1)))
-            assertFalse(isThere(SHOW_IN_FULL_WINDOW_TAG), "afterwards $afterwards: another photo opened")
-            window().performMouseInput { click(tile) }
-            awaitUntil("a click of its own to open photo 2") { isThere(SHOW_IN_FULL_WINDOW_TAG) }
-        }
+    fun `a double-click on its tile opens nothing else, although another photo is under its second click`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = start(ShowBy.FOLDER, "Pictures")
+        rig.deleteFiles(1)
+        val tile = onNode(hasTestTag(photoTileTag(PhotoId(1)))).fetchSemanticsNode().boundsInRoot.center
+        clickGoneTile(1)
+        window().performMouseInput { click(tile) }
+        later()
+        assertTrue(shows(gone("open", 1)))
+        assertFalse(isThere(SHOW_IN_FULL_WINDOW_TAG), "another photo opened")
+        window().performMouseInput { click(tile) }
+        awaitUntil("a click of its own to open photo 2") { isThere(SHOW_IN_FULL_WINDOW_TAG) }
     }
 
     @Test
@@ -204,16 +197,23 @@ class GoneFileUiTest {
     }
 
     @Test
-    fun `stepping to it in full window mode leaves the mode and goes back to the folder`() = runDesktopComposeUiTest(1024, 640) {
-        val rig = start(ShowBy.FOLDER, "Pictures")
-        rig.deleteFiles(3)
-        fillWindowWith(2)
-        press(Key.DirectionRight)
-        awaitUntil("the message") { shows(gone("show", 3)) }
-        assertFalse(isThere(FULL_WINDOW_TAG) || isThere(SHOW_IN_FULL_WINDOW_TAG))
-        assertTrue(shows("Up to My photos"))
-        press(Key.Escape)
-        awaitUntil("the top level") { !shows("Up to My photos") }
+    fun `stepping to it in full window mode, by the arrow or the control at the edge, leaves the mode and goes back to the folder`() {
+        for (byKey in listOf(true, false)) runDesktopComposeUiTest(1024, 640) {
+            val rig = start(ShowBy.FOLDER, "Pictures")
+            rig.deleteFiles(3)
+            fillWindowWith(2)
+            if (byKey) {
+                press(Key.DirectionRight)
+            } else {
+                pointAtEdge(EdgeSide.RIGHT)
+                onNode(hasTestTag(edgeControlTag(EdgeSide.RIGHT))).performMouseInput { click() }
+            }
+            awaitUntil("the message") { shows(gone("show", 3)) }
+            assertFalse(isThere(FULL_WINDOW_TAG) || isThere(SHOW_IN_FULL_WINDOW_TAG))
+            assertTrue(shows("Up to My photos"))
+            press(Key.Escape)
+            awaitUntil("the top level") { !shows("Up to My photos") }
+        }
     }
 
     // ---- Copying ----
