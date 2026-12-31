@@ -572,6 +572,18 @@ class LibraryTest {
     }
 
     @Test
+    fun `a photo the user found gone herself leaves the library, but no check tells that it went away, whichever side of the check it comes`() = runTest {
+        val rig = rig(threePhotos, lock = locked)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosFoundGone = listOf(PhotoId(1))))
+        val before = rig.library.upToDate()
+        assertEquals(setOf(PhotoId(2), PhotoId(3)), before.snapshot.photos.keys)
+        assertEquals(emptyList(), before.wentAway)
+        send(rig, ChangeSet(photosFoundGone = listOf(PhotoId(2)), photosMadeMissing = listOf(PhotoId(3))))
+        assertEquals(listOf(PhotoId(3)), rig.library.upToDate().wentAway.map { it.id })
+    }
+
+    @Test
     fun `a photo that is back did not go away`() = runTest {
         val rig = rig(threePhotos, lock = locked)
         rig.library.start(backgroundScope)

@@ -38,7 +38,9 @@ import photopher.ui.nav.PhotoSource
 import photopher.ui.shell.ActionMessage
 import photopher.ui.shell.CantCopyReason
 import photopher.ui.shell.DoublePressGuard
+import photopher.ui.shell.GoneOnUse
 import photopher.ui.shell.MessagesState
+import photopher.ui.shell.PhotoUse
 import photopher.ui.shell.savedOrReport
 import java.time.LocalDateTime
 
@@ -138,6 +140,9 @@ class SkiaPictureConverter(private val cpu: CoroutineDispatcher) : PictureConver
  * a new snapshot no longer has the open photo in its group, the view closes back to the group. When its file has changed ([filesChanged]) it is
  * read again without a sign of loading.
  *
+ * When there is no file for the photo opened, stepped to or copied, [gone] settles it: a photo whose file has gone leaves the library, and its view
+ * closes with a message. Until that is known the view goes on loading. One that stays is shown as damaged.
+ *
  * Copying goes through [sharing] and says how it went in [messages]: copied, or can't be copied (with the reason for
  * a damaged photo). While one copy runs, another is ignored.
  *
@@ -158,6 +163,7 @@ class PhotoViewState(
     private val pictures: PhotoPictures,
     private val facts: PhotoFactsSource,
     private val sharing: PhotoSharing,
+    private val gone: GoneOnUse,
     private val marks: ImageMarks,
     private val albums: AlbumChanges,
     private val converter: PictureConverter,
@@ -194,6 +200,8 @@ class PhotoViewState(
     private val screenState = MutableStateFlow<PhotoScreen?>(null)
     /** Counted up to have the open photo read again although it is the same one. */
     private val rereads = MutableStateFlow(0)
+    /** Whether the next photo read is the first since the view opened: one opened, not stepped to. */
+    private var opening = true
     private var copying = false
     private var saving = false
 
@@ -218,7 +226,7 @@ class PhotoViewState(
         }
         scope.launch {
             // A new photo cancels the reads of the one before, so a late result is never shown.
-            combine(nav.photo.map { it?.photo }.distinctUntilChanged(), rereads) { id, _ -> id }.mapLatest { id -> id?.let { read(it) } }.collect { result ->
+            combine(nav.photo.map { it?.photo }.distinctUntilChanged(), rereads) { id, _ -> id }.mapLatest { id -> if (id == null) null.also { opening = true } else read(id) }.collect { result ->
                 loaded.value = result
                 publish()
             }
@@ -242,7 +250,8 @@ class PhotoViewState(
 
     /**
      * Copies the photo on screen. A photo already known to be damaged is not tried: the message says why it can't
-     * be copied. Ignored while a copy is running.
+     * be copied. Ignored while a copy is running. When its file turns out to have gone, the photo goes, also when she has
+     * stepped on meanwhile: then she stays on the photo she is on.
      */
     fun copy() {
         val shown = screenState.value ?: return
@@ -251,10 +260,12 @@ class PhotoViewState(
             return
         }
         if (copying) return
+        val place = nav.photo.value?.copy(photo = shown.photo) ?: return
         copying = true
         scope.launch {
             try {
                 val message = when (sharing.copy(shown.photo)) {
+                    CopyResult.NotThere -> if (gone.hasGone(place, PhotoUse.COPY)) return@launch else ActionMessage.CantCopy(CantCopyReason.DAMAGED)
                     CopyResult.Copied -> ActionMessage.Copied
                     CopyResult.Damaged -> ActionMessage.CantCopy(CantCopyReason.DAMAGED)
                     CopyResult.ClipboardBusy -> ActionMessage.CantCopy(null)
@@ -431,6 +442,8 @@ class PhotoViewState(
     }
 
     private suspend fun read(id: PhotoId): Loaded {
+        val use = if (opening) PhotoUse.OPEN else PhotoUse.SHOW
+        opening = false
         // Read again: what is shown stays until all of it can be replaced at once.
         val isShown = loaded.value?.let { it.photo == id && it.picture != PictureView.Loading } == true
         if (!isShown) {
@@ -446,6 +459,12 @@ class PhotoViewState(
         val picture = when (val result = pictures.load(id, viewTarget)) {
             is ImageResult.Loaded -> PictureView.Shown(converter.toBitmap(result.picture))
             ImageResult.Damaged -> PictureView.Damaged
+            ImageResult.NotThere -> {
+                val place = nav.photo.value?.takeIf { it.photo == id }
+                // Gone: the view is closing, so what it shows until then stays.
+                if (place == null || gone.hasGone(place, use)) return loaded.value?.takeIf { it.photo == id } ?: Loaded(id, PictureView.Loading, details)
+                PictureView.Damaged
+            }
         }
         return Loaded(id, picture, details)
     }

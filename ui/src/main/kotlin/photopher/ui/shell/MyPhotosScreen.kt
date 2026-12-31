@@ -136,6 +136,10 @@ import photopher.ui.strings.no_albums_yet
 import photopher.ui.strings.not_available_while_selecting
 import photopher.ui.strings.open_photo_removed
 import photopher.ui.strings.open_photo_removed_from_album
+import photopher.ui.strings.photo_gone_copy
+import photopher.ui.strings.photo_gone_from_album
+import photopher.ui.strings.photo_gone_open
+import photopher.ui.strings.photo_gone_show
 import photopher.ui.strings.path_separator
 import photopher.ui.strings.photo_damaged_body
 import photopher.ui.strings.photos_selected
@@ -332,7 +336,7 @@ fun MyPhotosScreen(
                 }
                 val rows = MessageSlot.stackOf(notices, action).map { slot ->
                     when (slot) {
-                        is MessageSlot.OfNotice -> noticeRow(slot.notice, messages, after, canCheck = !isSelecting)
+                        is MessageSlot.OfNotice -> noticeRow(slot.notice, messages, after, doublePress, canCheck = !isSelecting)
                         is MessageSlot.OfAction -> actionRow(slot.message, messages, photoView, albumFlow)
                     }
                 }
@@ -561,13 +565,19 @@ private fun addedWords(message: ActionMessage.AddedToAlbum): AnnotatedString {
     return words + AnnotatedString(" " + pluralStringResource(Res.plurals.message_photos_already_in, message.alreadyIn, Formats.count(message.alreadyIn)))
 }
 
-/** The message bar row for [notice]: its words, any buttons of its own, and **OK** dismissing it. **Check them** works while [canCheck]. */
+/**
+ * The message bar row for [notice]: its words, any buttons of its own, and **OK** dismissing it. **Check them** works while [canCheck].
+ * The messages of a photo found gone come so soon after a click on its tile that they can appear under a double-click: its second click, as
+ * [doublePress] knows it, must not take away a message she has not seen.
+ */
 @Composable
-private fun noticeRow(notice: Notice, messages: MessagesState, after: AfterChange, canCheck: Boolean): MessageRow {
-    val ok = MessageButton(stringResource(Res.string.message_ok), main = true) { messages.dismiss(notice) }
+private fun noticeRow(notice: Notice, messages: MessagesState, after: AfterChange, doublePress: DoublePressGuard, canCheck: Boolean): MessageRow {
+    val comesAtOnce = notice is PhotoFileGoneNotice || notice is GroupEmptiedNotice
+    val ok = MessageButton(stringResource(Res.string.message_ok), main = true) { if (!comesAtOnce || !doublePress.isHolding) messages.dismiss(notice) }
     return when (notice) {
         // Exhaustive over the sealed notices: a new notice must add its row here.
         is OpenPhotoRemovedNotice -> MessageRow(openPhotoRemovedWords(notice), listOf(ok))
+        is PhotoFileGoneNotice -> MessageRow(photoFileGoneWords(notice), listOf(ok))
         GroupEmptiedNotice -> MessageRow(AnnotatedString(stringResource(Res.string.group_emptied)), listOf(ok))
         is FolderAddedNotice -> folderAddedRow(notice, ok, after, canCheck)
         is LookedForNewPhotosNotice -> MessageRow(lookedWords(notice.outcome), listOf(ok))
@@ -579,6 +589,18 @@ private fun openPhotoRemovedWords(notice: OpenPhotoRemovedNotice): AnnotatedStri
     val photo = Emphasis.name(notice.fileName)
     val album = notice.album ?: return Emphasis.fill(stringResource(Res.string.open_photo_removed), photo)
     return Emphasis.fill(stringResource(Res.string.open_photo_removed_from_album), photo, Emphasis.name(album))
+}
+
+@Composable
+private fun photoFileGoneWords(notice: PhotoFileGoneNotice): AnnotatedString {
+    val couldNot = when (notice.use) {
+        PhotoUse.OPEN -> Res.string.photo_gone_open
+        PhotoUse.SHOW -> Res.string.photo_gone_show
+        PhotoUse.COPY -> Res.string.photo_gone_copy
+    }
+    val words = Emphasis.fill(stringResource(couldNot), Emphasis.name(notice.fileName))
+    val album = notice.album ?: return words
+    return words + AnnotatedString(" ") + Emphasis.fill(stringResource(Res.string.photo_gone_from_album), Emphasis.name(album))
 }
 
 /** What the look found, what it left out and where it couldn't look, each only when there is something to say, but always what it found. */

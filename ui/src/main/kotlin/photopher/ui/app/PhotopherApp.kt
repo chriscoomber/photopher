@@ -45,12 +45,14 @@ import photopher.core.ports.TargetSize
 import photopher.core.ports.ThumbnailStore
 import photopher.core.work.LockState
 import photopher.services.album.AlbumChanges
+import photopher.services.gone.GoneFiles
 import photopher.services.photo.PhotoFactsSource
 import photopher.services.photo.PhotoPictures
 import photopher.services.photo.PhotoSharing
 import photopher.services.review.ImageMarks
 import photopher.services.review.LeftOutReview
 import photopher.services.settings.Prefs
+import photopher.ui.review.LeftOutList
 import photopher.ui.review.ReviewState
 import kotlinx.coroutines.flow.Flow
 import photopher.core.place.PathKeyPolicy
@@ -102,6 +104,7 @@ import photopher.ui.nav.RoutedAction
 import photopher.ui.select.SelectedPerGroup
 import photopher.ui.select.SelectionState
 import photopher.ui.shell.DoublePressGuard
+import photopher.ui.shell.GoneOnUse
 import photopher.ui.shell.MessagesState
 import photopher.ui.shell.MyPhotosScreen
 import photopher.ui.shell.SameSpotGuard
@@ -118,6 +121,7 @@ import java.util.Locale
  * Everything the window content needs, built by the composition root. [viewTarget] is the size the photo view
  * decodes pictures to: the screen's size in pixels, so a picture never needs decoding again when the window changes.
  * [prefs] are the settings, already loaded: My photos opens by the Show by in them.
+ * [gone] settles whether the file of a photo or image has gone, when it isn't there.
  * [review] lists and shows the images left out of the photos. [albums] makes and changes albums.
  * [lockJobs] takes the look for new photos.
  * [naming] changes what a chosen folder is called, [stopping] stops using it. [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
@@ -141,6 +145,7 @@ data class UiParts(
     val pictures: PhotoPictures,
     val facts: PhotoFactsSource,
     val sharing: PhotoSharing,
+    val gone: GoneFiles,
     val viewTarget: TargetSize,
     val prefs: Prefs,
     val review: LeftOutReview,
@@ -187,9 +192,10 @@ private fun AppContent(parts: UiParts) {
     }
     // One for both screens: the message's Undo can uncover a button of either.
     val doublePress = remember { DoublePressGuard(scope) }
+    val goneOnUse = remember(parts) { GoneOnUse(parts.gone, nav, parts.snapshot, grouping, messages, doublePress, parts.dispatchers.cpu, scope) }
     val photoView = remember(parts) {
         PhotoViewState(
-            nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing, parts.marks, parts.albums,
+            nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing, goneOnUse, parts.marks, parts.albums,
             SkiaPictureConverter(parts.dispatchers.cpu), messages, doublePress, parts.viewTarget, parts.dispatchers.cpu, scope,
         )
     }
@@ -198,7 +204,7 @@ private fun AppContent(parts: UiParts) {
     }
     val review = remember(parts) {
         ReviewState(
-            nav.section, parts.snapshot, parts.review, parts.marks, messages, doublePress, SkiaPictureConverter(parts.dispatchers.cpu), parts.viewTarget, scope,
+            nav.section, parts.snapshot, parts.review, parts.gone, parts.marks, messages, doublePress, SkiaPictureConverter(parts.dispatchers.cpu), parts.viewTarget, scope,
         )
     }
     val albums = remember(parts) { AlbumsState(parts.snapshot, nav.section, grouping, parts.dispatchers.cpu, scope) }
@@ -278,6 +284,13 @@ private fun AppContent(parts: UiParts) {
         if (locked) return@LaunchedEffect
         withFrameNanos {}
         if (!focusIsInWindow) focusWindow()
+    }
+    // And when a row of Images left out goes, with the button that had it, as its file has gone.
+    LaunchedEffect(review) {
+        review.list.map { (it as? LeftOutList.Loaded)?.groups?.sumOf { group -> group.rows.size } }.distinctUntilChanged().drop(1).collect {
+            withFrameNanos {}
+            if (!focusIsInWindow) focusWindow()
+        }
     }
     // And when a folder's row goes, with the button that had it, as the folder is no longer used.
     LaunchedEffect(folders) {

@@ -57,8 +57,9 @@ class AfterChange(
 
     private suspend fun tellWhatWentAway(change: LibraryChange) {
         // Asked in any case: it also forgets the moves that no later lock can be about.
-        val was = nav.whereSheWas(change.versionBefore)
+        nav.forgetMovesUpTo(change.versionBefore)
         if (change.wentAway.isEmpty()) return
+        val was = nav.whereSheWas(change.versionBefore)
         withContext(cpu) { wentAway.noticesFor(was, change) }.forEach(messages::addNotice)
     }
 

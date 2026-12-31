@@ -22,11 +22,13 @@ import photopher.core.ports.SystemClock
 import photopher.core.ports.TargetSize
 import photopher.core.work.LockJob
 import photopher.core.work.LockOutcome
+import photopher.services.gone.GoneFile
 import photopher.services.library.Library
 import photopher.services.photo.PictureReader
 import photopher.services.review.Marks
 import photopher.services.review.PhotoPreviews
 import photopher.services.review.Review
+import photopher.services.scan.Reachability
 import photopher.services.work.WorkQueue
 import photopher.ui.nav.Section
 import photopher.ui.photo.SkiaPictureConverter
@@ -102,7 +104,8 @@ class MarkedRowsWiredTest {
                     PictureReader(rig.catalog, rig.files, rig.assembly.metadata, rig.assembly.decoder), rig.dispatchers.cpu,
                 )
                 val state = ReviewState(
-                    MutableStateFlow(Section.LeftOut), library.snapshot, review, Marks(rig.catalog, previews), MessagesState(), DoublePressGuard(scope),
+                    MutableStateFlow(Section.LeftOut), library.snapshot, review,
+                    GoneFile(rig.catalog, rig.catalog, rig.files, Reachability(rig.files, rig.drives), UpperCaseUtf16PathKeys), Marks(rig.catalog, previews), MessagesState(), DoublePressGuard(scope),
                     SkiaPictureConverter(rig.dispatchers.cpu), TargetSize.FitWithin(1920, 1080), scope,
                 )
                 val screen = Screen(rig, queue, scope, state)

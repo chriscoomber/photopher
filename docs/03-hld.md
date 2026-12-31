@@ -415,14 +415,14 @@ solid, or not decodable, means a photo.
 | **C-WorkQueue** | The **scan lock** (ADR 0012). It takes lock jobs from the lock-job channel and runs them **one at a time** through the matching `JobRunner`. Queued ReachableAgain jobs merge into one. It publishes the lock state, and emits what changed when a job ends. It knows nothing of how a job does its work. | `lockState: StateFlow<LockState>`; `outcomes: SharedFlow<LockOutcome>` | lock-job channel (receive side), `List<JobRunner>`, `LibraryCatchUp` |
 | **C-Scanner** | Bring the catalog in line with the reachable tracked folders in a scope, applying ADR 0007's identity rule (details below the table). Idempotent and resumable. It is the `JobRunner` for FirstScan, StartupCheck, FolderAdded, LookForNewPhotos and ReachableAgain. | `reconcile(scope, progress): ScanResult`; its pipeline (below the table) | ports: `FileSystemPort`, `MetadataReader`, `SeeThroughCheck`, `ImageDecoder`, `ThumbnailMaker`, `ThumbnailStore`, `CountryLocator`, `CatalogReader`, `CatalogWriter`, `List<PhotoAnalyzer>`; C-Classifier, C-IdentityRule, C-Reachability (probe) |
 | **C-Reachability** | The **one owner of whether each tracked folder can be reached** (ADR 0008). Every 3 seconds it probes each tracked folder: the folder exists, and the drive there has the identity recorded when it was tracked. It publishes each tracked folder's `RootState`. When a folder goes from unreachable to reachable it sends ReachableAgain, unless a running job found the change. It also offers an on-demand probe, built first (with the completed scanner, which needs it) and used alone until polling arrives. | `states: StateFlow<Map<TrackedFolderId, RootState>>`; `probe(root): RootState` | `FileSystemPort`, `DriveInfo` ports; `LockJobs`; `Clock` |
-| **C-GoneFile** | When a user action finds a photo's (or left-out image's) file gone or stored only online, it probes the tracked folder (details below the table). No lock, and no other file is checked (REQ-SCAN-09, UX-33). | `markGone(photoId): GoneResult` (MarkedMissing, FolderUnreachable) | C-Reachability, `CatalogWriter` |
+| **C-GoneFile** | When a user action finds a photo's (or left-out image's) file gone or stored only online, it probes the tracked folder and takes that one photo out (details below the table). No lock, and no other file is checked (REQ-SCAN-09, UX-33). | `markGone(photoId): SaveResult<GoneResult>` (MarkedMissing with the file name, AlreadyGone, FolderUnreachable, StillThere) | C-Reachability (probe), `FileSystemPort`, `CatalogReader`, `CatalogWriter` |
 | **C-Library** | The in-memory, read-only **library snapshot**: every **present** photo's summary, the folder tree with per-folder photo counts, album memberships, the tracked folders with their friendly names, reachability and "holds files stored only online" flag, and the count of left-out images waiting for review. Missing photos are not in it. It is built from the catalog at startup, then changed only by applying the catalog writer's change sets and C-Reachability's states. It republishes at most every 300 ms during a lock, and at once otherwise. | `snapshot: StateFlow<LibrarySnapshot>` | `CatalogReader`, catalog change sets, C-Reachability |
 | **C-Tracking** | Which folders are tracked and what they are called (details below the table). It is the only writer of tracked folders, and so it also keeps the **allowed places** C-Files' guard reads. | `suggestions()`, `pick()`, `checkAdd(path)`, `add(path, name)`, `addSuggested(chosen, completingWelcome)`, `rename(root, name)`, `stopImpact(library, root)`, `stop(root)`; implements `AllowedPlaces` | `KnownFolders`, `FolderPicker`, `FileSystemPort`, `DriveInfo`, `CatalogReader`, `CatalogWriter` ports; C-NameRules; `LockJobs`; C-WorkQueue (lock state); C-Library |
 | **C-Welcome** | Whether Welcome has been completed, and completing it (S-01): with the chosen suggestions tracked, or with nothing tracked (**Not now**). The suggestions and the Welcome-completed flag are written in **one** catalog transaction, through C-Tracking, so closing the window part-way never leaves folders tracked with Welcome still to show. After that commit it sends FirstScan for the folders just tracked. Once C-Repair can set the started-again flag (M-33), completing Welcome also clears it; until then there is nothing to clear. | `isCompleted(): Boolean`; `complete(chosen: List<Suggestion>): SaveResult`; `skip(): SaveResult` | C-Tracking, `CatalogReader`, `CatalogWriter`, `LockJobs` |
 | **C-Albums** | Create, rename and delete albums; add photos and take them out; undo. Built first: make (with a first photo or none), add one photo, and undo of an add; then taking one photo out and its undo, renaming and deleting; then adding several photos at once. | `make(name, photos)`, `rename(id, name)`, `delete(id)`, `add(album, photos)`, `undoAdd(album, photos)`, `takeOut(place)`, `undoTakeOut(place)` | `AlbumWriter`; C-NameRules; `Clock` |
 | **C-Review** | The left-out images review (S-12; REQ-SCAN-20, 25, 28; details below the table). | `leftOut(): ReviewList`, `notPhotos(): ReviewList` (Stretch), `markPhoto(id)`, `markNotPhotos(ids)` (one row, or a folder's), `takeOut(id)` (from the photo view), `undo(mark)`, `show(id, maxSize)` | `CatalogReader`, `CatalogWriter`, `ThumbnailMaker`, `ThumbnailStore`, `ImageDecoder`, C-GoneFile |
-| **C-PhotoAccess** | Load a photo for the large view, full window mode and the clipboard, the right way up, scaled to the size asked for, with plain results when it can't. It prefetches the previous and next photos. **The file is decoded as it is now**, so a file changed since the last check opens in its changed form, its orientation read from the file. A file found gone or stored only online goes to C-GoneFile, and the result is `Gone`. It also reads a photo's **facts** for the details panel from the catalog (more below the table). | `load(id, target): ImageResult` (Loaded, Unreachable, Damaged, Gone); `prefetch(ids, target)`; `facts(id): PhotoFacts?` | `CatalogReader` (where the file is, its recorded details), `FileSystemPort`, `MetadataReader` (the orientation as the file is now), `ImageDecoder`, C-Library, C-GoneFile |
-| **C-Share** | Copy a photo to the clipboard as a picture, at most 24 megapixels (larger photos are scaled down for the copy, 6.5). Stretch: a video as its file. | `copy(id): CopyResult` (Copied, Unreachable, Damaged, Gone, ClipboardBusy) | C-PhotoAccess, `Clipboard` port |
+| **C-PhotoAccess** | Load a photo for the large view, full window mode and the clipboard, the right way up, scaled to the size asked for, with plain results when it can't. It prefetches the previous and next photos. **The file is decoded as it is now**, so a file changed since the last check opens in its changed form, its orientation read from the file. A file that isn't there, or is stored only online, gives `NotThere`; **loading marks nothing** (4.10). It also reads a photo's **facts** for the details panel from the catalog (more below the table). | `load(id, target): ImageResult` (Loaded, Damaged, NotThere; later Unreachable); `prefetch(ids, target)`; `facts(id): PhotoFacts?` | `CatalogReader` (where the file is, its recorded details), `FileSystemPort`, `MetadataReader` (the orientation as the file is now), `ImageDecoder`, C-Library |
+| **C-Share** | Copy a photo to the clipboard as a picture, at most 24 megapixels (larger photos are scaled down for the copy, 6.5). Stretch: a video as its file. | `copy(id): CopyResult` (Copied, Damaged, NotThere, ClipboardBusy; later Unreachable) | C-PhotoAccess, `Clipboard` port |
 | **C-Prefs** | The user's settings and their rules (6.4). Loaded once at start. Updates run one at a time: saved first, and only then the new value of `settings`; an update that changes nothing writes nothing. | `load(file)`; `settings: StateFlow<Settings>`; `update(transform): SaveResult` | `SettingsFile` port |
 | **C-Appearance** | The appearance in force (high contrast, larger text, fewer animations), from the user's choices and the computer's own settings (REQ-NFR-USE-11). | `appearance: StateFlow<Appearance>` | C-Prefs, `SystemAppearance` port |
 | **C-Failures** | Turn Photopher's own failures into what the user sees (REQ-NFR-REL-01, 6.1; list below the table). It classifies exceptions and SQLite errors as disk full, damaged data or other, and keeps M-25 to one at a time. | `report(failure: AppFailure)`; `classify(throwable): AppFailure` | C-Messages and C-Dialogs (through a `UserNotices` port), C-SessionMarker |
@@ -616,9 +616,14 @@ What the left-out images step adds:
 C-Scanner itself stays free of UI and of the work queue: it reports progress through the
 `ProgressSink` its runner is given, and its result through `ScanResult`.
 
-C-GoneFile: if the tracked folder is reachable on its own drive, it marks that one row missing
-through the catalog writer. Otherwise it reports that the folder can't be reached (the photo is
-unavailable, M-09).
+C-GoneFile marks one row missing, through the catalog writer, only when all of these hold; it opens nothing:
+- **every** tracked folder that covers the file (one can lie inside another) is reachable on its own drive, both
+  before its file is looked at and after, so a drive pulled out in between marks nothing;
+- the file isn't there, is stored only online, or is a link now: what the scanner would find gone too. A file that is
+  locked, not allowed to be read or damaged is **still there**.
+
+The write itself checks that the row is still present and says whether it changed it, so of a check and a user action that
+both find a photo gone, only one takes it out (4.10). A full disk is a value and changes nothing.
 
 C-Tracking covers:
 - suggestions, with their names filled in (REQ-SCAN-02, 33);
@@ -760,8 +765,8 @@ C-Review:
 What the left-out images step builds of it: the list and showing an image. Folder headings come from
 C-Grouping (`folderHeading`), which knows the top-level groups. Showing reads and decodes exactly as
 C-PhotoAccess does (one shared reader: guarded read, orientation from the bytes, decode to fit), but
-keeps nothing in memory afterwards. Until the gone-file and unreachable features, every problem gives
-`Damaged` and the row stays. The list is read each time S-12 opens, and again when the library changes
+keeps nothing in memory afterwards. An image that isn't there is settled by C-GoneFile, which C-ReviewUi asks (4.9).
+Until the unreachable feature, every other problem gives `Damaged` and the row stays. The list is read each time S-12 opens, and again when the library changes
 (4.9).
 
 What the marking step builds of it. Two parts, one role each: the list (`Review`) and the marks (`Marks`,
@@ -801,10 +806,11 @@ C-PhotoAccess and C-Share (built with the photo view):
   they were when it was read, so a file changed meanwhile is still decoded as it is now. A load
   asked for while the same photo's prefetch is running waits for that prefetch rather than
   decoding twice.
-- **Until the gone-file and unreachable features** (C-GoneFile, C-Reachability's states in the
-  photo view), every problem reading the file (not there, not allowed, stored only online, the
-  guard refusing, a failed read) and every problem decoding it gives `Damaged`; `Unreachable` and
-  `Gone` arrive with those features.
+- **A file that isn't there or is stored only online gives `NotThere`.** A neighbour read ahead that gives it is
+  not kept: it is looked for again if she steps to it.
+- **Until the unreachable feature** (C-Reachability's states in the photo view), every other problem reading the
+  file (not allowed, the guard refusing, a failed read) and every problem decoding it gives `Damaged`;
+  `Unreachable` arrives with that feature.
 - **Facts** for the details panel come from the catalog row: date taken, camera make and model,
   the file name and the folder's place, as recorded at the last check (REQ-SCAN-09: the details
   are brought up to date at the next check). The folder's real names from the top-level tracked
@@ -832,7 +838,7 @@ C-PhotoAccess and C-Share (built with the photo view):
 
 C-CatalogDb is **the single writer**. Every write runs on it. After each committed transaction it
 emits a `ChangeSet`, which C-Library and the derived stores apply. A change set lists:
-- photos added, changed, replaced, made missing, returned and removed;
+- photos added, changed, replaced, made missing (by a check, or apart from those, found gone on use, 4.10), returned and removed;
 - folders and tracked folders, with their names;
 - albums;
 - verdicts.
@@ -1088,7 +1094,7 @@ C-Instance (built with the startup check; ADR 0016):
 | **C-Nav** | Where the user is: side bar section, place and scroll positions in My photos, the photo view's source set and position, full window mode, Edit; Up versus Back. | `NavState` | C-Grouping, C-Library |
 | **C-Selection** | The selection across groups, albums and search, and how many of it each group holds (details below the table). | `SelectionState`, `SelectedPerGroup` | C-Library, C-Grouping |
 | **C-Messages** | The message area rules of ux.md 3.5, including the order of notices (M-29, M-28, M-25, M-27 first) and holding notices back in full window mode. | `MessagesState` | — |
-| **C-AfterChange** | Apply to the UI a change that removed photos or folders (details below the table). | follows `outcomes`; `onGone(photoId, action)` | C-WorkQueue, C-Nav, C-Selection (from M-07 on), C-Messages, C-Grouping, C-PhotoUi (photos whose files changed) |
+| **C-AfterChange** | Apply to the UI a change that removed photos or folders (details below the table). | follows `outcomes`; `hasGone(place, use): Boolean`, for a photo with no file | C-WorkQueue, C-GoneFile, C-Nav, C-Selection (from M-07 on), C-Messages, C-Grouping, C-PhotoUi (photos whose files changed) |
 | **C-ThumbCache** | In-memory LRU of decoded previews (bounded by bytes), loaded off the UI thread: read on IO, decoded on CPU. A photo with no stored preview yet is not remembered as missing: the cache asks again when C-ThumbStore's `stored` names it (4.16). A preview it already holds is dropped whenever `stored` names that photo again, and a cell showing it loads the new one, so a preview remade by a check replaces the one drawn earlier. | `previews(id): Flow<ImageBitmap?>` (the current preview, then each remade one); `followStored()`, the one listener to `stored` for every cell, run beside the grid on IO: it drops held previews `stored` names again and tells the cells showing them, so no cell subscribes to `stored` and the store's announcements never wait on the UI thread | C-ThumbStore |
 | **C-WelcomeUi** | S-01 (UX-01), with the suggestions' names filled in; the box **M-33** at the top of S-01 while the persisted "started again" flag is set (UX-31 D5). | screen + state holder | C-Tracking (suggestions), C-Welcome |
 | **C-BrowseUi** | S-02 at any level, and Show by (UX-06, UX-07, UX-28); banner M-08. | screen + state holder | C-Grouping, C-Library, C-Nav, C-Selection, C-ThumbCache |
@@ -1097,7 +1103,7 @@ C-Instance (built with the startup check; ADR 0016):
 | **C-AlbumUi** | S-04, S-05, D-01 to D-04 (UX-12 to UX-17). | screens + state holders | C-Albums, C-Selection |
 | **C-FoldersUi** | S-06; D-07 (whole drive, with naming), D-08 (every variant, including a folder that can't be reached), D-10, D-13, D-16 and D-07 (including their extra line for the same place on a different drive, from `SamePlaceOnOtherDrive`), D-17 (UX-04, UX-05, UX-19, UX-20, UX-32); M-30; the M-34 line on a row whose tracked folder holds files or folders stored only online (REQ-SCAN-30, from the snapshot's flag); on rows that share a place with another tracked folder, the drive's stored label, also while that drive is unplugged, with the UX's fallback when two drives share a label. | screen + state holder | C-Tracking, C-Library, C-Grouping (the rows), C-NameRules, C-Nav, C-InputGate, C-WorkQueue (lock state) |
 | **C-SettingsUi** | S-07 (UX-23, UX-30). | screen + state holder | C-Prefs, C-Appearance |
-| **C-ReviewUi** | S-12 (UX-10, UX-11): the list by folder, the picture area, row marks with **Undo** (M-04). | screen + state holder | C-Review, C-AfterChange |
+| **C-ReviewUi** | S-12 (UX-10, UX-11): the list by folder, the picture area, row marks with **Undo** (M-04). | screen + state holder | C-Review, C-GoneFile |
 | **C-Dialogs** | One dialog at a time over a scrim; freezing during a lock; D-11 and D-15 as the only dialogs that open during a lock; D-15 above everything, including full window mode. | `DialogHost` | C-WorkQueue, C-Kit |
 | **C-SearchUi** (Stretch, AI) | The search box and S-08 (UX-24). Present only if a `PhotoSearch` is provided. | screen + state holder | `PhotoSearch` port |
 | **C-EditUi** (Stretch) | S-09, D-11, D-12 (UX-25 to UX-27). | screen + state holder | C-Edit |
@@ -1117,8 +1123,8 @@ C-AfterChange applies:
 - **after a lock**: an open photo whose file changed is read again; M-06 and M-18 (4.3); M-19; M-31. Later: M-05, and, for a lock
   that starts by itself, frozen dialogs and dropping photos that went from the selection, with M-07;
 - **after a file is found gone on use** (UX-33): back to the set the photo was opened from, leaving
-  full window mode, dropping a pending edit and the photo from the selection, and M-32 (with M-18
-  if its group emptied).
+  full window mode, and M-32 (with M-18 if its group emptied). With editing, also dropping a pending edit. The selection needs nothing: no photo can be
+  opened while selecting.
 
 **How the lock reaches every control.** C-InputGate is applied **once**, at the window root: it
 consumes pointer events (clicks, long-clicks, the mouse back button) in the initial pass, and key
@@ -1452,6 +1458,17 @@ search add their own sources later).
 - **The double-press guard** also covers opening D-03 and D-04 and the deletion itself. While it holds, a mouse press on
   the photos under the top bar (My photos and albums) is ignored, so the second click of a double-click opens no tile
   that a dialog covered. S-12 is left out, as this would swallow quick marking of one image after another.
+
+**What a photo found gone builds of the UI.**
+- **C-AfterChange**: a second part, `GoneOnUse`, which C-PhotoUi asks when a load or copy gives `NotThere` (4.10). It is a class of its
+  own because the photo view needs it, while the part that follows locks needs the photo view.
+- **C-Messages**: at most one M-32; the next takes its place (CHG-12). C-Shell draws it.
+- **C-PhotoUi**: goes on showing "Loading…" until it is known whether the file has gone.
+- **C-ReviewUi**: UX-10's words take the row's place in the narrow layout, the picture card in the wide one, and stand above the empty state when no
+  image is left. No M-32 there.
+- **The double-press guard** also holds as the photo view closes for a photo found gone, since its neighbour moves under the
+  pointer; and while it holds, **OK** on M-32 and M-18 does nothing.
+- **C-Shell**: when a row of S-12 goes with the button that had the focus, the window takes the focus.
 
 **What looking for new photos builds of the UI.**
 - **C-Shell**: `LookForNewPhotosFlow`, the button's press (4.3), and the lock's words. When the lock greyed out the button that had the focus, the window takes the
@@ -2007,7 +2024,7 @@ the photos whose files went (2.3, C-Library).
   or a moment after it, so C-Nav remembers each such move with the version of the snapshot that caused it. Where she was is where she stood before
   the first move newer than the lock's start, or where she stands now if there is none.
 - **M-06**: the photo she had open is among those that went. It names the album if she had opened it from one.
-- **M-18**: she was in My photos, some photo that went belonged to her group, and the snapshot has no photo in that group at any depth. So a group with a new path, or
+- **M-18**: she was in My photos, some photo that went belonged to her group, and the snapshot has no photo in that group at any depth. The same rule serves for a photo found gone on use (4.10). So a group with a new path, or
   one inside a combined chain, is not empty; and a group she emptied herself brings no message.
 
 **The open photo's file has changed, after any lock.** The snapshot can't show this: nothing in the photo's summary need differ. So the outcome also
@@ -2213,8 +2230,9 @@ sequenceDiagram
     R->>Rev: show(id) on Show
     Rev->>Dec: decode(path, fit picture area), not stored, guarded read
     alt file gone or stored only online
-        Rev->>Gone: markGone(id)
-        Rev-->>R: row goes, count goes down, picture area explains
+        Rev-->>R: NotThere
+        R->>Gone: markGone(id)
+        Gone-->>R: gone, so the row and count go and the picture area explains
     end
     R->>Rev: markPhoto(id) on It's a photo
     Rev->>W: store user choice PHOTO, M-26 if the disk is full
@@ -2240,7 +2258,9 @@ sequenceDiagram
   - Each read also asks for the images she marked during this visit, or is marking now, so their rows keep
     their places by the same ordering rule; the screen draws their status over them. A read that began before
     a mark is done again. Leaving S-12 forgets the marks.
-  - An image shown whose row has gone gives way to the start line.
+  - An image shown whose row has gone gives way to the start line, unless it was **Show** that found it gone: then UX-10's words
+    stay until another image is shown or she leaves, also when a check took it out a moment before.
+  - Pressing **Show** on another image meanwhile doesn't stop the first from being taken out; it only goes unsaid.
 - **During a lock** the screen is greyed out like any other. Rows with **Undo** keep it, and the
   list follows the change sets.
 - **Built first** (with the filter): the way in, the list, and Show. Showing one image cancels the one
@@ -2296,23 +2316,37 @@ sequenceDiagram
     else damaged
         PA-->>UI: Damaged, M-10 and M-24
     else not there, or stored only online
-        PA->>Gone: markGone(photoId)
-        Gone->>Reach: probe(root)
+        PA-->>UI: NotThere, nothing marked
+        UI->>After: gone on Open, Show or Copy?
+        After->>Gone: markGone(photoId)
+        Gone->>Reach: probe every root that covers it
         alt reachable on its own drive
             Gone->>W: set presence MISSING, no lock
             W-->>W: change set, photo leaves snapshot, preview and embedding deleted
-            PA-->>UI: Gone
-            UI->>After: onGone(photoId, Open or Show)
+            Gone-->>After: MarkedMissing
             After->>After: back to the set it was opened from, leave full window mode
-            After->>After: drop from selection, drop pending edit, nearest group if emptied
+            After->>After: drop pending edit (with editing), nearest group if emptied
             After-->>UI: M-32 (and M-18 if its group emptied)
+        else a check took it out first
+            Gone-->>After: AlreadyGone, so the message after that check explains it
         else not reachable
-            PA-->>UI: Unreachable, M-09
+            Gone-->>UI: stays, M-10 until M-09 exists
         end
     end
 ```
 
-- **Copy picture, Ctrl+C, Edit, and (Stretch) Save as a copy and Change the original** use the same
+- **Loading never marks.** Only what the user does (opening, stepping to, copying, **Show**) asks C-GoneFile, so reading the neighbours ahead
+  can't take out a photo she never went to.
+- **Exactly one explanation for each photo.** The catalog's single writer lets one change take the photo out. If it was the user's action, its
+  change set says so (`photosFoundGone`) and C-Library leaves the photo out of what the next lock's outcome says went, so M-32 tells and M-06 doesn't. If it
+  was a check, `markGone` gives AlreadyGone, nothing more is said, and M-06 tells. This needs no agreement about timing between them.
+- **Going back and the messages come in one step**, without waiting for the snapshot. M-18 is worked out as after a lock (4.3), from where she
+  was before the photo went.
+- **It is finished also when the photo view closes first**, as the library may close it before the answer comes: it runs in the window's scope.
+- **A copy that finds the file gone after she has stepped on** takes the photo out and says so; she stays on the photo she is on.
+- **It can't be saved** (a full disk): the photo stays and is shown as damaged; the next check finds it gone.
+
+- **Copy picture, Ctrl+C, and later Edit and (Stretch) Save as a copy and Change the original** use the same
   path, with the action passed to C-AfterChange for M-32's wording.
 - **Not a photo** (CHG-03) goes through C-Review's `takeOut`, with no lock. The view stays on the photo until a
   snapshot without it arrives, then steps to the next photo of the sequence it had, or the previous one if
@@ -2322,9 +2356,8 @@ sequenceDiagram
   to the one put back, as soon as a snapshot has it again; the view stays as it is until then, and any move of
   hers in between wins. Anywhere else, and after a set's only photo (the view had closed), she stays where she
   is. So the undo write says whether it changed anything: one that didn't moves nothing.
-- **Until C-GoneFile and the photo view's unreachable state exist**, the photo view shows the
-  damaged case (M-10, M-24's damaged wording) for a file that is gone, stored only online or
-  can't be reached; those features replace it.
+- **Until the photo view's unreachable state exists**, the photo view shows the
+  damaged case (M-10, M-24's damaged wording) for a file whose tracked folder can't be reached.
 - **Nothing about "online" is ever shown** (REQ-SCAN-30).
 - **A file that is there but has changed** opens as it is now, with nothing said. Whether it is
   still the same photo, and its preview and details, are settled at the next check
@@ -2347,9 +2380,9 @@ sequenceDiagram
         Share-->>UI: Copied, M-01
     else Unreachable or Damaged
         Share-->>UI: reason, button greyed with M-24, Ctrl+C shows M-11
-    else Gone
+    else NotThere
         Share-->>UI: nothing copied
-        UI->>After: onGone(photoId, Copy), M-32 couldn't copy
+        UI->>After: gone on Copy, M-32 couldn't copy (4.10)
     else ClipboardBusy
         Share-->>UI: nothing copied, M-11 without a reason
     end
@@ -2386,6 +2419,7 @@ within about half a second before it reports `Busy`.
   The window's own coroutines are cancelled as it closes, so a save must not depend on them. C-Root
   hands the window every service that saves for the user wrapped so that each save runs to its end in
   a scope of its own (`UserSaves`). **A new service the window saves through needs the same wrapping.**
+  C-GoneFile is left out on purpose: she didn't ask for that write, and if closing cuts it off, the next start's check finds the same.
 
   With an unsaved edit (Stretch), D-11 is shown first.
 
@@ -3341,12 +3375,12 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | C-Grouping | Ordering, including the name order (capitals, accents and digit runs by value); date, camera and country levels; the list of all photos and where its month headings go; loose photos; the hide rule; chain combining, including a top-level chain and a chain splitting; friendly names at the top level and in the first breadcrumb part only; nested tracked folders under real names; **a tracked folder inside a hidden or system folder of another is its own top-level group under its friendly name**; the copies folder; **left-out images never change folder groups**; counts include unavailable photos and exclude missing ones; collages; `nearestExisting`; sequences | — (pure) |
 | C-Scanner | The pipeline (list below the table); identity and missing (list below the table); other cases (list below the table) | Temp trees (list below the table); the pipeline over a temp tree of media fixtures with real stores and decoders |
 | C-Reachability | Reachable and Unreachable from a fake `DriveInfo` (folder gone, or another identity at the place); **a different drive under the same letter is unreachable and nothing on it is read**; back on its own drive sends one ReachableAgain; several at once merge; a change found by a job's probe sends nothing; polling interval in virtual time | Real temp folder deleted and recreated (stands in for unplugging); the real C-Drives reads the identity of the temp folder's drive |
-| C-GoneFile | Gone file in a reachable folder is marked missing, with no lock and no other file read; unreachable folder gives FolderUnreachable and changes nothing | With real SQLite: the photo leaves the snapshot and its preview is deleted |
+| C-GoneFile | Gone file in a reachable folder is marked missing, with no lock and no other file read; one stored only online or now a link too, never opened; unreachable folder, also only the outer or inner of two and one that goes during the check, gives FolderUnreachable and changes nothing; locked, denied and damaged files stay; a full disk changes nothing | With real SQLite: the photo leaves the snapshot and its preview is deleted. **With the real scanner, work queue, library and the window's state holders: one explanation each, with the photo found gone before, during and after a look, at both sides of the scan's write, and at a spread of moments** |
 | C-WorkQueue | One job at a time; ReachableAgain merging; lock state timing (virtual time); `JobStopped` outcome on disk full or exception, and the lock ends in both cases; cancellation emits nothing; the lock lasts until the library has caught up, also after a stopped job; the M-31 summary | With C-Scanner and real SQLite; **with C-Library held back past the scan's end, the outcome still has every change** |
 | C-Files, C-OnlineOnlyProbe, C-Drives | The entry rule from raw listing data: every reparse-tag case, the hidden and system bits, the file-time conversion; allowed-places guard; probe consulted before every read; decision from attribute bits; link versus file decided by reparse tag | Windows lister on a temp folder: each entry's size, modified time and hidden and system flags, the same as `attributes(path)` gives, and a long path (over 260 characters) listed; the portable stub on a temp folder (it runs on Windows too, without junction cases); attributes of a real file; **a reparse-point file that is not a link (made with a test reparse tag, standing in for a cloud file kept locally) is listed as a `File`, and a non-link reparse-point directory (test tag) is listed as a `Directory`, while a symbolic link and a junction are listed as `Link` and not followed**. Windows refuses to read a file with a test tag and to list a folder with one (there is no filter driver for the tag), so real tests prove the **kind** C-Files gives, and what the scanner then does with an ordinary file or directory is proven with the fake `FileSystemPort`; reading a real cloud file kept locally is the owner's check (7.5, check 4). How links are made on the development machine, or skipped with a stated reason where they can't be, is settled in the LLD; the entry rule's unit tests cover every case either way; a directory the fake probe marks as stored only online is never listed, sets the online-only flag, and is not a skipped item, including when it is the tracked folder itself; attribute reads never open the file (a recording fake); every open goes through the guard; the guard refuses a read or listing outside the fake `AllowedPlaces` before opening anything, gives `Absent` for a link or an online-only file at read time, and leaves `attributes` unguarded; the drive top and label of the system drive; the known folders of the development machine come back as real, existing places |
 | C-Library | Applying each kind of change set and reachability state, with no catalog read; missing photos never in the snapshot; left-out count; a tracked folder's online-only flag derived from its covered folders, nested folders included; publication throttling, and one more publication when a lock ends; up to date on request: waiting changes published, nothing changed, what went by its cause, and an error once it no longer follows | Load from a real catalog with missing rows; a scan's change sets give the same snapshot as loading the catalog afterwards |
 | C-Welcome | Completing with chosen suggestions writes the folders and the flag in one transaction and then sends FirstScan; **Not now** writes the flag only; a full disk changes nothing and sends nothing; nothing written means Welcome shows again | With real SQLite: after a restart, Welcome is skipped and the tracked folders are there |
-| C-PhotoAccess, C-Share, C-Clipboard | Loading decodes the file as it is now with the orientation read from it; every read or decode problem gives Damaged (until the gone-file and unreachable features); prefetching keeps at most three pictures, drops pictures that are no longer neighbours, waits for a running prefetch instead of decoding twice, and decodes again when the file's size or modified time changed; facts from the catalog row; the copy asks for at most 24 megapixels, reports Damaged without touching the clipboard, and passes a busy clipboard on; the clipboard picture is opaque and upright, with a busy clipboard tried again a few times | With real decoders and temp files: every orientation fixture and the rotated HEIC load upright; a file changed after the scan loads as it is now; a truncated or deleted file gives Damaged; a copy of a large picture is scaled to at most 24 megapixels |
+| C-PhotoAccess, C-Share, C-Clipboard | Loading decodes the file as it is now with the orientation read from it; a file that is not there or stored only online gives NotThere and marks nothing, every other read or decode problem gives Damaged (until the unreachable feature); prefetching keeps at most three pictures, drops pictures that are no longer neighbours, waits for a running prefetch instead of decoding twice, and decodes again when the file's size or modified time changed; facts from the catalog row; the copy asks for at most 24 megapixels, reports Damaged without touching the clipboard, and passes a busy clipboard on; the clipboard picture is opaque and upright, with a busy clipboard tried again a few times | With real decoders and temp files: every orientation fixture and the rotated HEIC load upright; a file changed after the scan loads as it is now; a truncated file gives Damaged and a deleted one NotThere; a copy of a large picture is scaled to at most 24 megapixels |
 | C-ThumbCache | LRU bounded by bytes; loads off the UI thread; a photo with no preview yet is asked for again when `stored` names it, and never otherwise; a preview already drawn is replaced when `stored` names its photo again, and the old one is not served from memory afterwards; loads for cells that leave the view are cancelled | — |
 | C-Tracking | Add checks, including the drive top with and without a label, already tracked, inside a tracked folder, and the same place on another drive (`SamePlaceOnOtherDrive` carries the existing folder and its drive's stored label, and the folder is added as a separate one); the drive label is stored on add and refreshed when the drive is seen; **`reached_by_outer` is set on add**: false for a folder added inside a hidden or system folder of a tracked folder, true otherwise, and set for existing inner folders when an outer folder is added; rename with no lock; **suggestions**: Pictures, Desktop and Downloads in that order, a missing one left out, one redirected into OneDrive kept with its real place, a sync root itself never suggested, names filled in and unique; **allowed places** updated after the commit and before any job is sent, and removed only after a stop commits; **stopping**: which photos go, which stay and which flags change, for each folder of two and three inside each other, reached or not; the impact counts a photo in several albums once, and the choices come from the catalog, present images only; no file or folder is looked at; folder picked during a lock held until it ends | **Stopping tracking forgets everything**: albums, choices and missing rows go, and adding the folder again gives new photos with no albums and fresh judgements; a nested tracked folder keeps everything when its outer folder is stopped |
 | C-Prefs, C-SettingsFile | An update is saved before it shows; a full disk or an unexpected error changes nothing; an update that changes nothing isn't written; updates run in order | A round trip through the real file; missing gives the defaults; a file that can't be read or understood is Damaged, and the next save replaces it; a save that can't replace the file leaves it as it was, with no temporary file left |
@@ -3363,7 +3397,7 @@ gaps in walking and grouping show up there, and they are cheaper to fix before t
 | Disk budget (REQ-NFR-DISK-01) | — | Not an automated test: `perfReport` gives the average preview bytes per photo on the generated library at the fixed size and quality (at most 19 KB), checked in the performance baseline. Size and quality are constants, so it is re-measured only when they change. |
 | C-Country | Containment, closest at sea, borders | Bundled data loads |
 | AI components | Ranking and threshold with fake embeddings; tokenizer reference lists; orphan pruning | The cat fixture is found by "cat"; a returning missing photo is found again after the check |
-| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard), then startup checks after files are added, changed in place, replaced, deleted, put back and moved, then adding folders inside a tracked folder, around tracked folders and inside a hidden folder of one, and opening Images left out and showing every image, then every kind of mark and its Undo |
+| Safety of originals | — | Hash before and after a full scenario: content, name, place and modified time unchanged, and no file added (REQ-NFR-SAFE-01, 02, REQ-NFR-DISK-02). The scenario grows with the features: the first scan, then opening and copying every photo found (with a recording fake clipboard), then startup checks after files are added, changed in place, replaced, deleted, put back and moved, then adding folders inside a tracked folder, around tracked folders and inside a hidden folder of one, and opening Images left out and showing every image, then every kind of mark and its Undo, then opening, copying and showing photos and images whose files have gone, and checking after they are put back |
 | Theme | Contrast ratios recomputed from tokens; all four combinations complete | — |
 | Source rules (C-SourceRules) | Fails on: colours, font sizes or text styles outside the theme; literal sizes outside the theme and kit; `java.net` networking; requirement, UX or feature IDs in code or test names; file opening outside C-Files (scope below the table); the first version of Compose's UI test runner, which lets window code run on background threads (use the one in `v2`). "First-party" means the project's own source folders, including tests and build logic, but not jextract's generated bindings | — |
 
@@ -3583,8 +3617,10 @@ lasts over a restart, both ways.
 - **Not a photo in the photo view**: what is shown next in a folder, a month, a model and a loose set, and after the
   only photo; M-35 and its Undo, across moving around, a lock and a mark of the same image in S-12; a
   double-click taking out one photo; a full disk changing nothing.
-- **Gone file** (UX-33): from the photo view, full window mode, Copy and Edit, the user returns to
-  the set the photo was opened from, with M-32 (and M-18 when the group empties).
+- **Gone file** (UX-33): from a tile, the photo view, full window mode, Copy and (later) Edit, the user returns to
+  the set the photo was opened from, at the same scroll position, with M-32 (and M-18 when the group empties); three in a row leave one
+  M-32; a double-click opens nothing else; keys work at once. In S-12, in both layouts, the row goes and the words stay until another image is shown.
+  End to end, with real files: originals unchanged, and photos back after a look or a restart when their files are.
 - **Scan lock gating** (C-InputGate):
   - every control, shortcut, long-click and the mouse back button does nothing;
   - dialogs freeze and keep their content;

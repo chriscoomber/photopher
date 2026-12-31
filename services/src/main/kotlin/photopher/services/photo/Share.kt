@@ -13,6 +13,9 @@ sealed interface CopyResult {
     /** The photo can't be read or decoded now (see [ImageResult.Damaged]); nothing was copied. */
     data object Damaged : CopyResult
 
+    /** There is no file to copy (see [ImageResult.NotThere]); nothing was copied, and nothing has been done about it. */
+    data object NotThere : CopyResult
+
     /** Another program kept the clipboard to itself; nothing was copied. */
     data object ClipboardBusy : CopyResult
 }
@@ -31,6 +34,7 @@ class Share(private val pictures: PhotoPictures, private val clipboard: Clipboar
     override suspend fun copy(id: PhotoId): CopyResult =
         when (val loaded = pictures.load(id, TargetSize.AtMostPixels(MAX_COPY_PIXELS))) {
             ImageResult.Damaged -> CopyResult.Damaged
+            ImageResult.NotThere -> CopyResult.NotThere
             is ImageResult.Loaded -> when (clipboard.putImage(loaded.picture)) {
                 ClipboardResult.Put -> CopyResult.Copied
                 ClipboardResult.Busy -> CopyResult.ClipboardBusy

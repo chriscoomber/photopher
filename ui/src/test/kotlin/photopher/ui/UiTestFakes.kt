@@ -15,6 +15,8 @@ import photopher.core.album.PhotosPut
 import photopher.services.album.AlbumChanges
 import photopher.core.photo.Verdict
 import photopher.core.ports.ChoiceMade
+import photopher.services.gone.GoneFiles
+import photopher.services.gone.GoneResult
 import photopher.services.review.ImageMarks
 import photopher.services.review.Mark
 import photopher.core.place.FolderId
@@ -272,6 +274,17 @@ class FakeFolderAdding : FolderAdding {
     override suspend fun add(picked: PickedFolder, name: String): SaveResult<TrackedFolderId> {
         added += picked to name
         return addAnswer(picked, name)
+    }
+}
+
+/** Says what became of each photo that is asked about: [answer], which can also suspend or throw. */
+class FakeGoneFiles : GoneFiles {
+    val asked = mutableListOf<PhotoId>()
+    var answer: suspend (PhotoId) -> SaveResult<GoneResult> = { SaveResult.Ok(GoneResult.MarkedMissing("IMG_${it.value}.JPG")) }
+
+    override suspend fun markGone(id: PhotoId): SaveResult<GoneResult> {
+        asked += id
+        return answer(id)
     }
 }
 

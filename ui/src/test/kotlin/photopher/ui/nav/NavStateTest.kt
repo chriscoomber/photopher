@@ -715,6 +715,23 @@ class NavStateTest {
         r.nav.open(key(11)); runCurrent()
         r.snapshot.value = library(2, photos = withoutHolidays); runCurrent()
         assertEquals(Whereabouts(Section.MyPhotos, key(10), null), r.nav.whereSheWas(versionBefore = 2))
+        assertEquals(Whereabouts(Section.MyPhotos, key(11), null), r.nav.whereSheWas(versionBefore = 1), "asking forgets nothing")
+        r.nav.forgetMovesUpTo(2)
+        assertEquals(Whereabouts(Section.MyPhotos, key(10), null), r.nav.whereSheWas(versionBefore = 1))
+    }
+
+    @Test
+    fun `closing one photo that has gone leaves another open one, and ends full window mode with its own`() = runTest {
+        val r = rig()
+        r.nav.open(key(10)); runCurrent()
+        r.nav.openPhoto(PhotoId(1))
+        r.nav.enterFullWindow()
+        assertEquals(false, r.nav.closeIfOpen(PhotoId(2)))
+        assertEquals(PhotoId(1), r.nav.photo.value?.photo)
+        assertEquals(true, r.nav.closeIfOpen(PhotoId(1)))
+        assertEquals(null, r.nav.photo.value)
+        assertEquals(false, r.nav.fullWindow.value)
+        assertEquals(false, r.nav.closeIfOpen(PhotoId(1)))
     }
 
     @Test

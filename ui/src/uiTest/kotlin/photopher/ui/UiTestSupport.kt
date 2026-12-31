@@ -65,6 +65,8 @@ import photopher.core.tracking.StopImpact
 import photopher.core.tracking.StopPlan
 import photopher.core.work.LockState
 import photopher.services.album.AlbumChanges
+import photopher.services.gone.GoneFiles
+import photopher.services.gone.GoneResult
 import photopher.services.photo.CopyResult
 import photopher.services.photo.ImageResult
 import photopher.services.photo.PhotoFacts
@@ -166,14 +168,16 @@ fun testDispatchers() = AppDispatchers(io, Dispatchers.Default, io, io, io)
 
 /**
  * Pictures for the photo view: each photo is a [width] x [height] picture in its own grey, except those in
- * [damaged]; a photo with a [gates] entry waits for it.
+ * [damaged] and those with no file in [notThere]; a photo with a [gates] entry waits for it.
  */
 class FakePictures(var width: Int = 600, var height: Int = 400) : PhotoPictures {
     val damaged: MutableSet<PhotoId> = ConcurrentHashMap.newKeySet()
+    val notThere: MutableSet<PhotoId> = ConcurrentHashMap.newKeySet()
     val gates = ConcurrentHashMap<PhotoId, CompletableDeferred<Unit>>()
 
     override suspend fun load(id: PhotoId, target: TargetSize): ImageResult {
         gates[id]?.await()
+        if (id in notThere) return ImageResult.NotThere
         if (id in damaged) return ImageResult.Damaged
         val grey = (id.value * 40 % 200 + 30).toByte()
         val rgba = ByteArray(width * height * 4) { if (it % 4 == 3) -1 else grey }
@@ -196,12 +200,14 @@ class FakeFacts(private val fileNames: Map<Long, String> = emptyMap(), private v
     }
 }
 
-/** A sharing fake that records what was copied and answers with [answer]. */
+/** A sharing fake that records what was copied and answers with [answer], once [gate] is open. */
 class FakeSharing(var answer: CopyResult = CopyResult.Copied) : PhotoSharing {
     val copied: MutableList<PhotoId> = java.util.Collections.synchronizedList(mutableListOf())
+    @Volatile var gate: CompletableDeferred<Unit>? = null
 
     override suspend fun copy(id: PhotoId): CopyResult {
         copied += id
+        gate?.await()
         return answer
     }
 }
@@ -399,6 +405,27 @@ class FakeMarks(private val snapshot: MutableStateFlow<LibrarySnapshot>, private
     }
 }
 
+/**
+ * Takes a photo or image that is asked about out of [snapshot], or of [review]'s list, as the real library does when its file has gone. It
+ * leaves its albums in [places] with it. While [folderUnreachable], every one stays.
+ */
+class FakeGone(private val snapshot: MutableStateFlow<LibrarySnapshot>, private val review: FakeReview, private val places: FakeAlbumPlaces) : GoneFiles {
+    val asked: MutableList<PhotoId> = java.util.Collections.synchronizedList(mutableListOf())
+    @Volatile var folderUnreachable = false
+
+    override suspend fun markGone(id: PhotoId): SaveResult<GoneResult> {
+        asked += id
+        if (folderUnreachable) return SaveResult.Ok(GoneResult.FolderUnreachable)
+        val image = review.folders.flatMap { it.images }.find { it.id == id }
+        val fileName = image?.fileName ?: snapshot.value.photos[id]?.fileName ?: return SaveResult.Ok(GoneResult.AlreadyGone)
+        if (image != null) review.folders = review.folders.map { folder -> folder.copy(images = folder.images - image) }.filter { it.images.isNotEmpty() }
+        snapshot.update { old ->
+            places.shownIn(old.copy(version = old.version + 1, photos = old.photos - id, leftOutCount = old.leftOutCount - if (image != null) 1 else 0))
+        }
+        return SaveResult.Ok(GoneResult.MarkedMissing(fileName))
+    }
+}
+
 /** Every photo put in each album, shown now or not, as the catalog keeps them. */
 class FakeAlbumPlaces(albums: Collection<Album>) {
     private val all = ConcurrentHashMap(albums.associateBy { it.id })
@@ -493,6 +520,10 @@ class Rig(
     val settingsFile = FakeSettings(showBy, explainFullWindow)
     val naming = FakeNaming(snapshot)
     val stopping = FakeStopping(snapshot, review, places)
+    val gone = FakeGone(snapshot, review, places)
+
+    /** The files of these photos or images are deleted: opening, showing and copying find nothing. */
+    fun deleteFiles(vararg ids: Long) { pictures.notThere += ids.map(::PhotoId) }
 
     /** The looks asked for with the button. Each puts the lock on, as the work queue does; [lookEnds] ends it. */
     val looks: MutableList<LockJob> = java.util.Collections.synchronizedList(mutableListOf())
@@ -503,7 +534,7 @@ class Rig(
 
     fun parts(startOnWelcome: Boolean) = UiParts(
         tracking, adding, naming, stopping, picker, UpperCaseUtf16PathKeys, welcome, lock, lockJobs, outcomes, snapshot, store, testDispatchers(),
-        Clock { clock.now() }, startOnWelcome, pictures, facts, sharing, TargetSize.FitWithin(1920, 1080),
+        Clock { clock.now() }, startOnWelcome, pictures, facts, sharing, gone, TargetSize.FitWithin(1920, 1080),
         runBlocking { Prefs.load(settingsFile) }, review, marks, albums,
     )
 }

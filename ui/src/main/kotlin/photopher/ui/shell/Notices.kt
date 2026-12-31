@@ -43,7 +43,27 @@ data class OpenPhotoRemovedNotice(val fileName: String, val album: String?) : No
     override val kind: NoticeKind get() = NoticeKind.OPEN_PHOTO_REMOVED
 }
 
-/** The group of My photos she was in went during a lock: none of its photos is left, at any depth. */
+/** What she did with a photo when its file turned out to have gone. */
+enum class PhotoUse {
+    /** Opened it, from its tile. */
+    OPEN,
+
+    /** Stepped to it, or was looking at it when it was read again. */
+    SHOW,
+
+    /** Copied it. */
+    COPY,
+}
+
+/**
+ * The file of photo [fileName] turned out to have gone when she did [use] with it, without a lock. [album] is as for
+ * [OpenPhotoRemovedNotice]. Only the last such photo has one.
+ */
+data class PhotoFileGoneNotice(val fileName: String, val use: PhotoUse, val album: String?) : Notice {
+    override val kind: NoticeKind get() = NoticeKind.PHOTO_FILE_GONE
+}
+
+/** The group of My photos she was in went, during a lock or with a photo found gone: none of its photos is left, at any depth. */
 data object GroupEmptiedNotice : Notice {
     override val kind: NoticeKind get() = NoticeKind.GROUP_GONE
 }

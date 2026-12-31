@@ -18,6 +18,7 @@ import photopher.core.ports.TargetSize
 import photopher.core.work.LockJob
 import photopher.data.AppDirs
 import photopher.data.settings.SettingsJsonFile
+import photopher.services.gone.GoneFile
 import photopher.services.library.Library
 import photopher.services.photo.CatalogPhotoFacts
 import photopher.services.photo.PhotoAccess
@@ -27,6 +28,7 @@ import photopher.services.album.Albums
 import photopher.services.review.Marks
 import photopher.services.review.PhotoPreviews
 import photopher.services.review.Review
+import photopher.services.scan.Reachability
 import photopher.services.settings.Prefs
 import photopher.services.tracking.AllowedPlaceSet
 import photopher.services.tracking.Tracking
@@ -166,6 +168,8 @@ class AppRoot(
                 pictures = pictures,
                 facts = CatalogPhotoFacts(opened.catalog),
                 sharing = Share(pictures, platform.clipboard),
+                // Not a save she asked for: cut off as the window closes, the check at the next start finds the same.
+                gone = GoneFile(opened.catalog, opened.catalog, files, Reachability(files, platform.drives), pathKeys),
                 viewTarget = platform.viewTarget,
                 prefs = prefs,
                 review = review,

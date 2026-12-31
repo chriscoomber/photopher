@@ -235,6 +235,63 @@ class ReviewUiTest {
         assertEquals(1, countOf(reviewRowTag(101)))
     }
 
+    // ---- An image whose file has gone ----
+
+    private fun gone(name: String) = "$name has been removed or moved by another program since Photopher last looked, so it is no longer listed."
+
+    @Test
+    fun `an image whose file has gone leaves the list, and in its place it says so until another is shown`() {
+        for (width in listOf(1024, 1400)) runDesktopComposeUiTest(width, 640) {
+            val rig = rig(manyImages(40))
+            showApp(rig, startOnWelcome = false)
+            openLeftOut()
+            findGone(rig, 30)
+            awaitUntil("the words") { shows(gone("icon-30.png")) }
+            waitForIdle()
+            assertEquals(0, countOf(reviewRowTag(30)))
+            assertTrue(shows("39 images left out"), "the side bar's count")
+            onNode(hasText(gone("icon-30.png")), useUnmergedTree = true).getUnclippedBoundsInRoot().let { assertTrue(it.top.value >= 0 && it.bottom.value <= 640, "$width: out of view: $it") }
+            assertFalse(isThere(MESSAGE_BAR_TAG), "no message bar here")
+            assertFalse(shows("Press Show next to an image to see it here."))
+            mainClock.advanceTimeBy(600)
+            pressShow(31)
+            awaitUntil("the next image") { !shows(gone("icon-30.png")) && countOf(REVIEW_PICTURE_TAG) == 1 }
+        }
+    }
+
+    @Test
+    fun `the last image of a folder and of the list say so too, and leaving the screen forgets it`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = rig()
+        showApp(rig, startOnWelcome = false)
+        openLeftOut()
+        for ((id, name) in listOf(103L to "sticker.webp", 101L to "icon.png", 102L to "logo.png")) {
+            findGone(rig, id)
+            awaitUntil("the words about $name") { shows(gone(name)) }
+            waitForIdle()
+            mainClock.advanceTimeBy(600)
+        }
+        assertTrue(shows("No images left out"))
+        assertEquals(0, countOf(reviewHeadingTag(20)) + countOf(reviewHeadingTag(21)))
+        onRoot().performKeyInput { pressKey(Key.Tab) }
+        waitForIdle()
+        assertTrue(onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty(), "no key arrives")
+        onNode(hasTestTag(MY_PHOTOS_TAG)).performClick()
+        waitForIdle()
+        openLeftOut()
+        assertFalse(shows(gone("logo.png")))
+    }
+
+    @Test
+    fun `an image with no file in a folder that can't be reached can't be shown, and its row stays`() = runDesktopComposeUiTest(1024, 640) {
+        val rig = rig().also { it.gone.folderUnreachable = true }
+        rig.deleteFiles(101)
+        showApp(rig, startOnWelcome = false)
+        openLeftOut()
+        pressShow(101)
+        awaitUntil("the answer") { shows("This image can't be shown.") }
+        assertEquals(1, countOf(reviewRowTag(101)))
+    }
+
     @Test
     fun `the keyboard can press Show on one row after another`() = runDesktopComposeUiTest(1024, 640) {
         val rig = rig()

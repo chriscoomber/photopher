@@ -21,11 +21,13 @@ import photopher.core.ports.ChoiceMade
 import photopher.core.ports.RgbaPicture
 import photopher.core.ports.SaveResult
 import photopher.core.ports.TargetSize
+import photopher.services.gone.GoneResult
 import photopher.services.photo.ImageResult
 import photopher.services.review.LeftOutFolder
 import photopher.services.review.LeftOutItem
 import photopher.services.review.LeftOutReview
 import photopher.services.review.Mark
+import photopher.ui.FakeGoneFiles
 import photopher.ui.FakeMarks
 import photopher.ui.nav.Section
 import photopher.ui.photo.PictureView
@@ -51,6 +53,7 @@ class ReviewStateTest {
         var lists = 0
         val shown = mutableListOf<Pair<PhotoId, TargetSize>>()
         val damaged = mutableSetOf<PhotoId>()
+        val notThere = mutableSetOf<PhotoId>()
         val gates = mutableMapOf<PhotoId, CompletableDeferred<Unit>>()
         val cancelled = mutableListOf<PhotoId>()
         var beforeList: suspend () -> Unit = {}
@@ -80,6 +83,7 @@ class ReviewStateTest {
                 cancelled += id
                 throw e
             }
+            if (id in notThere) return ImageResult.NotThere
             return if (id in damaged) ImageResult.Damaged else ImageResult.Loaded(RgbaPicture(1, 1, ByteArray(4)))
         }
     }
@@ -89,6 +93,7 @@ class ReviewStateTest {
         val snapshot: MutableStateFlow<LibrarySnapshot>,
         val review: FakeReview,
         val marks: FakeMarks,
+        val gone: FakeGoneFiles,
         val messages: MessagesState,
         val problems: List<String>,
         val state: ReviewState,
@@ -107,12 +112,13 @@ class ReviewStateTest {
         val review = FakeReview(folders)
         val snapshot = MutableStateFlow(snapshotOf(1, emptyList(), emptyList(), emptyList()))
         val marks = FakeMarks()
+        val gone = FakeGoneFiles()
         review.notWaiting = { marks.saved.filterValues { it == Verdict.PHOTO || it == Verdict.NOT_PHOTO }.keys }
         val messages = MessagesState()
         val problems = mutableListOf<String>()
-        val state = ReviewState(section, snapshot, review, marks, messages, DoublePressGuard(backgroundScope), { previewBitmap(1) }, target, scope) { problems += it }
+        val state = ReviewState(section, snapshot, review, gone, marks, messages, DoublePressGuard(backgroundScope), { previewBitmap(1) }, target, scope) { problems += it }
         runCurrent()
-        return Rig(section, snapshot, review, marks, messages, problems, state).also { rig -> marks.onSaved = { rig.libraryChanged() } }
+        return Rig(section, snapshot, review, marks, gone, messages, problems, state).also { rig -> marks.onSaved = { rig.libraryChanged() } }
     }
 
     /** Past the time in which a second press is taken for a double-click. */
@@ -120,6 +126,96 @@ class ReviewStateTest {
 
     private fun unmarked(vararg folders: LeftOutFolder) =
         LeftOutList.Loaded(folders.map { LeftOutGroup(it, it.images.map { image -> LeftOutRow(image, RowMark.None) }, marked = null) })
+
+    // ---- An image whose file has gone ----
+
+    /** Shows [item], whose file isn't there; the library lets go of it as it is taken out. */
+    private fun TestScope.showGone(r: Rig, item: LeftOutItem) {
+        r.review.notThere += item.id
+        r.gone.answer = { id ->
+            r.review.folders = r.review.folders.map { it.copy(images = it.images.filter { image -> image.id != id }) }
+            r.libraryChanged()
+            // The new list comes before the answer does.
+            kotlinx.coroutines.delay(10)
+            SaveResult.Ok(GoneResult.MarkedMissing(item.fileName))
+        }
+        r.state.show(item)
+        advanceTimeBy(20); runCurrent()
+    }
+
+    @Test
+    fun `an image whose file has gone leaves the list, and the picture area says so until another is shown`() = runTest {
+        val r = rig()
+        showGone(r, icon)
+        assertEquals(listOf(icon.id), r.gone.asked)
+        assertEquals(setOf(2L), r.rows.keys)
+        assertEquals(true, r.state.shown.value?.gone)
+        assertEquals(icon, r.state.shown.value?.item)
+        r.libraryChanged(); runCurrent()
+        assertEquals(true, r.state.shown.value?.gone, "it goes only when another is shown")
+        r.state.show(logo); runCurrent()
+        assertEquals(ShownImage(logo, assertIs<PictureView.Shown>(r.state.shown.value?.picture), 2, place = 0), r.state.shown.value)
+        assertTrue(r.messages.notices.value.isEmpty())
+    }
+
+    @Test
+    fun `the last image of the list says it has gone too, and leaving forgets it`() = runTest {
+        val r = rig(folders = listOf(downloads.copy(images = listOf(icon))))
+        showGone(r, icon)
+        assertTrue(r.loaded.groups.isEmpty())
+        assertEquals(true, r.state.shown.value?.gone)
+        r.section.value = Section.MyPhotos; runCurrent()
+        assertNull(r.state.shown.value)
+    }
+
+    @Test
+    fun `the place of the image shown counts the headings and rows above it, or above its heading when it is the only one`() = runTest {
+        val alone = LeftOutItem(PhotoId(9), "alone.png")
+        val r = rig(folders = listOf(downloads, LeftOutFolder(FolderId(77), "Sent", "C:\\Sent", listOf(alone))))
+        val places = listOf(icon, logo, alone).map { r.state.show(it); runCurrent(); r.state.shown.value?.place }
+        assertEquals(listOf<Int?>(1, 2, 3), places)
+    }
+
+    @Test
+    fun `an image a check has just taken out says the same`() = runTest {
+        val r = rig()
+        r.review.notThere += icon.id
+        r.gone.answer = { SaveResult.Ok(GoneResult.AlreadyGone) }
+        r.state.show(icon); runCurrent()
+        assertEquals(true, r.state.shown.value?.gone)
+    }
+
+    @Test
+    fun `an image that stays, or can't be taken out, is shown as damaged and keeps its row`() = runTest {
+        val r = rig()
+        r.review.notThere += icon.id
+        val answers = listOf<suspend (PhotoId) -> SaveResult<GoneResult>>(
+            { SaveResult.Ok(GoneResult.FolderUnreachable) }, { SaveResult.Ok(GoneResult.StillThere) }, { SaveResult.DiskFull }, { error("a bug") },
+        )
+        for (answer in answers) {
+            r.gone.answer = answer
+            r.state.show(icon); runCurrent()
+            assertIs<PictureView.Damaged>(r.state.shown.value?.picture)
+            assertEquals(false, r.state.shown.value?.gone)
+        }
+        assertEquals(setOf(1L, 2L), r.rows.keys)
+        assertEquals(2, r.problems.size, "the full disk and the failure are reported")
+    }
+
+    @Test
+    fun `showing another image while one is found gone shows the other, and the first is still taken out`() = runTest {
+        val r = rig()
+        r.review.notThere += icon.id
+        val gate = CompletableDeferred<Unit>()
+        var finished = false
+        r.gone.answer = { gate.await(); finished = true; SaveResult.Ok(GoneResult.MarkedMissing("icon.png")) }
+        r.state.show(icon); runCurrent()
+        r.state.show(logo); runCurrent()
+        gate.complete(Unit); runCurrent()
+        assertTrue(finished)
+        assertEquals(logo, r.state.shown.value?.item)
+        assertIs<PictureView.Shown>(r.state.shown.value?.picture)
+    }
 
     // ---- The list ----
 
@@ -175,7 +271,7 @@ class ReviewStateTest {
         val r = rig()
         val gate = CompletableDeferred<Unit>().also { r.review.gates[icon.id] = it }
         r.state.show(icon); runCurrent()
-        assertEquals(ShownImage(icon, PictureView.Loading, press = 1), r.state.shown.value)
+        assertEquals(ShownImage(icon, PictureView.Loading, press = 1, place = 1), r.state.shown.value)
         assertEquals(listOf(icon.id to target), r.review.shown)
         gate.complete(Unit); runCurrent()
         assertEquals(icon, r.state.shown.value!!.item)

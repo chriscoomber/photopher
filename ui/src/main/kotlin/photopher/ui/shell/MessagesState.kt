@@ -48,7 +48,7 @@ sealed interface ActionMessage {
  *   photo-taken-out message also goes when it is undone or its image is marked elsewhere, and a message about photos
  *   added to or taken out of an album when it is undone;
  * - any number of **notices**, each until its own **OK**, or until the folder it is about is no longer used, or, for the end of a look for new
- *   photos, until the next look. The same notice (an equal one) is never added while it
+ *   photos, until the next look, or, for a photo whose file has gone, until the next such photo. The same notice (an equal one) is never added while it
  *   shows. They are kept in the fixed order of [NoticeKind], whatever order they came in; two of one kind keep the
  *   order they came in.
  *
@@ -96,11 +96,14 @@ class MessagesState {
 
     /**
      * Shows [notice] in its place in the stack, unless the same notice is already showing. The end of a look for new photos takes the
-     * place of the one before.
+     * place of the one before, and so does a photo whose file has gone: several deleted together would fill the window.
      */
     fun addNotice(notice: Notice) {
         if (notice is LookedForNewPhotosNotice) lookStarted()
-        noticeState.update { shown -> NoticeStack.with(shown, notice, Notice::kind) }
+        noticeState.update { shown ->
+            val staying = if (notice is PhotoFileGoneNotice) shown.filterNot { it is PhotoFileGoneNotice } else shown
+            NoticeStack.with(staying, notice, Notice::kind)
+        }
     }
 
     /** A new look for new photos has started: what the one before found is no longer the answer, and goes. */

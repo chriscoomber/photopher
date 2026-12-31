@@ -33,6 +33,7 @@ import photopher.ui.photo.StepResult
 import photopher.ui.settings.ExplanationChoice
 import photopher.ui.settings.SettingsState
 import photopher.ui.shell.DoublePressGuard
+import photopher.ui.shell.GoneOnUse
 import photopher.ui.shell.MessagesState
 import java.nio.file.Files
 import java.nio.file.Path
@@ -97,9 +98,12 @@ class FullWindowEndToEndTest {
             return runBlocking(oneThread) {
                 val grouping = Grouping(Locale.US)
                 val nav = NavState(parts.snapshot, grouping, cpu, scope, ShowBy.FOLDER)
+                val messages = MessagesState()
+                val doublePress = DoublePressGuard(scope)
                 val photoView = PhotoViewState(
-                    nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing, parts.marks, parts.albums,
-                    SkiaPictureConverter(cpu), MessagesState(), DoublePressGuard(scope), parts.viewTarget, cpu, scope,
+                    nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing,
+                    GoneOnUse(parts.gone, nav, parts.snapshot, grouping, messages, doublePress, cpu, scope), parts.marks, parts.albums,
+                    SkiaPictureConverter(cpu), messages, doublePress, parts.viewTarget, cpu, scope,
                 )
                 val fullWindow = FullWindowState(nav, photoView, parts.prefs, scope)
                 suspend fun picture(id: PhotoId) = withTimeout(20.seconds) {

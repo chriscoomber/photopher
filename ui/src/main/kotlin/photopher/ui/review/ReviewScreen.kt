@@ -8,6 +8,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import photopher.ui.kit.ReviewAction
 import photopher.ui.kit.ReviewEnd
+import photopher.ui.kit.ReviewGone
 import photopher.ui.kit.ReviewGroup
 import photopher.ui.kit.ReviewPage
 import photopher.ui.kit.ReviewPageWithoutList
@@ -22,6 +23,7 @@ import photopher.ui.strings.its_a_photo
 import photopher.ui.strings.left_out_damaged_heading
 import photopher.ui.strings.left_out_explanation
 import photopher.ui.strings.left_out_images
+import photopher.ui.strings.left_out_gone
 import photopher.ui.strings.left_out_in_folders
 import photopher.ui.strings.left_out_none_to_check
 import photopher.ui.strings.left_out_none_waiting
@@ -40,26 +42,29 @@ import androidx.compose.ui.text.AnnotatedString
 
 /**
  * Images left out: what the images are, how many there are, the list of them by folder, and the one whose **Show** was
- * pressed last, with the buttons that say which are photos. With nothing left out it says so instead. [barHeight] is the message bar's height while one shows.
+ * pressed last, or that its file has gone, with the buttons that say which are photos. With nothing left out it says so instead. [barHeight] is the message bar's height while one shows.
  */
 @Composable
 fun ReviewScreen(state: ReviewState, barHeight: Dp?) {
     val list by state.list.collectAsState()
     val shown by state.shown.collectAsState()
     val title = stringResource(Res.string.left_out_title)
+    val gone = shown?.takeIf { it.gone }?.let {
+        ReviewGone(Emphasis.fill(stringResource(Res.string.left_out_gone), Emphasis.name(it.item.fileName)), it.place, it.press)
+    }
     when (val current = list) {
         LeftOutList.Loading -> ReviewPageWithoutList(title, emptyText = null)
         is LeftOutList.Loaded ->
             if (current.groups.isEmpty()) {
-                ReviewPageWithoutList(title, stringResource(Res.string.left_out_none_waiting))
+                ReviewPageWithoutList(title, stringResource(Res.string.left_out_none_waiting), gone?.words)
             } else {
-                LoadedList(title, current, shown, state, barHeight)
+                LoadedList(title, current, shown?.takeUnless { it.gone }, gone, state, barHeight)
             }
     }
 }
 
 @Composable
-private fun LoadedList(title: String, list: LeftOutList.Loaded, shown: ShownImage?, state: ReviewState, barHeight: Dp?) {
+private fun LoadedList(title: String, list: LeftOutList.Loaded, shown: ShownImage?, gone: ReviewGone?, state: ReviewState, barHeight: Dp?) {
     val show = stringResource(Res.string.left_out_show)
     val images = pluralStringResource(Res.plurals.left_out_images, list.waiting, Formats.count(list.waiting))
     val folders = list.waitingFolders
@@ -83,6 +88,7 @@ private fun LoadedList(title: String, list: LeftOutList.Loaded, shown: ShownImag
             )
         },
         shown = shown?.let { ReviewShown(pictureOf(it.picture), it.item.fileName, it.press) },
+        gone = gone,
         barHeight = barHeight,
     )
 }

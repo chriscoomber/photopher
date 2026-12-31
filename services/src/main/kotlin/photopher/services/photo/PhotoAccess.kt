@@ -19,7 +19,8 @@ import photopher.core.ports.TargetSize
  * Prefetching keeps the picture last loaded and those of the photos last named as neighbours, so at most three
  * pictures, and only at one target: the first one loaded, or the last one prefetched (the view's size). A kept
  * picture is used only while the file's size and modified time are what they were when it was read (asked of the
- * gateway's `attributes`, which opens nothing); otherwise the file is decoded again. Any other target (the
+ * gateway's `attributes`, which opens nothing); otherwise the file is decoded again. A read that gave no picture is never used
+ * again, as what was in its way may have gone since. Any other target (the
  * clipboard copy) is decoded afresh and not kept.
  *
  * Thread-safe. Prefetches run in a child of [scope] that a failure never cancels; their failures surface only to
@@ -76,7 +77,7 @@ class PhotoAccess(
     }
 
     /**
-     * The kept read, once finished, if it is still good: its file has the fingerprint it had when it was read. Null
+     * The kept read, once finished, if it is still good: it gave a picture, and its file has the fingerprint it had when it was read. Null
      * when it was stopped or the file changed. A failure inside the prefetch is thrown here.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -84,6 +85,7 @@ class PhotoAccess(
         entry.read.join()
         if (entry.read.isCancelled) return null
         val read = entry.read.getCompleted()
+        if (read.result !is ImageResult.Loaded) return null
         val path = read.path ?: return null
         val now = (files.attributes(path) as? FileResult.Ok)?.value?.fingerprint ?: return null
         return read.takeIf { it.fingerprint == now }
