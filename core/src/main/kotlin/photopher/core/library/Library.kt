@@ -12,10 +12,18 @@ import photopher.core.place.TrackedFolderId
 import java.time.LocalDateTime
 
 /**
- * What the browse screens need of a photo. [nameKey] is the file name's path key; with the folder's path key it gives
+ * What the browse screens need of a photo. [fileName] is its file's name, kept here because the catalog no longer has it
+ * once a different file has taken the photo's place, and the user is told which photo went. [nameKey] is that name's path key; with the folder's path key it gives
  * the full path key used by the photo order. [takenAt] and [camera] are as recorded in the photo.
  */
-data class PhotoSummary(val id: PhotoId, val folder: FolderId, val nameKey: PathKey, val takenAt: LocalDateTime?, val camera: Camera)
+data class PhotoSummary(
+    val id: PhotoId,
+    val folder: FolderId,
+    val fileName: String,
+    val nameKey: PathKey,
+    val takenAt: LocalDateTime?,
+    val camera: Camera,
+)
 
 /** A folder row of the catalog. */
 data class FolderNode(val id: FolderId, val drive: DriveIdentity, val path: String, val pathKey: PathKey, val parent: FolderId?)
@@ -69,7 +77,10 @@ data class ChangeSet(
     val photosRemoved: List<PhotoId> = emptyList(),
     /** Rows this transaction leaves present and left out of the photos, whether new or known, and photos before or not. */
     val imagesLeftOut: List<PhotoId> = emptyList(),
-    /** Rows the user has just said are no photos: out of the snapshot altogether, neither photos nor left out. */
+    /**
+     * Rows the user has just said are no photos, and those she said so of before that were missing and are present again: out of the
+     * snapshot altogether, neither photos nor left out.
+     */
     val imagesNotPhotos: List<PhotoId> = emptyList(),
     /** New rows and rows whose parent link changed. */
     val foldersPut: List<FolderNode> = emptyList(),
@@ -91,6 +102,8 @@ data class ChangeSet(
     val skippedItemsReplaced: Boolean = false,
     /** Set when the transaction changed it. */
     val appState: AppState? = null,
+    /** Set only on a change set that changes nothing and marks a place in their order (see [ChangeMark]). */
+    val mark: ChangeMark? = null,
 ) {
     /** Every row this change takes out of the snapshot, as a photo or as a left-out image: made missing, replaced or removed. */
     val photosGone: List<PhotoId> get() = photosMadeMissing + photosReplaced + photosRemoved
@@ -98,6 +111,20 @@ data class ChangeSet(
     /** Every row that must have no stored preview after this change: those gone, and those that are not photos. */
     val previewsGone: List<PhotoId> get() = photosGone + imagesLeftOut + imagesNotPhotos
 }
+
+/**
+ * One place in the order of the change sets: whoever follows them and meets this mark has met every change set of the
+ * writes that had returned when it was announced. Each is only equal to itself.
+ */
+class ChangeMark
+
+/**
+ * The library at a moment it was asked to be up to date: [snapshot] has every change written before that moment. [wentAway] are the photos that
+ * left it since the moment asked for before, and are not in it now, because of their files: gone, a different file in their
+ * place, or changed so that they no longer look like photos. Photos the user took out herself, or that belonged to a folder she stopped using, are never among them.
+ * [changed] are the photos in it whose files were read again since then: they may look different, though nothing about them in the snapshot need differ.
+ */
+data class UpToDateLibrary(val snapshot: LibrarySnapshot, val wentAway: List<PhotoSummary>, val changed: Set<PhotoId> = emptySet())
 
 /** An immutable view of the library. [version] 0 is the empty snapshot before loading; each publication adds 1. */
 data class LibrarySnapshot(

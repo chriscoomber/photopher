@@ -34,6 +34,7 @@ import photopher.core.place.TrackedFolderId
 import photopher.core.work.LockKind
 import photopher.core.work.LockState
 import photopher.services.scan.FakeCatalog
+import kotlin.test.assertFailsWith
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.Collections
@@ -47,7 +48,7 @@ class LibraryTest {
     private val locked = LockState.Locked(LockKind.FIRST_SCAN, 0, 0, Instant.EPOCH)
 
     private fun photo(id: Long, folder: Long = 1, name: String = "p$id.jpg", takenAt: LocalDateTime? = null) =
-        PhotoSummary(PhotoId(id), FolderId(folder), PathKey(name.uppercase()), takenAt, Camera.NOT_RECORDED)
+        PhotoSummary(PhotoId(id), FolderId(folder), name, PathKey(name.uppercase()), takenAt, Camera.NOT_RECORDED)
 
     private fun folder(id: Long, path: String, parent: Long? = null) =
         FolderNode(FolderId(id), drive, path, PathKey(path.uppercase()), parent?.let { FolderId(it) })
@@ -61,7 +62,7 @@ class LibraryTest {
         val catalog = FakeCatalog().also { it.contents = contents }
         val changes = MutableSharedFlow<ChangeSet>(extraBufferCapacity = 64)
         val lockState = MutableStateFlow(lock)
-        val library = Library(catalog, changes, lockState, StandardTestDispatcher(scope.testScheduler))
+        val library = Library(catalog, changes, { changes.emit(ChangeSet(mark = it)) }, lockState, StandardTestDispatcher(scope.testScheduler))
         val snapshot get() = library.snapshot.value
     }
 
@@ -160,11 +161,26 @@ class LibraryTest {
     }
 
     @Test
-    fun `a change set naming only photos the snapshot does not hold publishes nothing new`() = runTest {
+    fun `an image that is neither a photo nor waiting is published too when it goes, or comes back`() = runTest {
+        // Images left out may be showing it with the mark that made it so, and reads its list again for each new snapshot.
+        val changes = listOf(
+            ChangeSet(photosMadeMissing = listOf(PhotoId(9))), ChangeSet(photosReplaced = listOf(PhotoId(9))), ChangeSet(imagesNotPhotos = listOf(PhotoId(9))),
+        )
+        for (change in changes) {
+            val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList()))
+            rig.library.start(backgroundScope)
+            val before = rig.snapshot
+            send(rig, change)
+            assertEquals(before.copy(version = before.version + 1), rig.snapshot, "$change")
+        }
+    }
+
+    @Test
+    fun `a change set that says nothing of images, folders or albums publishes nothing new`() = runTest {
         val rig = rig(LibraryContents(listOf(photo(1)), emptyList(), emptyList()))
         rig.library.start(backgroundScope)
         val version = rig.snapshot.version
-        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(9))))
+        send(rig, ChangeSet(skippedItemsReplaced = true))
         assertEquals(version, rig.snapshot.version)
     }
 
@@ -490,7 +506,7 @@ class LibraryTest {
             runBlocking {
                 val catalog = FakeCatalog().also { it.contents = empty }
                 val changes = MutableSharedFlow<ChangeSet>(extraBufferCapacity = 64)
-                val library = Library(catalog, changes, MutableStateFlow(LockState.Idle), executor.asCoroutineDispatcher())
+                val library = Library(catalog, changes, { changes.emit(ChangeSet(mark = it)) }, MutableStateFlow(LockState.Idle), executor.asCoroutineDispatcher())
                 library.start(scope)
                 val publishedOn = Collections.synchronizedSet(mutableSetOf<String>())
                 // An unconfined collector resumes on the thread that sets the new value, which is the publisher.
@@ -507,5 +523,90 @@ class LibraryTest {
             scope.cancel()
             executor.shutdown()
         }
+    }
+
+    // ---- Up to date at a moment asked for ----
+
+    private val threePhotos = LibraryContents(listOf(photo(1), photo(2), photo(3)), emptyList(), emptyList())
+
+    @Test
+    fun `asked to be up to date, it publishes what still waits for the interval and gives that snapshot`() = runTest {
+        val rig = rig(threePhotos, lock = locked)
+        rig.library.start(backgroundScope)
+        // Waits for the interval since the first publication.
+        rig.changes.emit(ChangeSet(photosMadeMissing = listOf(PhotoId(2))))
+        val upToDate = rig.library.upToDate()
+        assertEquals(setOf(PhotoId(1), PhotoId(3)), upToDate.snapshot.photos.keys)
+        assertEquals(rig.snapshot, upToDate.snapshot)
+        assertEquals(listOf("p2.jpg"), upToDate.wentAway.map { it.fileName })
+        assertEquals(0, currentTime, "it must not wait for the interval")
+    }
+
+    @Test
+    fun `asked to be up to date when nothing changed, it gives the snapshot there is, at once`() = runTest {
+        val rig = rig(threePhotos, lock = locked)
+        rig.library.start(backgroundScope)
+        val before = rig.snapshot
+        val upToDate = rig.library.upToDate()
+        assertEquals(before, upToDate.snapshot)
+        assertEquals(emptyList(), upToDate.wentAway)
+    }
+
+    @Test
+    fun `photos gone, replaced or judged no photo by a check went away, whatever came between`() = runTest {
+        val rig = rig(threePhotos, lock = locked)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(1))))
+        pass(1_000)
+        send(rig, ChangeSet(photosReplaced = listOf(PhotoId(2)), photosAdded = listOf(photo(4, name = "p2.jpg"))))
+        send(rig, ChangeSet(imagesLeftOut = listOf(PhotoId(3), PhotoId(50))))
+        assertEquals(setOf(PhotoId(1), PhotoId(2), PhotoId(3)), rig.library.upToDate().wentAway.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `photos the user took out, of a folder no longer used, or changed did not go away`() = runTest {
+        val rig = rig(threePhotos, lock = locked)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(imagesNotPhotos = listOf(PhotoId(1)), photosRemoved = listOf(PhotoId(2)), photosChanged = listOf(photo(3))))
+        assertEquals(emptyList(), rig.library.upToDate().wentAway)
+    }
+
+    @Test
+    fun `a photo that is back did not go away`() = runTest {
+        val rig = rig(threePhotos, lock = locked)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(1))))
+        send(rig, ChangeSet(photosReturned = listOf(photo(1))))
+        assertEquals(emptyList(), rig.library.upToDate().wentAway)
+    }
+
+    @Test
+    fun `each time tells only what went away since the time before`() = runTest {
+        val rig = rig(threePhotos, lock = locked)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(1))))
+        rig.library.upToDate()
+        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(2))))
+        assertEquals(listOf(PhotoId(2)), rig.library.upToDate().wentAway.map { it.id })
+    }
+
+    @Test
+    fun `asked to be up to date after it has stopped following, it fails instead of waiting for ever`() = runTest {
+        val rig = rig(threePhotos)
+        val following = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
+        rig.library.start(following)
+        following.cancel()
+        runCurrent()
+        assertFailsWith<Exception> { rig.library.upToDate() }
+    }
+
+    @Test
+    fun `it tells which photos' files were read again since the time before, less those that have gone`() = runTest {
+        val rig = rig(threePhotos, lock = locked)
+        rig.library.start(backgroundScope)
+        send(rig, ChangeSet(photosChanged = listOf(photo(1), photo(2)), photosAdded = listOf(photo(4))))
+        send(rig, ChangeSet(photosMadeMissing = listOf(PhotoId(2))))
+        assertEquals(setOf(PhotoId(1)), rig.library.upToDate().changed)
+        assertEquals(emptySet(), rig.library.upToDate().changed)
     }
 }

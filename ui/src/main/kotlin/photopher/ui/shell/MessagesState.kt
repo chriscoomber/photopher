@@ -47,7 +47,8 @@ sealed interface ActionMessage {
  * - one **action message** at a time: a new one replaces the one showing, and only its **OK** removes it, except that a
  *   photo-taken-out message also goes when it is undone or its image is marked elsewhere, and a message about photos
  *   added to or taken out of an album when it is undone;
- * - any number of **notices**, each until its own **OK**, or until the folder it is about is no longer used. The same notice (an equal one) is never added while it
+ * - any number of **notices**, each until its own **OK**, or until the folder it is about is no longer used, or, for the end of a look for new
+ *   photos, until the next look. The same notice (an equal one) is never added while it
  *   shows. They are kept in the fixed order of [NoticeKind], whatever order they came in; two of one kind keep the
  *   order they came in.
  *
@@ -93,9 +94,18 @@ class MessagesState {
         noticeState.update { shown -> shown.filterNot { it is FolderAddedNotice && (it.folder == id || (it.outcome as? FolderAddedNotice.AlreadyInside)?.outer == id) } }
     }
 
-    /** Shows [notice] in its place in the stack, unless the same notice is already showing. */
+    /**
+     * Shows [notice] in its place in the stack, unless the same notice is already showing. The end of a look for new photos takes the
+     * place of the one before.
+     */
     fun addNotice(notice: Notice) {
+        if (notice is LookedForNewPhotosNotice) lookStarted()
         noticeState.update { shown -> NoticeStack.with(shown, notice, Notice::kind) }
+    }
+
+    /** A new look for new photos has started: what the one before found is no longer the answer, and goes. */
+    fun lookStarted() {
+        noticeState.update { shown -> shown.filterNot { it is LookedForNewPhotosNotice } }
     }
 
     /** The user pressed [notice]'s **OK**: it goes. */

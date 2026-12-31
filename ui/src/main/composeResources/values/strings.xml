@@ -43,6 +43,8 @@
     <string name="empty_no_folders_body">Tell Photopher which folder your photos are in.</string>
     <string name="empty_nothing_found_heading">We didn&#39;t find any photos in your folders.</string>
     <string name="empty_nothing_found_body">Photopher only shows photos (JPEG, PNG and some other kinds), not icons or screenshots.</string>
+    <!-- The words in the place are the button's own (look_for_new_photos). -->
+    <string name="empty_nothing_found_look_again">If you add photos to your folders while Photopher is open, press %1$s.</string>
     <plurals name="empty_nothing_found_left_out">
         <item quantity="one">%1$s image was left out because it doesn&#39;t look like a photo. You can check it.</item>
         <item quantity="other">%1$s images were left out because they don&#39;t look like photos. You can check them.</item>
@@ -166,6 +168,11 @@
     <string name="startup_check_second_line">You can look around once this is finished.</string>
     <string name="folder_added_heading">Please wait: Photopher is looking for photos in %1$s.</string>
     <string name="folder_added_second_line">You can look around once this is finished.</string>
+    <string name="look_heading">Please wait: Photopher is looking for new photos.</string>
+    <string name="look_second_line">Checking your folders for photos that were added, changed or deleted. You can look around once this is finished.</string>
+
+    <string name="look_for_new_photos">Look for new photos</string>
+    <string name="look_needs_folder">Add a folder first</string>
 
     <string name="add_a_folder">Add a folder</string>
     <string name="add_another_folder">Add another folder</string>
@@ -183,12 +190,31 @@
     <string name="already_in_body">This folder is already one of the folders Photopher looks in, as %1$s. There is nothing more to do.</string>
     <string name="dialog_ok">OK</string>
 
+    <string name="open_photo_removed">The photo you were looking at, %1$s, has been removed, moved or replaced by another program, so Photopher no longer shows it.</string>
+    <!-- open_photo_removed for a photo that was opened from an album. -->
+    <string name="open_photo_removed_from_album">The photo you were looking at, %1$s, has been removed, moved or replaced by another program, so Photopher no longer shows it. It is no longer shown in your album %2$s either.</string>
+    <string name="group_emptied">The group you were looking at is now empty, because its photos were removed or moved by another program.</string>
     <plurals name="folder_added_found">
         <item quantity="one">Finished looking in %1$s. %2$s photo found.</item>
         <item quantity="other">Finished looking in %1$s. %2$s photos found.</item>
     </plurals>
     <string name="folder_added_nothing_found">Finished looking in %1$s. No photos or images were found in it.</string>
     <string name="folder_added_already_inside">%1$s has been added. Its photos were already in Photopher, inside %2$s.</string>
+    <!-- The end of a look for new photos: one of the first two, then the left-out images, then the folders that couldn't be reached, as they apply. -->
+    <string name="looked_none_found">Finished looking for new photos. No new photos were found.</string>
+    <plurals name="looked_found">
+        <item quantity="one">Finished looking for new photos. %1$s new photo found.</item>
+        <item quantity="other">Finished looking for new photos. %1$s new photos found.</item>
+    </plurals>
+    <plurals name="looked_left_out">
+        <item quantity="one">%1$s image was left out because it doesn&#39;t look like a photo.</item>
+        <item quantity="other">%1$s images were left out because they don&#39;t look like photos.</item>
+    </plurals>
+    <plurals name="looked_not_reached">
+        <item quantity="one">%1$s can&#39;t be reached right now, so Photopher couldn&#39;t look in it.</item>
+        <item quantity="other">%1$s can&#39;t be reached right now, so Photopher couldn&#39;t look in them.</item>
+    </plurals>
+    <string name="looked_nothing_reached">Photopher couldn&#39;t look for new photos, because none of your folders can be reached right now. If they&#39;re on a drive, plug it in.</string>
     <string name="message_show_them">Show them</string>
     <plurals name="folder_added_only_left_out">
         <item quantity="one">Finished looking in %1$s. No photos were found, but %2$s image was left out because it doesn&#39;t look like a photo.</item>
@@ -233,7 +259,8 @@
 
     <string name="folders">Folders</string>
     <string name="folders_intro">Photopher looks for photos in these folders, and in all the folders inside them, except hidden folders and the computer&#39;s own system folders. It never moves, changes or deletes anything in them.</string>
-    <string name="folders_checked">Photopher checks these folders each time it starts.</string>
+    <!-- The words in the place are the button's own (look_for_new_photos). -->
+    <string name="folders_checked">Photopher checks these folders each time it starts. If you add, change or delete photos while Photopher is open, press %1$s.</string>
     <string name="folders_empty">Photopher isn&#39;t looking in any folders yet.</string>
     <string name="folder_inside_another">Inside %1$s, so its photos are already shown there.</string>
     <string name="change_name">Change name</string>

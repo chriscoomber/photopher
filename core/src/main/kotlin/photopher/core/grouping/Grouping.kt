@@ -3,6 +3,7 @@ package photopher.core.grouping
 import photopher.core.album.Album
 import photopher.core.album.AlbumId
 import photopher.core.library.LibrarySnapshot
+import photopher.core.library.PhotoSummary
 import photopher.core.library.TrackedFolder
 import photopher.core.photo.PhotoId
 import photopher.core.place.FolderId
@@ -157,20 +158,35 @@ class Grouping(private val locale: Locale) {
         for (id in photos) {
             val photo = snapshot.photos[id] ?: continue
             perFolder.merge(photo.folder, 1, Int::plus)
-            photo.takenAt?.let {
-                count(GroupKey.Year(it.year))
-                count(GroupKey.Month(it.year, it.month))
-            }
-            val (make, model) = photo.camera
-            if (make != null) {
-                count(GroupKey.CameraMake(make))
-                if (model != null) count(GroupKey.CameraModel(make, model))
-            }
+            dateAndCameraGroupsOf(photo).forEach { count(it) }
         }
         for ((folder, own) in perFolder) {
             for (group in indexesOf(snapshot).folders.fromTopDownTo(folder)) count(GroupKey.Folder(group), own)
         }
         return counts
+    }
+
+    /**
+     * Whether any of [photos] belongs to the group [key], sub-groups included, by the folders of [snapshot]. The photos need not be in it, so
+     * this also answers for photos that have gone. A folder inside a combined chain holds photos though it is no [level]. False for a top level, which is no group.
+     */
+    fun holdsAny(snapshot: LibrarySnapshot, key: GroupKey, photos: Collection<PhotoSummary>): Boolean {
+        if (key !is GroupKey.Folder) return photos.any { key in dateAndCameraGroupsOf(it) }
+        val folders = indexesOf(snapshot).folders
+        return photos.mapTo(HashSet()) { it.folder }.any { key.folder in folders.fromTopDownTo(it) }
+    }
+
+    /** The groups [photo] is in by date taken and by camera, from the top down. */
+    private fun dateAndCameraGroupsOf(photo: PhotoSummary): List<GroupKey> = buildList {
+        photo.takenAt?.let {
+            add(GroupKey.Year(it.year))
+            add(GroupKey.Month(it.year, it.month))
+        }
+        val (make, model) = photo.camera
+        if (make != null) {
+            add(GroupKey.CameraMake(make))
+            if (model != null) add(GroupKey.CameraModel(make, model))
+        }
     }
 
     /**

@@ -36,7 +36,7 @@ class ThumbStoreFollowTest {
 
     private fun preview(id: Long) = StoredPreview(PhotoId(id), LocationKey("drive|folder/p$id"), Fingerprint(10, 20), ByteArray(3) { 7 })
 
-    private fun summary(id: Long) = PhotoSummary(PhotoId(id), FolderId(1), PathKey("P$id.JPG"), null, Camera.NOT_RECORDED)
+    private fun summary(id: Long) = PhotoSummary(PhotoId(id), FolderId(1), "p$id.jpg", PathKey("P$id.JPG"), null, Camera.NOT_RECORDED)
 
     /** Waits until [id]'s preview is gone, or fails after ten seconds. */
     private suspend fun ThumbStore.awaitGone(id: Long) = withTimeout(10_000) { while (get(PhotoId(id)) != null) delay(10) }

@@ -21,13 +21,14 @@ import photopher.services.tracking.ReachedByOuter
 import java.nio.file.Path
 
 /**
- * Runs the scan lock's work: takes the roots of a first-scan, startup-check or folder-added job, checks each is
+ * Runs the scan lock's work: takes the roots of a job, checks each is
  * reachable, runs the pipeline over it one root at a time, then (once the root is probed again and still reachable
  * on its own drive) brings up to date the reached-by-outer flags of the tracked folders it is the innermost outer
  * folder of, marks missing the rows the walk did not find and writes what could not be read. The flags go first,
  * so a folder that has just become unreached keeps its rows.
  *
- * An added folder's look walks that folder alone and ends with its [AddedFolderSummary], for the message after it. Progress runs on
+ * An added folder's look walks that folder alone and ends with its [AddedFolderSummary], for the message after it. A look the user asked
+ * for walks what the startup check does, and ends with every tracked folder it couldn't look in. Progress runs on
  * through the monotonic merge, so the lock only ever sees a total that grows and a done count that does too.
  *
  * A root that can't be reached at the start is left exactly as it is; one that goes part-way has nothing
@@ -45,21 +46,44 @@ class Scanner(
     private val reachedByOuter: ReachedByOuter,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
 ) : JobRunner {
-    override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN, LockKind.STARTUP_CHECK, LockKind.FOLDER_ADDED)
+    override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN, LockKind.STARTUP_CHECK, LockKind.FOLDER_ADDED, LockKind.LOOK_FOR_NEW_PHOTOS)
 
     override suspend fun run(job: LockJob, progress: LockProgress): JobResult {
         val roots = when (job) {
             is LockJob.FirstScan -> rootsOf(job.folders)
-            LockJob.StartupCheck -> startupRoots()
+            LockJob.StartupCheck, LockJob.LookForNewPhotos -> allRoots()
             is LockJob.FolderAdded -> rootsOf(listOf(job.folder))
         }
         return when (val result = reconcile(ScanScope(roots), progress)) {
             is ScanResult.Finished -> JobResult.Done(
-                if (job is LockJob.FolderAdded) result.copy(addedFolder = summaryOf(job.folder)) else result,
+                when (job) {
+                    is LockJob.FolderAdded -> result.copy(addedFolder = summaryOf(job.folder))
+                    LockJob.LookForNewPhotos -> result.copy(notReached = notReachedIn(result))
+                    is LockJob.FirstScan, LockJob.StartupCheck -> result
+                },
             )
             ScanResult.StoppedDiskFull -> JobResult.DiskFull
         }
     }
+
+    /**
+     * Every tracked folder that [result]'s walks couldn't look in. The roots alone don't say it: a folder inside a root has no walk
+     * of its own, and may have gone while the root is still there.
+     */
+    private suspend fun notReachedIn(result: ScanResult.Finished): Set<TrackedFolderId> {
+        val tracked = catalogReader.trackedFolders()
+        val roots = (result.unreachable + result.goneDuringScan).toSet()
+        val gone = tracked.filter { it.id in roots }
+        return tracked.filter { folder ->
+            folder in gone ||
+                folder.reachedByOuter && (gone.any { isInside(folder, it) } || reachability.probe(rootOf(folder)) == RootState.UNREACHABLE)
+        }.mapTo(HashSet()) { it.id }
+    }
+
+    private fun isInside(inner: TrackedFolder, outer: TrackedFolder) =
+        outer.id != inner.id && outer.drive == inner.drive && outer.pathKey != inner.pathKey && outer.pathKey.covers(inner.pathKey)
+
+    private fun rootOf(folder: TrackedFolder) = ScanRoot(Path.of(folder.path), folder.drive, folder.id)
 
     /**
      * What an added folder's look found: the name of the tracked folder whose walk reaches it, or else the photos and
@@ -118,21 +142,17 @@ class Scanner(
      * Every tracked folder, by ID, less each one another tracked folder's walk reaches: that walk already covers
      * its rows and skipped items, so walking it again would only read and count the same files twice.
      */
-    private suspend fun startupRoots(): List<ScanRoot> {
+    private suspend fun allRoots(): List<ScanRoot> {
         val tracked = catalogReader.trackedFolders()
         return tracked
-            .filterNot { inner ->
-                inner.reachedByOuter && tracked.any { outer ->
-                    outer.id != inner.id && outer.drive == inner.drive && outer.pathKey != inner.pathKey && outer.pathKey.covers(inner.pathKey)
-                }
-            }
-            .map { ScanRoot(Path.of(it.path), it.drive, it.id) }
+            .filterNot { inner -> inner.reachedByOuter && tracked.any { outer -> isInside(inner, outer) } }
+            .map(::rootOf)
     }
 
     /** The tracked folders named by [ids], in that order; an ID with no row is left out. */
     private suspend fun rootsOf(ids: List<TrackedFolderId>): List<ScanRoot> {
         val byId = catalogReader.trackedFolders().associateBy { it.id }
-        return ids.mapNotNull { byId[it] }.map { ScanRoot(Path.of(it.path), it.drive, it.id) }
+        return ids.mapNotNull { byId[it] }.map(::rootOf)
     }
 
     /** Scans each root of [scope] in order. See the class description for what each root goes through. */
@@ -141,6 +161,7 @@ class Scanner(
         val unreachable = mutableListOf<TrackedFolderId>()
         val goneDuringScan = mutableListOf<TrackedFolderId>()
         var newPhotos = 0
+        var newLeftOut = 0
         var skippedItems = 0
         var madeMissing = 0
         var replaced = 0
@@ -161,6 +182,7 @@ class Scanner(
             doneBefore += finished.summary.decided
             totalBefore += finished.summary.walk.found
             newPhotos += finished.newPhotos
+            newLeftOut += finished.newLeftOut
             replaced += finished.replaced
             if (finished.refused > 0) {
                 reportProblem("a scan met ${finished.refused} refused reads under ${root.path}; this is a bug")
@@ -189,7 +211,7 @@ class Scanner(
             if (saved == SaveResult.DiskFull) return ScanResult.StoppedDiskFull
             skippedItems += finished.skipped.size
         }
-        return ScanResult.Finished(unreachable, goneDuringScan, newPhotos, skippedItems, madeMissing, replaced)
+        return ScanResult.Finished(unreachable, goneDuringScan, newPhotos, skippedItems, madeMissing, replaced, newLeftOut = newLeftOut)
     }
 
     /**

@@ -8,11 +8,16 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import photopher.core.library.UpToDateLibrary
 import photopher.core.ports.Clock
 import photopher.core.ports.JobRunner
+import photopher.core.ports.LibraryCatchUp
 import photopher.core.ports.LockJobs
 import photopher.core.work.JobResult
+import photopher.core.work.LibraryChange
 import photopher.core.work.LockJob
 import photopher.core.work.LockOutcome
 import photopher.core.work.LockState
@@ -25,6 +30,9 @@ import photopher.core.work.StopReason
  * The lock goes on when a job is accepted, not when it starts, so a caller that has sent a job sees
  * `Locked` at once and the screen it switches to never shows the "nothing found" state in between. It
  * ends before the outcome is emitted whenever no other job is waiting.
+ *
+ * The lock lasts until the library has all of the job's changes, and the outcome brings them ([LibraryChange]). So what an
+ * outcome says went away is never judged on a library that is still behind, and holds nothing the user does after the lock.
  *
  * [reportProblem] gets developer-facing lines (a full disk, an exception, a job nobody runs).
  */
@@ -59,23 +67,44 @@ class WorkQueue(
         }
     }
 
-    /** Starts taking jobs in [scope]; returns the taking coroutine's Job. Call once. */
-    fun start(scope: CoroutineScope): Job = scope.launch {
+    /**
+     * Starts taking jobs in [scope]; returns the taking coroutine's Job. Call once, when [library] follows the catalog. A
+     * [library] that fails to catch up is reported, and the job then ends with [LibraryChange.NONE].
+     */
+    fun start(scope: CoroutineScope, library: LibraryCatchUp): Job = scope.launch {
         try {
-            for (job in channel) runOne(job)
+            for (job in channel) runOne(job, library)
         } finally {
             // Cancelled, or the channel closed: whatever was running no longer holds the lock.
             synchronized(lock) { state.value = LockState.Idle }
         }
     }
 
-    private suspend fun runOne(job: LockJob) {
-        val outcome = runCatchingJob(job)
+    private suspend fun runOne(job: LockJob, library: LibraryCatchUp) {
+        // Before it too: what changed earlier is not this job's doing.
+        val before = caughtUp(library)
+        val ended = runCatchingJob(job)
+        val after = caughtUp(library)
+        val change = if (before == null || after == null) LibraryChange.NONE else LibraryChange(before.snapshot.version, after.snapshot, after.wentAway, after.changed)
+        val outcome = when (ended) {
+            is LockOutcome.Finished -> ended.copy(library = change)
+            is LockOutcome.JobStopped -> ended.copy(library = change)
+        }
         synchronized(lock) {
             pending--
             state.value = if (pending == 0) LockState.Idle else LockState.Locked(job.kind, 0, 0, clock.now(), job.folderName)
         }
         outcomeFlow.emit(outcome)
+    }
+
+    /** The [library] caught up with the catalog, or null when it can't: the lock must end all the same. */
+    private suspend fun caughtUp(library: LibraryCatchUp): UpToDateLibrary? = try {
+        library.upToDate()
+    } catch (e: Exception) {
+        // A library that has stopped following gives a cancellation too; only this queue's own ends the queue.
+        currentCoroutineContext().ensureActive()
+        reportProblem("the library could not catch up with a job: ${e::class.java.simpleName}: ${e.message}")
+        null
     }
 
     private suspend fun runCatchingJob(job: LockJob): LockOutcome {

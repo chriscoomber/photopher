@@ -39,6 +39,7 @@ import photopher.core.appearance.Appearance
 import photopher.core.concurrency.AppDispatchers
 import photopher.core.grouping.Grouping
 import photopher.core.library.LibrarySnapshot
+import photopher.core.ports.LockJobs
 import photopher.core.ports.Clock
 import photopher.core.ports.TargetSize
 import photopher.core.ports.ThumbnailStore
@@ -76,6 +77,7 @@ import photopher.ui.fullwindow.FullWindowExplanation
 import photopher.ui.fullwindow.FullWindowScreen
 import photopher.ui.fullwindow.FullWindowState
 import photopher.ui.settings.SettingsState
+import photopher.ui.shell.LookForNewPhotosFlow
 import photopher.ui.shell.AfterChange
 import photopher.services.welcome.WelcomeActions
 import photopher.ui.browse.BrowseState
@@ -117,6 +119,7 @@ import java.util.Locale
  * decodes pictures to: the screen's size in pixels, so a picture never needs decoding again when the window changes.
  * [prefs] are the settings, already loaded: My photos opens by the Show by in them.
  * [review] lists and shows the images left out of the photos. [albums] makes and changes albums.
+ * [lockJobs] takes the look for new photos.
  * [naming] changes what a chosen folder is called, [stopping] stops using it. [picker] is the computer's folder picker; [outcomes] tells how each lock's work ended, for the messages after it.
  */
 data class UiParts(
@@ -128,6 +131,7 @@ data class UiParts(
     val pathKeys: PathKeyPolicy,
     val welcome: WelcomeActions,
     val lockState: StateFlow<LockState>,
+    val lockJobs: LockJobs,
     val outcomes: Flow<LockOutcome>,
     val snapshot: StateFlow<LibrarySnapshot>,
     val previews: ThumbnailStore,
@@ -178,7 +182,6 @@ private fun AppContent(parts: UiParts) {
     // The add-a-folder flow and the messages after a lock live for the whole window too: an outcome can arrive while
     // the user is anywhere, and the dialog is drawn over the whole window.
     val addFolder = remember(parts) { AddFolderFlow(parts.picker, parts.adding, parts.lockState, scope) }
-    val after = remember(parts) { AfterChange(parts.outcomes, messages, nav, parts.snapshot, grouping, showBy, parts.dispatchers.cpu, scope) }
     val welcome = remember(parts) {
         WelcomeState(parts.tracking, parts.welcome, FolderPickStep(parts.picker, parts.adding), parts.pathKeys, screens::leaveWelcome, scope)
     }
@@ -189,6 +192,9 @@ private fun AppContent(parts: UiParts) {
             nav, parts.snapshot, grouping, parts.pictures, parts.facts, parts.sharing, parts.marks, parts.albums,
             SkiaPictureConverter(parts.dispatchers.cpu), messages, doublePress, parts.viewTarget, parts.dispatchers.cpu, scope,
         )
+    }
+    val after = remember(parts) {
+        AfterChange(parts.outcomes, messages, nav, parts.snapshot, grouping, showBy, parts.dispatchers.cpu, scope, photoView::filesChanged)
     }
     val review = remember(parts) {
         ReviewState(
@@ -205,6 +211,12 @@ private fun AppContent(parts: UiParts) {
         StopFolderFlow(
             parts.stopping, grouping, parts.snapshot, nav.section, parts.lockState, messages, parts.dispatchers.cpu, scope,
             otherDialogOpen = { addFolder.dialog.value != null || changeName.dialog.value != null || albumFlow.dialog.value != null },
+        )
+    }
+    // Every flow with a dialog that can be under way when the button is there.
+    val look = remember(parts) {
+        LookForNewPhotosFlow(
+            parts.lockJobs, parts.snapshot, parts.lockState, nav, selecting, listOf(addFolder, changeName, stopFolder, albumFlow), messages, doublePress, scope,
         )
     }
     val settings = remember(parts) { SettingsState(nav.section, parts.prefs, scope) }
@@ -260,6 +272,12 @@ private fun AppContent(parts: UiParts) {
             withFrameNanos {}
             if (!focusIsInWindow) focusWindow()
         }
+    }
+    // And when a lock greyed out the button that had it, as the one that started it. Afterwards, as the keys are of use only then.
+    LaunchedEffect(locked) {
+        if (locked) return@LaunchedEffect
+        withFrameNanos {}
+        if (!focusIsInWindow) focusWindow()
     }
     // And when a folder's row goes, with the button that had it, as the folder is no longer used.
     LaunchedEffect(folders) {
@@ -342,7 +360,7 @@ private fun AppContent(parts: UiParts) {
                         } else {
                             besideFullWindow.SaveableStateProvider("screens") {
                                 MyPhotosScreen(
-                                    shell, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, folders, changeName, stopFolder, settings, parts.snapshot, albums, albumFlow,
+                                    shell, look, browse, nav, showBy, cache, photoView, messages, addFolder, after, review, folders, changeName, stopFolder, settings, parts.snapshot, albums, albumFlow,
                                     selecting, selectedPerGroup, doublePress, spots,
                                     onFullWindow = fullWindow::enter,
                                     // As when a dialog closes: the button goes, and keys must still arrive.

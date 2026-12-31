@@ -45,12 +45,12 @@ fun Veil(modifier: Modifier = Modifier.fillMaxSize()) {
 
 /**
  * The empty-state block: a [heading] and perhaps a [body] in a tinted card, centred, [Theme.spacing] from the top of
- * the area it is in, with its [action] (its buttons, if any) under them. [more] is one more line under the body. It scrolls
+ * the area it is in, with its [action] (its buttons, if any) under them. [more] are more lines under the body. It scrolls
  * when the area is too short for it. In high contrast the card is black with a
  * white edge.
  */
 @Composable
-fun EmptyStateBlock(heading: String, body: AnnotatedString? = null, more: String? = null, action: (@Composable () -> Unit)? = null) {
+fun EmptyStateBlock(heading: String, body: AnnotatedString? = null, more: List<AnnotatedString> = emptyList(), action: (@Composable () -> Unit)? = null) {
     val spacing = Theme.spacing
     KitVerticalScroll {
         Box(
@@ -60,7 +60,7 @@ fun EmptyStateBlock(heading: String, body: AnnotatedString? = null, more: String
             GlowBlock {
                 KitText(heading, TextKind.TITLE, align = TextAlign.Center)
                 if (body != null) KitText(body, TextKind.BODY, align = TextAlign.Center, modifier = Modifier.padding(top = spacing.s2))
-                if (more != null) KitText(more, TextKind.BODY, align = TextAlign.Center, tabularDigits = true, modifier = Modifier.padding(top = spacing.s2))
+                for (line in more) KitText(line, TextKind.BODY, align = TextAlign.Center, tabularDigits = true, modifier = Modifier.padding(top = spacing.s2))
                 if (action != null) Box(Modifier.padding(top = spacing.s5)) { action() }
             }
         }

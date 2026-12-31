@@ -1,5 +1,14 @@
 package photopher.services.work
 
+import photopher.core.library.LibrarySnapshot
+import photopher.core.library.PhotoSummary
+import photopher.core.library.UpToDateLibrary
+import photopher.core.photo.Camera
+import photopher.core.photo.PhotoId
+import photopher.core.place.FolderId
+import photopher.core.place.PathKey
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -11,9 +20,11 @@ import kotlinx.coroutines.test.runTest
 import photopher.core.place.TrackedFolderId
 import photopher.core.ports.Clock
 import photopher.core.ports.JobRunner
+import photopher.core.ports.LibraryCatchUp
 import photopher.core.ports.LockProgress
 import photopher.core.scan.ScanResult
 import photopher.core.work.JobResult
+import photopher.core.work.LibraryChange
 import photopher.core.work.LockJob
 import photopher.core.work.LockKind
 import photopher.core.work.LockOutcome
@@ -31,6 +42,9 @@ class WorkQueueTest {
     private val second = LockJob.FirstScan(listOf(TrackedFolderId(2)))
     private val third = LockJob.FirstScan(listOf(TrackedFolderId(3)))
     private val finishedScan = ScanResult.Finished(emptyList(), emptyList(), newPhotos = 4, skippedItems = 1)
+
+    /** A library that never holds or changes anything. */
+    private val emptyLibrary = LibraryCatchUp { UpToDateLibrary(LibrarySnapshot.EMPTY, emptyList()) }
 
     private class Runner(var body: suspend (LockJob, LockProgress) -> JobResult) : JobRunner {
         override val kinds: Set<LockKind> = setOf(LockKind.FIRST_SCAN, LockKind.FOLDER_ADDED)
@@ -72,7 +86,7 @@ class WorkQueueTest {
         }
         val queue = newQueue(runner)
         listOf(first, second, third).forEach { queue.send(it) }
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(3, ran)
         assertEquals(1, highest)
@@ -87,7 +101,7 @@ class WorkQueueTest {
         queue.send(first)
         // The queue starts later: the lock keeps the time the job was accepted.
         delay(1_000)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(LockState.Locked(LockKind.FIRST_SCAN, 0, 0, Instant.ofEpochMilli(5_000)), seen)
     }
@@ -99,7 +113,7 @@ class WorkQueueTest {
         queue = newQueue(Runner { _, _ -> seen = queue.lockState.value; JobResult.Done(finishedScan) })
         queue.send(LockJob.FolderAdded(TrackedFolderId(7), "Holidays"))
         assertEquals("Holidays", (queue.lockState.value as LockState.Locked).folderName)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(LockState.Locked(LockKind.FOLDER_ADDED, 0, 0, Instant.ofEpochMilli(0), "Holidays"), seen)
     }
@@ -114,7 +128,7 @@ class WorkQueueTest {
             JobResult.Done(finishedScan)
         })
         queue.send(LockJob.FolderAdded(TrackedFolderId(7), "Holidays"))
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals("Holidays", (seen as LockState.Locked).folderName)
     }
@@ -129,7 +143,7 @@ class WorkQueueTest {
             JobResult.Done(finishedScan)
         })
         queue.send(first)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         val locked = assertIs<LockState.Locked>(seen)
         assertEquals(3, locked.done)
@@ -146,7 +160,7 @@ class WorkQueueTest {
             queue.outcomes.collect { lockWhenEmitted += queue.lockState.value }
         }
         queue.send(first)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(listOf<LockState>(LockState.Idle), lockWhenEmitted)
     }
@@ -156,7 +170,7 @@ class WorkQueueTest {
         val queue = newQueue(Runner { _, _ -> JobResult.Done(finishedScan) })
         val outcomes = outcomesOf(queue)
         queue.send(first)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(listOf<LockOutcome>(LockOutcome.Finished(first, finishedScan)), outcomes)
         assertEquals(LockState.Idle, queue.lockState.value)
@@ -168,7 +182,7 @@ class WorkQueueTest {
         val queue = newQueue(Runner { _, _ -> JobResult.DiskFull }, problems)
         val outcomes = outcomesOf(queue)
         queue.send(first)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(listOf<LockOutcome>(LockOutcome.JobStopped(first, StopReason.DISK_FULL)), outcomes)
         assertEquals(LockState.Idle, queue.lockState.value)
@@ -181,7 +195,7 @@ class WorkQueueTest {
         val queue = newQueue(Runner { _, _ -> throw IllegalStateException("the catalog blew up") }, problems)
         val outcomes = outcomesOf(queue)
         queue.send(first)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(listOf<LockOutcome>(LockOutcome.JobStopped(first, StopReason.UNEXPECTED)), outcomes)
         assertEquals(LockState.Idle, queue.lockState.value)
@@ -196,7 +210,7 @@ class WorkQueueTest {
         val outcomes = outcomesOf(queue)
         queue.send(first)
         queue.send(second)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(
             listOf(LockOutcome.JobStopped(first, StopReason.UNEXPECTED), LockOutcome.Finished(second, finishedScan)),
@@ -210,7 +224,7 @@ class WorkQueueTest {
         val queue = newQueue(runner = null, problems = problems)
         val outcomes = outcomesOf(queue)
         queue.send(first)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(listOf<LockOutcome>(LockOutcome.JobStopped(first, StopReason.UNEXPECTED)), outcomes)
         assertEquals(LockState.Idle, queue.lockState.value)
@@ -223,7 +237,7 @@ class WorkQueueTest {
         val outcomes = outcomesOf(queue)
         queue.send(first)
         queue.send(second)
-        val loop = queue.start(backgroundScope)
+        val loop = queue.start(backgroundScope, emptyLibrary)
         runCurrent()
         assertIs<LockState.Locked>(queue.lockState.value)
         loop.cancel()
@@ -248,7 +262,7 @@ class WorkQueueTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { queue.lockState.collect { states += it } }
         queue.send(first)
         queue.send(second)
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(LockState.Idle, states.first())
         assertEquals(LockState.Idle, states.last())
@@ -261,8 +275,73 @@ class WorkQueueTest {
         val order = mutableListOf<LockJob>()
         val queue = newQueue(Runner { job, _ -> order += job; JobResult.Done(finishedScan) })
         listOf(second, first, third).forEach { queue.send(it) }
-        queue.start(backgroundScope)
+        queue.start(backgroundScope, emptyLibrary)
         advanceUntilIdle()
         assertEquals(listOf<LockJob>(second, first, third), order)
+    }
+
+    // ---- The library behind an outcome ----
+
+    private fun library(version: Long) = LibrarySnapshot.EMPTY.copy(version = version)
+
+    private fun photo(id: Long) = PhotoSummary(PhotoId(id), FolderId(1), "p$id.jpg", PathKey("P$id.JPG"), null, Camera.NOT_RECORDED)
+
+    @Test
+    fun `the lock lasts and the outcome waits until the library has all of the job's changes`() = runTest {
+        val caughtUp = CompletableDeferred<UpToDateLibrary>()
+        val answers = ArrayDeque(listOf(CompletableDeferred(UpToDateLibrary(library(4), emptyList())), caughtUp))
+        val queue = newQueue(Runner { _, _ -> JobResult.Done(finishedScan) })
+        val outcomes = outcomesOf(queue)
+        queue.start(backgroundScope) { answers.removeFirst().await() }
+        queue.send(first)
+        advanceUntilIdle()
+        assertIs<LockState.Locked>(queue.lockState.value)
+        assertTrue(outcomes.isEmpty())
+
+        caughtUp.complete(UpToDateLibrary(library(6), listOf(photo(1)), changed = setOf(PhotoId(2))))
+        advanceUntilIdle()
+        assertEquals(LockState.Idle, queue.lockState.value)
+        assertEquals(LockOutcome.Finished(first, finishedScan, LibraryChange(4, library(6), listOf(photo(1)), changed = setOf(PhotoId(2)))), outcomes.single())
+    }
+
+    @Test
+    fun `a job that stopped early still tells what it changed`() = runTest {
+        for (result in listOf<suspend () -> JobResult>({ JobResult.DiskFull }, { error("a bug") })) {
+            val answers = ArrayDeque(listOf(UpToDateLibrary(library(1), emptyList()), UpToDateLibrary(library(2), listOf(photo(1)))))
+            val queue = newQueue(Runner { _, _ -> result() })
+            val outcomes = outcomesOf(queue)
+            queue.start(backgroundScope) { answers.removeFirst() }
+            queue.send(first)
+            advanceUntilIdle()
+            assertEquals(LibraryChange(1, library(2), listOf(photo(1))), assertIs<LockOutcome.JobStopped>(outcomes.single()).library)
+        }
+    }
+
+    @Test
+    fun `what went away before a job is not the job's change`() = runTest {
+        val answers = ArrayDeque(listOf(UpToDateLibrary(library(1), listOf(photo(1))), UpToDateLibrary(library(2), emptyList())))
+        val queue = newQueue(Runner { _, _ -> JobResult.Done(finishedScan) })
+        val outcomes = outcomesOf(queue)
+        queue.start(backgroundScope) { answers.removeFirst() }
+        queue.send(first)
+        advanceUntilIdle()
+        assertEquals(emptyList(), outcomes.single().library.wentAway)
+    }
+
+    @Test
+    fun `a library that fails, or has stopped following, still ends the lock, and the next job runs`() = runTest {
+        for (failure in listOf(IllegalStateException("a bug"), CancellationException("stopped following"))) {
+            val problems = mutableListOf<String>()
+            val queue = newQueue(Runner { _, _ -> JobResult.Done(finishedScan) }, problems)
+            val outcomes = outcomesOf(queue)
+            queue.start(backgroundScope) { throw failure }
+            queue.send(first)
+            advanceUntilIdle()
+            queue.send(second)
+            advanceUntilIdle()
+            assertEquals(LockState.Idle, queue.lockState.value)
+            assertEquals(listOf(LibraryChange.NONE, LibraryChange.NONE), outcomes.map { it.library })
+            assertTrue(problems.isNotEmpty())
+        }
     }
 }

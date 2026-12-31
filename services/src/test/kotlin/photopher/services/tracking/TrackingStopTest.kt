@@ -43,7 +43,7 @@ class TrackingStopTest {
     /** Photos 1 to 3 in `Pictures`, 4 and 5 in `Holidays`, with [albums]. */
     private suspend fun library(rig: TrackingRig, vararg albums: Pair<Long, Set<Long>>): LibrarySnapshot {
         fun node(id: Long, place: String) = rig.base.resolve(place).toString().let { FolderNode(FolderId(id), drive, it, UpperCaseUtf16PathKeys.keyOf(it), null) }
-        val photos = (1L..5L).map { PhotoSummary(PhotoId(it), FolderId(if (it <= 3) 10 else 11), PathKey("$it"), null, Camera.NOT_RECORDED) }
+        val photos = (1L..5L).map { PhotoSummary(PhotoId(it), FolderId(if (it <= 3) 10 else 11), "$it", PathKey("$it"), null, Camera.NOT_RECORDED) }
         return LibrarySnapshot(
             1, photos.associateBy { it.id }, listOf(node(10, "Pictures"), node(11, "Pictures\\Holidays")).associateBy { it.id }, rig.catalog.trackedFolders(),
             albums = albums.associate { (id, held) -> AlbumId(id) to Album(AlbumId(id), "Album $id", held.map(::PhotoId).toSet()) },

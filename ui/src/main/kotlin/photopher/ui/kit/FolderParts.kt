@@ -29,7 +29,7 @@ const val FOLDERS_PAGE_TAG = "foldersPage"
  * fit over [bottomRoom], the message bar's.
  */
 @Composable
-fun FoldersPage(title: String, intro: List<String>, bottomRoom: Dp, add: @Composable () -> Unit, rows: @Composable ColumnScope.() -> Unit) {
+fun FoldersPage(title: String, intro: List<AnnotatedString>, bottomRoom: Dp, add: @Composable () -> Unit, rows: @Composable ColumnScope.() -> Unit) {
     val spacing = Theme.spacing
     KitVerticalScroll {
         Column(Modifier.testTag(FOLDERS_PAGE_TAG).padding(spacing.s5).padding(bottom = bottomRoom).widthIn(max = PAGE_MAX_WIDTH)) {

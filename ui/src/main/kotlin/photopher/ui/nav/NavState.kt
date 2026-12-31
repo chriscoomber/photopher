@@ -59,6 +59,12 @@ data class ScrollSpot(val index: Int, val offset: Int) {
 data class OpenPhoto(val from: PhotoSource, val photo: PhotoId)
 
 /**
+ * Where in the window the user is: the side bar place, the place in My photos ([group], also while another side bar place shows) and the
+ * open photo, if any.
+ */
+data class Whereabouts(val section: Section, val group: GroupKey, val photo: OpenPhoto?)
+
+/**
  * Where the user is: which side bar place is showing ([section]), and in My photos how the photos are shown ([ShowBy]), the place in it (the keys of the path parts
  * after "My photos"; empty at the top level) and the scroll position of each level on the way down to it.
  *
@@ -76,6 +82,9 @@ data class OpenPhoto(val from: PhotoSource, val photo: PhotoId)
  *
  * Scroll positions: a level opened from a tile starts at the top; going up or to a path part returns to the
  * position the level had; the positions of levels below the place are forgotten. Changing Show by forgets them all.
+ *
+ * When the library itself moves her (her group or photo is no longer there), it remembers where she was, so that a lock's
+ * end can explain it ([whereSheWas]).
  *
  * It only moves; saving the Show by chosen is the caller's, before it calls [changeShowBy].
  *
@@ -103,8 +112,11 @@ class NavState(
         val key: GroupKey get() = path.lastOrNull() ?: GroupKey.Top(showBy)
     }
 
-    /** One finished computation, with the place it was asked for. */
-    private class Worked(val asked: Place, val shown: Shown)
+    /** One finished computation, with the place it was asked for and the snapshot [version] it used. */
+    private class Worked(val asked: Place, val version: Long, val shown: Shown)
+
+    /** The library moved her: [version] is the snapshot that did, [from] where she was just before. */
+    private class MovedByLibrary(val version: Long, val from: Whereabouts)
 
     private val place = MutableStateFlow(Place(startShowBy, emptyList()))
     private val sectionState = MutableStateFlow<Section>(Section.MyPhotos)
@@ -112,6 +124,7 @@ class NavState(
     private val spots = HashMap<GroupKey, ScrollSpot>()
     private val photoState = MutableStateFlow<OpenPhoto?>(null)
     private val fullWindowState = MutableStateFlow(false)
+    private val movedByLibrary = ArrayList<MovedByLibrary>()
 
     /** Where the grid of the album on screen is scrolled to, and so where it starts again after its photo closes. */
     var albumScroll: ScrollSpot = ScrollSpot.TOP
@@ -145,7 +158,7 @@ class NavState(
             .mapLatest { (current, asked) ->
                 withContext(cpu) {
                     val level = grouping.levelOrNearest(current, asked.showBy, asked.path)
-                    Worked(asked, Shown(level, current.trackedFolders.isNotEmpty(), current.leftOutCount))
+                    Worked(asked, current.version, Shown(level, current.trackedFolders.isNotEmpty(), current.leftOutCount))
                 }
             }
             .onEach(::show)
@@ -261,6 +274,24 @@ class NavState(
         photoState.value = null
     }
 
+    /** Leaves the photo view as [closePhoto] does, because the library's snapshot [version] no longer has the open photo in its group. */
+    fun photoLeft(version: Long) {
+        movedByLibrary += MovedByLibrary(version, whereabouts())
+        closePhoto()
+    }
+
+    /**
+     * Where she was before any snapshot after version [versionBefore] moved her, wherever she has gone since; where she is
+     * when none has (yet). Snapshots only move her a moment after they are published, so the screen may still show the old place.
+     * Forgets the moves up to that version.
+     */
+    fun whereSheWas(versionBefore: Long): Whereabouts {
+        movedByLibrary.removeAll { it.version <= versionBefore }
+        return movedByLibrary.firstOrNull()?.from ?: whereabouts()
+    }
+
+    private fun whereabouts() = Whereabouts(sectionState.value, place.value.key, photoState.value)
+
     /** Records where the grid of level [key] is scrolled to. Ignored for any level but the one shown. */
     fun scrolled(key: GroupKey, spot: ScrollSpot) {
         // Only the level being shown: a level just left (for one above or inside it) may still report for a frame,
@@ -297,6 +328,9 @@ class NavState(
         shownState.value = worked.shown
         val actual = placeOf(worked.shown.level)
         // Only settle the place the computation was for: a newer place asked for meanwhile wins.
-        if (place.value == worked.asked && actual != worked.asked) moveTo(actual)
+        if (place.value == worked.asked && actual != worked.asked) {
+            movedByLibrary += MovedByLibrary(worked.version, whereabouts())
+            moveTo(actual)
+        }
     }
 }

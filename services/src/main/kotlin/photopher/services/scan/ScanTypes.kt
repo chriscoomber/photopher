@@ -162,6 +162,7 @@ sealed interface PipelineResult {
      * @property refused reads or listings the guard refused (a bug if not zero)
      * @property newPhotos rows judged photos that committed batches inserted, a different file at a known place included
      *   (a NEW file later found damaged is not counted)
+     * @property newLeftOut rows judged no photos, counted as [newPhotos] is
      * @property replaced rows deleted because a different file took their place
      * @property findings what each root's walk found, for missing marking (keyed by tracked folder; a root that
      *   went part-way has none)
@@ -174,6 +175,7 @@ sealed interface PipelineResult {
         val newPhotos: Int = 0,
         val replaced: Int = 0,
         val findings: Map<TrackedFolderId, WalkFindings> = emptyMap(),
+        val newLeftOut: Int = 0,
     ) : PipelineResult
 
     /** A catalog or preview write found the disk full; what was committed before stays. */

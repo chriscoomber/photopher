@@ -55,6 +55,7 @@ import photopher.ui.select.tickedNow
 import photopher.ui.shell.PressedTile
 import photopher.ui.shell.SameSpotGuard
 import photopher.ui.shell.ignoresSecondOn
+import photopher.ui.strings.Emphasis
 import photopher.ui.strings.Formats
 import photopher.ui.strings.Res
 import photopher.ui.strings.add_a_folder
@@ -69,6 +70,8 @@ import photopher.ui.strings.empty_no_folders_heading
 import photopher.ui.strings.empty_nothing_found_body
 import photopher.ui.strings.empty_nothing_found_heading
 import photopher.ui.strings.empty_nothing_found_left_out
+import photopher.ui.strings.empty_nothing_found_look_again
+import photopher.ui.strings.look_for_new_photos
 import photopher.ui.strings.model_not_known
 import photopher.ui.strings.month_heading
 import photopher.ui.strings.model_not_known_reason_a
@@ -131,7 +134,10 @@ private fun NothingFound(leftOut: Int, isSelecting: Boolean, onAddFolder: () -> 
     EmptyStateBlock(
         stringResource(Res.string.empty_nothing_found_heading),
         AnnotatedString(stringResource(Res.string.empty_nothing_found_body)),
-        more = if (leftOut > 0) pluralStringResource(Res.plurals.empty_nothing_found_left_out, leftOut, Formats.count(leftOut)) else null,
+        more = listOfNotNull(
+            Emphasis.fill(stringResource(Res.string.empty_nothing_found_look_again), Emphasis.strong(stringResource(Res.string.look_for_new_photos))),
+            if (leftOut > 0) AnnotatedString(pluralStringResource(Res.plurals.empty_nothing_found_left_out, leftOut, Formats.count(leftOut))) else null,
+        ),
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Theme.spacing.s3, Alignment.CenterHorizontally),

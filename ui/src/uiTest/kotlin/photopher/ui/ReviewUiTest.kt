@@ -240,8 +240,8 @@ class ReviewUiTest {
         val rig = rig()
         showApp(rig, startOnWelcome = false)
         openLeftOut()
-        // My photos, New album, the entry, Folders, Settings, the folder's button, then the rows' buttons.
-        repeat(7) { onRoot().performKeyInput { pressKey(Key.Tab) } }
+        // My photos, New album, Look for new photos, the entry, Folders, Settings, the folder's button, then the rows' buttons.
+        repeat(8) { onRoot().performKeyInput { pressKey(Key.Tab) } }
         onRoot().performKeyInput { pressKey(Key.Enter) }
         awaitUntil("the first image") { rig.review.shown.size == 1 }
         waitForIdle()

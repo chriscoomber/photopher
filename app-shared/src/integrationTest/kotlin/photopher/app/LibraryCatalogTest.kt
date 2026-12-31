@@ -68,7 +68,7 @@ class LibraryCatalogTest {
         writePicture(library.resolve("Screenshot 1.jpg"))
         ScanRig(temp.resolve("appdata"), listOf(library)).use { rig ->
             val lock = MutableStateFlow<LockState>(LockState.Idle)
-            val live = Library(rig.catalog, rig.catalog.changes, lock, rig.dispatchers.library)
+            val live = Library(rig.catalog, rig.catalog.changes, rig.catalog, lock, rig.dispatchers.library)
             val scope = CoroutineScope(Job())
             try {
                 runBlocking { live.start(scope) }
@@ -100,7 +100,7 @@ class LibraryCatalogTest {
             rig.firstScan(rig.track(library))
             val before = runBlocking { rig.catalog.loadLibrary().photos.associate { it.nameKey.value to it.id } }
             val lock = MutableStateFlow<LockState>(LockState.Idle)
-            val live = Library(rig.catalog, rig.catalog.changes, lock, rig.dispatchers.library)
+            val live = Library(rig.catalog, rig.catalog.changes, rig.catalog, lock, rig.dispatchers.library)
             val scope = CoroutineScope(Job())
             try {
                 runBlocking {
@@ -149,7 +149,7 @@ class LibraryCatalogTest {
             rig.firstScan(rig.track(library))
             val id = runBlocking { rig.catalog.loadLibrary().photos.single { it.nameKey.value == "CHANGING.JPG" }.id }
             val lock = MutableStateFlow<LockState>(LockState.Idle)
-            val live = Library(rig.catalog, rig.catalog.changes, lock, rig.dispatchers.library)
+            val live = Library(rig.catalog, rig.catalog.changes, rig.catalog, lock, rig.dispatchers.library)
             val scope = CoroutineScope(Job())
             fun check() {
                 lock.value = LockState.Locked(LockKind.STARTUP_CHECK, 0, 0, Instant.now())
@@ -192,7 +192,7 @@ class LibraryCatalogTest {
         writePicture(library.resolve("sub").resolve("b.jpg"))
         ScanRig(temp.resolve("appdata"), listOf(library)).use { rig ->
             rig.firstScan(rig.track(library))
-            val live = Library(rig.catalog, rig.catalog.changes, MutableStateFlow<LockState>(LockState.Idle), rig.dispatchers.library)
+            val live = Library(rig.catalog, rig.catalog.changes, rig.catalog, MutableStateFlow<LockState>(LockState.Idle), rig.dispatchers.library)
             val scope = CoroutineScope(Job())
             try {
                 runBlocking { live.start(scope) }

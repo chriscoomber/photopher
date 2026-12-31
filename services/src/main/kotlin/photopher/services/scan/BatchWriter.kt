@@ -94,10 +94,10 @@ internal class BatchWriter(
                 is SaveResult.Ok -> items.zip(saved.value) { item, id -> previewOf(item, id)?.let { previewsToStore += it } }
                 SaveResult.DiskFull -> return false
             }
-            // A different file at a known place is a new photo as well (the old one is replaced), if it is a photo.
             counter.batchWritten(
                 rows = items.size, previews = 0, complete = false,
-                newPhotoRows = items.count { it is FileOutcome.Processed && (it.file.reason == PendingReason.NEW || it.replacing != null) },
+                newPhotoRows = items.count { it is FileOutcome.Processed && it.isNew() },
+                newLeftOutRows = items.count { it is FileOutcome.LeftOut && it.isNew() },
                 replacedRows = items.count { it.replacing != null },
             )
         }
@@ -105,6 +105,9 @@ internal class BatchWriter(
         counter.batchWritten(rows = 0, previews = previewsToStore.size, complete = true)
         return true
     }
+
+    /** Whether it was not known before. A different file at a known place is new as well: the old one is replaced. */
+    private fun FileOutcome.WithRow.isNew() = file.reason == PendingReason.NEW || replacing != null
 
     /** The preview to store for [item], whose row has [id]; null for an image that is not a photo. */
     private fun previewOf(item: FileOutcome.WithRow, id: PhotoId): StoredPreview? = when (item) {

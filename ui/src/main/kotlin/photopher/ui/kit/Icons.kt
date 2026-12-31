@@ -35,7 +35,7 @@ internal fun TickIcon(color: Color) {
 }
 
 /** The icons that sit beside or above a button's words. */
-enum class KitIcon { CHEVRON_LEFT, CHEVRON_RIGHT, PLUS }
+enum class KitIcon { CHEVRON_LEFT, CHEVRON_RIGHT, PLUS, LOOK_AGAIN }
 
 /** [icon] at the icon size, in [color] (the colour of the words beside it). */
 @Composable
@@ -44,6 +44,7 @@ internal fun KitIconView(icon: KitIcon, color: Color) {
         KitIcon.CHEVRON_LEFT -> ChevronIcon(color, pointsLeft = true)
         KitIcon.CHEVRON_RIGHT -> ChevronIcon(color, pointsLeft = false)
         KitIcon.PLUS -> PlusIcon(color)
+        KitIcon.LOOK_AGAIN -> LookAgainIcon(color)
     }
 }
 
@@ -55,6 +56,26 @@ private fun PlusIcon(color: Color) {
         val stroke = 2f * unit
         drawLine(color, Offset(12f * unit, 5f * unit), Offset(12f * unit, 19f * unit), stroke, StrokeCap.Round)
         drawLine(color, Offset(5f * unit, 12f * unit), Offset(19f * unit, 12f * unit), stroke, StrokeCap.Round)
+    }
+}
+
+/**
+ * Look again: most of a circle going round clockwise to an arrow head at the top right, 2 px strokes with round ends, drawn on a 24 grid
+ * scaled to the icon size.
+ */
+@Composable
+private fun LookAgainIcon(color: Color) {
+    Canvas(Modifier.size(Theme.sizes.icon)) {
+        val unit = size.width / 24f
+        val stroke = Stroke(2f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // From three o'clock round by the bottom to where the head's corner meets the circle.
+        drawArc(color, 0f, 315f, useCenter = false, topLeft = Offset(4.5f * unit, 4.5f * unit), size = Size(15f * unit, 15f * unit), style = stroke)
+        val head = Path().apply {
+            moveTo(19.5f * unit, 4f * unit)
+            lineTo(19.5f * unit, 8.5f * unit)
+            lineTo(15f * unit, 8.5f * unit)
+        }
+        drawPath(head, color, style = stroke)
     }
 }
 

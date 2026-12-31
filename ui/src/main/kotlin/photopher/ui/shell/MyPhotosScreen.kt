@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +80,7 @@ import photopher.ui.strings.folder_added_nothing_found
 import photopher.ui.strings.folder_added_only_left_out
 import photopher.ui.strings.folder_added_second_line
 import photopher.ui.strings.folders
+import photopher.ui.strings.group_emptied
 import photopher.ui.strings.left_out_entry
 import photopher.ui.strings.left_out_entry_none
 import photopher.ui.strings.message_added_to_album
@@ -91,7 +93,18 @@ import photopher.ui.strings.message_folder_stopped
 import photopher.ui.strings.message_ok
 import photopher.ui.strings.message_photos_added
 import photopher.ui.strings.message_photos_already_in
+import photopher.ui.strings.look_for_new_photos
+import photopher.ui.strings.look_heading
+import photopher.ui.strings.look_needs_folder
+import photopher.ui.strings.look_second_line
+import photopher.ui.strings.looked_found
+import photopher.ui.strings.looked_left_out
+import photopher.ui.strings.looked_none_found
+import photopher.ui.strings.looked_not_reached
+import photopher.ui.strings.looked_nothing_reached
 import photopher.ui.strings.message_show_them
+import photopher.ui.strings.name_list
+import photopher.ui.strings.name_list_last
 import photopher.ui.strings.message_taken_out
 import photopher.ui.strings.message_taken_out_of_albums
 import photopher.ui.kit.MessageRow
@@ -121,6 +134,8 @@ import photopher.ui.strings.my_photos
 import photopher.ui.strings.new_album
 import photopher.ui.strings.no_albums_yet
 import photopher.ui.strings.not_available_while_selecting
+import photopher.ui.strings.open_photo_removed
+import photopher.ui.strings.open_photo_removed_from_album
 import photopher.ui.strings.path_separator
 import photopher.ui.strings.photo_damaged_body
 import photopher.ui.strings.photos_selected
@@ -163,6 +178,9 @@ const val DELETE_ALBUM_TAG = "deleteAlbum"
 /** The test tag of the side bar's way to My photos. */
 const val MY_PHOTOS_TAG = "sideBarMyPhotos"
 
+/** The test tag of the side bar's **Look for new photos**. */
+const val LOOK_TAG = "sideBarLook"
+
 /** The test tag of the side bar's way to the left-out images. */
 const val LEFT_OUT_TAG = "sideBarLeftOut"
 
@@ -201,6 +219,7 @@ fun sideBarAlbumTag(id: AlbumId): String = "sideBarAlbum-${id.value}"
 @Composable
 fun MyPhotosScreen(
     shell: ShellState,
+    look: LookForNewPhotosFlow,
     browse: BrowseState,
     nav: NavState,
     showBy: ShowByChoice,
@@ -237,7 +256,7 @@ fun MyPhotosScreen(
     PlainBackground {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxHeight()) {
-                SideBar(title, section, isSelecting, nav, snapshot, albums, albumFlow)
+                SideBar(title, section, isSelecting, look, nav, snapshot, albums, albumFlow)
                 if (locked) Veil(Modifier.matchParentSize())
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -328,7 +347,8 @@ fun MyPhotosScreen(
 
 /**
  * The side bar: My photos at the top, the albums, which scroll by themselves when there are too many, and pinned at the
- * bottom the way to the left-out images, whose words are the count, to Folders and to Settings. While [isSelecting], what can't be used then is greyed out,
+ * bottom **Look for new photos** ([look]), which needs a folder, and the way to the left-out images, whose words are the count, to Folders
+ * and to Settings. While [isSelecting], what can't be used then is greyed out,
  * and a line at the very bottom says so.
  */
 @Composable
@@ -336,6 +356,7 @@ private fun SideBar(
     myPhotos: String,
     section: Section,
     isSelecting: Boolean,
+    look: LookForNewPhotosFlow,
     nav: NavState,
     snapshot: StateFlow<LibrarySnapshot>,
     albums: AlbumsState,
@@ -347,6 +368,17 @@ private fun SideBar(
         PlaceItem(myPhotos, current = section == Section.MyPhotos, Modifier.testTag(MY_PHOTOS_TAG), onClick = nav::goToMyPhotos)
         SideBarScroll(Modifier.weight(1f)) { AlbumPlaces(section, isSelecting, nav, albums, albumFlow) }
         Spacer(Modifier.height(Theme.spacing.s2))
+        val hasFolders = library.trackedFolders.isNotEmpty()
+        KitButton(
+            stringResource(Res.string.look_for_new_photos), ButtonKind.SIDE_BAR_ACTION, enabled = hasFolders && !isSelecting, icon = KitIcon.LOOK_AGAIN,
+            modifier = Modifier.fillMaxWidth().testTag(LOOK_TAG), onClick = look::start,
+        )
+        if (!hasFolders) {
+            KitText(
+                stringResource(Res.string.look_needs_folder), TextKind.SMALL, TextTone.MUTED, modifier = Modifier.padding(top = Theme.spacing.s1),
+            )
+        }
+        Spacer(Modifier.height(Theme.spacing.s4))
         PlaceItem(
             if (leftOut == 0) stringResource(Res.string.left_out_entry_none) else pluralStringResource(Res.plurals.left_out_entry, leftOut, Formats.count(leftOut)),
             current = section == Section.LeftOut,
@@ -535,7 +567,33 @@ private fun noticeRow(notice: Notice, messages: MessagesState, after: AfterChang
     val ok = MessageButton(stringResource(Res.string.message_ok), main = true) { messages.dismiss(notice) }
     return when (notice) {
         // Exhaustive over the sealed notices: a new notice must add its row here.
+        is OpenPhotoRemovedNotice -> MessageRow(openPhotoRemovedWords(notice), listOf(ok))
+        GroupEmptiedNotice -> MessageRow(AnnotatedString(stringResource(Res.string.group_emptied)), listOf(ok))
         is FolderAddedNotice -> folderAddedRow(notice, ok, after, canCheck)
+        is LookedForNewPhotosNotice -> MessageRow(lookedWords(notice.outcome), listOf(ok))
+    }
+}
+
+@Composable
+private fun openPhotoRemovedWords(notice: OpenPhotoRemovedNotice): AnnotatedString {
+    val photo = Emphasis.name(notice.fileName)
+    val album = notice.album ?: return Emphasis.fill(stringResource(Res.string.open_photo_removed), photo)
+    return Emphasis.fill(stringResource(Res.string.open_photo_removed_from_album), photo, Emphasis.name(album))
+}
+
+/** What the look found, what it left out and where it couldn't look, each only when there is something to say, but always what it found. */
+@Composable
+private fun lookedWords(outcome: LookedForNewPhotosNotice.Outcome): AnnotatedString = when (outcome) {
+    LookedForNewPhotosNotice.Outcome.NothingReached -> AnnotatedString(stringResource(Res.string.looked_nothing_reached))
+    is LookedForNewPhotosNotice.Outcome.Looked -> buildAnnotatedString {
+        val (photos, leftOut, notReached) = outcome
+        append(if (photos == 0) stringResource(Res.string.looked_none_found) else pluralStringResource(Res.plurals.looked_found, photos, Formats.count(photos)))
+        if (leftOut > 0) append(" " + pluralStringResource(Res.plurals.looked_left_out, leftOut, Formats.count(leftOut)))
+        if (notReached.isNotEmpty()) {
+            val names = Emphasis.names(notReached, stringResource(Res.string.name_list), last = stringResource(Res.string.name_list_last))
+            append(" ")
+            append(Emphasis.fill(pluralStringResource(Res.plurals.looked_not_reached, notReached.size), names))
+        }
     }
 }
 
@@ -585,6 +643,12 @@ private fun LockPanel(panel: LockOverlay.Panel) {
         LockKind.STARTUP_CHECK -> ProgressPanel(
             heading = stringResource(Res.string.startup_check_heading),
             secondLine = stringResource(Res.string.startup_check_second_line),
+            fraction = panel.fraction,
+            countText = panel.count?.let { stringResource(Res.string.progress_count, Formats.count(it.done), Formats.count(it.aboutTotal)) },
+        )
+        LockKind.LOOK_FOR_NEW_PHOTOS -> ProgressPanel(
+            heading = stringResource(Res.string.look_heading),
+            secondLine = stringResource(Res.string.look_second_line),
             fraction = panel.fraction,
             countText = panel.count?.let { stringResource(Res.string.progress_count, Formats.count(it.done), Formats.count(it.aboutTotal)) },
         )

@@ -46,7 +46,7 @@ class TestLibrary {
     }
 
     fun photo(id: Long, folder: Long, name: String, takenAt: LocalDateTime? = null, camera: Camera = Camera.NOT_RECORDED) {
-        photos[PhotoId(id)] = PhotoSummary(PhotoId(id), FolderId(folder), UpperCaseUtf16PathKeys.keyOf(name), takenAt, camera)
+        photos[PhotoId(id)] = PhotoSummary(PhotoId(id), FolderId(folder), name, UpperCaseUtf16PathKeys.keyOf(name), takenAt, camera)
     }
 
     fun removePhoto(id: Long) {

@@ -12,6 +12,7 @@ import photopher.core.concurrency.AppDispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import photopher.core.library.AppState
+import photopher.core.library.ChangeMark
 import photopher.core.library.ChangeSet
 import photopher.core.library.FolderNode
 import photopher.core.library.LibraryContents
@@ -42,6 +43,7 @@ import photopher.core.ports.CatalogIdentity
 import photopher.core.ports.CatalogImage
 import photopher.core.ports.CatalogReader
 import photopher.core.ports.CatalogWriter
+import photopher.core.ports.ChangeMarks
 import photopher.core.ports.ChoiceMade
 import photopher.core.ports.ImageAtLocation
 import photopher.core.ports.ImageRecord
@@ -83,7 +85,7 @@ class CatalogDb private constructor(
     private val dispatchers: AppDispatchers,
     /** This file's catalog identity, recorded when it was created. */
     val identity: CatalogIdentity,
-) : CatalogReader, CatalogWriter, AlbumWriter, AutoCloseable {
+) : CatalogReader, CatalogWriter, AlbumWriter, ChangeMarks, AutoCloseable {
 
     private val queries = database.catalogQueries
 
@@ -111,6 +113,7 @@ class CatalogDb private constructor(
             val returned = mutableListOf<PhotoSummary>()
             val replaced = mutableListOf<PhotoId>()
             val leftOut = mutableListOf<PhotoId>()
+            val notPhotos = mutableListOf<PhotoId>()
             val ids = items.map { item ->
                 queries.insertDriveIfAbsent(item.location.drive.value, null)
                 val driveId = queries.driveIdByIdentity(item.location.drive.value).executeAsOne()
@@ -125,13 +128,13 @@ class CatalogDb private constructor(
                 val id = upsert(folderId, nameKey, item.location, item.record)
                 val details = item.record.details
                 val summary = PhotoSummary(
-                    PhotoId(id), FolderId(folderId), nameKey, details.takenAt?.truncatedTo(ChronoUnit.SECONDS), details.camera,
+                    PhotoId(id), FolderId(folderId), item.location.fileName, nameKey, details.takenAt?.truncatedTo(ChronoUnit.SECONDS), details.camera,
                 )
                 val verdict = effectiveVerdict(before?.user_verdict, item.record.autoVerdict)
                 when {
                     verdict == Verdict.LEFT_OUT -> leftOut += summary.id
-                    // The user said it is no photo: it is already out of everything the snapshot holds.
-                    verdict == Verdict.NOT_PHOTO -> Unit
+                    // The user said it is no photo, so the snapshot doesn't hold it; only that it is back is news, for the list of images left out.
+                    verdict == Verdict.NOT_PHOTO -> if (before?.presence == Presence.MISSING) notPhotos += summary.id
                     before == null -> added += summary
                     before.presence == Presence.MISSING -> returned += summary
                     else -> changed += summary
@@ -142,7 +145,7 @@ class CatalogDb private constructor(
                 ids,
                 ChangeSet(
                     photosAdded = added, photosChanged = changed, photosReturned = returned, photosReplaced = replaced,
-                    imagesLeftOut = leftOut, foldersPut = chains.foldersPut(),
+                    imagesLeftOut = leftOut, imagesNotPhotos = notPhotos, foldersPut = chains.foldersPut(),
                 ),
             )
         }
@@ -298,7 +301,7 @@ class CatalogDb private constructor(
             queries.setUserVerdict(new.choice, id.value)
             when (effectiveVerdict(new.choice, row.auto_verdict)) {
                 Verdict.PHOTO -> photos += PhotoSummary(
-                    id, FolderId(row.folder_id), PathKey(row.name_key), row.taken_at?.let(::parseTakenAt), Camera(row.camera_make, row.camera_model),
+                    id, FolderId(row.folder_id), row.name, PathKey(row.name_key), row.taken_at?.let(::parseTakenAt), Camera(row.camera_make, row.camera_model),
                 )
                 Verdict.LEFT_OUT -> leftOut += id
                 Verdict.NOT_PHOTO -> notPhotos += id
@@ -429,6 +432,8 @@ class CatalogDb private constructor(
         SaveResult.Ok(written.value)
     }
 
+    override suspend fun announce(mark: ChangeMark) = withContext(dispatchers.writer) { changeSets.emit(ChangeSet(mark = mark)) }
+
     /** Inserts or updates one image row inside the caller's transaction; returns its ID. */
     private fun upsert(folderId: Long, nameKey: PathKey, location: ImageLocation, record: ImageRecord): Long {
         val details = record.details
@@ -457,7 +462,7 @@ class CatalogDb private constructor(
         LibraryContents(
             photos = queries.libraryPhotos().executeAsList().map {
                 PhotoSummary(
-                    PhotoId(it.id), FolderId(it.folder_id), PathKey(it.name_key),
+                    PhotoId(it.id), FolderId(it.folder_id), it.name, PathKey(it.name_key),
                     it.taken_at?.let(::parseTakenAt),
                     Camera(it.camera_make, it.camera_model).let { camera -> cameras.getOrPut(camera) { camera } },
                 )

@@ -46,7 +46,7 @@ class AlbumsWiredTest {
     /** The library, the marks and the albums as the app wires them, over [rig]. A new one is what a restart gives. */
     private inner class Running(val rig: ScanRig) : AutoCloseable {
         private val scope = CoroutineScope(Job())
-        private val live = Library(rig.catalog, rig.catalog.changes, MutableStateFlow(LockState.Idle), rig.dispatchers.library)
+        private val live = Library(rig.catalog, rig.catalog.changes, rig.catalog, MutableStateFlow(LockState.Idle), rig.dispatchers.library)
         val marks = Marks(
             rig.catalog, PhotoPreviews(rig.catalog, rig.files, rig.assembly.metadata, rig.assembly.previewMaker, rig.previews, UpperCaseUtf16PathKeys, scope),
         )
@@ -60,7 +60,7 @@ class AlbumsWiredTest {
         fun settled(): LibrarySnapshot = runBlocking {
             val fresh = CoroutineScope(Job())
             try {
-                val loaded = Library(rig.catalog, rig.catalog.changes, MutableStateFlow(LockState.Idle), rig.dispatchers.library)
+                val loaded = Library(rig.catalog, rig.catalog.changes, rig.catalog, MutableStateFlow(LockState.Idle), rig.dispatchers.library)
                 loaded.start(fresh)
                 val expected = loaded.snapshot.value.copy(version = 0)
                 val end = System.nanoTime() + 20_000_000_000

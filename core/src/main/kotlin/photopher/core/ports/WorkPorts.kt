@@ -1,5 +1,6 @@
 package photopher.core.ports
 
+import photopher.core.library.UpToDateLibrary
 import photopher.core.work.JobResult
 import photopher.core.work.LockJob
 import photopher.core.work.LockKind
@@ -9,6 +10,16 @@ import java.time.Instant
 fun interface LockJobs {
     /** Accepts [job]; never waits for it to run. */
     suspend fun send(job: LockJob)
+}
+
+/** The library, asked to catch up with the catalog. Implemented by the library. */
+fun interface LibraryCatchUp {
+    /**
+     * Waits until the library's snapshot has every change of the catalog writes that have returned, and gives it with the photos
+     * whose files took them away since the last call. Publishes at once what was still waiting. Fails, rather than waiting for ever, when the library
+     * follows the catalog no longer.
+     */
+    suspend fun upToDate(): UpToDateLibrary
 }
 
 /** Runs lock jobs of [kinds]. */

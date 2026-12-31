@@ -32,10 +32,11 @@ import photopher.ui.theme.Theme
 /**
  * The kinds of button: the one main action of a screen, every other action, an earlier part of the "where am I"
  * path (a secondary button with heading-size words and less padding), the action of a risky dialog, whose safe button
- * is the primary one, the main and other buttons on the dark message bar, and a button over a photo that fills the window,
+ * is the primary one, the side bar's own action (a secondary button with less padding, for the narrow bar), the main and other buttons on the
+ * dark message bar, and a button over a photo that fills the window,
  * whose edge and shadow set it off from a photo of any colour.
  */
-enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, CAUTION, ON_INK_MAIN, ON_INK, OVER_PHOTO }
+enum class ButtonKind { PRIMARY, SECONDARY, PATH_PART, CAUTION, SIDE_BAR_ACTION, ON_INK_MAIN, ON_INK, OVER_PHOTO }
 
 /** Where a button's icon sits: before the words, after them, or above them (the photo view's big Previous and Next). */
 enum class IconPlacement { BEFORE, AFTER, ABOVE }
@@ -105,7 +106,7 @@ fun KitButton(
         else -> {
             val resting = when {
                 kind == ButtonKind.OVER_PHOTO -> colors.text
-                onTint -> colors.borderOnTint
+                onTint || kind == ButtonKind.SIDE_BAR_ACTION -> colors.borderOnTint
                 else -> colors.border
             }
             when {
@@ -126,7 +127,7 @@ fun KitButton(
     val padding = when {
         kind == ButtonKind.PATH_PART -> Theme.spacing.s3
         // The big step buttons have a fixed width, in which "Previous" needs the room.
-        iconPlacement == IconPlacement.ABOVE -> Theme.spacing.s2
+        iconPlacement == IconPlacement.ABOVE || kind == ButtonKind.SIDE_BAR_ACTION -> Theme.spacing.s2
         else -> sizes.buttonPaddingH
     }
 

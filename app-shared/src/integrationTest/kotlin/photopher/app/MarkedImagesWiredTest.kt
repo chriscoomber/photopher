@@ -53,7 +53,7 @@ class MarkedImagesWiredTest {
     private inner class Running(val rig: ScanRig) {
         val scope = CoroutineScope(Job())
         private val previewJobs = SupervisorJob(scope.coroutineContext[Job])
-        val live = Library(rig.catalog, rig.catalog.changes, MutableStateFlow(LockState.Idle), rig.dispatchers.library)
+        val live = Library(rig.catalog, rig.catalog.changes, rig.catalog, MutableStateFlow(LockState.Idle), rig.dispatchers.library)
         val marks = Marks(
             rig.catalog,
             PhotoPreviews(rig.catalog, rig.files, rig.assembly.metadata, rig.assembly.previewMaker, rig.previews, UpperCaseUtf16PathKeys, scope + previewJobs),

@@ -9,6 +9,7 @@ import photopher.core.place.TrackedFolderId
 import photopher.core.tracking.NameRules
 import photopher.core.work.LockState
 import photopher.services.tracking.FolderNaming
+import photopher.ui.dialogs.DialogFlow
 import photopher.ui.dialogs.FolderDialog
 import photopher.ui.dialogs.NameBoxState
 import photopher.ui.dialogs.NamePurpose
@@ -32,7 +33,7 @@ class ChangeNameFlow(
     private val lockState: StateFlow<LockState>,
     private val scope: CoroutineScope,
     private val reportProblem: (String) -> Unit = { System.err.println(it) },
-) {
+) : DialogFlow {
     private class Open(val folder: TrackedFolderId, val dialog: FolderDialog.NameIt)
 
     private var open: Open? = null
@@ -41,6 +42,8 @@ class ChangeNameFlow(
 
     /** The dialog open now, or null. */
     val dialog: StateFlow<FolderDialog.NameIt?> get() = dialogState
+
+    override fun isUnderWay(): Boolean = saving || open != null
 
     /** **Change name** in the row of [folder]: opens the dialog with its name now. Does nothing when it is no longer there. */
     fun open(folder: TrackedFolderId) {

@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -27,6 +28,7 @@ import photopher.ui.strings.folders
 import photopher.ui.strings.folders_checked
 import photopher.ui.strings.folders_empty
 import photopher.ui.strings.folders_intro
+import photopher.ui.strings.look_for_new_photos
 import photopher.ui.strings.stop_using_folder
 import photopher.ui.strings.tile_photo_count
 
@@ -64,7 +66,8 @@ fun FoldersScreen(
         FoldersEmptyPage(title, stringResource(Res.string.folders_empty), bottomRoom, add)
         return
     }
-    FoldersPage(title, listOf(stringResource(Res.string.folders_intro), stringResource(Res.string.folders_checked)), bottomRoom, add) {
+    val checked = Emphasis.fill(stringResource(Res.string.folders_checked), Emphasis.strong(stringResource(Res.string.look_for_new_photos)))
+    FoldersPage(title, listOf(AnnotatedString(stringResource(Res.string.folders_intro)), checked), bottomRoom, add) {
         for (row in rows) {
             // By folder, so the focus stays on its button when a new name moves the row.
             key(row.folder.id) { FolderRow(row, onChangeName, onStopUsing) }

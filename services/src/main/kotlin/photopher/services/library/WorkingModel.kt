@@ -29,6 +29,12 @@ internal class WorkingModel(contents: LibraryContents) {
      */
     private val albumPhotos = HashMap<AlbumId, HashSet<PhotoId>>()
 
+    /** The photos whose files took them out of the library since [takeWentAway], those that came back included. */
+    private val wentAway = LinkedHashMap<PhotoId, PhotoSummary>()
+
+    /** The photos whose files were read again since [takeChanged], those that left the library after that included. */
+    private val changedFiles = HashSet<PhotoId>()
+
     init {
         contents.albums.forEach(::putAlbum)
         contents.photos.forEach { photos[it.id] = it }
@@ -37,18 +43,30 @@ internal class WorkingModel(contents: LibraryContents) {
     }
 
     /**
-     * Applies [change]; true when it changed anything a snapshot shows. Rows that leave (made missing, replaced,
+     * Applies [change]; true when a new snapshot is due: it changed something a snapshot shows, or an image went or is one the user
+     * said is no photo. Such an image is in no snapshot, but Images left out may be showing it with its mark, and reads its list again for each new one.
+     * Rows that leave (made missing, replaced,
      * removed) go before those that arrive, so a replacement's new row is never dropped by its own change set.
      */
     fun apply(change: ChangeSet): Boolean {
         var movedAny = false
-        change.photosGone.forEach { if ((photos.remove(it) != null) or leftOut.remove(it)) movedAny = true }
+        // By cause, not by what is missing afterwards: what the user takes out or stops using is no news to her. A shown photo is
+        // left out by a check that judged its changed file, or by undoing a mark in Images left out, where no photo or group is open.
+        (change.photosMadeMissing + change.photosReplaced + change.imagesLeftOut).forEach { id -> photos[id]?.let { wentAway[id] = it } }
+        change.photosChanged.forEach { changedFiles += it.id }
+        change.photosGone.forEach {
+            photos.remove(it)
+            leftOut.remove(it)
+        }
         for (photo in change.photosAdded + change.photosChanged + change.photosReturned) {
             photos[photo.id] = photo
             leftOut.remove(photo.id)
         }
         change.imagesLeftOut.forEach { if ((photos.remove(it) != null) or leftOut.add(it)) movedAny = true }
-        change.imagesNotPhotos.forEach { if ((photos.remove(it) != null) or leftOut.remove(it)) movedAny = true }
+        change.imagesNotPhotos.forEach {
+            photos.remove(it)
+            leftOut.remove(it)
+        }
         // These rows are deleted, and their album places with them; a missing row keeps its places.
         (change.photosReplaced + change.photosRemoved).forEach { gone -> albumPhotos.values.forEach { it.remove(gone) } }
         if (applyAlbums(change)) movedAny = true
@@ -57,10 +75,16 @@ internal class WorkingModel(contents: LibraryContents) {
         change.trackedFoldersAdded.forEach { trackedFolders[it.id] = it }
         change.trackedFoldersChanged.forEach { trackedFolders[it.id] = it }
         change.trackedFoldersRemoved.forEach { trackedFolders.remove(it) }
-        return movedAny || change.photosAdded.isNotEmpty() || change.photosChanged.isNotEmpty() ||
+        return movedAny || change.photosGone.isNotEmpty() || change.imagesNotPhotos.isNotEmpty() || change.photosAdded.isNotEmpty() || change.photosChanged.isNotEmpty() ||
             change.photosReturned.isNotEmpty() || change.foldersPut.isNotEmpty() || change.trackedFoldersAdded.isNotEmpty() ||
             change.trackedFoldersChanged.isNotEmpty() || change.trackedFoldersRemoved.isNotEmpty() || change.foldersRemoved.isNotEmpty()
     }
+
+    /** The photos that went away because of their files since the last call and are not back, as they were before they went. */
+    fun takeWentAway(): List<PhotoSummary> = wentAway.values.filter { it.id !in photos }.also { wentAway.clear() }
+
+    /** The photos in the library whose files were read again since the last call. */
+    fun takeChanged(): Set<PhotoId> = changedFiles.filterTo(HashSet()) { it in photos }.also { changedFiles.clear() }
 
     /** Applies the albums' part of [change]; true when it changed anything. */
     private fun applyAlbums(change: ChangeSet): Boolean {
